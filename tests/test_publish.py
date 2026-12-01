@@ -200,6 +200,15 @@ def test_the_archipelago_figures_are_the_sums_of_the_real_islands():
         # aggregators dropped would pass it. Every amount any island carries must be there.
         amounts = {k for p in rows for k in p if is_extensive(k) or k in CUMULATIVE_SERIES}
         assert not amounts - out.keys(), f"{layer}: amounts left out: {sorted(amounts - out.keys())}"
+        # The same one level down: a period, or a gain or loss inside it, that both
+        # aggregators dropped would pass the sum checks below, which walk `out`.
+        for key in amounts - set(CUMULATIVE_SERIES):
+            def pairs(d):
+                return {(period, field) for period, inner in d.items()
+                        for field in (inner if isinstance(inner, dict) else (None,))}
+            want = set().union(*(pairs(p[key]) for p in rows if isinstance(p.get(key), dict)))
+            got = pairs(out[key]) if isinstance(out[key], dict) else set()
+            assert not want - got, f"{layer}.{key}: left out: {sorted(map(str, want - got))}"
         for key, value in out.items():
             values = [p[key] for p in rows if key in p]
             if key in CUMULATIVE_SERIES:
