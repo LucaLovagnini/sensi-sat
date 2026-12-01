@@ -773,7 +773,7 @@ async function updateScope() {
   const far = () => ({
     regime: 'far',
     label: describe('far', names, total),
-    stats: names.length ? sumStats(names.map((n) => entry.islands[n].stats)) : zero(),
+    stats: names.length ? islandSum(entry, names) : zero(),
   });
 
   // No table means no honest way to turn pixels into square kilometres, so the
@@ -831,6 +831,18 @@ function scheduleScope(delay = 150) {
 }
 
 /**
+ * The published figures of these islands of ONE layer, added up (count.js).
+ *
+ * One call site for the sum, used by the far regime AND by the first paint. The
+ * first paint used to show the layer's archipelago figures from index.json, which
+ * publish.py summed separately — and wrongly for nested statistics, so the change
+ * layer opened on El Hierro's gains and losses labelled "all eight islands" and then
+ * changed (issue #29). Summing here means first paint and settled answer are the
+ * same function over the same numbers, whatever index.json's own total says.
+ */
+const islandSum = (entry, names) => sumStats(names.map((n) => entry.islands[n].stats));
+
+/**
  * What the readout is describing, right now and synchronously.
  *
  * Until a view has been measured this is the whole archipelago, which is both true
@@ -841,7 +853,9 @@ function scheduleScope(delay = 150) {
 function scope() {
   if (state.scope) return state.scope;
   const layer = state.catalog?.[state.layer];
-  return {regime: 'far', label: allIslands(Object.keys(layer?.islands || {}).length), stats: layer?.stats || {}};
+  const names = Object.keys(layer?.islands || {});
+  return {regime: 'far', label: allIslands(names.length),
+          stats: layer ? islandSum(layer, names) : {}};
 }
 
 

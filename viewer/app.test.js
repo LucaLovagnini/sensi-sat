@@ -164,6 +164,16 @@ test('era-b cannot be asked for growth from before its July-2016 baseline', () =
   assert.equal(toEpoch(2019.4), 7);
 });
 
+test('the first paint sums the islands the same way the far regime does', () => {
+  // It used to show index.json's archipelago figures, summed separately by
+  // publish.py — and wrongly for nested statistics, so the change layer opened on El
+  // Hierro's gains and losses under "all eight islands" (issue #29).
+  const fn = CODE.slice(CODE.indexOf('function scope()'));
+  const body = fn.slice(0, fn.indexOf('\n}'));
+  assert.ok(/islandSum\(layer, names\)/.test(body), 'the first paint does not sum the islands');
+  assert.ok(!/layer\?\.stats/.test(body), 'the first paint reads the published total again');
+});
+
 test('the island sum is taken from one layer, never across the two eras', () => {
   // Decision 13: era-a (WSF Evolution, 1985-2015) and era-b (WSF Tracker, 2016-2026)
   // SHARE the 2016 baseline, so their extents must never be added — era-b's epoch 1

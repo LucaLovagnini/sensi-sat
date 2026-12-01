@@ -326,47 +326,110 @@ export function islandsInView(view, islands) {
 }
 
 /**
+ * Areas named after the class they measure rather than with a `_km2` suffix: the
+ * provenance classes of a year layer, written by `derive.provenance_summary` under
+ * the labels of `sensisat/encoding.py` PROVENANCE ("not built" is never written).
+ * Mirrored in `scripts/publish.py`, which reads them from encoding.py itself;
+ * `tests/test_publish.py` checks this list against it.
+ */
+export const CLASS_AREA_KEYS = new Set(['dated by the source', 'pre-2016, undated']);
+
+/**
+ * Is this statistic an AMOUNT — something two islands hold between them, so the
+ * archipelago holds the sum? Areas are (every key carrying `_km2`, plus the class
+ * areas above) and so are the cumulative series. Nothing else is: a survey year, a
+ * count of epochs, a number of municipalities are descriptions of an island, and
+ * adding them across islands produces nonsense such as "surveyed 16187".
+ */
+export function isExtensive(key) {
+  return CUMULATIVE_SERIES.has(key) || /_km2(_|$)/.test(key) || CLASS_AREA_KEYS.has(key);
+}
+
+/** A share of one island is not a share of two — see sumStats. */
+const isShare = (key) => key.endsWith('_pct') || key.includes('share');
+
+/** A label that names a calendar year, such as `survey_year`. */
+const isYearKey = (key) => /(^|_)year$/.test(key);
+
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** JSON with every object's keys sorted, so equal content compares equal in any order. */
+const canonical = (v) => JSON.stringify(v, (_, x) => (isPlainObject(x)
+  ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+  : x));
+
+/**
+ * One value for a label the islands each carry.
+ *
+ * The same on every island: passed through. Different calendar years: the span they
+ * cover, "2021–2025", which is what "surveyed" can honestly say of eight surveys.
+ * Anything else that differs (eight municipality counts, say) has no single value
+ * that describes the islands together, so it is left out — `undefined` — rather
+ * than one island's value being published as everyone's.
+ */
+function combineLabels(key, values) {
+  const first = values[0];
+  if (values.every((v) => canonical(v) === canonical(first))) return first;
+  if (isYearKey(key) && values.every(Number.isInteger)) {
+    return `${Math.min(...values)}–${Math.max(...values)}`;
+  }
+  return undefined;
+}
+
+/**
+ * Add amounts island by island, as deep as they are nested.
+ *
+ * `change_km2` is `{period: {new_cover_km2, loss_of_cover_km2}}`, so the sum has to
+ * reach the second level; the Python twin once stopped at the first and kept El
+ * Hierro's periods as the archipelago's. A period an island does not report adds
+ * nothing to it, which is right for amounts per period (see CUMULATIVE_SERIES for
+ * the series where it is not).
+ */
+function sumExtensive(key, values) {
+  if (values.every((v) => typeof v === 'number')) {
+    return round6(values.reduce((a, b) => a + b, 0));
+  }
+  if (values.every(isPlainObject)) {
+    const keys = [...new Set(values.flatMap((v) => Object.keys(v)))].sort();
+    const out = {};
+    for (const k of keys) {
+      const summed = sumExtensive(k, values.filter((v) => k in v).map((v) => v[k]));
+      if (summed !== undefined) out[k] = summed;
+    }
+    return out;
+  }
+  return combineLabels(key, values);    // mixed shapes: not an amount after all
+}
+
+/**
  * Sum published per-island statistics — the JavaScript twin of
  * `publish.archipelago_stats`, and deliberately the same rules.
  *
- * **Only extensive quantities are summed, and percentages are left out rather than
+ * **Only extensive quantities are summed** (`isExtensive`): areas, and the
+ * cumulative series with their carry-forward. **Percentages are left out rather than
  * averaged.** A share of one island is not a share of two: a footprint-weighted
  * mean of eight shares lands 0.01 away from the figure `facts.py` publishes, and a
  * number that is nearly right is worse here than no number, because nothing
- * downstream can tell the difference. Labels — epoch names, period names, source
- * strings — are identical on every island and pass through unchanged.
+ * downstream can tell the difference. **Everything else is a label** — epoch names,
+ * period names, source strings, survey years — and is combined by `combineLabels`:
+ * passed through when every island agrees, never added.
+ *
+ * Until 2026-12 every number was added, so eight survey years read "surveyed 16187"
+ * on the greenhouse layer (issue #29). `tests/test_publish.py` now runs this and the
+ * Python twin over the real per-island statistics of every layer.
  */
 export function sumStats(entries) {
+  const present = entries.filter(Boolean);
   const out = {};
-  const keys = new Set();
-  for (const e of entries) for (const k of Object.keys(e || {})) keys.add(k);
+  const keys = [...new Set(present.flatMap((e) => Object.keys(e)))].sort();
 
-  for (const key of [...keys].sort()) {
-    if (key.endsWith('_pct') || key.includes('share')) continue;
-    const values = entries.filter((e) => e && key in e).map((e) => e[key]);
-    const first = values[0];
-
-    if (typeof first === 'number') {
-      out[key] = round6(values.reduce((a, b) => a + b, 0));
-    } else if (first && typeof first === 'object' && !Array.isArray(first)) {
-      if (CUMULATIVE_SERIES.has(key)) { out[key] = sumCumulative(values); continue; }
-      const acc = {};
-      for (const v of values) {
-        for (const [k2, v2] of Object.entries(v)) {
-          if (typeof v2 === 'number') acc[k2] = round6((acc[k2] ?? 0) + v2);
-          else if (v2 && typeof v2 === 'object' && !Array.isArray(v2)) {
-            const inner = acc[k2] ?? (acc[k2] = {});
-            for (const [k3, v3] of Object.entries(v2)) {
-              if (typeof v3 === 'number') inner[k3] = round6((inner[k3] ?? 0) + v3);
-              else if (!(k3 in inner)) inner[k3] = v3;
-            }
-          } else if (!(k2 in acc)) acc[k2] = v2;
-        }
-      }
-      out[key] = acc;
-    } else {
-      out[key] = first;       // booleans, strings, lists: the same on every island
-    }
+  for (const key of keys) {
+    if (isShare(key)) continue;
+    const values = present.filter((e) => key in e).map((e) => e[key]);
+    const value = CUMULATIVE_SERIES.has(key) && values.every(isPlainObject)
+      ? sumCumulative(values)
+      : isExtensive(key) ? sumExtensive(key, values) : combineLabels(key, values);
+    if (value !== undefined) out[key] = value;
   }
   return out;
 }
