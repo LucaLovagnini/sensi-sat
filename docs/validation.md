@@ -278,8 +278,10 @@ is wider than that gap.
 there were three ways to explain it away: the point might sit on a roof edge; the
 cell might be infill beside an older building; the interpreter might be anchoring.
 The 30 m design removes the first two for the *raster*: a `new_2015_2024` cell is one
-where our rasterised layer holds **nothing within 30 m** dated before 2015. It does
-not remove them for the *register* — see the first reason below. The finding got
+where our rasterised layer holds **nothing dated before 2015 inside that 30 m
+square**. That is a statement about the square only; the layer can hold an older
+building just outside it, which is the route measured below. It does not remove
+them for the *register* — see the first reason below. The finding got
 *larger*, not smaller.
 
 One route was measured on the raster: a tall roof just outside the square leaning
@@ -298,8 +300,8 @@ different reasons, whose shares this sample cannot give:
    a building the register dates 2015 or earlier — one a 30 m² building from 1970,
    1 m from the square's centre. The layer marks a pixel built only when a footprint
    covers the pixel's centre point, and a building that small can cover none, so the
-   map never drew it. So "nothing within 30 m before 2015" is true of the raster, not
-   of the register.
+   map never drew it. So "nothing dated before 2015 inside the square" is true of the
+   raster, not of the register.
 2. **Shells finished years later.** Some squares show bare concrete shells in 2015,
    left unfinished in the 2008 crash, and roofed now; the register dates them to
    completion.
@@ -559,10 +561,12 @@ not support that figure. It was removed rather than replaced (issue #23).
 
 **Every estimate this project made was far too high.** The original plan said 650
 points and ≈ 4 person-days; the redesign said 500 points and ≈ 12.5 hours; the 10 m
-run took ≈ 2 hours — the final estimate was still **6× too pessimistic**. The cause:
-the estimates priced every point as a hard one, but 61 % of the sample (557 of 911
-points) is open countryside that is quick to dismiss, and the tool auto-advances —
-which is also the hazard issue #7 records, and the one §4 now suspects.
+run took ≈ 2 hours — the final estimate was still **6× too pessimistic**. The
+estimates priced every point as a hard one. In the 10 m run, 125 of the 500 points
+were drawn from `not_built`, open countryside that is quick to dismiss, and the tool
+auto-advances — which is also the hazard issue #7 records, and the one §4 now
+suspects. That run's label file has no timestamps, so how much of the gap each of
+those explains cannot be measured.
 
 Recorded because it changed a decision. The 500-point `not_built` stratum that made
 §3 computable had been dismissed as "≈ 50 hours" on the old estimate, and it took a

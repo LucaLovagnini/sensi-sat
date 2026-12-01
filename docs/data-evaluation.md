@@ -841,9 +841,12 @@ therefore a usable per-island quality measure, not just a caveat.
 ### A cross-check that could not run, and what that tells us
 
 An attempt to test the bucket years against WSF Evolution failed for a structural
-reason: WSF Evolution covers 1985–2015 and **no bucket year falls inside it**. The
-bucketing ended before the independent source began, so the two cannot be
-compared — and equally, nothing in the satellite-covered era is affected.
+reason: WSF Evolution covers 1985–2015 and **no bucket year falls inside it** — no
+year above this analysis's 3× threshold. The large buckets ended before the
+independent source began, so the two cannot be compared on them. That does not make
+the satellite-covered era untouched: the weaker rounding at 1990 and 2000 described
+under "Where it weakens" falls inside it. *Corrected 2026-12-01 (issue #26): this
+paragraph said nothing in that era is affected.*
 
 ### What was changed
 
