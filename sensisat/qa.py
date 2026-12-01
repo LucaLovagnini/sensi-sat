@@ -323,6 +323,73 @@ def mosaic_readback(path: Path, island_paths: list[Path], layer: str) -> Gate:
                 f"{n:,d} values differ" if n else "")
 
 
+def mosaic_statistics(path: Path, layer: str, encoding: str, per_island: dict) -> Gate:
+    """Does the map hold the areas its own statistics publish?
+
+    The statistics (`layers.json`, and the viewer's readout that copies them) are
+    computed from the arrays in memory; the map is drawn from the mosaic. `readback`
+    and `mosaic_readback` prove the chain array -> island file -> mosaic, but only
+    for the islands rebuilt in the run that checks them. An island file left on disk
+    by an older writer is copied into the mosaic faithfully, phantom values and all,
+    and every one of those gates stays green. This measures the mosaic itself and
+    compares it with the sum over islands of what the statistics say, so a map that
+    disagrees with its readout fails whatever built it. Issue #32's loss layer fails
+    here: 92.9 km2 of "new cover" on the map against 1.95 km2 in its statistics.
+
+    Compared: every layer's headline area, in the layer's own measure (as
+    `build.headline_km2` defines it), and on the stacked layers every band the
+    statistics give a figure for: each period's new cover and loss of cover on
+    `loss-events`, each epoch's built surface on `density-trend`. Each island's
+    figure is rounded before it is stored, so the sum may be off by up to 0.5 of
+    the last stored digit per island, and that is the tolerance.
+    """
+    from .datasets.copernicus import LOSS_OF_COVER, NEW_COVER
+    from .mosaic import band_totals
+
+    criterion = "mosaic areas == summed statistics"
+    if not per_island:
+        return Gate("statistics", layer, "archipelago", False, None, criterion,
+                    "no statistics recorded for this layer")
+    try:
+        props = [entry.get("properties", {}) for entry in per_island.values()]
+        first = props[0]
+        stacked_change = "change_km2" in first
+        totals = band_totals(path, classes=(NEW_COVER, LOSS_OF_COVER) if stacked_change else ())
+
+        def headline(t: list[dict]) -> float:
+            if encoding == "percent":
+                return t[0]["percent_km2"]
+            if encoding == "amount":
+                return t[-1]["sum"] / 1e6          # m2 per cell, the latest epoch
+            return t[0]["nonzero_km2"]
+
+        # (what, measured on the mosaic, summed statistics, decimals each island keeps)
+        checks = [("headline", headline(totals),
+                   sum(entry["headline_km2"] for entry in per_island.values()), 3)]
+        if "surface_km2" in first:
+            for i, epoch in enumerate(first["epochs"]):
+                checks.append((f"{epoch} surface", totals[i]["sum"] / 1e6,
+                               sum(p["surface_km2"][str(epoch)] for p in props), 3))
+        if stacked_change:
+            for i, period in enumerate(first["periods"]):
+                for key, code in (("new_cover_km2", NEW_COVER), ("loss_of_cover_km2", LOSS_OF_COVER)):
+                    checks.append((f"{period} {key}", totals[i]["class_km2"][code],
+                                   sum(p["change_km2"][period][key] for p in props), 4))
+    except Exception as exc:
+        return Gate("statistics", layer, "archipelago", False, None, criterion,
+                    f"{type(exc).__name__}: {exc}")
+
+    worst, wrong = 0.0, []
+    for what, on_map, published, decimals in checks:
+        off = abs(on_map - published)
+        worst = max(worst, off)
+        if off > len(per_island) * 0.5 * 10 ** -decimals + 1e-6:
+            wrong.append(f"{what}: map {on_map:.4f} km2, statistics {published:.4f}")
+    shown = f"{len(checks)} figure" + ("" if len(checks) == 1 else "s")
+    return Gate("statistics", layer, "archipelago", not wrong, worst,
+                f"{criterion} ({shown})", "; ".join(wrong))
+
+
 def stac_valid(catalog_path: Path) -> Gate:
     """Does the catalogue validate against the STAC schemas, recursively?
 

@@ -82,7 +82,13 @@ non-zero band became 1. On `loss-events`, where 1 is "new built-up cover", the
 published map held 92.90 km² of new cover for 2018–21, 47.8× what its own
 statistics report (issue #32), and every gate passed, because every gate measured
 the array in memory. The build now reopens every file it writes, island and mosaic,
-and compares it value by value with what it meant to write (`qa.readback`).
+and compares it value by value with what it meant to write (`qa.readback`). That
+proves only what the run itself wrote: an island file left on disk by an older build
+passes into the mosaic unchanged. So each mosaic is also measured against the
+statistics the readout prints (`qa.mosaic_statistics`), in the build and again in
+`publish.py`, which refuses to assemble `dist/` while any map disagrees with its own
+numbers. The rasters are not in git, so after a merge that changes them, rebuild
+before publishing.
 
 **The map view must be in the data's projection.** `WebGLTileLayer` does not
 reproject. A GeoTIFF source whose projection differs from the view simply never

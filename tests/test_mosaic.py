@@ -15,7 +15,7 @@ import rasterio
 from affine import Affine
 from rasterio.enums import Resampling
 
-from sensisat.mosaic import archipelago_grid, differences, mosaic
+from sensisat.mosaic import archipelago_grid, band_totals, differences, mosaic
 
 PX = 0.001
 
@@ -168,3 +168,50 @@ def test_islands_that_disagree_on_nodata_are_refused(tmp_path):
     with pytest.raises(ValueError, match="nodata"):
         mosaic([tmp_path / "a.tif", tmp_path / "b.tif"], tmp_path / "all.tif",
                blocksize=16, resampling=Resampling.mode)
+
+
+def test_band_totals_match_the_in_memory_area_functions(tmp_path):
+    """The statistics gate compares the mosaic with figures `raster.area_km2` and
+    `raster.weighted_km2` computed in memory. Measured strip by strip on the file,
+    with strips that do not divide the height, the same pixels must give the same
+    km2, or the gate would compare two different rulers."""
+    from sensisat.raster import area_km2, weighted_km2
+
+    rng = np.random.default_rng(7)
+    a = rng.integers(0, 4, (2, 23, 17)).astype(np.uint8)
+    path = _write(tmp_path / "a.tif", a, 3, 5)
+    with rasterio.open(path) as src:
+        transform = src.transform
+
+    totals = band_totals(path, classes=(1, 2), rows=4)
+    for band, t in zip(a, totals, strict=True):
+        assert t["nonzero_km2"] == pytest.approx(area_km2(band > 0, transform), rel=1e-12)
+        assert t["percent_km2"] == pytest.approx(weighted_km2(band / 100.0, transform), rel=1e-12)
+        assert t["sum"] == band.sum()
+        for c in (1, 2):
+            assert t["class_km2"][c] == pytest.approx(area_km2(band == c, transform), rel=1e-12)
+
+
+def test_a_partial_rebuild_that_mixes_nodata_fails_a_gate_instead_of_crashing(
+        tmp_path, monkeypatch):
+    """Rebuild one island of a density layer and the others still declare nodata 0
+    from before issue #18. The mosaic refuses to join them, and must say so as a
+    failed gate: by then the statistics are rewritten, and a traceback would skip
+    the catalogue, the documents and the removal of the stale index (CLAUDE.md #20)."""
+    import sys
+
+    from sensisat.config import ROOT
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build
+
+    folder = tmp_path / "density-current"
+    folder.mkdir()
+    _write(folder / "el-hierro.tif", np.full((4, 4), 7, np.uint8), 0, 0, nodata=None)
+    _write(folder / "la-gomera.tif", np.full((4, 4), 7, np.uint8), 8, 0, nodata=0)
+    monkeypatch.setattr(build, "PROCESSED", tmp_path)
+
+    written, gates = build.write_mosaics([{"layer": "density-current"}], {})
+    assert written == []
+    assert len(gates) == 1 and not gates[0].passed and not gates[0].skipped
+    assert "rebuild every island" in gates[0].detail

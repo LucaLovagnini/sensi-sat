@@ -118,11 +118,17 @@ def _islands(paths: list[Path]) -> dict:
             transforms.append(src.transform)
             shapes.append((src.height, src.width))
     first = metas[0]
-    for m in metas[1:]:
+    for p, m in zip(paths[1:], metas[1:], strict=True):
         if m["count"] != first["count"] or m["dtype"] != first["dtype"]:
             raise ValueError("islands disagree on band count or dtype")
+        # Happens after a partial rebuild that changed what a layer declares (the
+        # density layers went from nodata 0 to none, issue #18): the rebuilt island
+        # files and the ones left on disk come from two versions of the layer.
         if m["nodata"] != first["nodata"]:
-            raise ValueError(f"islands disagree on nodata: {m['nodata']} vs {first['nodata']}")
+            raise ValueError(
+                f"islands disagree on nodata: {p.name} declares {m['nodata']}, "
+                f"{paths[0].name} declares {first['nodata']}. The files come from two "
+                "versions of the layer: rebuild every island of it (--layer without --island)")
     # Ocean that no island covers is never written, and an unwritten block of a
     # GeoTIFF with no nodata reads as 0. That is right only while every layer's
     # "nothing here" is 0 (nodata 0, or no nodata at all, as on the density layers).
@@ -257,3 +263,40 @@ def differences(out: Path, paths: list[Path], *, rows: int = 1024) -> int:
             for s in srcs:
                 s.close()
     return n
+
+
+def band_totals(path: Path, *, classes: tuple[int, ...] = (), rows: int = 1024) -> list[dict]:
+    """Per band of a written raster, the totals its statistics are made of.
+
+    For each band: `nonzero_km2`, the ground area of the pixels holding anything;
+    `percent_km2`, each pixel's area weighted by its value / 100 (a sealing
+    percentage turned into km2 sealed); `sum`, the plain sum of the values (square
+    metres, on a layer whose cells hold m2 built); and `class_km2[c]`, the area of
+    the pixels holding class code `c`, for each code asked for.
+
+    Areas integrate row by row with each row's own pixel area, as `raster.area_km2`
+    and `raster.weighted_km2` do (CLAUDE.md #2: a pixel is a fixed size in degrees,
+    so its ground area shrinks with latitude). Read one strip of `rows` rows at a
+    time, for the same reason as `differences`: a whole 10 m mosaic does not fit in
+    memory comfortably.
+    """
+    from .raster import row_areas_m2
+
+    with rasterio.open(path) as src:
+        totals = [{"nonzero_km2": 0.0, "percent_km2": 0.0, "sum": 0.0,
+                   "class_km2": {c: 0.0 for c in classes}} for _ in range(src.count)]
+        for top in range(0, src.height, rows):
+            window = rasterio.windows.Window(0, top, src.width, min(rows, src.height - top))
+            data = src.read(window=window)
+            # One area per row, in km2. A row's (mask * area) summed is the row's
+            # count times its area, which avoids a strip-sized float product.
+            cell = row_areas_m2((data.shape[1], 1),
+                                rasterio.windows.transform(window, src.transform)).ravel() / 1e6
+            for band, t in zip(data, totals, strict=True):
+                t["nonzero_km2"] += float((band != 0).sum(axis=1) @ cell)
+                per_row = band.sum(axis=1, dtype=np.float64)
+                t["percent_km2"] += float(per_row @ cell) / 100
+                t["sum"] += float(per_row.sum())
+                for c in classes:
+                    t["class_km2"][c] += float((band == c).sum(axis=1) @ cell)
+    return totals

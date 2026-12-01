@@ -204,7 +204,7 @@ def write_seam(islands: list[str]) -> None:
     print(f"wrote {SEAM_PATH}")
 
 
-def write_mosaics(records: list[dict]) -> tuple[list[Path], list[qa.Gate]]:
+def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa.Gate]]:
     """One archipelago-wide COG per layer touched in this run, and its gates.
 
     **Assembled from every island COG on disk, not from this run's records** — the
@@ -219,8 +219,16 @@ def write_mosaics(records: list[dict]) -> tuple[list[Path], list[qa.Gate]]:
     restated here — see `mosaic.resampling_of`.
 
     A mosaic is the file the viewer actually downloads, so each one is validated as
-    a COG and read back against its island files (`qa.mosaic_readback`). Before
-    issue #32 neither happened: the only file check ran on the island files.
+    a COG, read back against its island files (`qa.mosaic_readback`), and measured
+    against the statistics the readout prints (`qa.mosaic_statistics`), which also
+    catches island files left on disk by an older build. Before issue #32 none of
+    this happened: the only file check ran on the island files.
+
+    A mosaic that cannot be written is a failed gate, not a crash. The statistics
+    are already rewritten by then, so a traceback here would skip the catalogue,
+    the documents and the removal of the now-stale `index.json` (CLAUDE.md #20).
+    It happens after a partial rebuild that changed what a layer declares: the
+    islands then disagree on nodata, and the fix is to rebuild every island.
     """
     from sensisat.catalog import MOSAIC
     from sensisat.mosaic import mosaic
@@ -235,12 +243,20 @@ def write_mosaics(records: list[dict]) -> tuple[list[Path], list[qa.Gate]]:
         if not paths:
             continue
         t0 = time.time()
-        out = mosaic(paths, folder / f"{MOSAIC}.tif",
-                     blocksize=layers.LAYERS[name].mosaic_blocksize)
+        try:
+            out = mosaic(paths, folder / f"{MOSAIC}.tif",
+                         blocksize=layers.LAYERS[name].mosaic_blocksize)
+        except Exception as exc:
+            print(f"  {name:22s} FAILED {type(exc).__name__}: {exc}")
+            gates.append(qa.Gate("read-back", name, "archipelago", False, None,
+                                 "mosaic written", f"{type(exc).__name__}: {exc}"))
+            continue
         written.append(out)
         print(f"  {name:22s} {len(paths)} islands -> {out.name} "
               f"{out.stat().st_size / 1048576:6.2f} MiB  ({time.time() - t0:.0f}s)")
-        gates += [qa.cog_valid(out, name, "archipelago"), qa.mosaic_readback(out, paths, name)]
+        gates += [qa.cog_valid(out, name, "archipelago"), qa.mosaic_readback(out, paths, name),
+                  qa.mosaic_statistics(out, name, layers.LAYERS[name].encoding,
+                                       stats.get(name, {}))]
     return written, gates
 
 
@@ -302,7 +318,7 @@ def main() -> int:
         # fail against a file that does not exist yet. Rebuilt from the island COGs
         # on disk, which is exactly what a catalogue-only run has to work from.
         print("Archipelago mosaics:")
-        _, gates = write_mosaics([])
+        _, gates = write_mosaics([], stats)
         catalog_path = write_catalog(stats)
         gates += [qa.stac_valid(catalog_path), qa.assets_resolve(catalog_path)]
         passed, measured, skipped = qa.summarise(gates)
@@ -333,10 +349,27 @@ def main() -> int:
     # run against what was actually written, and a gate that runs before the file
     # exists is a gate that never fails.
     stats = write_statistics(records)
+
+    # The viewer does not read the STAC items. It reads data/processed/index.json,
+    # a flattened runtime index written by scripts/publish.py so a cold page load
+    # costs one request instead of a 64-file STAC walk. That index is a COPY of the
+    # statistics, so a rebuild leaves it stale — and stale is worse than absent
+    # here, because every gate still passes, every STAC item is correct, and the
+    # only symptom is a viewer quietly showing yesterday's numbers. Deleting it is
+    # self-healing: loadCatalog() falls back to the STAC walk, which is slower and
+    # right, until publish.py regenerates the index.
+    # Removed here, the moment the statistics change, rather than at the end of the
+    # run: anything that fails between here and the end must not leave the stale
+    # copy behind, and the documents synced below must not count its size.
+    index = PROCESSED / "index.json"
+    if index.exists():
+        index.unlink()
+        print("  removed index.json (now stale) — run scripts/publish.py to rebuild it")
+
     # Before the catalogue: every item's asset href points at the mosaic, so the
     # assets-resolve gate would fail against a file that does not exist yet.
     print("\nArchipelago mosaics:")
-    _, mosaic_gates = write_mosaics(records)
+    _, mosaic_gates = write_mosaics(records, stats)
     all_gates.extend(mosaic_gates)
     catalog_path = write_catalog(stats)
 
@@ -369,14 +402,6 @@ def main() -> int:
     print("\n  by gate:  " + " | ".join(
         f"{name} {m}" + (f" (+{s} n/a)" if s else "") for name, (m, s) in sorted(by_gate.items())))
 
-    # The viewer does not read the STAC items. It reads data/processed/index.json,
-    # a flattened runtime index written by scripts/publish.py so a cold page load
-    # costs one request instead of a 64-file STAC walk. That index is a COPY of the
-    # statistics, so a rebuild leaves it stale — and stale is worse than absent
-    # here, because every gate still passes, every STAC item is correct, and the
-    # only symptom is a viewer quietly showing yesterday's numbers. Deleting it is
-    # self-healing: loadCatalog() falls back to the STAC walk, which is slower and
-    # right, until publish.py regenerates the index.
     # A rebuild is what makes the documents stale, so it is what fixes them. The
     # change then arrives as a reviewable git diff rather than as silent drift.
     gate_ok = True
@@ -393,11 +418,6 @@ def main() -> int:
     except Exception as exc:                      # the layers are the deliverable
         print(f"  (could not sync documents or run the figure gate: {exc})")
         gate_ok = False
-
-    index = PROCESSED / "index.json"
-    if index.exists():
-        index.unlink()
-        print("  removed index.json (now stale) — run scripts/publish.py to rebuild it")
 
     print(f"\nPublished {published_mib(records):.1f} MiB to {PROCESSED}")
     if passed != measured:

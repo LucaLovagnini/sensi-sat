@@ -211,3 +211,143 @@ def test_readback_of_a_missing_file_fails_rather_than_skipping(tmp_path):
     assert not gate.passed and not gate.skipped
     gate = qa.mosaic_readback(tmp_path / "absent.tif", [tmp_path / "also-absent.tif"], "x")
     assert not gate.passed and not gate.skipped
+
+
+# --- the map against its own statistics (issue #32, the part the read-backs miss) ---
+
+def _island_file(path, data, transform):
+    """A plain island GeoTIFF, written directly rather than through `write_cog`, so
+    a test can put in it exactly what an older writer left on disk."""
+    import rasterio
+
+    arr = data if data.ndim == 3 else data[np.newaxis, ...]
+    with rasterio.open(path, "w", driver="GTiff", height=arr.shape[1], width=arr.shape[2],
+                       count=arr.shape[0], dtype=arr.dtype.name, crs="EPSG:4326",
+                       transform=transform, nodata=0, tiled=True,
+                       blockxsize=16, blockysize=16) as dst:
+        dst.write(arr)
+    return path
+
+
+def _two_islands(tmp_path, arrays, files=None):
+    """Two islands on one grid, mosaicked. `files` overrides what goes on disk."""
+    from rasterio.enums import Resampling
+    from rasterio.transform import from_origin
+
+    from sensisat.grid import PIXEL_DEG
+    from sensisat.mosaic import mosaic
+
+    transforms = [from_origin(-15.5, 28.1, PIXEL_DEG, PIXEL_DEG),
+                  from_origin(-15.5 + 40 * PIXEL_DEG, 28.1 - 24 * PIXEL_DEG, PIXEL_DEG, PIXEL_DEG)]
+    paths = [_island_file(tmp_path / f"{i}.tif", (files or arrays)[i], t)
+             for i, t in enumerate(transforms)]
+    out = mosaic(paths, tmp_path / "archipelago.tif", blocksize=16, resampling=Resampling.mode)
+    return out, transforms
+
+
+def _loss_like(seed):
+    """Two periods of change classes, with band 1 at 0 beside a non-zero band 2."""
+    rng = np.random.default_rng(seed)
+    a = np.zeros((2, 32, 32), np.uint8)
+    a[0, 4:10, 4:10] = rng.choice([1, 2, 10], (6, 6))
+    a[1, 4:28, 4:28] = 10
+    a[1, 20:24, 20:24] = 1
+    return a
+
+
+def _loss_statistics(arrays, transforms):
+    """What `layers._loss_events` and `build.write_statistics` record per island."""
+    from sensisat.raster import area_km2
+
+    periods = ["2018-2021", "2021-2024"]
+    return {f"island {i}": {
+        "headline_km2": round(area_km2(a[0] > 0, t), 3),
+        "properties": {"periods": periods, "change_km2": {
+            p: {"new_cover_km2": round(area_km2(a[b] == 1, t), 4),
+                "loss_of_cover_km2": round(area_km2(a[b] == 2, t), 4)}
+            for b, p in enumerate(periods)}},
+    } for i, (a, t) in enumerate(zip(arrays, transforms, strict=True))}
+
+
+def test_a_map_holding_its_statistics_passes(tmp_path):
+    arrays = [_loss_like(1), _loss_like(2)]
+    out, transforms = _two_islands(tmp_path, arrays)
+    gate = qa.mosaic_statistics(out, "loss-events", "epoch first built",
+                                _loss_statistics(arrays, transforms))
+    assert gate.passed and not gate.skipped, gate.detail
+    assert "5 figures" in gate.expected
+
+
+def test_an_island_file_with_phantom_new_cover_fails(tmp_path):
+    """The case `readback` and `mosaic_readback` cannot see. An island file left on
+    disk by the old writer holds a 1 ("new cover") wherever band 1 was 0 beside a
+    non-zero band 2, the mosaic copies it faithfully, and both read-backs pass. The
+    statistics were computed from the array, so they were always right: comparing
+    the map with them is what fails."""
+    arrays = [_loss_like(1), _loss_like(2)]
+    stale = arrays[0].copy()
+    stale[0] = np.where((stale[0] == 0) & (stale[1] != 0), 1, stale[0])
+    out, transforms = _two_islands(tmp_path, arrays, files=[stale, arrays[1]])
+    gate = qa.mosaic_statistics(out, "loss-events", "epoch first built",
+                                _loss_statistics(arrays, transforms))
+    assert not gate.passed and not gate.skipped
+    assert "2018-2021 new_cover_km2" in gate.detail and "headline" in gate.detail
+    assert "2021-2024" not in gate.detail, "the untouched period must still agree"
+
+
+def test_an_amount_layer_is_checked_epoch_by_epoch(tmp_path):
+    """density-trend: square metres built per cell, one band per epoch. The headline
+    is the latest epoch only, so a wrong earlier epoch must fail on its own figure."""
+    epochs = [1975, 1990, 2020]
+    arrays = []
+    for seed in (3, 4):
+        a = np.zeros((3, 32, 32), np.uint16)
+        a[:, 8:16, 8:16] = np.random.default_rng(seed).integers(100, 900, (8, 8))
+        a[2, 8:24, 8:24] += 500
+        arrays.append(a)
+
+    def statistics(arrs):
+        return {f"island {i}": {
+            "headline_km2": round(float(a[-1].sum()) / 1e6, 3),
+            "properties": {"epochs": epochs, "surface_km2": {
+                str(e): round(float(a[b].sum()) / 1e6, 3) for b, e in enumerate(epochs)}},
+        } for i, a in enumerate(arrs)}
+
+    out, _ = _two_islands(tmp_path, arrays)
+    gate = qa.mosaic_statistics(out, "density-trend", "amount", statistics(arrays))
+    assert gate.passed, gate.detail
+    assert "4 figures" in gate.expected
+
+    wrong = arrays[1].copy()
+    wrong[0, 30, 30] = 5000                   # 5,000 m2 in 1975 that the statistics lack
+    again = tmp_path / "again"
+    again.mkdir()
+    out, _ = _two_islands(again, arrays, files=[arrays[0], wrong])
+    gate = qa.mosaic_statistics(out, "density-trend", "amount", statistics(arrays))
+    assert not gate.passed and "1975 surface" in gate.detail
+    assert "headline" not in gate.detail
+
+
+def test_a_percentage_layer_is_measured_as_area_sealed(tmp_path):
+    """density-current: a 40 % sealed pixel is 0.4 of a pixel's ground area."""
+    from sensisat.raster import weighted_km2
+
+    arrays = [np.zeros((32, 32), np.uint8) for _ in range(2)]
+    arrays[0][2:12, 2:12] = 40
+    arrays[1][5:9, :] = 95
+    out, transforms = _two_islands(tmp_path, arrays)
+    stats = {f"island {i}": {"headline_km2": round(weighted_km2(a / 100.0, t), 3), "properties": {}}
+             for i, (a, t) in enumerate(zip(arrays, transforms, strict=True))}
+    assert qa.mosaic_statistics(out, "density-current", "percent", stats).passed
+    stats["island 0"]["headline_km2"] += 0.01
+    assert not qa.mosaic_statistics(out, "density-current", "percent", stats).passed
+
+
+def test_a_map_with_no_statistics_or_no_file_fails_rather_than_skipping(tmp_path):
+    """CLAUDE.md #11. A comparison that could not be made has compared nothing."""
+    out, _ = _two_islands(tmp_path, [_loss_like(1), _loss_like(2)])
+    gate = qa.mosaic_statistics(out, "loss-events", "epoch first built", {})
+    assert not gate.passed and not gate.skipped
+    gate = qa.mosaic_statistics(tmp_path / "absent.tif", "loss-events", "epoch first built",
+                                {"x": {"headline_km2": 1.0, "properties": {}}})
+    assert not gate.passed and not gate.skipped
