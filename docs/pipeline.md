@@ -70,10 +70,18 @@ The obvious thing to build is a single raster running 1985 to today. We
 deliberately did not, and this is the most important design decision in M2.
 
 At 2016 the source changes: instrument, resolution and definition all at once.
-Crossing that join the measured extent **drops by 26–52 %** — not because anything
-was demolished, but because the map started being made a different way. Splicing
-the eras into one raster would bake that artefact into the data, and no reader
-could then tell it apart from a real event.
+Measured on the two **source products**, the masked 10 m Tracker baseline reads
+**26–52 % less** settled land than WSF Evolution's own 30 m map on the five main
+islands — not because anything was demolished, but because the map started being
+made a different way. Splicing the eras into one raster would bake that artefact
+into the data, and no reader could then tell it apart from a real event.
+
+On the **published layers** the drop is not visible as a fall: era-a is built on the
+same masked Tracker footprint as era-b's baseline and only takes its *years* from WSF
+Evolution, so the two layers' 2016 footprints are equal by construction, and the
+method change shows up as era-a's undated class instead (§3). *Wording corrected
+2026-12-01 (issue #27): this said "the measured extent drops by 26–52 %", which a
+reader checking the published layers would not find.*
 
 So the eras stay separate, the viewer announces the transition, and the measured
 size of the discontinuity ships alongside the data in `statistics/seam.json`. This

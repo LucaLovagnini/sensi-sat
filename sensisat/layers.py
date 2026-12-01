@@ -19,8 +19,12 @@ WSF Evolution's is the epoch a satellite first saw settlement there, which no
 renovation touches. Only the first is "or comprehensively rebuilt".
 
 **Why two settlement layers rather than one merged timeline.** The 2015/2016 join
-is a change of instrument, resolution and definition all at once: crossing it, the
-measured extent *drops* by 26-52 % although nothing was demolished. Publishing one
+is a change of instrument, resolution and definition all at once: measured on the
+two SOURCE products, the masked 10 m Tracker baseline reads 26-52 % less than WSF
+Evolution's 30 m map, although nothing was demolished. (On the published layers it
+does not show as a drop: era-a stands on the same Tracker footprint as era-b's
+baseline and takes only its years from Evolution, so the method change appears as
+era-a's undated class instead.) Publishing one
 seamless raster would bake that artefact into the data and there would be no way
 for a reader to tell it from a real event. So the eras stay separate, the viewer
 declares the transition, and `derive.seam_record` ships the measured factors
