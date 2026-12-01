@@ -179,7 +179,17 @@ def main() -> int:
     else:
         print()
 
-    print("Confusion matrix — rows are what the MAP says, columns what the PHOTOS show")
+    # With a tolerance, `counts` is no longer what the photographs showed: a point
+    # judged one class was moved to the map's class above, because the map holds that
+    # class within N pixels. Every line that names the columns says which it is.
+    if args.tolerance_px:
+        columns = (f"the class after the {args.tolerance_px}-pixel tolerance "
+                   f"(TOLERANCE-ADJUSTED agreement, not what the photos show)")
+        row_word = "counted as "            # as wide as "photos show", so rows align
+    else:
+        columns = "what the PHOTOS show"
+        row_word = "photos show"
+    print(f"Confusion matrix — rows are what the MAP says, columns {columns}")
     head = f"{'map class':22s} {'n':>3s} " + " ".join(f"{c[:14]:>15s}" for c in ref_classes)
     print(head)
     for s in strata:
@@ -269,14 +279,15 @@ def main() -> int:
         ci = 1.96 * math.sqrt(p_ * (1 - p_) / (m - 1)) if m > 1 else float("nan")
         return f"{100 * p_:.1f} % ± {100 * ci:.1f}"
 
-    print("\nWhat each map class holds — shares of its own usable points, 95 % interval:")
+    print("\nWhat each map class holds — shares of its own usable points, 95 % interval"
+          + (f"; columns are {columns}:" if args.tolerance_px else ":"))
     for s in strata:
         if not n[s]:
             continue
         print(f"  {s}")
         for c in ref_classes:
             if counts[s].get(c):
-                print(f"    photos show {c:20s} {counts[s][c]:4d} of {n[s]:3d}  "
+                print(f"    {row_word} {c:20s} {counts[s][c]:4d} of {n[s]:3d}  "
                       f"{share(counts[s][c], n[s])}")
         right = sum(counts[s].get(c, 0) for c in claim_holds.get(s, {s}))
         print(f"    the map's claim holds          {right:4d} of {n[s]:3d}  {share(right, n[s])}")
