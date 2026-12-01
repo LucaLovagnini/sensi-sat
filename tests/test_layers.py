@@ -122,7 +122,7 @@ def _fake_density_sources(monkeypatch, tiny_transform, imd):
 def test_density_current_rounds_the_bilinear_percentage(monkeypatch, tiny_transform):
     """Issue #33. Bilinear resampling hands the layer fractional percentages, and a
     bare astype("uint8") TRUNCATES them: 37.9 became 37 and 0.9 became 0, so every
-    pixel lost half a percent on average and the published sealed surface was about
+    pixel lost half a percent (0.5 %) on average and the published sealed surface was about
     1 % low. Each must round to the nearest whole percent, and the published
     figures must be measured on the rounded layer that a reader downloads."""
     import numpy as np
@@ -153,7 +153,7 @@ def test_density_current_rounds_the_bilinear_percentage(monkeypatch, tiny_transf
 def test_the_density_layers_declare_no_nodata(monkeypatch, tiny_transform):
     """Issue #18. In both density layers 0 is a measurement (0 % sealed, 0 m2 built).
     Declared as nodata, every empty pixel dropped out of the averaged overviews and
-    the zoomed-out map drew about twice the real sealing. The confidence companion
+    the zoomed-out map drew about twice (2.15x) the real sealing. The confidence companion
     keeps nodata 0: there, 0 means no confidence value at all."""
     import numpy as np
 

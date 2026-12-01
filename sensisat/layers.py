@@ -103,9 +103,10 @@ class Built:
     because their 0 is a measurement: 0 % sealed, 0 m2 built. GDAL leaves nodata
     out of the average, so with nodata 0 every empty pixel dropped out, each
     zoomed-out pixel became the mean of only its non-empty children, and the map
-    drew Gran Canaria at about twice its real sealing (issue #18). Exclusion is
-    right for MODE, where it keeps a lone building visible, and wrong for AVERAGE,
-    where it inflates the quantity being averaged. Checked before the change, on
+    drew Gran Canaria at about twice its real sealing (2.15x: 9.60 % against
+    4.46 % measured in the browser, issue #18). Exclusion is right for MODE, where
+    it keeps a lone building visible, and wrong for AVERAGE, where it inflates the
+    quantity being averaged. Checked before the change, on
     every island's land: GHSL has no gap at all, so its 0 always means 0 m2 built;
     IMD leaves 1,494 of 84.8 million land pixels "not measured" (0.13 km2 of
     coastline slivers, and the 2021 Tajogaite lava delta that Copernicus's
@@ -335,7 +336,7 @@ def _density_current(island: str) -> Built:
     # four nearest source pixels) leaves fractional percentages such as 37.9. The
     # layer stores whole percentages, so each is ROUNDED to the nearest one. A bare
     # astype("uint8") truncates instead: 37.9 became 37, every pixel lost half a
-    # percent on average, every 0.x % became 0, and the published sealed surface
+    # percent (0.5 %) on average, every 0.x % became 0, and the published sealed surface
     # came out about 1 % low (issue #33).
     sealed_all = np.rint(np.where(land, sealed, 0)).astype("uint8")
     sealed_urban = np.rint(np.where(land & ~gh.astype(bool), sealed, 0)).astype("uint8")

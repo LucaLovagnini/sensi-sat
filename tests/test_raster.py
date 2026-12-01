@@ -107,11 +107,34 @@ def test_a_zero_beside_a_non_zero_band_is_written_as_zero(tmp_path, tiny_transfo
     with rasterio.open(path) as src:
         got = src.read()
         assert src.nodata == 0, "the file must still declare 0 as nodata"
-        # The first overview: mode still leaves the 0s out, and never invents a 1.
+        # The first overview never invents a 1. (Whether mode still leaves the 0s
+        # out is the next test's question: this square is too solid to show it.)
         overview = src.read(1, out_shape=(256, 256))
     assert int(((arr[0] == 0) & (got[0] == 1)).sum()) == 0, "a 0 was bumped to 1"
     assert np.array_equal(got, arr)
     assert set(np.unique(overview)) == {0, 2}
+
+
+def test_mode_overviews_keep_a_lone_pixel_beside_a_non_zero_band(tmp_path, tiny_transform):
+    """Moving nodata to the output file (issue #32) must not change how the zoomed-out
+    views are built. MODE keeps a lone building visible only because it leaves the
+    0s out as nodata (CLAUDE.md #13): one pixel of 2 among three 0s is the mode of
+    {2}, not of {2, 0, 0, 0}. One pixel per 8x8 block, beside a band that is
+    non-zero everywhere, so every 2x2 and 4x4 block of the overviews holds exactly
+    one of them. If the overviews ever stop leaving 0 out, all of them vanish."""
+    from rasterio.enums import Resampling
+
+    arr = np.zeros((2, 1024, 1024), "uint8")
+    arr[0, 1::8, 1::8] = 2
+    arr[1] = 1
+    lone = int((arr[0] == 2).sum())
+    path = write_cog(tmp_path / "sparse.tif", arr, tiny_transform, "EPSG:4326",
+                     nodata=0, resampling=Resampling.mode)
+    with rasterio.open(path) as src:
+        assert src.overviews(1) == [2, 4]
+        for size in (512, 256):
+            overview = src.read(1, out_shape=(size, size))
+            assert int((overview == 2).sum()) == lone, f"lone pixels lost at {size} px"
 
 
 def test_no_nodata_is_written_as_none(tmp_path, tiny_transform):
