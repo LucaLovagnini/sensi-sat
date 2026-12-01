@@ -30,7 +30,7 @@ about working here:
   a stated assumption can carry.
 
 ## Current state (2026-09-20)
-<!-- figures: docs/validation.md; docs/data-evaluation.md @ 2026-09-21 -->
+<!-- figures: docs/validation.md; docs/data-evaluation.md @ 2026-12-01 -->
 
 M0 (data evaluation), M1 (source decisions), M2 (processing pipeline), M3
 (accuracy assessment), M4 (viewer) and M4b (the public "about the data" page) are
@@ -41,18 +41,24 @@ acceptance `python scripts/verify_m4c.py`). **The repository went public on
 2026-09-21** after the checklist at the end of this file was walked. **M5** — the
 per-zone statistics panel, attribution and releases — remains.
 
-M3's result, in `docs/validation.md`, measured on **30 m squares** (see point 16).
-User's accuracy: **98 %** for "holds a pre-2015 building", **98 %** for "holds no
-building", **64–74 %** for "holds a building that appeared 2015–2024", **67–72 %**
-for the undated class. The last two are *ranges* because the sample was judged
-twice and the between-pass spread matched the statistical margin (§7). Error-adjusted
-area **462.65 ± 82.74 km²** of cells holding a building against 324.41 km² mapped —
-an extent measure, never to be set against the 100 km² of footprint.
+M3's result, in `docs/validation.md`, measured on **30 m squares** (see point 16) and
+judged by one interpreter, the author. User's accuracy, first reading: **98.1 % ± 2.7**
+for "holds a pre-2015 building" and **98.0 % ± 1.2** for "holds no building" (both
+read once), **64.1 % ± 9.9** for "holds a building that appeared 2015–2024" and
+**71.8 % ± 9.6** for the undated class. A second, non-blind reading of those two weak
+classes only (228 squares) is a check on the interpreter, not the other end of a
+range (§7). The error-adjusted area (**462.65 ± 82.74 km²** of cells holding a
+building, against 324.41 km² mapped) is **withdrawn** until the empty-land squares it
+rests on are judged again (issue #24). It was an extent measure, never to be set
+against the 100 km² of footprint.
 
 **The layer's years mean "built OR comprehensively rebuilt"**, by the Catastro's own
-definition — a *reforma integral* resets the year. This is the measured cause of the
-24–33 % of "new construction" that was already standing in 2015, and it is a
-definition we misread, not a data fault (`data-evaluation.md` §11).
+definition — a *reforma integral* resets the year (`data-evaluation.md` §11). That is
+one of three observed reasons why about a third (32.6 % ± 9.6) of the squares the map
+marks as new construction 2015–2024 already held a building in 2015. The other two are
+older registered buildings too small for the raster to draw, and shells left
+unfinished in the 2008 crash and completed years later (`validation.md` §5). The
+renovation part is a definition we misread, not a data fault.
 
 The plan lives at `~/.claude/plans/ok-i-think-that-purrfect-horizon.md`; §9b is the
 state snapshot to read first, §4 holds all 19 decisions.
@@ -125,7 +131,7 @@ pytest && ruff check .          # M0 analysis scripts have relaxed layout rules
 ```
 
 ## Things that are easy to get wrong here
-<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md @ 2026-09-21 -->
+<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md @ 2026-12-01 -->
 
 These each cost real time to find. Read before touching the data code.
 
@@ -139,7 +145,9 @@ These each cost real time to find. Read before touching the data code.
 3. **Extent and surface are different quantities.** Extent = pixels *containing*
    settlement (saturates); surface = m² of built cover (keeps growing). Their gap
    reverses with density: Gran Canaria +11 % extent vs +57 % surface 1990→2015;
-   Fuerteventura +400 % vs +162 %. Never compare one against the other.
+   Fuerteventura +400 % vs +162 %, though 57.9 % of that extent growth is two
+   single-year WSF Evolution jumps (1993–94 and 1999–2000); without them it is
+   +168.7 %. Never compare one against the other.
 4. **Every product means something different by "built".** Archipelago totals:
    CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, Copernicus built-up
    259.3, GHSL 152.9, cadastre 100.3 km². None is wrong. State the definition.
@@ -148,9 +156,10 @@ These each cost real time to find. Read before touching the data code.
 6. **A COG is defined by its byte layout**, not by having overviews. Write through
    `raster.write_cog`, which uses GDAL's COG driver; appending overviews to a
    GeoTIFF fails `rio cogeo validate --strict`.
-7. **The 2015/2016 seam is declared, never blended.** Crossing it the measured
-   extent drops 26–52 % because the method changed. See
-   `docs/design/seam-harmonization.md`.
+7. **The 2015/2016 seam is declared, never blended.** Measured on the two source
+   products, the masked 10 m Tracker baseline reads 26–52 % less than WSF Evolution's
+   30 m map, because the method changed. On the published layers it shows as
+   era-a's undated class, not as a drop. See `docs/design/seam-harmonization.md`.
 8. **Greenhouses read as buildings to radar.** WSF Tracker flags 72 % of Gran
    Canaria's greenhouse parcels as built-up. They are masked out of the urban
    layers and published as `covered-agriculture` (decision M1.2).
@@ -195,9 +204,11 @@ These each cost real time to find. Read before touching the data code.
 18. **A mis-dated building is invisible to every automated gate.** They all compare
     our totals against other products' totals, where a building given the wrong
     year is still a building. M3 found 29 % of the `new 2015–2024` class was
-    already standing in 2015, and the 30 m redraw raised it to 33 % — the Catastro
-    records the year of a *declaration*, so a renovation or a regularisation resets
-    it. Only human interpretation finds this class of error.
+    already standing in 2015, and the 30 m redraw raised it to 33 % (32.6 % ± 9.6).
+    The Catastro records the year of a *declaration*, so a renovation or a
+    regularisation resets it; that is one of three observed reasons, the others being
+    older buildings too small for the raster and shells finished years later
+    (`validation.md` §5). Only human interpretation finds this class of error.
 19. **GHSL cannot date recent growth.** Its 1975, 1990 and 2000 epochs are
     observed Landsat and agree with the cadastre to within a 0.58–1.26 increment
     ratio — the only corroboration the unphotographed pre-2005 decades have. But
@@ -292,8 +303,10 @@ gate (M4c).** Walk it in order; each line is a command or a look.
    more, which is the only check that can see the result of the click.
 10. **Decided 2026-09-21:** code MIT (`LICENSE`), published layers / statistics /
     docs / page **CC BY 4.0** (`LICENSE-DATA.md`, with every source's terms read at
-    source and the attribution block). Every input is attribution-only, so CC0 was
-    unavailable and share-alike unnecessary. The STAC collections say `CC-BY-4.0`
+    source and the attribution block). Every input but one is attribution-only, so
+    CC0 was unavailable. The exception is OpenStreetMap (the island outlines, ODbL):
+    whether its share-alike clause reaches layers cut to an OSM coastline is open,
+    issue #40 (`LICENSE-DATA.md`). The STAC collections say `CC-BY-4.0`
     (`python scripts/build.py --catalog-only` rewrites the catalogue from disk).
 
 ## Review lifecycle
