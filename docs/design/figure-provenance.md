@@ -84,10 +84,7 @@ n_sections = sum(len(v) for v in fs["sections"].values())
 n_decl = sum(len(v) for v in fs["declarations"].values())
 n_gen = sum(len(v) for v in fs["generated"].values())
 # Counted, not typed: a typed "2" went stale when `{last_year}` was added (issue #31).
-import re
-import sensisat.layers as _layers
-n_placeholders = len({p for s in _layers.LAYERS.values()
-                      for p in re.findall(r"\{(\w+)\}", s.description)})
+n_placeholders = len(g.stac_placeholders())
 cog.outl("| surface | unit of accounting | today |")
 cog.outl("|---|---|---|")
 cog.outl(f"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |")

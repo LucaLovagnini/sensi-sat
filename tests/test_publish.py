@@ -196,6 +196,10 @@ def test_the_archipelago_figures_are_the_sums_of_the_real_islands():
     for layer, islands in _real_per_island().items():
         out = archipelago_stats({i: {"stats": p} for i, p in islands.items()})
         rows = list(islands.values())
+        # The loop below checks only keys the function returned, so an amount both
+        # aggregators dropped would pass it. Every amount any island carries must be there.
+        amounts = {k for p in rows for k in p if is_extensive(k) or k in CUMULATIVE_SERIES}
+        assert not amounts - out.keys(), f"{layer}: amounts left out: {sorted(amounts - out.keys())}"
         for key, value in out.items():
             values = [p[key] for p in rows if key in p]
             if key in CUMULATIVE_SERIES:
