@@ -174,6 +174,23 @@ def write_cog(path: Path, arr: np.ndarray, transform: Affine, crs, *,
     categorical layers (so sparse features survive zooming out without inventing
     values) and `Resampling.average` for the continuous ones. See
     `sensisat.layers.Built`.
+
+    **`nodata` goes on the output file only, never on the in-memory source.**
+    *Nodata* is the value a file declares to mean "nothing measured here": readers
+    skip it, and GDAL leaves it out when it builds the overviews. rio-cogeo copies
+    the source through GDAL's *warper* (its reprojection engine; nothing is
+    reprojected here, but every pixel still passes through it). Given a source
+    nodata of 0, the warper counts a pixel as measured when ANY of its bands is
+    non-zero, and then will not write a measured 0, because 0 would read back as
+    "nothing measured": it bumps it to 1. So in a multi-band file every 0 sitting
+    beside a non-zero band became 1. On `loss-events`, where 1 is the class "new
+    built-up cover", that painted 92.9 km2 of new cover against the 1.95 km2 in the
+    layer's own statistics (issue #32). Declared on the destination profile
+    instead, the value reaches the output file and its overviews without passing
+    through the warper. Single-band files come out byte-identical either way
+    (measured), so only the multi-band layers change. `qa.readback` reopens every
+    written file and compares it with the array: the check that would have caught
+    this, since every other gate looks at the array in memory.
     """
     from rasterio.io import MemoryFile
     from rio_cogeo.cogeo import cog_translate
@@ -185,12 +202,14 @@ def write_cog(path: Path, arr: np.ndarray, transform: Affine, crs, *,
 
     src_profile = {
         "driver": "GTiff", "height": height, "width": width, "count": count,
-        "dtype": stack.dtype.name, "crs": crs, "transform": transform, "nodata": nodata,
+        "dtype": stack.dtype.name, "crs": crs, "transform": transform,
     }
     dst_profile = {
         "driver": "GTiff", "tiled": True, "blockxsize": 256, "blockysize": 256,
         "compress": compress, "predictor": predictor,
     }
+    if nodata is not None:
+        dst_profile["nodata"] = nodata
     with MemoryFile() as memfile:
         with memfile.open(**src_profile) as tmp:
             tmp.write(stack)

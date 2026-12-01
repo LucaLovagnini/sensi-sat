@@ -269,6 +269,60 @@ def cog_valid(path: Path, layer: str = "", island: str = "-") -> Gate:
                 "" if ok else (lines[-1][:120] if lines else "no output"))
 
 
+def readback(path: Path, expected: np.ndarray, layer: str, island: str, *,
+             nodata: float | None) -> Gate:
+    """Does the file on disk hold exactly the array that was meant to be written?
+
+    Every other gate and every statistic is computed from the array in memory,
+    before it reaches the disk, and `cog_valid` looks only at the byte layout. So a
+    writer that changes values on the way out passes all of them, and one did: in
+    multi-band files GDAL turned every 0 beside a non-zero band into 1, and the
+    loss layer shipped painting 48 times the new cover its own statistics report
+    (issue #32), with every gate green. This reopens the file and compares every
+    value, and also checks the nodata the file declares, because which value means
+    "not measured" decides how the zoomed-out overviews are averaged (issue #18).
+    A file that cannot be read is a failure, not a skip (CLAUDE.md #11).
+    """
+    want = expected if expected.ndim == 3 else expected[np.newaxis, ...]
+    shown = "none" if nodata is None else f"{nodata:g}"
+    criterion = f"file == array, nodata {shown}"
+    try:
+        with rasterio.open(path) as src:
+            got = src.read()
+            declared = src.nodata
+    except Exception as exc:
+        return Gate("read-back", layer, island, False, None, criterion, f"{type(exc).__name__}: {exc}")
+    if got.shape != want.shape or got.dtype != want.dtype:
+        return Gate("read-back", layer, island, False, None, criterion,
+                    f"file is {got.shape} {got.dtype}, array {want.shape} {want.dtype}")
+    differing = int((got != want).sum())
+    problems = []
+    if differing:
+        problems.append(f"{differing:,d} values differ")
+    if declared != nodata:
+        problems.append(f"file declares nodata {declared}")
+    return Gate("read-back", layer, island, not problems, differing, criterion, "; ".join(problems))
+
+
+def mosaic_readback(path: Path, island_paths: list[Path], layer: str) -> Gate:
+    """Does the archipelago mosaic, the file the viewer downloads, hold its islands?
+
+    The per-island files are checked against their arrays by `readback`; this
+    checks the next step, from the island files to the mosaic, by rebuilding the
+    mosaic strip by strip and comparing every value (`mosaic.differences`).
+    """
+    from .mosaic import differences
+
+    criterion = "mosaic == its island files"
+    try:
+        n = differences(path, island_paths)
+    except Exception as exc:
+        return Gate("read-back", layer, "archipelago", False, None, criterion,
+                    f"{type(exc).__name__}: {exc}")
+    return Gate("read-back", layer, "archipelago", n == 0, n, criterion,
+                f"{n:,d} values differ" if n else "")
+
+
 def stac_valid(catalog_path: Path) -> Gate:
     """Does the catalogue validate against the STAC schemas, recursively?
 

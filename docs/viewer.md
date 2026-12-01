@@ -38,7 +38,7 @@ year needs its own pre-rendered tiles, which is exactly the tile server this des
 exists to avoid. OpenLayers' `WebGLTile` does it natively.
 
 ## 3. Things that had to be got right, and were not obvious
-<!-- figures: sensisat/raster.py; measured:M4 experiments on a synthetic island and Tenerife's building layer on 2026-09-20 @ 2026-09-20 -->
+<!-- figures: sensisat/raster.py; measured:M4 experiments on a synthetic island and Tenerife's building layer on 2026-09-20; tests/test_coverage.py; measured:the published loss-events mosaic read back against statistics/layers.json on 2026-12-01 @ 2026-12-01 -->
 
 Each of these cost real time, and each is a property of the published data rather
 than of the viewer code — which is why they are written down here.
@@ -61,6 +61,16 @@ nodata is 0 and GDAL excludes it from the aggregation, so "not built" cannot
 outvote a real value; and mode always returns a value that was actually observed,
 so unlike *average* — which scores identically on visibility — it can never invent
 a year in which nothing was built.
+
+**Nodata goes on the output file, never on the source of the copy.** The COG writer
+copies each layer through GDAL's warper, and a warper given a source nodata of 0
+treats a pixel as measured when *any* band is non-zero, then bumps a measured 0 to 1
+so that it cannot read back as nodata. In a multi-band file every 0 beside a
+non-zero band became 1. On `loss-events`, where 1 is "new built-up cover", the
+published map held 92.90 km² of new cover for 2018–21, 47.8× what its own
+statistics report (issue #32), and every gate passed, because every gate measured
+the array in memory. The build now reopens every file it writes, island and mosaic,
+and compares it value by value with what it meant to write (`qa.readback`).
 
 **The map view must be in the data's projection.** `WebGLTileLayer` does not
 reproject. A GeoTIFF source whose projection differs from the view simply never

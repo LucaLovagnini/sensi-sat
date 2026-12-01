@@ -11,7 +11,8 @@ deployment step later has nothing left to decide.
 What one build does, per layer per island:
   1. builds the array from the adapters (sensisat/layers.py)
   2. writes it as a Cloud-Optimized GeoTIFF (dense, not sparse: see raster.write_cog)
-  3. runs the Level-1 QA gates and prints their measured values
+  3. runs the Level-1 QA gates and prints their measured values, including a
+     read-back that reopens the written file and compares it with the array
   4. computes per-zone statistics through the same stats.zonal() a web API
      would call (decision 7 — there must never be a second implementation)
   5. writes a STAC item, so the caveats travel with the data
@@ -92,7 +93,7 @@ def build_one(layer: str, island: str, *, skip_existing: bool = False) -> dict |
     total = headline_km2(spec, built)
     print(f"  {layer:20s} {island:14s} {size_mib:6.2f} MiB  {total:8.2f} km2  {time.time()-t0:5.1f}s")
 
-    gates = run_gates(spec, island, built, out_path, total)
+    gates = run_gates(spec, island, built, out_path, total, companion_paths)
     stats = per_zone(spec, island, built)
     return {"layer": layer, "island": island, "path": out_path, "built": built,
             "companions": companion_paths,
@@ -100,8 +101,18 @@ def build_one(layer: str, island: str, *, skip_existing: bool = False) -> dict |
             "headline_km2": round(total, 3)}
 
 
-def run_gates(spec, island, built, path, total) -> list[qa.Gate]:
-    gates = [qa.totals_in_band(spec.name, island, total), qa.cog_valid(path, spec.name, island)]
+def run_gates(spec, island, built, path, total, companion_paths=None) -> list[qa.Gate]:
+    gates = [qa.totals_in_band(spec.name, island, total), qa.cog_valid(path, spec.name, island),
+             # Every statistic and every other gate here measures the array in memory.
+             # This one reopens the file the array was written to and compares every
+             # value, because a writer once changed them on the way out (issue #32).
+             qa.readback(path, built.data, spec.name, island, nodata=built.nodata)]
+    for companion in built.companions:
+        companion_path = (companion_paths or {}).get(companion.key)
+        name = f"{spec.name}.{companion.key}"
+        gates += [qa.cog_valid(companion_path, name, island),
+                  qa.readback(companion_path, companion.data, name, island,
+                              nodata=built.nodata)]
     data = built.data if built.data.ndim == 2 else built.data[0]
 
     if spec.measure == "extent" and spec.commission_risk:
@@ -193,8 +204,8 @@ def write_seam(islands: list[str]) -> None:
     print(f"wrote {SEAM_PATH}")
 
 
-def write_mosaics(records: list[dict]) -> list[Path]:
-    """One archipelago-wide COG per layer touched in this run.
+def write_mosaics(records: list[dict]) -> tuple[list[Path], list[qa.Gate]]:
+    """One archipelago-wide COG per layer touched in this run, and its gates.
 
     **Assembled from every island COG on disk, not from this run's records** — the
     same reason `write_catalog` is, and M2 learned it the hard way: build an artefact
@@ -206,13 +217,17 @@ def write_mosaics(records: list[dict]) -> list[Path]:
     re-encode the other six; with no records (a catalogue-only run) every layer is
     rebuilt. The overview resampling is read back out of the island COGs rather than
     restated here — see `mosaic.resampling_of`.
+
+    A mosaic is the file the viewer actually downloads, so each one is validated as
+    a COG and read back against its island files (`qa.mosaic_readback`). Before
+    issue #32 neither happened: the only file check ran on the island files.
     """
     from sensisat.catalog import MOSAIC
     from sensisat.mosaic import mosaic
 
     names = sorted({r["layer"] for r in records}) if records else sorted(layers.LAYERS)
 
-    written = []
+    written, gates = [], []
     for name in names:
         folder = PROCESSED / name
         paths = sorted(p for p in folder.glob("*.tif")
@@ -225,7 +240,8 @@ def write_mosaics(records: list[dict]) -> list[Path]:
         written.append(out)
         print(f"  {name:22s} {len(paths)} islands -> {out.name} "
               f"{out.stat().st_size / 1048576:6.2f} MiB  ({time.time() - t0:.0f}s)")
-    return written
+        gates += [qa.cog_valid(out, name, "archipelago"), qa.mosaic_readback(out, paths, name)]
+    return written, gates
 
 
 def write_catalog(stats: dict) -> Path:
@@ -272,7 +288,8 @@ def main() -> int:
     ap.add_argument("--no-seam", action="store_true")
     ap.add_argument("--catalog-only", action="store_true",
                     help="rewrite the STAC catalogue from what is on disk (metadata changes such "
-                         "as the licence); builds nothing, runs the catalogue gates only")
+                         "as the licence); builds no layer, runs the catalogue gates and the "
+                         "gates on the mosaics it rewrites")
     args = ap.parse_args()
 
     if not (args.all or args.layer or args.catalog_only):
@@ -285,11 +302,11 @@ def main() -> int:
         # fail against a file that does not exist yet. Rebuilt from the island COGs
         # on disk, which is exactly what a catalogue-only run has to work from.
         print("Archipelago mosaics:")
-        write_mosaics([])
+        _, gates = write_mosaics([])
         catalog_path = write_catalog(stats)
-        gates = [qa.stac_valid(catalog_path), qa.assets_resolve(catalog_path)]
+        gates += [qa.stac_valid(catalog_path), qa.assets_resolve(catalog_path)]
         passed, measured, skipped = qa.summarise(gates)
-        print(f"\n  {passed}/{measured} catalogue gates passed")
+        print(f"\n  {passed}/{measured} catalogue and mosaic gates passed")
         return 0 if passed == measured else 2
 
     chosen_layers = sorted(layers.LAYERS) if args.all else args.layer
@@ -319,7 +336,8 @@ def main() -> int:
     # Before the catalogue: every item's asset href points at the mosaic, so the
     # assets-resolve gate would fail against a file that does not exist yet.
     print("\nArchipelago mosaics:")
-    write_mosaics(records)
+    _, mosaic_gates = write_mosaics(records)
+    all_gates.extend(mosaic_gates)
     catalog_path = write_catalog(stats)
 
     grids: dict[str, dict] = {}

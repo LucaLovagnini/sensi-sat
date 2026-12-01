@@ -85,3 +85,41 @@ def test_two_dimensional_input_writes_one_band(tmp_path, tiny_transform):
                      tiny_transform, "EPSG:4326")
     with rasterio.open(path) as src:
         assert src.count == 1
+
+
+def test_a_zero_beside_a_non_zero_band_is_written_as_zero(tmp_path, tiny_transform):
+    """Issue #32. Band 1 holds a class only in a small square; band 2 is non-zero in
+    a larger one, so most of the larger square has a 0 in band 1 beside a non-zero
+    band 2. With nodata=0 on the source, GDAL's warper counted those pixels as
+    measured and bumped the 0 to 1: on `loss-events`, class 1 is "new built-up
+    cover", and the published map painted 48 times the new cover in its statistics.
+
+    Every earlier test wrote bands that are non-zero in the same places, which is
+    the one arrangement where the bump cannot happen, so none of them could see it.
+    """
+    from rasterio.enums import Resampling
+
+    arr = np.zeros((2, 512, 512), "uint8")
+    arr[0, 100:200, 100:200] = 2
+    arr[1, 100:300, 100:300] = 1
+    path = write_cog(tmp_path / "mixed.tif", arr, tiny_transform, "EPSG:4326",
+                     nodata=0, resampling=Resampling.mode)
+    with rasterio.open(path) as src:
+        got = src.read()
+        assert src.nodata == 0, "the file must still declare 0 as nodata"
+        # The first overview: mode still leaves the 0s out, and never invents a 1.
+        overview = src.read(1, out_shape=(256, 256))
+    assert int(((arr[0] == 0) & (got[0] == 1)).sum()) == 0, "a 0 was bumped to 1"
+    assert np.array_equal(got, arr)
+    assert set(np.unique(overview)) == {0, 2}
+
+
+def test_no_nodata_is_written_as_none(tmp_path, tiny_transform):
+    """The density layers (issue #18): 0 % sealed is a measurement, so the file must
+    not declare any value as "not measured", or the averaged overviews skip it."""
+    arr = np.zeros((256, 256), "uint8")
+    arr[:10, :10] = 40
+    path = write_cog(tmp_path / "none.tif", arr, tiny_transform, "EPSG:4326", nodata=None)
+    with rasterio.open(path) as src:
+        assert src.nodata is None
+        assert np.array_equal(src.read(1), arr)

@@ -179,3 +179,35 @@ def test_a_control_that_lands_on_no_pixel_fails_rather_than_passing():
 
     assert not gate.passed
     assert not gate.skipped
+
+
+def test_readback_passes_only_a_file_that_holds_its_array(tmp_path, tiny_transform):
+    """Issue #32: every other gate measures the array in memory, so a writer that
+    changes values on the way to disk passed them all. This one reopens the file."""
+    from sensisat.raster import write_cog
+
+    arr = np.zeros((2, 256, 256), "uint8")
+    arr[0, :50, :50] = 2
+    arr[1, :100, :100] = 1
+    path = write_cog(tmp_path / "x.tif", arr, tiny_transform, "EPSG:4326", nodata=0)
+
+    gate = qa.readback(path, arr, "loss-events", "El Hierro", nodata=0)
+    assert gate.passed and gate.value == 0 and not gate.skipped
+
+    changed = arr.copy()
+    changed[0, 60:62, 60:62] = 1          # what the bump did: four 0s that read back as 1
+    gate = qa.readback(path, changed, "loss-events", "El Hierro", nodata=0)
+    assert not gate.passed and gate.value == 4
+
+    gate = qa.readback(path, arr, "density-current", "El Hierro", nodata=None)
+    assert not gate.passed and "nodata" in gate.detail, \
+        "a file declaring the wrong nodata must fail: it decides how overviews average"
+
+
+def test_readback_of_a_missing_file_fails_rather_than_skipping(tmp_path):
+    """CLAUDE.md #11. A check that could not read the file has checked nothing."""
+    gate = qa.readback(tmp_path / "absent.tif", np.zeros((4, 4), "uint8"), "x", "Tenerife",
+                       nodata=0)
+    assert not gate.passed and not gate.skipped
+    gate = qa.mosaic_readback(tmp_path / "absent.tif", [tmp_path / "also-absent.tif"], "x")
+    assert not gate.passed and not gate.skipped
