@@ -126,11 +126,15 @@ def size_published() -> float:
 
 # --- shares, which drift faster than totals and are quoted as percentages ---
 
-def dated_share() -> float:
-    """% of the cadastral footprint carrying a construction year."""
-    d = stats()["buildings-dated"]
-    dated = sum(v["properties"]["dated by the source"] for v in d.values())
-    return 100 * dated / sum(v["headline_km2"] for v in d.values())
+def dated_share(layer: str = "buildings-dated", island: str | None = None) -> float:
+    """% of a layer's footprint carrying a year from its source — the cadastral
+    footprint by default. For `settlement-era-a` it is the share of the 2016
+    footprint that WSF Evolution can date, which the page's per-island table quotes
+    beside the cadastre's bucket shares (the two pre-2016 sources, side by side)."""
+    d = stats()[layer]
+    rows = [d[island]] if island else list(d.values())
+    dated = sum(v["properties"]["dated by the source"] for v in rows)
+    return 100 * dated / sum(v["headline_km2"] for v in rows)
 
 
 def undated_share(layer: str = "settlement-era-a", island: str | None = None) -> float:
@@ -158,6 +162,21 @@ def growth_pct(layer: str, island: str, y0: int, y1: int) -> float:
     """
     by = stats()[layer][island]["properties"]["extent_by_year"]
     return 100 * (by[str(y1)] / by[str(y0)] - 1)
+
+
+def greenhouse_flagged_share(island: str | None = None) -> float:
+    """% of the greenhouse parcels that WSF Tracker calls built-up — the area the
+    urban layers give up to `covered-agriculture`.
+
+    From the published layers, not M0. The page and the viewer's note both said
+    72 %, which is Gran Canaria's share in the raw product (analysis 16), and the
+    viewer printed it on an archipelago-wide layer, where the share is lower.
+    `greenhouse_removed_km2` is Tracker-built land inside a greenhouse parcel at any
+    epoch — exactly what the mask takes out — and the parcels are the
+    covered-agriculture layer itself, so numerator and denominator are one build.
+    """
+    return (100 * prop_sum("settlement-era-b", "greenhouse_removed_km2", island)
+            / area("covered-agriculture", island))
 
 
 def sealed_vs_built_ratio() -> float:

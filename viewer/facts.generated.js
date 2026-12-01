@@ -9,4 +9,5 @@ export const FACTS = {
   seam_main_islands: "5",
   seam_drop_lo_pct: "26",
   seam_drop_hi_pct: "52",
+  greenhouse_flagged_pct: "68",
 };
