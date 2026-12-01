@@ -19,8 +19,8 @@ import numpy as np
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from scipy.ndimage import maximum_filter
 
-from common import (ESRI_GRAY, ESRI_SAT, FIG, GC_BBOX, basemap_window, built_by, km2, load_wsf_evo, mosaic, overlay_on,
-                    tile_bounds_3857, tile_xy)
+from common import (ESRI_CREDIT_GRAY, ESRI_CREDIT_SAT, ESRI_GRAY, ESRI_NOTE, ESRI_SAT, FIG, GC_BBOX, basemap_window,
+                    built_by, km2, load_wsf_evo, mosaic, overlay_on, tile_bounds_3857, tile_xy)
 
 GHSL_JSON = FIG / "data" / "ghsl_built_surface_gran_canaria_km2.json"
 GHSL_OBSERVED_EPOCHS = (1975, 1990, 2000, 2014, 2018)   # JRC GHSL Data Package 2023: the rest is interpolated
@@ -77,7 +77,9 @@ def main():
     ax3.set_xlim(1974, 2021); ax3.set_ylabel("built-up, index 1990 = 100"); ax3.set_xlabel("year"); ax3.grid(alpha=0.3); ax3.legend(loc="upper left", fontsize=10)
     ax3.set_title("3. The two reference products DISAGREE on how fast Gran Canaria grew — same island, different definitions and methods", fontsize=11)
     fig.suptitle("Why 1995 and 2015 looked alike: growth is +9 % on a large 1985 base — and WSF may be under-stating it", fontsize=13)
-    fig.text(0.5, 0.005, "Basemaps: Esri World Light Gray · Esri World Imagery (streamed). Overlay: WSF Evolution © DLR CC-BY-4.0. GHSL © European Union, JRC, CC BY 4.0.", ha="center", fontsize=8)
+    fig.text(0.5, 0.005, f"Basemaps — {ESRI_CREDIT_GRAY}; {ESRI_CREDIT_SAT}.\n{ESRI_NOTE} "
+             "Overlay: WSF Evolution © DLR CC-BY-4.0. GHSL © European Union, JRC, CC BY 4.0.",
+             ha="center", va="bottom", fontsize=8)
     out = FIG / "sensisat_change_preview.png"
     plt.savefig(out, dpi=110, bbox_inches="tight")
     print("saved", out, {y: round(wsf[y], 1) for y in (1985, 1990, 1995, 2000, 2005, 2010, 2015)})
