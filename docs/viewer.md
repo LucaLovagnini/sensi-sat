@@ -62,6 +62,18 @@ outvote a real value; and mode always returns a value that was actually observed
 so unlike *average* — which scores identically on visibility — it can never invent
 a year in which nothing was built.
 
+**The averaged layers must not declare nodata at all.** The two density layers build
+their overviews with *average*, and GDAL leaves nodata out of an average exactly as
+it leaves it out of a mode. But their 0 is a measurement: ground with nothing sealed
+or built on it. Declared as nodata, every empty pixel dropped out of the average,
+each zoomed-out pixel showed the mean of only its non-empty children, and the map
+drew Gran Canaria at 2.15× its real sealing (9.60 % against 4.46 %). Exclusion is
+right for *mode*, where it keeps a lone building visible, and wrong for *average*,
+where it inflates the quantity averaged. So `density-current` and `density-trend`
+are written with no nodata (issue #18); the viewer never needed one, because it
+draws 0 as transparent on its own. `Built` in `sensisat/layers.py` records the check
+that their 0 does not stand for "not measured" on land.
+
 **Nodata goes on the output file, never on the source of the copy.** The COG writer
 copies each layer through GDAL's warper, and a warper given a source nodata of 0
 treats a pixel as measured when *any* band is non-zero, then bumps a measured 0 to 1

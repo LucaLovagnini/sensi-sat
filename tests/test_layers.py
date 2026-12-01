@@ -149,3 +149,30 @@ def test_density_current_rounds_the_bilinear_percentage(monkeypatch, tiny_transf
     assert built.properties["sealed_km2_including_greenhouses"] == round(
         weighted_km2(with_greenhouses / 100.0, tiny_transform), 3)
 
+
+def test_the_density_layers_declare_no_nodata(monkeypatch, tiny_transform):
+    """Issue #18. In both density layers 0 is a measurement (0 % sealed, 0 m2 built).
+    Declared as nodata, every empty pixel dropped out of the averaged overviews and
+    the zoomed-out map drew about twice the real sealing. The confidence companion
+    keeps nodata 0: there, 0 means no confidence value at all."""
+    import numpy as np
+
+    from sensisat import derive
+    from sensisat.datasets import ghsl
+
+    _fake_density_sources(monkeypatch, tiny_transform, np.zeros((2, 3), "float32"))
+    current = layers.build("density-current", "Gran Canaria")
+    assert current.nodata is None
+    assert [c.nodata for c in current.companions] == [0]
+
+    monkeypatch.setattr(ghsl, "load", lambda epoch, bbox: (
+        np.zeros((2, 3), "uint16"), tiny_transform, "EPSG:4326"))
+    monkeypatch.setattr(derive, "island_mask", lambda *a, **kw: np.ones((2, 3), bool))
+    assert layers.build("density-trend", "Gran Canaria").nodata is None
+
+    # Every other layer keeps the default, nodata 0, which MODE overviews depend on:
+    # leaving 0 out is what lets a lone building survive zooming out.
+    assert inspect.signature(layers.Built).parameters["nodata"].default == 0
+    for name, spec in layers.LAYERS.items():
+        if name not in ("density-current", "density-trend"):
+            assert "nodata" not in inspect.getsource(spec.build), name

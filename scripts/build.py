@@ -83,7 +83,7 @@ def build_one(layer: str, island: str, *, skip_existing: bool = False) -> dict |
     for companion in built.companions:
         companion_path = out_path.with_name(f"{out_path.stem}.{companion.key}.tif")
         write_cog(companion_path, companion.data, built.transform, built.crs,
-                  nodata=built.nodata, band_descriptions=companion.band_descriptions,
+                  nodata=companion.nodata, band_descriptions=companion.band_descriptions,
                   resampling=companion.resampling,
                   tags={"sensisat_layer": layer, "sensisat_island": island,
                         "sensisat_asset": companion.key})
@@ -112,7 +112,7 @@ def run_gates(spec, island, built, path, total, companion_paths=None) -> list[qa
         name = f"{spec.name}.{companion.key}"
         gates += [qa.cog_valid(companion_path, name, island),
                   qa.readback(companion_path, companion.data, name, island,
-                              nodata=built.nodata)]
+                              nodata=companion.nodata)]
     data = built.data if built.data.ndim == 2 else built.data[0]
 
     if spec.measure == "extent" and spec.commission_risk:
