@@ -205,9 +205,9 @@ These each cost real time to find. Read before touching the data code.
     our totals against other products' totals, where a building given the wrong
     year is still a building. M3 found 29 % of the `new 2015–2024` class was
     already standing in 2015, and the 30 m redraw raised it to 33 % (32.6 % ± 9.6).
-    The Catastro records the year of a *declaration*, so a renovation or a
-    regularisation resets it; that is one of three observed reasons, the others being
-    older buildings too small for the raster and shells finished years later
+    The Catastro's year means "built or comprehensively rebuilt", so a comprehensive
+    rebuild resets it; that is one of three observed reasons, the others being older
+    buildings too small for the raster and shells finished years later
     (`validation.md` §5). Only human interpretation finds this class of error.
 19. **GHSL cannot date recent growth.** Its 1975, 1990 and 2000 epochs are
     observed Landsat and agree with the cadastre to within a 0.58–1.26 increment
