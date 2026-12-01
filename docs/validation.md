@@ -569,8 +569,7 @@ suspects. That run's label file has no timestamps, so how much of the gap each o
 those explains cannot be measured.
 
 Recorded because it changed a decision. The 500-point `not_built` stratum that made
-§3 computable had been dismissed as "≈ 50 hours" on the old estimate, and it took a
-small fraction of that.
+§3 computable had been dismissed as "≈ 50 hours" on the old estimate.
 
 ---
 
