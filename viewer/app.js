@@ -94,16 +94,19 @@ const C = {
 const LAYERS = {
   'buildings-dated': {
     title: 'Buildings, dated (cadastre)',
-    note: 'Every registered building and the year it was built. One method from 1900 to 2020, so there is no seam anywhere in it.',
+    note: 'Every registered building, derived from the Spanish cadastre, and the year it was built, finished or comprehensively rebuilt. One method from 1900 to 2020, so there is no seam anywhere in it.',
     kind: 'year', min: 1900, max: 2026, start: 2020,
   },
   'settlement-era-a': {
     title: 'Settlement extent to 2015',
     // Live figures come from facts.generated.js — one definition shared with the
     // prose page and the STAC descriptions. Never type a number into these strings.
-    note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour.`,
+    note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are most likely the satellite product changing, not a building boom: the register shows none.`,
     kind: 'year', min: 1985, max: 2015, start: 2015,
-    seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition — on the ${FACTS.seam_main_islands} main islands extent drops ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % at the join with nothing demolished.`,
+    // Said as what is compared. The drop is between the two SOURCE products; both
+    // layers here stand on the same 2016 footprint, so on screen nothing falls at
+    // the join — the method change shows as the undated colour instead.
+    seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition: on the ${FACTS.seam_main_islands} main islands it sees ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % less settlement than this layer’s 30 m source, with nothing demolished. Both layers share one 2016 footprint, so here that difference shows as the undated colour, not as a drop.`,
   },
   'settlement-era-b': {
     title: 'Settlement extent 2016 →',
@@ -113,7 +116,7 @@ const LAYERS = {
   },
   'covered-agriculture': {
     title: 'Covered agriculture (greenhouses)',
-    note: 'Removed from the urban layers and published separately: radar reads plastic as structure, so WSF Tracker calls 72 % of these parcels built-up.',
+    note: `Removed from the urban layers and published separately: radar reads plastic as structure, so WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
     kind: 'binary',
   },
   'density-current': {
@@ -352,8 +355,11 @@ function variables() {
  * Measured (analysis 19), and the buckets are NOT all alike:
  *
  *   10 major buckets  1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1975, 1980
- *                     158,658 buildings — 33.8 % of every dated building. 1900
- *                     alone holds 25,971, the largest single year in the register.
+ *                     158,658 buildings — 33.8 % of every dated building in our
+ *                     layer. 1900 holds 25,971 in the layer, but only 20,136 of
+ *                     them are dated 1900 in the register: the other 5,835 are
+ *                     earlier dates that cadastre.py clamps to 1900 (YEAR_MIN). In
+ *                     the register 1960, 1970 and 1980 are each larger than 1900.
  *    5 minor buckets  1905, 1915, 1925, 1935, 1945
  *                     4,471 buildings between them — 0.95 %. Statistically visible
  *                     (3–5x their neighbours) but practically invisible: 1915 adds
@@ -362,8 +368,10 @@ function variables() {
  * Only the major ones are called out. Warning about a year that moves 0.07 % of the
  * data would train the reader to ignore the warning that matters.
  *
- * After 1980 there is not one spike in 46 years, so dates from 1981 on are good to
- * the year. Before it they are good to about a decade — but 37 % of pre-1981
+ * After 1980 the rounding weakens rather than stops: no year passes the 3x spike
+ * threshold, but 1990 and 2000 still sit at about twice their neighbours (analysis
+ * 19), and any year can be a rebuild year. Before 1980 dates are good to about a
+ * decade — but 37 % of pre-1981
  * buildings do carry a genuine year, which is why the slider still moves a year at
  * a time rather than snapping to five.
  */

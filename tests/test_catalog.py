@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -236,3 +237,19 @@ def test_every_collection_credits_the_island_boundaries(built_layer, tmp_path):
     assert "ODbL" in terms[catalog.ISLAND_BOUNDARIES]
     assert all("{" not in t for t in terms.values()), "an unfilled placeholder was published"
 
+
+def test_the_published_access_date_matches_the_manifest():
+    """The page, the map's footer and LICENSE-DATA.md state the Catastro access date
+    by hand (a static page cannot read the manifest). This is what keeps them honest:
+    after a re-fetch, the manifest's date moves and this fails until the three are
+    updated. Skipped in a clone that never downloaded the cadastre."""
+    from sensisat.download import MANIFEST
+
+    root = Path(__file__).resolve().parents[1]
+    date = catalog.access_dates()["catastro_accessed"]
+    if not MANIFEST.exists() or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        pytest.skip("no download manifest with cadastre files in this clone")
+    for rel in ("viewer/about-the-data.html", "viewer/index.html", "LICENSE-DATA.md"):
+        # "accessed" then the date, across a line break or a Markdown quote marker
+        assert re.search(rf"accessed[\s>]+\(?{date}", (root / rel).read_text()), (
+            f"{rel} does not state the Catastro access date the manifest records ({date})")
