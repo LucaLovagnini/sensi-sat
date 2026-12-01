@@ -75,8 +75,10 @@ draws 0 as transparent on its own. `Built` in `sensisat/layers.py` records the c
 that their 0 does not stand for "not measured" on land.
 
 **Nodata goes on the output file, never on the source of the copy.** The COG writer
-copies each layer through GDAL's warper, and a warper given a source nodata of 0
-treats a pixel as measured when *any* band is non-zero, then bumps a measured 0 to 1
+copies each layer through GDAL's warper (its reprojection engine, which copies pixels
+from one raster onto another grid; nothing is reprojected here, but every pixel still
+passes through it), and a warper given a source nodata of 0 treats a pixel as
+measured when *any* band is non-zero, then bumps a measured 0 to 1
 so that it cannot read back as nodata. In a multi-band file every 0 beside a
 non-zero band became 1. On `loss-events`, where 1 is "new built-up cover", the
 published map held 92.90 km² of new cover for 2018–21, 47.8× what its own
