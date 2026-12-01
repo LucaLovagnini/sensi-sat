@@ -643,7 +643,8 @@ function sinceLabel() {
 function modeNote() {
   if (state.mode !== 'since') return '';
   const def = LAYERS[state.layer];
-  return [`Showing only what appeared after ${sinceLabel()}.`, def.sinceNote]
+  const what = def.yearMeans ? `was ${def.yearMeans}` : 'appeared';
+  return [`Showing only what ${what} after ${sinceLabel()}.`, def.sinceNote]
     .filter(Boolean).join(' ');
 }
 
@@ -1048,7 +1049,7 @@ function syncTimeControls() {
 function setLayer(name) {
   state.layer = name;
   // The previous layer's measurement describes the previous layer. Clearing it makes
-  // scope() fall back to this layer's published archipelago total — true, instant,
+  // scope() fall back to the sum of this layer's published island figures — true, instant,
   // and replaced as soon as the view is measured. Keeping it would put one layer's
   // number under another layer's name, which is the defect commit 8631160 fixed in
   // its other form.

@@ -230,6 +230,10 @@ test('the cadastre layer says its year means "built or comprehensively rebuilt"'
   assert.ok(/capitalised\(def\.yearMeans \?\? 'built'\)/.test(CODE), 'legend');
   assert.ok(/def\.yearMeans \?\? 'appearing'/.test(CODE), '"Added since" readout');
   assert.ok(/def\.yearMeans \? def\.yearMeans/.test(CODE), '"State at year" readout');
+  // ...and the "Added since" sentence above the legend, which said "appeared" on
+  // every layer, renovations included.
+  const note = CODE.slice(CODE.indexOf('function modeNote()'));
+  assert.ok(/def\.yearMeans/.test(note.slice(0, note.indexOf('\n}'))), '"Added since" note');
 });
 
 test('the cadastre\'s end year comes from the build, not from this file', () => {

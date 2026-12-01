@@ -101,8 +101,8 @@ description of each layer), which is slower but never stale (CLAUDE.md #20).
   from the layer) and the two maps look identical to the eye.
 
 That sentence is shown on `settlement-era-a` only, the layer it was measured on.
-It used to appear on every timed layer, including the cadastre, where the same
-island and years grew many times as much and the two maps do not look alike
+It used to appear on every timed layer, including the cadastre, where it is not
+true: there the same island and years give two maps that do not look alike
 (issue #30). The cadastre's own "added since" note says instead that some of what
 it colours is renovation: its year means "built or comprehensively rebuilt". The
 mode is not offered on the GHSL trend layer, whose map does not draw it, and every
