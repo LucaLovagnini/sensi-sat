@@ -174,6 +174,49 @@ test('the first paint sums the islands the same way the far regime does', () => 
   assert.ok(!/layer\?\.stats/.test(body), 'the first paint reads the published total again');
 });
 
+/** The text of one entry of the LAYERS table, from its key to the next entry. */
+function layerEntry(id) {
+  const start = CODE.indexOf(`'${id}': {`);
+  assert.ok(start >= 0, `no LAYERS entry for ${id}`);
+  const next = CODE.slice(start + 1).search(/\n  '[a-z-]+': \{/);
+  return next < 0 ? CODE.slice(start) : CODE.slice(start, start + 1 + next);
+}
+
+test('the "Added since" growth figure is shown only on the layer it was measured on', () => {
+  // Issue #30. facts.growth_pct measures settlement-era-a (about 5 % on Gran
+  // Canaria, 1995 to 2015), and the sentence's point — two maps that look the same —
+  // holds there only. Printed on every timed layer, it sat beside the cadastre's own
+  // +44 % for the same island and years.
+  assert.equal(CODE.split('gc_growth_1995_2015_pct').length - 1, 1,
+               'the growth figure is used in more than one place');
+  assert.ok(layerEntry('settlement-era-a').includes('gc_growth_1995_2015_pct'),
+            'the growth figure has left the layer it was measured on');
+  const note = CODE.slice(CODE.indexOf('function modeNote()'));
+  assert.ok(/def\.sinceNote/.test(note.slice(0, note.indexOf('\n}'))),
+            'modeNote no longer takes its layer-specific sentence from the layer');
+});
+
+test('every layer opens in "State at year", and the trend layer does not offer the mode', () => {
+  // The trend layer's shader ignores the mode, so "Added since" there printed a note
+  // about a view that was not drawn; and a mode carried across layers showed a
+  // "since" year nobody chose, because that year is re-derived per layer.
+  const setLayer = CODE.slice(CODE.indexOf('function setLayer('));
+  const body = setLayer.slice(0, setLayer.indexOf('\n}'));
+  assert.ok(/state\.mode = 'state'/.test(body), 'setLayer no longer resets the mode');
+  const sync = CODE.slice(CODE.indexOf('function syncTimeControls()'));
+  assert.ok(/el\('viewmodes'\)[^;]*display = def\.kind === 'trend' \? 'none'/
+              .test(sync.slice(0, sync.indexOf('\n}'))),
+            'the view-mode control is shown on the trend layer again');
+});
+
+test('the trend readout names the islands its number covers', () => {
+  // A far-only layer: the number is whole islands at every zoom, so a city view
+  // showed all of Gran Canaria with no word saying so (issue #30).
+  const branch = CODE.slice(CODE.indexOf("if (def.kind === 'trend' && s.surface_km2)"));
+  assert.ok(/built surface in \$\{state\.year\}, \$\{entry\.label\}/.test(
+    branch.slice(0, branch.indexOf('return;'))), 'the trend caption has no scope');
+});
+
 test('the island sum is taken from one layer, never across the two eras', () => {
   // Decision 13: era-a (WSF Evolution, 1985-2015) and era-b (WSF Tracker, 2016-2026)
   // SHARE the 2016 baseline, so their extents must never be added — era-b's epoch 1

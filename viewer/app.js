@@ -89,6 +89,9 @@ const C = {
 /**
  * How each published layer is read and drawn. Mirrors sensisat/layers.py — the
  * encodings are the contract between the build and this file.
+ *
+ * Optional wording:
+ *   sinceNote  a sentence for "Added since" that holds on THIS layer only.
  */
 const LAYERS = {
   'buildings-dated': {
@@ -103,6 +106,11 @@ const LAYERS = {
     note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour.`,
     kind: 'year', min: 1985, max: 2015, start: 2015,
     seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition — on the ${FACTS.seam_main_islands} main islands extent drops ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % at the join with nothing demolished.`,
+    // Measured on THIS layer (facts.growth_pct('settlement-era-a', ...)), and only
+    // here does its point hold: a few per cent of growth is invisible between two
+    // maps. It used to be printed on every timed layer, beside the cadastre's own
+    // +44 % for the same island and years (issue #30).
+    sinceNote: `Two states side by side hide change: on this layer Gran Canaria's settlement extent grew ${FACTS.gc_growth_1995_2015_pct} % between 1995 and 2015, and the two maps look identical.`,
   },
   'settlement-era-b': {
     title: 'Settlement extent 2016 →',
@@ -600,10 +608,23 @@ function precisionNote() {
        + `not round are genuine.`;
 }
 
+/** The year or epoch "Added since" counts from, as the reader should see it named. */
+function sinceLabel() {
+  const def = LAYERS[state.layer];
+  return def.kind === 'epoch' ? epochLabel(toEpoch(state.sinceYear)) : state.sinceYear;
+}
+
+/**
+ * What "Added since" is showing, plus whatever is true of it on THIS layer only.
+ *
+ * HTML, because the cadastre's caveat links to the page. Everything spliced in is
+ * this file's own text, a generated figure or a label from the published index.
+ */
 function modeNote() {
   if (state.mode !== 'since') return '';
-  return `Showing only what appeared after ${state.sinceYear}. Two states side by side hide `
-       + `change: Gran Canaria grew ${FACTS.gc_growth_1995_2015_pct} % between 1995 and 2015 and the two maps look identical.`;
+  const def = LAYERS[state.layer];
+  return [`Showing only what appeared after ${sinceLabel()}.`, def.sinceNote]
+    .filter(Boolean).join(' ');
 }
 
 function renderLegend() {
@@ -616,7 +637,7 @@ function renderLegend() {
   let html = '';
   if (def.kind === 'year' || def.kind === 'epoch') {
     if (state.mode === 'since') {
-      html += key(C.added, `Appeared after ${state.sinceYear}`);
+      html += key(C.added, `Appeared after ${sinceLabel()}`);
       // The undated class is deliberately absent here: a pixel with no year cannot
       // be placed in a period, so the change view must not imply that it can.
       if (def.kind === 'year') html += `<div class="cap">Undated pixels are hidden — they cannot be assigned to a period.</div>`;
@@ -738,6 +759,12 @@ function seriesKeys(entry, def) {
   const nums = (o) => Object.keys(o || {}).map(Number).sort((a, b) => a - b);
   if (def.kind === 'year') return {years: nums(s.extent_by_year)};
   if (def.kind === 'epoch') return {epochs: nums(s.extent_by_epoch)};
+  // The two far-only kinds, so open sea can read 0 km² in their own shape too.
+  if (def.kind === 'trend') return {epochs: def.epochs};
+  if (def.kind === 'change') {
+    const anyIsland = Object.values(entry.islands || {})[0]?.stats || {};
+    return {periods: s.periods ?? anyIsland.periods ?? []};
+  }
   return {};
 }
 
@@ -769,7 +796,7 @@ async function updateScope() {
     state.scope = scope;
     renderReadout(scope);
   };
-  const zero = () => (FAR_ONLY_KINDS.has(def.kind) ? {} : emptyStats(def.kind, seriesKeys(entry, def)));
+  const zero = () => emptyStats(def.kind, seriesKeys(entry, def));
   const far = () => ({
     regime: 'far',
     label: describe('far', names, total),
@@ -865,13 +892,17 @@ function renderReadout(entry) {
 
   // The trend layer's number is per epoch, and the loss layer's is per period —
   // neither has a single "how much is there" figure, so each says what it has.
+  // Both are far-only (count.js FAR_ONLY_KINDS): the number is always WHOLE islands,
+  // even in a view of one town, so the caption names them like every other layer's
+  // — without it a city view showed all of Gran Canaria as if it were the view.
   if (def.kind === 'trend' && s.surface_km2) {
     const now = s.surface_km2[state.year], first = s.surface_km2[def.epochs[0]];
     const growth = first ? Math.round(100 * (now / first - 1)) : null;
+    const observed = s.observed?.[state.year];
     el('readout').innerHTML = `<div class="big">${area(now)} km²</div>`
-      + `<div class="cap">built surface in ${state.year}`
+      + `<div class="cap">built surface in ${state.year}, ${entry.label}`
       + (growth == null ? '' : ` · ${growth >= 0 ? '+' : ''}${growth} % since ${def.epochs[0]}`)
-      + ` · ${s.observed?.[state.year] ?? ''}</div>`;
+      + (observed ? ` · ${observed}` : '') + '</div>';
     return;
   }
   if (def.kind === 'change' && s.change_km2) {
@@ -948,8 +979,15 @@ function syncTimeControls() {
   const def = LAYERS[state.layer];
   const timed = ['year', 'epoch', 'trend'].includes(def.kind);
   el('time-controls').style.display = timed ? '' : 'none';
+  // "Added since" is drawn for the year and epoch layers only. The trend layer's
+  // shader ignores the mode, so offering it there printed "Showing only what
+  // appeared after 1960" over a map, legend and readout that did not change.
+  el('viewmodes').parentElement.style.display = def.kind === 'trend' ? 'none' : '';
   el('layer-note').textContent = def.note || '';
   el('seam-note').textContent = def.seam || '';
+  // Before the early return, so a layer without a slider does not keep the previous
+  // layer's "Added since" note in the (hidden) controls.
+  el('mode-note').innerHTML = modeNote();
   if (!timed) { renderLegend(); return; }
 
   const slider = el('year');
@@ -976,7 +1014,6 @@ function syncTimeControls() {
   // labels published with the layer are for.
   el('year-out').textContent = def.kind === 'epoch'
     ? epochLabel(toEpoch(sliderYear())) : sliderYear();
-  el('mode-note').textContent = modeNote();
   el('precision-note').textContent = precisionNote();
 }
 
@@ -997,6 +1034,12 @@ function setLayer(name) {
   if (def.kind === 'trend') state.year = def.start;
   else if (def.kind === 'year' || def.kind === 'epoch') state.year = Math.floor(def.start ?? def.max);
   state.sinceYear = def.kind ? Math.floor(((def.min ?? 1900) + (def.max ?? 2020)) / 2) : 2000;
+  // Every layer opens in "State at year". The "since" year is re-derived per layer
+  // just above, so a mode carried over would show a year nobody chose — and on the
+  // trend layer, which does not draw the mode, a note about a view that is not there.
+  state.mode = 'state';
+  el('viewmodes').querySelectorAll('button')
+    .forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
   syncTimeControls();
   showLayer();
 }
@@ -1057,7 +1100,7 @@ function init(catalog) {
     // syncTimeControls names epochs; the live handler has to do the same or the
     // label reverts to a bare "2016.5" as soon as the slider moves.
     el('year-out').textContent = def.kind === 'epoch' ? epochLabel(toEpoch(value)) : value;
-    el('mode-note').textContent = modeNote();
+    el('mode-note').innerHTML = modeNote();
     el('precision-note').textContent = precisionNote();
     syncBasemapYear();
     restyle(); renderLegend();

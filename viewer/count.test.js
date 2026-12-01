@@ -219,6 +219,17 @@ test('open sea reads 0 km², which is an answer and not a missing value', () => 
   for (const v of Object.values(s.extent_by_year)) assert.ok(Number.isFinite(v));
 });
 
+test('open sea reads 0 km² on the two far-only layers too, in their own shape', () => {
+  // They used to get {} and the readout went blank, while every other layer said
+  // 0 km². The trend has a surface per epoch; the change layer gain and loss per
+  // period — the same keys the readout looks up in a real answer.
+  const trend = emptyStats('trend', {epochs: [1975, 2020]});
+  assert.deepEqual(trend, {surface_km2: {1975: 0, 2020: 0}});
+  const change = emptyStats('change', {periods: ['2018-2021', '2021-2024']});
+  assert.deepEqual(change.change_km2['2021-2024'], {new_cover_km2: 0, loss_of_cover_km2: 0});
+  assert.deepEqual(Object.keys(change.change_km2), ['2018-2021', '2021-2024']);
+});
+
 test('a view over open water names no island, and says so', () => {
   const islands = {Tenerife: {bbox: [-16.95, 27.95, -16.05, 28.65]}};
   assert.deepEqual(islandsInView([-20, 30, -19, 31], islands), []);

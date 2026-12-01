@@ -484,7 +484,21 @@ export function allIslands(total) {
   return `all ${words[total] ?? total} islands`;
 }
 
-/** Nothing in view is a real answer, not a missing one: the sea holds no buildings. */
-export function emptyStats(kind, {years = [], epochs = []} = {}) {
+/**
+ * Nothing in view is a real answer, not a missing one: the sea holds no buildings.
+ *
+ * The two far-only kinds get zeros in their own shape — a surface per epoch for the
+ * trend, gain and loss per period for the change layer — because they have no
+ * histogram to empty. An empty object here used to blank the readout over open sea
+ * on those two layers, while every other layer said 0 km².
+ */
+export function emptyStats(kind, {years = [], epochs = [], periods = []} = {}) {
+  if (kind === 'trend') {
+    return {surface_km2: Object.fromEntries(epochs.map((e) => [String(e), 0]))};
+  }
+  if (kind === 'change') {
+    return {change_km2: Object.fromEntries(
+      periods.map((p) => [p, {new_cover_km2: 0, loss_of_cover_km2: 0}]))};
+  }
   return statsFromHistogram(new Float64Array(256), {kind, years, epochs});
 }
