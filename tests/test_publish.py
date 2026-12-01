@@ -423,8 +423,9 @@ def test_publish_refuses_links_a_reader_cannot_follow(tmp_path):
     island = write_cog(layer_dir / "gran-canaria.tif", arr, t, "EPSG:4326")
     mosaic = write_cog(layer_dir / "archipelago.tif", arr, t, "EPSG:4326")
 
-    item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria", {},
-                            island, base_dir=data)
+    # A year series, because the cadastre's time span ends where it does.
+    item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria",
+                            {"extent_by_year": {"2026": 0.0}}, island, base_dir=data)
     catalog.save(catalog.build_catalog(
         [catalog.collection_for(layers.LAYERS["buildings-dated"], [item])]), data)
     (data / "index.json").write_text(json.dumps(

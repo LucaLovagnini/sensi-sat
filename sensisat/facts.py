@@ -160,6 +160,35 @@ def growth_pct(layer: str, island: str, y0: int, y1: int) -> float:
     return 100 * (by[str(y1)] / by[str(y0)] - 1)
 
 
+def last_year(layer: str = "buildings-dated") -> int:
+    """The newest year any island's series holds — where the layer's range ends.
+
+    Read from the build, never typed. The cadastre has no fixed end: its last year
+    is whatever the register held when it was read. The viewer's note said "1900 to
+    2020", the STAC collection ended on 2020-12-31 and docs/pipeline.md agreed, for
+    a layer whose series runs to 2026 (issue #31). The same function decides the
+    STAC collection's end date (`layers.temporal_end`), so the two cannot disagree.
+    """
+    from .layers import series_last_year
+    return series_last_year({island: v["properties"] for island, v in stats()[layer].items()})
+
+
+#: How many of the cadastre's newest years are still filling in. The register
+#: records a building some time after it is finished, so its last years hold fewer
+#: buildings than were built. Measured on the copy read in September 2026: ground
+#: added was 0.22-0.30 km² a year over 2015-2023 (0.24 on average over 2021-2024),
+#: then 0.18 in 2024, 0.11 in 2025 and 0.06 in 2026 (issue #31). Two is a judgement
+#: from that tail, not a published fact about the register: 2024 is already a little
+#: low. 2026 is also a part year, since the copy was read in September.
+CADASTRE_UNSETTLED_YEARS = 2
+
+
+def unsettled_years(layer: str = "buildings-dated") -> tuple[int, int]:
+    """(first, last) of the newest years that are still filling in — see above."""
+    last = last_year(layer)
+    return last - CADASTRE_UNSETTLED_YEARS + 1, last
+
+
 def sealed_vs_built_ratio() -> float:
     """Copernicus sealed surface over GHSL built surface, from OUR two layers.
 

@@ -103,8 +103,10 @@ description of each layer), which is slower but never stale (CLAUDE.md #20).
 That sentence is shown on `settlement-era-a` only, the layer it was measured on.
 It used to appear on every timed layer, including the cadastre, where the same
 island and years grew many times as much and the two maps do not look alike
-(issue #30). The mode is not offered on the GHSL trend layer, whose map does not
-draw it, and every layer opens in "State at year".
+(issue #30). The cadastre's own "added since" note says instead that some of what
+it colours is renovation: its year means "built or comprehensively rebuilt". The
+mode is not offered on the GHSL trend layer, whose map does not draw it, and every
+layer opens in "State at year".
 
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented

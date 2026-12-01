@@ -56,13 +56,28 @@ here, deliberately, and the fact is recorded in their catalogue entry.
 
 | layer | what it shows | resolution | source |
 |---|---|---|---|
-| `buildings-dated` | every registered building and the year it was built or comprehensively rebuilt (the cadastre's own definition, `data-evaluation.md` §11), 1900–2020 | 10 m | Spanish cadastre |
+| `buildings-dated` | every registered building and the year it was built or comprehensively rebuilt (the cadastre's own definition, `data-evaluation.md` §11), 1900 to the register's newest year (below) | 10 m | Spanish cadastre |
 | `settlement-era-a` | settlement extent including roads, dated 1985–2015 | 10 m | WSF Evolution + WSF Tracker |
 | `settlement-era-b` | settlement extent twice a year, 2016 → 2026 | 10 m | WSF Tracker |
 | `covered-agriculture` | greenhouse parcels | 10 m | Mapa de Cultivos |
 | `density-current` | % of each pixel sealed by any hard surface, 2024 | 10 m | Copernicus Imperviousness |
 | `density-trend` | m² of built surface per cell, ten epochs 1975–2020 | ~92 m | GHSL |
 | `loss-events` | built-up gained **and lost**, 2018–21 and 2021–24 | 20 m | Copernicus change layers |
+
+<!--[[[cog
+# The cadastre has no fixed end year: it ends wherever the register did when it was
+# read. A typed "1900–2020" sat in this table, the STAC collection and the viewer
+# while the layer held 2026 (issue #31), so the range is generated here and the
+# catalogue reads it through the same function (layers.temporal_end).
+lo, hi = f.unsettled_years()
+cog.outl(f"The cadastre's years run from 1900 to {f.last_year()}, the newest year in the "
+         f"register as it was read. The newest years are still filling in, {lo}–{hi} most "
+         "of all: the register records a building some time after it is finished, so a "
+         "flatter end to the series is not evidence that building slowed "
+         "(`facts.unsettled_years` holds the measured tail).")
+]]]-->
+The cadastre's years run from 1900 to 2026, the newest year in the register as it was read. The newest years are still filling in, 2025–2026 most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail).
+<!--[[[end]]]-->
 
 ### Why two settlement layers instead of one timeline
 

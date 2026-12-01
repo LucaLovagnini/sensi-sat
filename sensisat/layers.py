@@ -119,9 +119,13 @@ class LayerSpec:
     build: Callable[[str], Built]
     description: str = ""
     # The span of time the layer actually describes, which is what a catalogue
-    # search needs — not the day we happened to build the file.
+    # search needs — not the day we happened to build the file. `end=None` means
+    # "where the layer's own data ends" (see `temporal_end`): the cadastre runs to
+    # whatever the register held when it was read, and a typed date went stale —
+    # it said 2020-12-31 for a layer holding 2026, so a catalogue search for
+    # anything after 2020 did not find it (issue #31).
     start: str = "1975-01-01"
-    end: str = "2026-01-01"
+    end: str | None = "2026-01-01"
     # Block size for the archipelago mosaic. 1024 keeps the tile-offset table small
     # -- a reader fetches it IN FULL before drawing anything, and at 256 the
     # archipelago grid costs 334 KiB of header against 23 KiB at 1024. The exception
@@ -136,6 +140,36 @@ class LayerSpec:
     # are real. Testing it against a no-settlement control measured 0.333 % on La
     # Palma and read as a failure when it was the gate being misapplied.
     commission_risk: bool = True
+
+
+def series_last_year(per_island: dict[str, dict] | None) -> int | None:
+    """The newest year in any island's `extent_by_year`, or None if there is none.
+
+    `per_island` is {island: properties}, the shape `layers.json` stores under each
+    layer. The LAYER's last year, not one island's: La Graciosa's series stops at
+    2023 because nothing newer was registered there, not because the register was
+    read earlier.
+    """
+    years = [int(y) for props in (per_island or {}).values()
+             for y in (props or {}).get("extent_by_year", {})]
+    return max(years) if years else None
+
+
+def temporal_end(spec: LayerSpec, per_island: dict[str, dict] | None) -> str:
+    """Where the layer's time span ends, as an ISO date.
+
+    `spec.end` when the layer declares one. Otherwise 31 December of the newest
+    year its own statistics hold — the cadastre's case, whose end is the register's
+    and so is only known once the build has read it. Refuses rather than guessing
+    when there are no statistics to read it from.
+    """
+    if spec.end is not None:
+        return spec.end
+    last = series_last_year(per_island)
+    if last is None:
+        raise ValueError(f"{spec.name}: its time span ends where its data does, "
+                         "and no statistics were given to read that from")
+    return f"{last}-12-31"
 
 
 # ---------------------------------------------------------------------------
@@ -428,9 +462,11 @@ LAYERS: dict[str, LayerSpec] = {
         "Every building the Spanish register knows about, carrying the year it was built "
         "OR COMPREHENSIVELY REBUILT — the Catastro resets the year on a reforma "
         "integral, so a 1970 house rebuilt in 2019 reads as 2019. "
-        "1900-2020. Sees dispersed rural buildings satellites miss; blind to roads, ports "
-        "and anything demolished before today.",
-        start="1900-01-01", end="2020-12-31",
+        "1900-{last_year}; the newest years are still filling in, because the register "
+        "records a building some time after it is finished. Sees dispersed rural "
+        "buildings satellites miss; blind to roads, ports and anything demolished "
+        "before today.",
+        start="1900-01-01", end=None,
     ),
     "settlement-era-a": LayerSpec(
         "settlement-era-a", "Settlement extent to 2015", "extent", "year first built", 10,

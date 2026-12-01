@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import inspect
+import json
 from datetime import datetime
 
 import pytest
 
 from sensisat import layers
-from sensisat.config import ISLAND_BBOX
+from sensisat.config import ISLAND_BBOX, PROCESSED
 
 
 def test_every_layer_declares_what_it_measures():
@@ -26,10 +27,43 @@ def layers_encodings() -> set[str]:
     return set(UNITS) | {"classes"}
 
 
+def _published_per_island() -> dict[str, dict[str, dict]]:
+    """{layer: {island: properties}} from the statistics file — tracked in git, so
+    this reads no build output and runs in every checkout."""
+    stats = json.loads((PROCESSED / "statistics" / "layers.json").read_text())
+    return {layer: {island: entry["properties"] for island, entry in islands.items()}
+            for layer, islands in stats.items()}
+
+
 def test_temporal_extents_are_ordered_and_parseable():
+    per_island = _published_per_island()
     for name, spec in layers.LAYERS.items():
-        start, end = datetime.fromisoformat(spec.start), datetime.fromisoformat(spec.end)
+        start = datetime.fromisoformat(spec.start)
+        end = datetime.fromisoformat(layers.temporal_end(spec, per_island.get(name)))
         assert start < end, name
+
+
+def test_the_cadastre_time_span_ends_where_its_data_does():
+    """Issue #31. The cadastre's range was typed as 1900-2020 — in its STAC
+    description and temporal extent, the viewer's note, docs/pipeline.md — while
+    the published layer held years to 2026, so a catalogue search for anything
+    after 2020 missed it. Its end is now read from the build, by one function that
+    both the catalogue and the viewer's generated facts use."""
+    from sensisat import facts
+    from sensisat.catalog import _description_values, _fill
+
+    spec = layers.LAYERS["buildings-dated"]
+    assert spec.end is None, "the cadastre's end is typed again"
+    islands = _published_per_island()["buildings-dated"]
+    newest = max(int(y) for props in islands.values() for y in props["extent_by_year"])
+    assert layers.temporal_end(spec, islands) == f"{newest}-12-31"
+    assert facts.last_year("buildings-dated") == newest
+
+    stats = {"buildings-dated": {i: {"properties": p} for i, p in islands.items()}}
+    text = _fill(spec.description, **_description_values(spec, {}, stats))
+    assert f"1900-{newest}" in text, text
+    with pytest.raises(ValueError, match="no statistics"):
+        layers.temporal_end(spec, {})
 
 
 def test_the_ten_metre_layers_are_the_ones_that_stack():

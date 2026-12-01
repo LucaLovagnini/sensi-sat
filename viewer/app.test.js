@@ -217,6 +217,32 @@ test('the trend readout names the islands its number covers', () => {
     branch.slice(0, branch.indexOf('return;'))), 'the trend caption has no scope');
 });
 
+test('the cadastre layer says its year means "built or comprehensively rebuilt"', () => {
+  // Issue #31. The Catastro resets a building's year when it is comprehensively
+  // rebuilt, and the page measured what that does to "new construction". The map
+  // still said "the year it was built" / "Built by" / "appearing after".
+  const entry = layerEntry('buildings-dated');
+  assert.ok(entry.includes("yearMeans: 'built or comprehensively rebuilt'"));
+  assert.ok(/note: `[^`]*built or comprehensively rebuilt/.test(entry), 'the note lost it');
+  assert.ok(!/the year it was built\./.test(SRC), 'the retracted wording is back');
+  // The legend and both readout captions read it from the layer rather than
+  // hard-coding "Built by" / "appearing".
+  assert.ok(/capitalised\(def\.yearMeans \?\? 'built'\)/.test(CODE), 'legend');
+  assert.ok(/def\.yearMeans \?\? 'appearing'/.test(CODE), '"Added since" readout');
+  assert.ok(/def\.yearMeans \? def\.yearMeans/.test(CODE), '"State at year" readout');
+});
+
+test('the cadastre\'s end year comes from the build, not from this file', () => {
+  // The note said "1900 to 2020" and the map opened on 2020 for a layer whose
+  // series runs to 2026. Both now come from facts.last_year, via the generated module.
+  const entry = layerEntry('buildings-dated');
+  assert.ok(!/20[12]\d/.test(entry.replace(/\/\/.*$/gm, '')),
+            'a 21st-century year is typed into the cadastre entry');
+  assert.ok(/FACTS\.cadastre_last_year/.test(entry), 'the note does not name the build\'s year');
+  assert.ok(/max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR/.test(entry));
+  assert.ok(/const CADASTRE_LAST_YEAR = Number\(FACTS\.cadastre_last_year\)/.test(CODE));
+});
+
 test('the island sum is taken from one layer, never across the two eras', () => {
   // Decision 13: era-a (WSF Evolution, 1985-2015) and era-b (WSF Tracker, 2016-2026)
   // SHARE the 2016 baseline, so their extents must never be added — era-b's epoch 1

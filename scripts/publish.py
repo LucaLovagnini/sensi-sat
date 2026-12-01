@@ -45,7 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensisat import encoding as enc  # noqa: E402
 from sensisat.config import PROCESSED, ROOT  # noqa: E402
-from sensisat.layers import LAYERS  # noqa: E402
+from sensisat.layers import LAYERS, temporal_end  # noqa: E402
 
 DIST = ROOT / "dist"
 SITE = DIST / "site"      # -> Workers Assets (wrangler.jsonc points here)
@@ -309,7 +309,11 @@ def runtime_index() -> dict:
         layers[name] = {
             "title": spec.title, "measure": spec.measure, "encoding": spec.encoding,
             "resolution_m": spec.resolution_m, "sources": spec.sources,
-            "start": spec.start, "end": spec.end,
+            # The same end the STAC collection states (layers.temporal_end): for the
+            # cadastre, read from its statistics rather than declared.
+            "start": spec.start,
+            "end": temporal_end(spec, {i: e.get("properties", {})
+                                       for i, e in stats.get(name, {}).items()}),
             # Relative to index.json itself, not to the site root: the viewer sits at
             # a different depth in the repo than in the deployed site, so a
             # root-relative path would resolve correctly in only one of them.

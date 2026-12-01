@@ -87,17 +87,37 @@ const C = {
 };
 
 /**
+ * The newest year in the cadastre layer, from the build (facts.last_year) rather
+ * than typed: the note said "1900 to 2020" for a layer that runs to 2026, and the
+ * map opened on 2020 with nothing to say why (issue #31).
+ */
+const CADASTRE_LAST_YEAR = Number(FACTS.cadastre_last_year);
+
+/**
  * How each published layer is read and drawn. Mirrors sensisat/layers.py — the
  * encodings are the contract between the build and this file.
  *
- * Optional wording:
+ * Optional wording, for a layer whose year does not mean "first built":
+ *   yearMeans  what the year records, said wherever the map names it (legend,
+ *              readout). The cadastre resets a building's year when it is
+ *              comprehensively rebuilt (a "reforma integral"), so its year means
+ *              "built OR comprehensively rebuilt" — docs/data-evaluation.md §11, and
+ *              the page's accuracy section, which measured how much of the
+ *              "new construction" it colours was already standing.
+ *   subject    what the readout's number is an area of, when not the title.
  *   sinceNote  a sentence for "Added since" that holds on THIS layer only.
  */
 const LAYERS = {
   'buildings-dated': {
     title: 'Buildings, dated (cadastre)',
-    note: 'Every registered building and the year it was built. One method from 1900 to 2020, so there is no seam anywhere in it.',
-    kind: 'year', min: 1900, max: 2026, start: 2020,
+    // Opens on the newest year, so the first frame shows every building the note
+    // promises. It opened on 2020 by accident (the same commit set max to 2026).
+    // Parked alternative: open on the last COMPLETE year, which would hide the
+    // still-filling years entirely at the cost of hiding real buildings too.
+    note: `Every registered building and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished: a flatter end to the curve does not mean building slowed.`,
+    kind: 'year', min: 1900, max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR,
+    yearMeans: 'built or comprehensively rebuilt', subject: 'buildings',
+    sinceNote: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).',
   },
   'settlement-era-a': {
     title: 'Settlement extent to 2015',
@@ -627,6 +647,9 @@ function modeNote() {
     .filter(Boolean).join(' ');
 }
 
+/** "Built or comprehensively rebuilt", or plain "Built" where the year means that. */
+const capitalised = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
 function renderLegend() {
   const def = LAYERS[state.layer];
   const key = (colour, label) =>
@@ -637,12 +660,13 @@ function renderLegend() {
   let html = '';
   if (def.kind === 'year' || def.kind === 'epoch') {
     if (state.mode === 'since') {
-      html += key(C.added, `Appeared after ${sinceLabel()}`);
+      html += key(C.added, def.yearMeans
+        ? `${capitalised(def.yearMeans)} after ${sinceLabel()}` : `Appeared after ${sinceLabel()}`);
       // The undated class is deliberately absent here: a pixel with no year cannot
       // be placed in a period, so the change view must not imply that it can.
       if (def.kind === 'year') html += `<div class="cap">Undated pixels are hidden — they cannot be assigned to a period.</div>`;
     } else {
-      html += key(C.built, `Built by ${state.year}`);
+      html += key(C.built, `${capitalised(def.yearMeans ?? 'built')} by ${state.year}`);
       if (def.kind === 'year') html += key(C.undated, 'Built, year unknown');
     }
   } else if (def.kind === 'binary') {
@@ -920,6 +944,9 @@ function renderReadout(entry) {
   if (def.kind === 'year' && s.extent_by_year) {
     const yrs = Object.keys(s.extent_by_year).map(Number);
     const clamp = (v) => Math.min(Math.max(v, Math.min(...yrs)), Math.max(...yrs));
+    // What the number is an area of, and what its year means: "buildings built or
+    // comprehensively rebuilt by 2026" on the cadastre, the layer's title elsewhere.
+    const subject = def.subject ?? def.title.toLowerCase();
     // "Added since" is a SUBTRACTION of two cumulative totals, and the readout has to
     // do it too. The map in this mode draws only what appeared after the slider year;
     // a readout still showing the running total describes a different picture from
@@ -928,7 +955,7 @@ function renderReadout(entry) {
     if (state.mode === 'since') {
       const added = addedSince(s.extent_by_year, state.sinceYear);
       el('readout').innerHTML = `<div class="big">${area(added)} km²</div>`
-        + `<div class="cap">${def.title.toLowerCase()} appearing after ${state.sinceYear}, `
+        + `<div class="cap">${subject} ${def.yearMeans ?? 'appearing'} after ${state.sinceYear}, `
         + `${entry.label} · undated ground is excluded, it cannot be placed in a period</div>`;
       return;
     }
@@ -941,7 +968,7 @@ function renderReadout(entry) {
     // smallest value that prints as anything other than zero.
     const showUndated = undated != null && undated >= 0.005;
     el('readout').innerHTML = `<div class="big">${area(now)} km²</div>`
-      + `<div class="cap">${def.title.toLowerCase()} by ${state.year}, ${entry.label}`
+      + `<div class="cap">${subject} ${def.yearMeans ? def.yearMeans + ' ' : ''}by ${state.year}, ${entry.label}`
       + (showUndated ? ` · plus ${area(undated)} km² built but undated` : '') + '</div>';
     return;
   }

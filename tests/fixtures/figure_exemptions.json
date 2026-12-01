@@ -1,6 +1,6 @@
 {
   "viewer/about-the-data.html": {
-    "generated": 10,
+    "generated": 11,
     "superscript": 2,
     "doi": 1,
     "url": 0,
@@ -45,7 +45,7 @@
     "version": 0,
     "comment": 0,
     "reference": 2,
-    "year": 16,
+    "year": 15,
     "list_marker": 0
   },
   "viewer/count.js": {
