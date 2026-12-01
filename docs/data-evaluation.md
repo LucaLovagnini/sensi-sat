@@ -183,8 +183,9 @@ Fuerteventura: the cadastral layer's footprint (`layers.json`, `extent_by_year`)
 grows +2.8 % in 1994 and +9.3 % in 2000, and +166.8 % over 1990–2015 — against
 GHSL's +161.8 %. A step on two neighbouring islands in the same years, absent from
 the register, is a detection step in the satellite product, not construction (the
-cause is not proven: Landsat scene availability was not checked). So the
-Fuerteventura and Lanzarote rows overstate the reversal; Gran Canaria's infill row,
+cause is not proven: Landsat scene availability was not checked). So the steps
+inflate both islands' extent: Fuerteventura's row overstates the reversal, and
+Lanzarote's "balanced" row would read as infill without them; Gran Canaria's infill row,
 and El Hierro's milder reversal (+26 % against +13 %, no step above 4 %), do not
 depend on it. The published `settlement-era-a` layer takes its years from WSF
 Evolution and inherits both steps.

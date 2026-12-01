@@ -111,7 +111,7 @@ def main(island: str = "Gran Canaria"):
              "User Community. Its pixels are Esri's and its licensors', not covered by SensiSat's CC BY 4.0.\n"
              "WSF Tracker © DLR/MindEarth CC BY 4.0 · WSF Evolution © DLR CC-BY-4.0.",
              ha="center", va="bottom", fontsize=8)
-    plt.tight_layout(rect=(0, 0.015, 1, 0.96))
+    plt.tight_layout(rect=(0, 0.03, 1, 0.96))  # room for the two-line caption below
     out = FIGURES / f"undated_pixels_{island.replace(' ', '_').lower()}.png"
     plt.savefig(out, dpi=110)
     print("saved", out)

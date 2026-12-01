@@ -65,8 +65,8 @@ def build_bundle() -> None:
     if not (VIEWER / "node_modules").exists():
         raise SystemExit("  refusing to assemble dist/: viewer/node_modules is missing, so the "
                          "bundle cannot be rebuilt and app.bundle.js may be stale.\n"
-                         "  run `npm install` in viewer/, or pass --skip-bundle to ship the "
-                         "bundle on disk knowingly")
+                         "  run `npm install` in viewer/ — the third-party notices need it too, "
+                         "so --skip-bundle is no way round it")
     print("  bundling javascript…")
     subprocess.run(["npm", "run", "build", "--silent"], cwd=VIEWER, check=True,
                    capture_output=True)
@@ -332,6 +332,9 @@ def third_party_notices(modules: Path = VIEWER / "node_modules",
 
 
 def copy_tree() -> None:
+    # Written before dist/ is wiped: it refuses when node_modules is missing, and a
+    # refusal must leave the previous dist/ whole rather than half-assembled.
+    notices = third_party_notices()
     if DIST.exists():
         shutil.rmtree(DIST)
     SITE.mkdir(parents=True)
@@ -341,7 +344,7 @@ def copy_tree() -> None:
         if not src.exists():
             raise FileNotFoundError(f"{src} is missing — run `npm run build` in viewer/")
         shutil.copy2(src, SITE / name)
-    (SITE / NOTICES).write_text(third_party_notices())
+    (SITE / NOTICES).write_text(notices)
 
     shutil.copytree(PROCESSED, DATA, ignore=_build_intermediates)
 

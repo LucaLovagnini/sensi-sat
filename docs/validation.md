@@ -451,7 +451,9 @@ from the points that could not be called, and pass 2 beside it as a check:
 | holds a 2015–2024 building | **64.1 % ± 9.9** | 51.8 % / 71.1 % | 73.8 % ± 8.4 |
 | undated, holds a building | **71.8 % ± 9.6** | 53.5 % / 78.9 % | 67.1 % ± 10.1 |
 
-All from `scripts/m3_score.py` on each pass's label file. Pass 2 is not the other
+All from `python scripts/m3_score.py --labels docs/figures/data/m3_labels_30m.json --claims data/processed/m3_30m/map_claims.json`,
+and the same with `m3_labels_30m_pass2.json` for pass 2; the script's default claims file is the
+discarded 10 m run's, and scores these labels wrongly. Pass 2 is not the other
 end of a range because it was not blind to the result: 16 of its 17 resolutions in
 the new class went the map's way, which is what knowing the result would do.
 

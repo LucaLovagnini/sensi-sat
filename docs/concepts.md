@@ -94,8 +94,10 @@ single-year jumps in WSF Evolution, in 1994 and 2000 — 58 % of Fuerteventura's
 and 64 % of Lanzarote's — which the building register does not show. They are
 most likely a change in how the satellite product detected settlement, not
 construction; without them Fuerteventura's extent grew +169 %, close to its surface.
-The reversal is real in principle, and Gran Canaria's infill row stands, but these
-two rows overstate it. `data-evaluation.md` §3 has the arithmetic.
+The reversal is real in principle, and Gran Canaria's infill row stands, but the
+jumps inflate both islands' extent: Fuerteventura's row overstates the reversal, and
+Lanzarote's "balanced" row would read as infill without them. `data-evaluation.md` §3
+has the arithmetic.
 
 In an already-urbanised island the pixels are switched on long ago, so extent stalls while surface keeps
 climbing. In a sparsely developing one the opposite happens: scattered new buildings each claim a whole
