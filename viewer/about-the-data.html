@@ -18,11 +18,13 @@
   dataset produced it, on what that dataset means by “built”, and on how it was
   measured. This page is those conditions. It is worth ten minutes before quoting
   anything.</p>
-  <p>Two kinds of number appear below. Figures about the layers on the map are
-  computed from the published layers whenever the site is rebuilt. Figures about a
-  <em>source product</em> — one of the datasets SensiSat is built from, as we
-  measured it in September 2026 — are kept as measured, because they are the evidence
-  for decisions, and the text names the product each one describes.</p>
+  <p>Two kinds of number appear below. Some are computed from the published layers
+  whenever the site is rebuilt, so they always describe the map as it stands. The
+  rest are kept exactly as they were measured in September 2026, because they are the
+  evidence for decisions, and a rebuild does not change them: the totals of each
+  <em>source product</em> — one of the datasets SensiSat is built from — and a few
+  measurements of our own layers, such as the count of buildings dated to 1900 and
+  the accuracy check in section 9. The text names what each one describes.</p>
 </header>
 
 <section>
@@ -32,7 +34,7 @@
   Six independent, respected products measure built-up land in the Canary Islands.
   They disagree by a factor of <strong>4.7</strong>:</p>
 
-  <div class="table-wrap"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-label="Built-up area as each product measures it"><table>
     <thead><tr><th>source</th><th>what it counts</th><th class="num">km²</th></tr></thead>
     <tbody>
       <tr><td>CORINE 2018</td><td>“artificial surfaces” — includes quarries, dumps, sports grounds</td><td class="num">469.5</td></tr>
@@ -89,7 +91,7 @@
   depending on how a place grows. Measured 1990 → 2015 on two source products —
   extent on WSF Evolution’s own 30 m map, surface on GHSL:</p>
 
-  <div class="table-wrap"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-label="Extent and surface growth by island"><table>
     <thead><tr><th>island</th><th class="num">extent (WSF Evolution)</th><th class="num">surface (GHSL)</th><th>what it means</th></tr></thead>
     <tbody>
       <tr><td>Gran Canaria</td><td class="num">+11 %</td><td class="num">+57 %</td><td>already-built land densifying — <em>infill</em></td></tr>
@@ -308,7 +310,7 @@
   <p>This is not a disclaimer. The small western islands are measurably weaker in
   <em>both</em> of our pre-2016 sources at once:</p>
 
-  <div class="table-wrap"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-label="How well each island’s buildings can be dated"><table>
     <thead><tr><th>island</th><th class="num">cadastral dates in a bucket year</th><th class="num">settlement footprint the satellite layer can date</th></tr></thead>
     <tbody>
       <tr><td>La Gomera</td><td class="num">50.3 %</td><td class="num">
@@ -377,7 +379,7 @@
   <p>The map makes four different claims, and it is <strong>not equally good at all
   four</strong>:</p>
 
-  <div class="table-wrap"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-label="How often each of the map’s claims is right"><table>
     <thead><tr><th>what the map says about a 30 m square</th><th class="num">how often it is right</th></tr></thead>
     <tbody>
       <tr><td>“a building stood here before 2015”</td><td class="num"><strong>right 98 times in 100</strong> <span class="pm">± 2.7</span></td></tr>
@@ -473,8 +475,8 @@
   not uncheckable: older aerial photographs of the islands exist — the Canary
   government’s GRAFCAN archive reaches back to the 1950s, and the Catastro publishes a
   1987–1999 mosaic of most of the islands — and they have not been used yet. The one
-  date boundary we did test, 2015, found about a third (32.6 ± 9.6 %) of the map’s new
-  buildings already standing. And there is separate evidence that the older years are
+  date boundary we did test, 2015, found a building already standing in about a third
+  (32.6 ± 9.6 %) of the sampled squares the map marks as new. And there is separate evidence that the older years are
   weaker: before 1980 the register piles buildings onto round years (section 5).</p>
 
   <p class="takeaway">So: where the register holds a building, trust this map on
@@ -484,7 +486,7 @@
 
 <section>
   <h2>Sources, licences and reuse</h2>
-  <div class="table-wrap"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-label="Sources, producers and licences"><table>
     <thead><tr><th>source</th><th>producer</th><th>licence</th></tr></thead>
     <tbody>
       <tr><td>Cadastre (INSPIRE Buildings) — the building layer is derived from it</td><td><a href="https://www.catastro.hacienda.gob.es/webinspire/index.html">Dirección General del Catastro</a>, Spain; accessed 2026-09-19</td><td>reuse of transformed data, including commercial, naming the Dirección General del Catastro as source and the date the data was accessed (INSPIRE licence v1.0); the result is never to be presented as cadastral cartography or cadastral information</td></tr>

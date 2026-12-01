@@ -49,6 +49,10 @@ strong { color: #fff; }
   margin: 6px 0 18px; overflow-x: auto; -webkit-overflow-scrolling: touch;
   background: var(--panel); border-radius: 8px;
 }
+/* Each wrapper carries tabindex="0" and a name in the HTML, so a keyboard reader can
+   focus it and scroll with the arrow keys. Most of these tables hold nothing
+   focusable, and Safari does not make a scrolling box focusable by itself. */
+.table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 600; }
