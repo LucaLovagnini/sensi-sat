@@ -315,8 +315,15 @@ def _density_current(island: str) -> Built:
     gh, _, _ = crops.greenhouse_mask(island, transform=transform, shape=shape)
 
     sealed = np.where(imd > 100, 0, imd)        # 255 means "not measured", not "very sealed"
-    sealed_all = np.where(land, sealed, 0).astype("uint8")
-    sealed_urban = np.where(land & ~gh.astype(bool), sealed, 0).astype("uint8")
+    # Bilinear resampling (each 10 m pixel takes a distance-weighted blend of the
+    # four nearest source pixels) leaves fractional percentages such as 37.9. The
+    # layer stores whole percentages, so each is ROUNDED to the nearest one. A bare
+    # astype("uint8") truncates instead: 37.9 became 37, every pixel lost half a
+    # percent on average, every 0.x % became 0, and the published sealed surface
+    # came out about 1 % low (issue #33).
+    sealed_all = np.rint(np.where(land, sealed, 0)).astype("uint8")
+    sealed_urban = np.rint(np.where(land & ~gh.astype(bool), sealed, 0)).astype("uint8")
+    # Nearest-neighbour keeps the confidence product's own whole numbers; nothing to round.
     conf = np.where(land & (conf <= 100), conf, 0).astype("uint8")
 
     return Built(
@@ -328,6 +335,13 @@ def _density_current(island: str) -> Built:
             band_descriptions=["confidence %, Copernicus Imperviousness Density 2024"],
             title="Imperviousness confidence",
         )],
+        # The sealed areas are measured on the rounded layer, the bytes a reader
+        # downloads, and not on the unrounded blend. The two differ by 0.009 km2 in
+        # about 321 for the archipelago (rounding, unlike truncation, errs both
+        # ways and cancels). Measured on the layer, the island figures, the zone
+        # statistics, the viewer's pixel count and a reader's own sum over the file
+        # all give one number; measured on the blend, the viewer's readout (the sum
+        # of these properties) would print 320.96 beside the page's 320.95.
         properties={
             "sealed_km2": round(weighted_km2(sealed_urban / 100.0, transform), 3),
             "sealed_km2_including_greenhouses": round(weighted_km2(sealed_all / 100.0, transform), 3),
