@@ -293,10 +293,16 @@ def runtime_packages(lock: Path = VIEWER / "package-lock.json") -> list[str]:
 
     A superset of what esbuild keeps after tree-shaking — the safe direction for a
     notices file, where a missing notice is the breach and a spare one costs nothing.
+
+    Each is given by where it is installed, relative to node_modules/: `ol`, or
+    `geotiff/node_modules/pako` for a copy npm nested because two dependants need
+    different versions. Reduced to the bare name, a nested copy would be read from
+    the top-level directory instead, which is missing or holds another version.
     """
     packages = json.loads(Path(lock).read_text())["packages"]
-    return sorted({p.split("node_modules/")[-1] for p, meta in packages.items()
-                   if p.startswith("node_modules/") and not meta.get("dev")})
+    prefix = "node_modules/"
+    return sorted(p[len(prefix):] for p, meta in packages.items()
+                  if p.startswith(prefix) and not meta.get("dev"))
 
 
 def third_party_notices(modules: Path = VIEWER / "node_modules",
@@ -315,11 +321,14 @@ def third_party_notices(modules: Path = VIEWER / "node_modules",
            "The map's JavaScript bundles the open-source packages below. Each is listed",
            "with its version, its declared licence and that licence's full text, as",
            "shipped in the package. Written by scripts/publish.py.", ""]
-    for name in runtime_packages(lock):
-        root = modules / name
+    for path in runtime_packages(lock):
+        root = modules / path
+        name = path.split("node_modules/")[-1]
         meta = json.loads((root / "package.json").read_text())
         files = sorted(p for p in root.iterdir() if p.is_file() and _LICENCE_FILE.match(p.name))
         out += ["-" * 78, f"{name} {meta.get('version', '')} — {meta.get('license', 'licence not declared')}"]
+        if path != name:
+            out += [f"(a second copy, installed at node_modules/{path})"]
         if not files:
             repo = meta.get("repository")
             repo = repo.get("url") if isinstance(repo, dict) else repo
