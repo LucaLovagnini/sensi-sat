@@ -139,7 +139,7 @@ cog.outl(f"{km2(area('buildings-dated', 'Gran Canaria'))} km² of buildings on G
          f"{km2(area('covered-agriculture', 'Gran Canaria'))} km² of greenhouses, "
          f"{km2(area('density-current', 'Gran Canaria'))} km² sealed.")
 ]]]-->
-35.65 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 109.68 km² sealed.
+35.65 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 110.62 km² sealed.
 <!--[[[end]]]-->
 
 ## 5. The readout follows the map
