@@ -19,6 +19,7 @@
 // way while wiring the readout's file cache.
 import OLMap from 'ol/Map.js';
 import View from 'ol/View.js';
+import { defaults as defaultControls } from 'ol/control/defaults.js';
 import TileLayer from 'ol/layer/Tile.js';
 import WebGLTileLayer from 'ol/layer/WebGLTile.js';
 import XYZ from 'ol/source/XYZ.js';
@@ -379,11 +380,19 @@ const PNOA_YEARS = [2005, 2009, 2012, 2015, 2018, 2021, 2024];
 const PNOA_FIRST_YEAR = PNOA_YEARS[0];
 const PNOA_LAST_YEAR = PNOA_YEARS[PNOA_YEARS.length - 1];
 
+/*
+ * Each basemap's credit is the provider's OWN string, not our paraphrase: Esri's
+ * from the service's `copyrightText` (MapServer?f=json), IGN's from the WMS
+ * capabilities' <AccessConstraints>, all read 2026-12-01. Esri's Light Gray carries
+ * OpenStreetMap data, so it names OSM too. Plain text, no links: a URL inside an
+ * attribution would also swallow the "CC" of the licence next to it for the figure
+ * gate's reader, which only exempts "CC BY 4.0" written whole.
+ */
 const BASEMAPS = {
   light: {
     title: 'Map', kind: 'xyz',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    attributions: 'Tiles © Esri',
+    attributions: 'Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community',
     // Light Gray Canvas is a GENERALISED basemap and stops at z16. Past that it
     // answers 200 with a 2,521-byte "Map data not yet available" image — the same
     // bytes at z17, z18 and z19 — so nothing errors and the map simply fills with
@@ -396,17 +405,17 @@ const BASEMAPS = {
     title: 'Aerial', kind: 'wms',
     url: 'https://www.ign.es/wms-inspire/pnoa-ma',
     layers: 'OI.OrthoimageCoverage',
-    attributions: 'PNOA © Instituto Geográfico Nacional de España',
+    attributions: 'PNOA © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
   },
   pnoaYear: {
     title: 'Aerial by year', kind: 'wms-year',
     url: 'https://www.ign.es/wms/pnoa-historico',
-    attributions: 'PNOA histórico © Instituto Geográfico Nacional de España',
+    attributions: 'PNOA histórico © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
   },
   satellite: {
     title: 'Satellite', kind: 'xyz',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attributions: 'Imagery © Esri, Maxar, Earthstar Geographics',
+    attributions: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
     maxZoom: 19,     // verified: real imagery at z19 over Las Palmas, 14.8 KiB
   },
 };
@@ -520,9 +529,16 @@ const base = new TileLayer({source: basemapSource('light')});
  * reproject, so a GeoTIFF source whose projection differs from the view simply
  * never renders, with no error to say why. The basemap is the piece that gets
  * reprojected instead, which an ordinary raster TileLayer does support.
+ *
+ * The attribution control is made NON-collapsible. OpenLayers' default starts
+ * collapsed behind a small "i" button, so no basemap credit was visible until a
+ * visitor clicked — and the providers ask for the credit to be shown, not findable.
+ * The footer no longer names a basemap at all: it said "Esri" even over IGN's
+ * photographs, so the credit now lives only here, where it follows the basemap.
  */
 const map = new OLMap({
   target: 'map', layers: [base],
+  controls: defaultControls({attributionOptions: {collapsible: false}}),
   view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19}),
 });
 let dataLayer = null;

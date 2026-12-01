@@ -59,29 +59,82 @@ CATALOG_DESCRIPTION = (
     "because the sources do not agree and none of them is wrong: measured across "
     "the archipelago, CORINE's artificial surfaces come to 469.5 km2, WSF "
     "Evolution's settlement extent 376.9, Copernicus sealed surface 341.5, "
-    "GHSL's built surface 152.9 and the cadastre's building footprints 100.3."
+    "GHSL's built surface 152.9 and the cadastre's building footprints, as "
+    "summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0), 100.3."
 )
 
-#: The licence of what WE publish. Every source is attribution-only (none is
-#: share-alike or non-commercial), so a derivative may carry CC BY 4.0 and may not
-#: drop attribution (no CC0). Decided 2026-09-21; the reasoning and the full
+#: The licence of what WE publish. Every source but one is attribution-only (none is
+#: non-commercial), so a derivative may carry CC BY 4.0 and may not drop attribution
+#: (no CC0). The exception is OpenStreetMap: every layer is clipped to its island
+#: outlines, and its ODbL asks for credit AND has a share-alike clause for derived
+#: databases. Whether a raster cut to an OSM coastline is a derived database is not
+#: yet decided (LICENSE-DATA.md); until it is, every collection carries OSM's terms.
+#: Decided 2026-09-21, the OSM exception added 2026-12-01; the reasoning and the full
 #: attribution block are in LICENSE-DATA.md at the repository root.
 LICENSE = "CC-BY-4.0"
 LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
 
+#: The island outlines every layer is clipped to (`derive.island_mask`). No LayerSpec
+#: lists them as a source, because no layer's VALUES come from them — but every
+#: layer's edge does, so their terms are published on every collection.
+ISLAND_BOUNDARIES = "OpenStreetMap island boundaries"
+
 #: The sources' own terms, as read at source on 2026-09-21 — published beside our
 #: licence so a reuser sees what attribution they inherit. Not SPDX identifiers where
-#: the source has none.
+#: the source has none. A `{placeholder}` is filled from the download manifest when
+#: the catalogue is written (see `access_dates`).
 SOURCE_TERMS = {
-    "Catastro INSPIRE Buildings": "Catastro INSPIRE licence v1.0 (2016): transformed reuse incl. commercial, "
-                                  "attribution with access date, never presented as cadastral cartography",
+    "Catastro INSPIRE Buildings": "Catastro INSPIRE licence v1.0 (2016): transformed reuse incl. commercial; "
+                                  "source: Dirección General del Catastro, accessed {catastro_accessed}; "
+                                  "derived from the cadastre, never presented as cadastral cartography or "
+                                  "cadastral information",
     "WSF Evolution": "CC-BY-4.0 (DLR)",
     "WSF Tracker": "CC-BY-4.0 (DLR + MindEarth; acknowledge MindEarth)",
     "Mapa de Cultivos": "CC-BY-4.0 (Gobierno de Canarias)",
     "Copernicus Imperviousness Density 2024": "Regulation (EU) 1159/2013: attribution, state modifications, no implied endorsement",
     "Copernicus Impervious Built-Up Change": "Regulation (EU) 1159/2013: attribution, state modifications, no implied endorsement",
     "GHS-BUILT-S R2023A": "CC-BY-4.0 (European Commission reuse notice; cite Pesaresi & Politis 2023)",
+    ISLAND_BOUNDARIES: "ODbL (© OpenStreetMap contributors): attribution required; share-alike for "
+                       "derived databases. Every layer is clipped to these coastlines.",
 }
+
+#: Which downloads date each placeholder above: the folder under the repository root
+#: whose files the manifest records.
+ACCESS_DATE_SOURCES = {"catastro_accessed": "data/raw/catastro/"}
+
+
+def access_dates(manifest: Path | None = None) -> dict[str, str]:
+    """{placeholder: YYYY-MM-DD} — the day each source's files were downloaded.
+
+    The Catastro's licence requires anything made from its data to name it as the
+    source AND state the date the data was accessed. That date was recorded in
+    LICENSE-DATA.md but published nowhere a reuser of the catalogue would see it.
+    Read from the download manifest (`sensisat.download`), so a re-fetch moves the
+    date with the data instead of leaving a typed one behind. The LATEST day when
+    the files span several: the data is as recent as its newest file. Without a
+    manifest (a clone that never downloaded anything) the text says where to look,
+    rather than inventing a date.
+    """
+    import json
+
+    from .download import MANIFEST
+    path = Path(manifest) if manifest else MANIFEST
+    records = list(json.loads(path.read_text()).values()) if path.exists() else []
+    out = {}
+    for key, prefix in ACCESS_DATE_SOURCES.items():
+        days = sorted(r["downloaded_at"][:10] for r in records
+                      if str(r.get("path", "")).startswith(prefix) and r.get("downloaded_at"))
+        out[key] = days[-1] if days else "on the date recorded in LICENSE-DATA.md"
+    return out
+
+
+def source_terms(sources: list[str], manifest: Path | None = None) -> dict[str, str]:
+    """The terms a collection publishes: those of the sources its values come from,
+    plus the island outlines that every layer is clipped to."""
+    dates = access_dates(manifest)
+    out = {s: SOURCE_TERMS.get(s, "see the producer").format(**dates) for s in sources}
+    out[ISLAND_BOUNDARIES] = SOURCE_TERMS[ISLAND_BOUNDARIES]
+    return out
 
 # What the class codes in each band mean, published so a reader never has to guess.
 def _class_name(label: str) -> str:
@@ -399,7 +452,7 @@ def collection_for(spec, items: list[pystac.Item],
             "sensisat:encoding": spec.encoding,
             "sensisat:resolution_m": spec.resolution_m,
             "sensisat:sources": spec.sources,
-            "sensisat:source_terms": {s: SOURCE_TERMS.get(s, "see the producer") for s in spec.sources},
+            "sensisat:source_terms": source_terms(spec.sources),
         },
     )
     collection.add_link(pystac.Link("license", LICENSE_URL, media_type="text/html",

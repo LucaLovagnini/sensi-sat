@@ -14,16 +14,43 @@ indicate if changes were made. CC BY 4.0 also covers the *sui generis* database
 right that applies to a dataset assembled in the EU. The software is licensed
 separately (MIT, see `LICENSE`).
 
+**Two exceptions, which are not ours to license:**
+
+- **Third-party basemap imagery in three documentation figures.**
+  `docs/figures/sensisat_preview.png`, `docs/figures/sensisat_change_preview.png` and
+  `docs/figures/undated_pixels_gran_canaria.png` contain panels of Esri World Imagery
+  and World Light Gray Canvas. Those pixels belong to Esri and its licensors (Esri,
+  Vantor, Earthstar Geographics, HERE, Garmin, © OpenStreetMap contributors and the
+  GIS user community); they are shown under Esri's terms for static maps, which
+  require that credit, and are **not** covered by CC BY 4.0. Our own layers drawn
+  over them are. (The figures' footers say the basemap was "streamed, not stored";
+  that is true of the map, not of the saved image.)
+- **The island outlines** come from OpenStreetMap under the Open Database Licence;
+  see the next section.
+
 ## Why CC BY 4.0
 
-Every source below is attribution-only: none is share-alike, none is
-non-commercial. A derivative may not drop a requirement its inputs carry, so a
-public-domain dedication (CC0) is not available to us; a share-alike licence
-(ODbL, CC BY-SA) would add an obligation no source imposes and would make reuse
-harder for exactly the researchers and NGOs the project is for. CC BY 4.0 is
-therefore both the floor and the fit — and it is what four of the six producers
-chose for their own data. Decided 2026-09-21; the terms below were read at source
-that day.
+Every source below but one is attribution-only: none is non-commercial, and only
+one carries a share-alike clause. A derivative may not drop a requirement its
+inputs carry, so a public-domain dedication (CC0) is not available to us; a
+share-alike licence (ODbL, CC BY-SA) on the whole would add an obligation that no
+other source imposes and would make reuse harder for exactly the researchers and
+NGOs the project is for. CC BY 4.0 is therefore both the floor and the fit — and it
+is what most of the producers chose for their own data. Decided 2026-09-21; the
+terms below were read at source that day.
+
+**The exception: OpenStreetMap.** Every layer is clipped to island outlines from
+OpenStreetMap (`sensisat/derive.py` `island_mask`; the polygons are fetched through
+Nominatim by `sensisat/zones.py`). OpenStreetMap data is under the **Open Database
+Licence (ODbL)**, which requires the credit "© OpenStreetMap contributors" wherever
+the data, or something produced from it, is used, and has a **share-alike** clause
+for *derived databases*. Whether a raster whose edge is cut to an OSM coastline is a
+derived database, or a "produced work" that may carry its own licence with the
+credit, is **not yet decided** (recorded 2026-12-01; the two ways out are a reading
+of the OpenStreetMap Foundation's guidance on that question, or replacing the mask
+with an official CC BY boundary at the next rebuild and recording the area
+difference). Until it is decided: every published collection carries OSM's terms,
+and anyone redistributing the layers should credit OpenStreetMap and read the ODbL.
 
 ## Attribution — what to credit when you reuse SensiSat
 
@@ -32,14 +59,16 @@ Credit SensiSat and the sources. A complete attribution:
 > SensiSat — urban expansion in the Canary Islands, 1900–2026, by Luca Lovagnini,
 > CC BY 4.0, https://sensisat.org. Contains transformed data from:
 > the Dirección General del Catastro (Spain), INSPIRE Buildings, accessed
-> 2026-09-19 — a transformation, not cadastral cartography; the World Settlement
-> Footprint Evolution and WSF 2019 (DLR) and the WSF Tracker (DLR and MindEarth),
-> CC BY 4.0; GHS-BUILT-S R2023A (Pesaresi & Politis 2023, European Commission,
-> Joint Research Centre), CC BY 4.0; Copernicus Land Monitoring Service products
-> (Imperviousness Density, Impervious Built-Up and its Change layers, CORINE Land
-> Cover), © European Union, modified — not endorsed by the Union; Mapa de Cultivos
-> and the Red Canaria de Espacios Naturales Protegidos, Gobierno de Canarias,
-> CC BY 4.0.
+> 2026-09-19 — derived from the cadastre, a transformation, not cadastral
+> cartography or cadastral information; the World Settlement Footprint Evolution
+> and WSF 2019 (DLR) and the WSF Tracker (DLR and MindEarth), CC BY 4.0;
+> GHS-BUILT-S R2023A (Pesaresi & Politis 2023, European Commission, Joint Research
+> Centre), CC BY 4.0; Copernicus Land Monitoring Service products (Imperviousness
+> Density, Impervious Built-Up and its Change layers, CORINE Land Cover), © European
+> Union, modified — not endorsed by the Union; Mapa de Cultivos and the Red Canaria
+> de Espacios Naturales Protegidos, Gobierno de Canarias, CC BY 4.0. Island
+> boundaries © OpenStreetMap contributors, ODbL. The cadastral footprint total
+> quoted on the page is from HISDAC-ES (Uhl et al. 2023), CC BY 4.0.
 
 For a specific figure, also name the layer it comes from: the same word means
 different quantities across layers (see the ladder of definitions on the page).
@@ -48,18 +77,30 @@ different quantities across layers (see the ladder of definitions on the page).
 
 | source | producer | terms, as published | what they require of us |
 |---|---|---|---|
-| Cadastre, INSPIRE Buildings | Dirección General del Catastro | *Licencia de acceso y uso de los servicios y conjuntos de datos INSPIRE*, v1.0, July 2016: bulk download for own use or for "nuevos productos de valor añadido … siempre que ésta sea transformada"; public use **including commercial** of transformed information; the **original** files may not be redistributed; the transformed work's rights belong to its author; the product must **not be identified as "cartografía catastral", "información catastral"** or equivalents; source and access date to be cited | our layer is a 10 m raster transformation of the building footprints and years — never the GML; we call it "from the Spanish cadastre", never cadastral cartography; credit with the access date |
+| Cadastre, INSPIRE Buildings | Dirección General del Catastro | *Licencia de acceso y uso de los servicios y conjuntos de datos INSPIRE*, v1.0, July 2016: bulk download for own use or for "nuevos productos de valor añadido … siempre que ésta sea transformada"; public use **including commercial** of transformed information; the **original** files may not be redistributed; the transformed work's rights belong to its author; the product must **not be identified as "cartografía catastral", "información catastral"** or equivalents; source and access date to be cited | our layer is a 10 m raster transformation of the building footprints and years — never the GML; we call it "derived from the Spanish cadastre", never cadastral cartography or cadastral information; credit the Dirección General del Catastro with the access date, **2026-09-19** (all cadastre files in `data/raw/manifest.json`; the catalogue reads the date from there) — on the page, in the map's footer and in every STAC collection |
+| HISDAC-ES | Uhl, Royé, Burghardt, Aldrey Vázquez, Borobio Sanchiz & Leyk (2023), figshare, doi:10.6084/m9.figshare.22009643 | CC BY 4.0 | attribution with the requested citation — it is the source of the cadastral footprint total (100.3 km²) on the page and in the README, and of the M0 cadastre analyses; no layer is built from it |
 | WSF Evolution, WSF 2019 | DLR | CC BY 4.0 | attribution |
 | WSF Tracker | DLR + MindEarth | CC BY 4.0 (Zenodo record 10.5281/zenodo.20424537); "cite the WSF Tracker and acknowledge MindEarth" | attribution, MindEarth named |
 | GHS-BUILT-S R2023A | European Commission, JRC | European Commission reuse notice — "reuse is authorised, provided the source is acknowledged", implemented by CC BY 4.0; requested citation Pesaresi, M. & Politis, P. (2023) | attribution with the requested citation |
 | Imperviousness Density, Impervious Built-Up (+ Change), CORINE Land Cover | Copernicus Land Monitoring Service / EEA | Regulation (EU) No 1159/2013: free, full and open access, provided users inform the public of the source, **state clearly if data has been adapted or modified**, do not convey official endorsement by the Union, and acknowledge the data remain the property of the Union | attribution; "modified"; no implied endorsement |
 | Mapa de Cultivos; Red Canaria de Espacios Naturales Protegidos | Gobierno de Canarias (SITCAN open data) | CC BY 4.0; "Fuente: Gobierno de Canarias" | attribution |
+| Island boundaries | © OpenStreetMap contributors, via Nominatim | Open Database Licence (ODbL) | the credit "© OpenStreetMap contributors" wherever the layers are shown or shared; share-alike for a derived database — whether that applies is undecided (above) |
+| Dynamic World | Google, with the National Geographic Society and the World Resources Institute | CC BY 4.0; "This dataset is produced for the Dynamic World Project by Google in partnership with National Geographic Society and the World Resources Institute." | quoted once on the page (the figure that excluded it); no layer uses it |
 
-Reference imagery used only to *check* the layers (IGN PNOA orthophotos, CC BY 4.0)
-is not redistributed and is not part of the published data.
+**Imagery used to check the layers and shown under them, not redistributed.**
+IGN's PNOA orthophotos (Instituto Geográfico Nacional de España, CC BY 4.0, credited
+as "CC BY 4.0 scne.es" in the services' own metadata) are the reference for the
+accuracy assessment and two of the map's basemaps. Esri's World Light Gray Canvas
+and World Imagery are the other two basemaps. None of these is part of the published
+data; the map credits each one, in its provider's own words, while it is on screen.
+
+**The map's own code** bundles open-source JavaScript (OpenLayers, BSD-2-Clause;
+geotiff.js, MIT; and their dependencies). Their licence notices are shipped beside
+the site as `THIRD-PARTY-NOTICES.txt`, written by `scripts/publish.py`.
 
 ## Not legal advice
 
-These are the terms as read on 2026-09-21 at the producers' own pages, recorded so
-that a reuser can check them rather than trust us. They may change; the sources'
-pages are authoritative.
+These are the terms as read on 2026-09-21 at the producers' own pages (Dynamic World,
+HISDAC-ES and the basemap providers' strings on 2026-12-01), recorded so that a
+reuser can check them rather than trust us. They may change; the sources' pages are
+authoritative.
