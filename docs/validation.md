@@ -426,8 +426,8 @@ own base rate, and it moved user's accuracy from 64.1 % to 73.8 % almost on its 
 Before asking for the second pass I had reported that this class was "the weak one",
 right "6 times in 10", with "a third already standing in 2015" — and the request
 itself was framed around finding his own mistakes. The first pass was blind to the
-map and to its own result (though not to the 10 m run's dating finding, committed an
-hour before it began); the second was blind only to the map. That asymmetry is a
+map and to its own result (though not to the 10 m run's dating finding, which was
+committed before it began); the second was blind only to the map. That asymmetry is a
 design error, and the order should have been recheck first, result second.
 
 The `undated` class did not tilt the same way: its resolutions split 6/4/3 and
