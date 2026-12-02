@@ -43,8 +43,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from sensisat import encoding as enc  # noqa: E402
 from sensisat.config import PROCESSED, ROOT  # noqa: E402
-from sensisat.layers import LAYERS  # noqa: E402
+from sensisat.layers import LAYERS, temporal_end  # noqa: E402
 
 DIST = ROOT / "dist"
 SITE = DIST / "site"      # -> Workers Assets (wrangler.jsonc points here)
@@ -104,39 +105,107 @@ def _sum_cumulative(series: list[dict]) -> dict:
     return out
 
 
+#: Areas named after the class they measure rather than with a `_km2` suffix: the
+#: provenance classes of a year layer, which `derive.provenance_summary` writes
+#: under the labels of `encoding.PROVENANCE`. Mirrored in `viewer/count.js` as
+#: CLASS_AREA_KEYS, checked against this by `tests/test_publish.py`.
+CLASS_AREA_KEYS = {label for code, label in enc.PROVENANCE.items() if code != enc.P_NOT_BUILT}
+
+_KM2 = re.compile(r"_km2(_|$)")
+_YEAR_KEY = re.compile(r"(^|_)year$")
+
+
+def is_extensive(key: str) -> bool:
+    """Is this statistic an AMOUNT, so that the archipelago holds the islands' sum?
+
+    Areas are — every key carrying `_km2`, plus the class areas above — and so are
+    the cumulative series. Nothing else is: a survey year, a count of epochs, a
+    number of municipalities describe an island, and adding them produced
+    "surveyed 16187" and "municipalities 90" (issue #29).
+    """
+    return key in CUMULATIVE_SERIES or bool(_KM2.search(key)) or key in CLASS_AREA_KEYS
+
+
+def _is_share(key: str) -> bool:
+    return key.endswith("_pct") or "share" in key
+
+
+def _is_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+#: What `_combine_labels` returns when no single value describes the islands.
+_OMIT = object()
+
+
+def _combine_labels(key: str, values: list):
+    """One value for a label the islands each carry.
+
+    The same on every island: passed through. Different calendar years: the span
+    they cover, "2021–2025". Anything else that differs — eight municipality counts,
+    which overlap because a municipality spanning two islands is counted on both —
+    has no single value for the islands together and is left out, rather than one
+    island's value being published as everyone's.
+    """
+    first = values[0]
+    if all(v == first for v in values):
+        return first
+    if _YEAR_KEY.search(key) and all(isinstance(v, int) and not isinstance(v, bool) for v in values):
+        return f"{min(values)}–{max(values)}"
+    return _OMIT
+
+
+def _sum_extensive(key: str, values: list):
+    """Add amounts island by island, as deep as they are nested.
+
+    `change_km2` is `{period: {new_cover_km2, loss_of_cover_km2}}`. This once summed
+    one level only and `setdefault` kept the FIRST island's period dicts, so
+    index.json published El Hierro's gain and loss as the archipelago's: +0.05 km²
+    new in 2018-2021 where the eight islands add to +1.95 (issue #29). A period an
+    island does not report adds nothing, which is right for amounts per period.
+    """
+    if all(_is_number(v) for v in values):
+        return round(sum(values), 6)
+    if all(isinstance(v, dict) for v in values):
+        out = {}
+        for k in sorted({k for v in values for k in v}):
+            summed = _sum_extensive(k, [v[k] for v in values if k in v])
+            if summed is not _OMIT:
+                out[k] = summed
+        return out
+    return _combine_labels(key, values)         # mixed shapes: not an amount after all
+
+
 def archipelago_stats(per_island: dict) -> dict:
     """Totals for all eight islands, summed from the published per-island figures.
 
-    **Only extensive quantities are summed**, and percentages are deliberately left
-    out rather than averaged. A share of one island is not a share of the
+    The Python twin of `sumStats` in `viewer/count.js`, with the same rules, and
+    `tests/test_publish.py` runs both over the real statistics of every layer.
+
+    **Only extensive quantities are summed** (`is_extensive`): areas, and the
+    cumulative series with their carry-forward. **Percentages are deliberately left
+    out rather than averaged.** A share of one island is not a share of the
     archipelago, and a footprint-weighted mean of eight shares lands 0.01 off the
     figure `facts.py` publishes — which is precisely the kind of quiet disagreement
     the M4c gate exists to prevent. The viewport-scoped panel computes those properly
     from `stats.zonal()` zones; until then the page says nothing rather than
-    something nearly right.
+    something nearly right. **Everything else is a label** (`_combine_labels`):
+    passed through when every island agrees, never added.
     """
     out: dict = {}
     keys = {k for v in per_island.values() for k in v.get("stats", {})}
     for key in sorted(keys):
-        if key.endswith("_pct") or "share" in key:
+        if _is_share(key):
             continue
         values = [v["stats"][key] for v in per_island.values() if key in v.get("stats", {})]
-        first = values[0]
-        if isinstance(first, bool) or not isinstance(first, (int, float, dict)):
-            out[key] = first                      # labels are the same on every island
-        elif isinstance(first, dict) and key in CUMULATIVE_SERIES:
-            out[key] = _sum_cumulative(values)
-        elif isinstance(first, dict):
-            acc: dict = {}
-            for v in values:
-                for k2, v2 in v.items():
-                    if isinstance(v2, (int, float)) and not isinstance(v2, bool):
-                        acc[k2] = round(acc.get(k2, 0) + v2, 6)
-                    else:
-                        acc.setdefault(k2, v2)
-            out[key] = acc
+        if key in CUMULATIVE_SERIES and all(isinstance(v, dict) for v in values):
+            value = _sum_cumulative(values)
+        elif is_extensive(key):
+            value = _sum_extensive(key, values)
         else:
-            out[key] = round(sum(values), 6)
+            value = _combine_labels(key, values)
+        if value is not _OMIT:
+            out[key] = value
     return out
 
 
@@ -240,7 +309,11 @@ def runtime_index() -> dict:
         layers[name] = {
             "title": spec.title, "measure": spec.measure, "encoding": spec.encoding,
             "resolution_m": spec.resolution_m, "sources": spec.sources,
-            "start": spec.start, "end": spec.end,
+            # The same end the STAC collection states (layers.temporal_end): for the
+            # cadastre, read from its statistics rather than declared.
+            "start": spec.start,
+            "end": temporal_end(spec, {i: e.get("properties", {})
+                                       for i, e in stats.get(name, {}).items()}),
             # Relative to index.json itself, not to the site root: the viewer sits at
             # a different depth in the repo than in the deployed site, so a
             # root-relative path would resolve correctly in only one of them.
@@ -449,6 +522,23 @@ def main() -> int:
     review = subprocess.run([sys.executable, str(ROOT / "scripts" / "review_figures.py"), "--check"])
     if review.returncode != 0:
         print("\n  refusing to assemble dist/ until the figure review is current (/verify-figures)")
+        return 3
+    # And the maps must hold what the statistics say. The rasters are not in git: a
+    # merge brings new statistics and leaves the rasters as the last local build
+    # made them, so a checkout that was not rebuilt would ship old maps under new
+    # numbers with every check above green (issue #32: a loss map painting 92.9 km2
+    # of new cover under a readout saying 1.95). Measured on the files dist/ copies.
+    from sensisat import qa
+    from sensisat.catalog import MOSAIC
+    stats = json.loads((PROCESSED / "statistics" / "layers.json").read_text())
+    print("Each map against its statistics:")
+    passed, measured, _ = qa.summarise([
+        qa.mosaic_statistics(PROCESSED / name / f"{MOSAIC}.tif", name, spec.encoding,
+                             stats.get(name, {}))
+        for name, spec in sorted(LAYERS.items())])
+    if passed != measured:
+        print("\n  refusing to assemble dist/ while a map disagrees with its statistics — "
+              "rebuild the layers first: python scripts/build.py --all")
         return 3
 
     print(f"Assembling {DIST}")

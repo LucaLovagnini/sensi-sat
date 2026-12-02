@@ -10,4 +10,6 @@ export const FACTS = {
   seam_drop_lo_pct: "26",
   seam_drop_hi_pct: "52",
   greenhouse_flagged_pct: "68",
+  cadastre_last_year: "2026",
+  cadastre_unsettled_from: "2025",
 };

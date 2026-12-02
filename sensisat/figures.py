@@ -497,6 +497,14 @@ def code_referring_to(basename: str) -> list[str]:
 # The fingerprint: the set of figures, for the human attestation
 # ---------------------------------------------------------------------------
 
+def stac_placeholders() -> set[str]:
+    """The distinct `{placeholder}` names in the layers' STAC description templates,
+    which `catalog._fill` replaces with live values at write time. Counted here so the
+    cog block in `docs/design/figure-provenance.md` keeps importing only this module."""
+    from .layers import LAYERS  # deferred: the rest of this module needs no rasterio
+    return {p for s in LAYERS.values() for p in re.findall(r"\{(\w+)\}", s.description)}
+
+
 def figure_set(texts: dict[str, str] | None = None) -> dict:
     """Everything a review judged, as data — so rewording prose leaves the attestation
     valid and changing one figure, one declaration or one registry key expires it.

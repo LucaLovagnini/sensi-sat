@@ -48,6 +48,7 @@ from pystac.extensions.raster import DataType, RasterBand, RasterExtension
 from shapely.geometry import box, mapping
 
 from . import encoding as enc
+from .layers import series_last_year, temporal_end
 
 PROCESSING_EXT = "https://stac-extensions.github.io/processing/v1.1.0/schema.json"
 
@@ -251,8 +252,25 @@ def _crash_pct(stats: dict | None) -> float | None:
     return 100 * post / pre if pre else None
 
 
-def _description_values(spec, props: dict, stats: dict | None) -> dict:
-    """Every value a layer description may reference, computed from this run."""
+def _layer_islands(spec, fallback: dict[str, dict], stats: dict | None) -> dict[str, dict]:
+    """{island: properties} for the WHOLE layer when this run's statistics are at hand.
+
+    An item states its layer's time span, not its island's: La Graciosa's series
+    stops at 2023 because nothing newer was registered there, while the register
+    itself was read in 2026. `fallback` serves a caller with no statistics dict.
+    """
+    if stats and spec.name in stats:
+        return {island: entry.get("properties", {}) for island, entry in stats[spec.name].items()}
+    return fallback
+
+
+def _description_values(spec, props: dict, stats: dict | None,
+                        per_island: dict[str, dict] | None = None) -> dict:
+    """Every value a layer description may reference, computed from this run.
+
+    `per_island` is what the caller knows of the layer's islands when there is no
+    statistics dict — a collection passes its items' own statistics.
+    """
     out = {}
     und = _share(props, "pre-2016, undated")
     if und is not None:
@@ -260,6 +278,9 @@ def _description_values(spec, props: dict, stats: dict | None) -> dict:
     crash = _crash_pct(stats)
     if crash is not None:
         out["crash_pct"] = f"{crash:.0f}"
+    last = series_last_year(_layer_islands(spec, per_island or {"": props}, stats))
+    if last is not None:
+        out["last_year"] = str(last)
     return out
 
 
@@ -318,7 +339,7 @@ def item_for(spec, island: str, properties: dict, path: Path, *, base_dir: Path,
         bbox=list(bounds),
         datetime=None,
         start_datetime=_dt(spec.start),
-        end_datetime=_dt(spec.end),
+        end_datetime=_dt(temporal_end(spec, _layer_islands(spec, {island: properties}, stats))),
         properties={
             "title": f"{spec.title} — {island}",
             # Filled from THIS island's numbers, so Gran Canaria's item states Gran
@@ -440,11 +461,16 @@ def collection_for(spec, items: list[pystac.Item],
         min(b[0] for b in bboxes), min(b[1] for b in bboxes),
         max(b[2] for b in bboxes), max(b[3] for b in bboxes),
     ]])
-    temporal = pystac.TemporalExtent([[_dt(spec.start), _dt(spec.end)]])
+    # The islands' own statistics, for a layer whose time span ends where its data
+    # does (layers.temporal_end) when no statistics dict was passed in.
+    own = {item.properties.get("island", item.id): item.properties.get("sensisat:statistics") or {}
+           for item in items}
+    temporal = pystac.TemporalExtent([[_dt(spec.start),
+                                       _dt(temporal_end(spec, _layer_islands(spec, own, stats)))]])
     collection = pystac.Collection(
         id=spec.name,
         title=spec.title,
-        description=_fill(spec.description, **_description_values(spec, totals, stats)),
+        description=_fill(spec.description, **_description_values(spec, totals, stats, own)),
         extent=pystac.Extent(spatial, temporal),
         license=LICENSE,
         extra_fields={

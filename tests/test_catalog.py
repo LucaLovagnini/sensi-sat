@@ -25,7 +25,10 @@ def built_layer(tmp_path):
     built = layers.Built(
         data=data, transform=transform, crs="EPSG:4326",
         band_descriptions=["year first built", "provenance"],
-        properties={"footprint_km2": 0.14, "caveat": "demolished buildings vanish"},
+        # extent_by_year because the cadastre's time span ends where its series does
+        # (layers.temporal_end): a cadastre item with no years has no end to state.
+        properties={"footprint_km2": 0.14, "caveat": "demolished buildings vanish",
+                    "extent_by_year": {"2015": 0.14}},
     )
     # Laid out the way a real build does: the per-island COG and the archipelago
     # mosaic side by side under the layer's directory. The mosaic matters because
@@ -166,7 +169,8 @@ def test_a_partial_build_does_not_erase_the_other_layers(built_layer, tmp_path, 
         with rasterio.open(target):
             pass
         items.setdefault(name, []).append(
-            catalog.item_for(layers.LAYERS[name], "Gran Canaria", {}, target, base_dir=published))
+            catalog.item_for(layers.LAYERS[name], "Gran Canaria", built.properties, target,
+                             base_dir=published))
 
     collections = [catalog.collection_for(layers.LAYERS[n], i) for n, i in items.items()]
     dest = tmp_path / "out"

@@ -164,6 +164,89 @@ test('era-b cannot be asked for growth from before its July-2016 baseline', () =
   assert.equal(toEpoch(2019.4), 7);
 });
 
+test('the first paint sums the islands the same way the far regime does', () => {
+  // It used to show index.json's archipelago figures, summed separately by
+  // publish.py — and wrongly for nested statistics, so the change layer opened on El
+  // Hierro's gains and losses under "all eight islands" (issue #29).
+  const fn = CODE.slice(CODE.indexOf('function scope()'));
+  const body = fn.slice(0, fn.indexOf('\n}'));
+  assert.ok(/islandSum\(layer, names\)/.test(body), 'the first paint does not sum the islands');
+  assert.ok(!/layer\?\.stats/.test(body), 'the first paint reads the published total again');
+});
+
+/** The text of one entry of the LAYERS table, from its key to the next entry. */
+function layerEntry(id) {
+  const start = CODE.indexOf(`'${id}': {`);
+  assert.ok(start >= 0, `no LAYERS entry for ${id}`);
+  const next = CODE.slice(start + 1).search(/\n  '[a-z-]+': \{/);
+  return next < 0 ? CODE.slice(start) : CODE.slice(start, start + 1 + next);
+}
+
+test('the "Added since" growth figure is shown only on the layer it was measured on', () => {
+  // Issue #30. facts.growth_pct measures settlement-era-a (about 5 % on Gran
+  // Canaria, 1995 to 2015), and the sentence's point — two maps that look the same —
+  // holds there only. Printed on every timed layer, it sat beside the cadastre's own
+  // +44 % for the same island and years.
+  assert.equal(CODE.split('gc_growth_1995_2015_pct').length - 1, 1,
+               'the growth figure is used in more than one place');
+  assert.ok(layerEntry('settlement-era-a').includes('gc_growth_1995_2015_pct'),
+            'the growth figure has left the layer it was measured on');
+  const note = CODE.slice(CODE.indexOf('function modeNote()'));
+  assert.ok(/def\.sinceNote/.test(note.slice(0, note.indexOf('\n}'))),
+            'modeNote no longer takes its layer-specific sentence from the layer');
+});
+
+test('every layer opens in "State at year", and the trend layer does not offer the mode', () => {
+  // The trend layer's shader ignores the mode, so "Added since" there printed a note
+  // about a view that was not drawn; and a mode carried across layers showed a
+  // "since" year nobody chose, because that year is re-derived per layer.
+  const setLayer = CODE.slice(CODE.indexOf('function setLayer('));
+  const body = setLayer.slice(0, setLayer.indexOf('\n}'));
+  assert.ok(/state\.mode = 'state'/.test(body), 'setLayer no longer resets the mode');
+  const sync = CODE.slice(CODE.indexOf('function syncTimeControls()'));
+  assert.ok(/el\('viewmodes'\)[^;]*display = def\.kind === 'trend' \? 'none'/
+              .test(sync.slice(0, sync.indexOf('\n}'))),
+            'the view-mode control is shown on the trend layer again');
+});
+
+test('the trend readout names the islands its number covers', () => {
+  // A far-only layer: the number is whole islands at every zoom, so a city view
+  // showed all of Gran Canaria with no word saying so (issue #30).
+  const branch = CODE.slice(CODE.indexOf("if (def.kind === 'trend' && s.surface_km2)"));
+  assert.ok(/built surface in \$\{state\.year\}, \$\{entry\.label\}/.test(
+    branch.slice(0, branch.indexOf('return;'))), 'the trend caption has no scope');
+});
+
+test('the cadastre layer says its year means "built or comprehensively rebuilt"', () => {
+  // Issue #31. The Catastro resets a building's year when it is comprehensively
+  // rebuilt, and the page measured what that does to "new construction". The map
+  // still said "the year it was built" / "Built by" / "appearing after".
+  const entry = layerEntry('buildings-dated');
+  assert.ok(entry.includes("yearMeans: 'built or comprehensively rebuilt'"));
+  assert.ok(/note: `[^`]*built or comprehensively rebuilt/.test(entry), 'the note lost it');
+  assert.ok(!/the year it was built\./.test(SRC), 'the retracted wording is back');
+  // The legend and both readout captions read it from the layer rather than
+  // hard-coding "Built by" / "appearing".
+  assert.ok(/capitalised\(def\.yearMeans \?\? 'built'\)/.test(CODE), 'legend');
+  assert.ok(/def\.yearMeans \?\? 'appearing'/.test(CODE), '"Added since" readout');
+  assert.ok(/def\.yearMeans \? def\.yearMeans/.test(CODE), '"State at year" readout');
+  // ...and the "Added since" sentence above the legend, which said "appeared" on
+  // every layer, renovations included.
+  const note = CODE.slice(CODE.indexOf('function modeNote()'));
+  assert.ok(/def\.yearMeans/.test(note.slice(0, note.indexOf('\n}'))), '"Added since" note');
+});
+
+test('the cadastre\'s end year comes from the build, not from this file', () => {
+  // The note said "1900 to 2020" and the map opened on 2020 for a layer whose
+  // series runs to 2026. Both now come from facts.last_year, via the generated module.
+  const entry = layerEntry('buildings-dated');
+  assert.ok(!/20[12]\d/.test(entry.replace(/\/\/.*$/gm, '')),
+            'a 21st-century year is typed into the cadastre entry');
+  assert.ok(/FACTS\.cadastre_last_year/.test(entry), 'the note does not name the build\'s year');
+  assert.ok(/max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR/.test(entry));
+  assert.ok(/const CADASTRE_LAST_YEAR = Number\(FACTS\.cadastre_last_year\)/.test(CODE));
+});
+
 test('the island sum is taken from one layer, never across the two eras', () => {
   // Decision 13: era-a (WSF Evolution, 1985-2015) and era-b (WSF Tracker, 2016-2026)
   // SHARE the 2016 baseline, so their extents must never be added — era-b's epoch 1
