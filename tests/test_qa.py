@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import geopandas as gpd
 import numpy as np
+import pytest
+from shapely.geometry import box
 
 from sensisat import encoding as enc
 from sensisat import qa
@@ -100,26 +103,51 @@ def test_a_skipped_gate_is_not_counted_as_a_pass():
     assert "SKIP" in str(did_not)
 
 
-def test_an_unavailable_negative_control_fails_rather_than_skipping():
+@pytest.fixture
+def lanzarote_has_a_control(monkeypatch):
+    """Lanzarote has a protected area to use as a control, without loading the real one.
+
+    The gate asks two questions in turn: `zones.has_negative_control` (does this
+    island have a control?) and then `zones.negative_control_for` (load it). Both
+    go through `zones.control_areas_for`, which on a clean checkout downloads the
+    island outlines from Nominatim (OpenStreetMap's place-name search) and a 10 MB
+    protected-areas archive from the Canary government. These tests used to replace
+    only the second question, so the first one downloaded on every fresh clone.
+    Replacing what both go through answers the first offline; each test then
+    decides what loading the control does.
+    """
+    import sensisat.zones as zones
+
+    area = gpd.GeoDataFrame({"name": ["Lanzarote"]}, geometry=[box(-13.80, 28.95, -13.70, 29.05)],
+                            crs="EPSG:4326")
+    monkeypatch.setattr(zones, "control_areas_for", lambda island: ("1 protected area (tier 1)", area))
+    return zones
+
+
+def test_an_unavailable_negative_control_fails_rather_than_skipping(lanzarote_has_a_control, monkeypatch):
     """The distinction that matters: 'does not apply' vs 'could not be checked'.
 
     La Graciosa has no qualifying protected area — that is a skip. But an island that
     HAS a control whose polygon cannot be loaded is a failure, because this is the
     only gate that catches settlement hallucinated onto empty ground, and it once
     went silently missing on the one island it then applied to.
-    """
-    import sensisat.zones as zones
 
-    original = zones.negative_control_for
-    try:
-        zones.negative_control_for = lambda island: (_ for _ in ()).throw(
-            LookupError("nominatim returned nothing"))
-        gate = qa.negative_control("x", "Lanzarote", np.zeros((4, 4), bool), None)
-    finally:
-        zones.negative_control_for = original
+    Here the protected area exists, and the step that turns it into a control
+    fails: fetching the roads and buildings to cut out of it, from the Overpass
+    service (OpenStreetMap's query server).
+    """
+    zones = lanzarote_has_a_control
+
+    def overpass_unreachable(polygon, **kwargs):
+        raise ConnectionError("Overpass did not answer")
+
+    monkeypatch.setattr(zones, "infrastructure_in", overpass_unreachable)
+    gate = qa.negative_control("x", "Lanzarote", np.zeros((4, 4), bool), None)
 
     assert not gate.passed
     assert not gate.skipped
+    # The failure must be THIS one, reported: not some other error on the way.
+    assert "Overpass did not answer" in str(gate)
 
 
 def test_only_categories_that_forbid_settlement_can_be_controls():
@@ -158,27 +186,21 @@ def test_a_layer_without_a_classifier_is_not_tested_against_a_control():
     assert LAYERS["settlement-era-b"].commission_risk is True
 
 
-def test_a_control_that_lands_on_no_pixel_fails_rather_than_passing():
+def test_a_control_that_lands_on_no_pixel_fails_rather_than_passing(lanzarote_has_a_control, monkeypatch):
     """0 km2 checked is not a clean control. A polygon outside the grid (or moved
     off it by a CRS mismatch) once gave share 0.0, which passed."""
-    import geopandas as gpd
     from affine import Affine
-    from shapely.geometry import box
 
-    import sensisat.zones as zones
-
+    zones = lanzarote_has_a_control
     far_away = gpd.GeoDataFrame({"name": ["elsewhere"]}, geometry=[box(10, 50, 10.1, 50.1)],
                                 crs="EPSG:4326")
-    original = zones.negative_control_for
-    try:
-        zones.negative_control_for = lambda island: ("a control off the grid", far_away)
-        gate = qa.negative_control("x", "Lanzarote", np.zeros((4, 4), bool),
-                                   Affine(0.0001, 0, -13.8, 0, -0.0001, 29.0))
-    finally:
-        zones.negative_control_for = original
+    monkeypatch.setattr(zones, "negative_control_for", lambda island: ("a control off the grid", far_away))
+    gate = qa.negative_control("x", "Lanzarote", np.zeros((4, 4), bool),
+                               Affine(0.0001, 0, -13.8, 0, -0.0001, 29.0))
 
     assert not gate.passed
     assert not gate.skipped
+    assert "0 km2 of the control on the grid" in str(gate)
 
 
 def test_readback_passes_only_a_file_that_holds_its_array(tmp_path, tiny_transform):

@@ -53,8 +53,9 @@ from sensisat.figures import (  # noqa: E402
     viewer_js_surfaces,
 )
 
-needs_build = pytest.mark.skipif(
-    not STATS.exists(), reason="run scripts/build.py --all first")
+# The tests that read the local build (raster sizes, STAC items) carry
+# @pytest.mark.needs_rasters, defined in tests/conftest.py. They used to be guarded on
+# STATS, which is tracked, so the guard never skipped and they failed on a fresh clone.
 
 
 # ---------------------------------------------------------------------------
@@ -75,7 +76,7 @@ def test_no_generated_region_publishes_an_unfilled_placeholder() -> None:
     assert not unfilled, "generated text with an unfilled placeholder:\n" + "\n".join(unfilled)
 
 
-@needs_build
+@pytest.mark.needs_rasters      # facts.size_* measure the published rasters
 def test_documents_match_the_build() -> None:
     assert run(check=True) == 0, (
         "a generated figure no longer matches the build — run `python "
@@ -83,7 +84,6 @@ def test_documents_match_the_build() -> None:
         "still says something true.")
 
 
-@needs_build
 def test_the_statistics_file_is_not_git_ignored() -> None:
     """The whole arrangement rests on this file being in the repo (CLAUDE.md #11)."""
     out = subprocess.run(["git", "check-ignore", str(STATS)], cwd=ROOT, capture_output=True)
@@ -245,7 +245,7 @@ def test_generated_facts_module_is_current() -> None:
 # The catalogue: descriptions filled at write time, from that run's own numbers
 # ---------------------------------------------------------------------------
 
-@needs_build
+@pytest.mark.needs_rasters      # reads the STAC items under data/processed
 def test_stac_descriptions_are_filled_from_the_same_run() -> None:
     """The item states ITS island's figure; the collection the archipelago's.
 
@@ -328,7 +328,7 @@ def test_markdown_cog_regions_stand_alone() -> None:
 # The collision check: a live value typed by hand anywhere in prose
 # ---------------------------------------------------------------------------
 
-@needs_build
+@pytest.mark.needs_rasters      # facts.size_* measure the published rasters
 def test_no_live_figure_is_typed_by_hand() -> None:
     """The check that closes the docs/ drift hole without 1,700 registry entries.
     A figure the build computes, found typed in prose, is a copy that the next build

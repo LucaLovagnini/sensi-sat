@@ -46,9 +46,9 @@ import rasterio
 
 from sensisat.config import PROCESSED, ROOT
 
-needs_build = pytest.mark.skipif(
-    not (PROCESSED / "index.json").exists(),
-    reason="run scripts/build.py --all and scripts/publish.py first")
+# Every test here reads the published rasters and index.json, which are not in git:
+# @pytest.mark.needs_index (tests/conftest.py) skips them on a checkout without the
+# local build, with the one reason CI accepts.
 
 #: Islands whose bounding box holds no other island, so a rectangular window over
 #: that box counts that island and nothing else. See the bbox test below, which is
@@ -150,7 +150,7 @@ CHECKABLE = [("buildings-dated", "year"),
              ("settlement-era-b", "epoch")]
 
 
-@needs_build
+@pytest.mark.needs_index
 @pytest.mark.parametrize("layer_id,kind", CHECKABLE, ids=[c[0] for c in CHECKABLE])
 @pytest.mark.parametrize("island", ISOLATED)
 def test_the_near_path_reproduces_the_published_series_on_a_real_island(
@@ -186,7 +186,7 @@ def test_the_near_path_reproduces_the_published_series_on_a_real_island(
     )
 
 
-@needs_build
+@pytest.mark.needs_index
 def test_only_la_graciosa_and_lanzarote_share_a_bounding_box():
     """The premise of the test above, pinned so it cannot rot silently.
 
@@ -217,7 +217,7 @@ def test_only_la_graciosa_and_lanzarote_share_a_bounding_box():
     assert not set(ISOLATED) & {n for pair in pairs for n in pair}
 
 
-@needs_build
+@pytest.mark.needs_index
 def test_a_window_over_la_graciosa_counts_lanzarote_too_which_is_correct(tmp_path):
     """The near path is right and the per-island comparison is wrong. Both matter.
 

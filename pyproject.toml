@@ -70,3 +70,7 @@ ignore = ["E501"]  # long lines are tolerated in data tables and URLs
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# A misspelt marker is an error, not an unknown marker silently ignored: a test
+# marked `needs_raster` instead of `needs_rasters` would never skip and would fail on
+# a fresh clone for a reason its author did not see.
+addopts = "--strict-markers"
