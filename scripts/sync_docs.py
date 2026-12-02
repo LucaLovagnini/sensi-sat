@@ -140,14 +140,17 @@ def figure_gate() -> int:
     on every surface is generated, declared or excepted, no live value is typed by
     hand, and every quantity word carries its digits.
 
-    SENSISAT_NO_SKIPS=1 makes any skipped test a failure (tests/conftest.py). Without
-    it, a checkout that lacks the local build skipped the checks that compare the
-    documents with the build, and this printed "passed" for checks that never ran.
+    SENSISAT_NO_SKIPS=1 makes any skipped or deselected test a failure
+    (tests/conftest.py). Without it, a checkout that lacks the local build skipped the
+    checks that compare the documents with the build, and this printed "passed" for
+    checks that never ran. PYTEST_ADDOPTS is dropped, so a developer's own pytest
+    options cannot narrow or weaken the gate.
     """
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
     proc = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
                            str(ROOT / "tests" / "test_documented_numbers.py")],
                           cwd=ROOT, capture_output=True, text=True,
-                          env={**os.environ, "SENSISAT_NO_SKIPS": "1"})
+                          env={**env, "SENSISAT_NO_SKIPS": "1"})
     if proc.returncode == 0:
         print("  figure gate: passed")
     else:

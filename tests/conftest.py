@@ -151,6 +151,7 @@ class _Run:
     refused: Counter[tuple[str, str]] = Counter()
     deselected = 0
     count_problems: list[str] = []
+    gate_problems: list[str] = []
     counts_checked = False
 
 
@@ -231,6 +232,28 @@ def _check_counts(config: pytest.Config) -> None:
                 _Run.count_problems.append(
                     f"{seen[reason]} {kind}s for {reason!r}, but {rule.count} are recorded in "
                     f"tests/conftest.py: change the count there, on purpose, next to its reason")
+
+
+def _check_gate_selection(config: pytest.Config) -> None:
+    """A gate runs everything it was pointed at. Deselecting a test (`--deselect`,
+    `-k`, `-m`, perhaps arriving through PYTEST_ADDOPTS) leaves its check unrun
+    as surely as a skip does, so under SENSISAT_NO_SKIPS it fails the run too."""
+    if not _Run.no_skips:
+        return
+    if _Run.deselected:
+        n = _Run.deselected
+        _Run.gate_problems.append(f"{n} test{'s were' if n != 1 else ' was'} deselected (--deselect, "
+                                  f"-k or -m, perhaps through PYTEST_ADDOPTS)")
+    for flag, value in (("-k", config.option.keyword), ("-m", config.option.markexpr)):
+        if value:
+            _Run.gate_problems.append(f"{flag} {value!r} is set")
+
+
+def _session_problems() -> list[str]:
+    """What fails the run as a whole rather than one test."""
+    outside = [f"network use {where}: {what}" for where, what in _Net.attempts if where == OUTSIDE_A_TEST]
+    gate = [f"{p}: a gate (SENSISAT_NO_SKIPS=1) must run its whole selection" for p in _Run.gate_problems]
+    return _Run.count_problems + gate + outside
 
 
 # ---------------------------------------------------------------------------
@@ -356,6 +379,12 @@ def pytest_unconfigure(config: pytest.Config) -> None:
     if _Net.patch is not None:
         _Net.patch.undo()
         _Net.patch = None
+    # The run-level failures, once more as the very last line: pytest's own summary
+    # line above it counts only tests, so it can read "215 passed" on a failed run.
+    reporter = config.pluginmanager.get_plugin("terminalreporter")
+    if reporter is not None and (problems := _session_problems()):
+        reporter.write_sep("=", f"FAILED by tests/conftest.py: {len(problems)} run-level "
+                                f"problem{'s' if len(problems) > 1 else ''}, listed above", red=True)
 
 
 def pytest_deselected(items: list[pytest.Item]) -> None:
@@ -391,8 +420,8 @@ def pytest_make_collect_report(collector: pytest.Collector):
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     _check_counts(session.config)
-    outside = [what for where, what in _Net.attempts if where == OUTSIDE_A_TEST]
-    if _Run.count_problems or outside:
+    _check_gate_selection(session.config)
+    if _session_problems():
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
@@ -412,11 +441,8 @@ def pytest_terminal_summary(terminalreporter, exitstatus: int, config: pytest.Co
         write("every allowed reason accounts for its recorded number of tests, or none")
     elif _Run.ci and not _Run.no_skips and not _Run.counts_checked:
         write("counts per reason not checked: this run selected part of the suite")
-    for problem in _Run.count_problems:
+    for problem in _session_problems():
         write(f"FAIL: {problem}", red=True)
-    for where, what in _Net.attempts:
-        if where == OUTSIDE_A_TEST:
-            write(f"FAIL: network use {where}: {what}", red=True)
 
 
 # ---------------------------------------------------------------------------

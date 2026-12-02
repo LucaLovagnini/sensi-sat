@@ -40,9 +40,10 @@ def report(n: str, ok: bool | None, what: str) -> None:
     print(f"  {verdict:8s} {n:>4}  {what}")
 
 
-def run(*cmd: str, env: dict | None = None) -> subprocess.CompletedProcess:
+def run(*cmd: str, env: dict | None = None, unset: tuple[str, ...] = ()) -> subprocess.CompletedProcess:
+    inherited = {k: v for k, v in os.environ.items() if k not in unset}
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
-                          env={**os.environ, **(env or {})})
+                          env={**inherited, **(env or {})})
 
 
 def main() -> int:
@@ -50,9 +51,10 @@ def main() -> int:
     page = PAGE.read_text()
 
     # A. Nothing unaccounted for --------------------------------------------------
-    # SENSISAT_NO_SKIPS=1: a gate that skipped a check has not passed it (tests/conftest.py).
+    # SENSISAT_NO_SKIPS=1: a gate that skipped or deselected a check has not passed it
+    # (tests/conftest.py); PYTEST_ADDOPTS is dropped so local options cannot narrow it.
     gate = run(sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(GATE),
-               env={"SENSISAT_NO_SKIPS": "1"})
+               env={"SENSISAT_NO_SKIPS": "1"}, unset=("PYTEST_ADDOPTS",))
     summary = gate.stdout.strip().splitlines()[-1] if gate.stdout.strip() else gate.stderr[-200:]
     report("1", gate.returncode == 0, f"the whole gate: {summary}")
 
