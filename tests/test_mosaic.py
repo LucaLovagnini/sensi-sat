@@ -15,7 +15,7 @@ import rasterio
 from affine import Affine
 from rasterio.enums import Resampling
 
-from sensisat.mosaic import archipelago_grid, mosaic
+from sensisat.mosaic import archipelago_grid, band_totals, differences, mosaic
 
 PX = 0.001
 
@@ -109,3 +109,109 @@ def test_float_noise_is_tolerated_but_a_real_slip_is_not():
     slip = Affine(PX, 0, 10.0 + 5.5 * PX, 0, -PX, 50.0)
     with pytest.raises(ValueError, match="not on the shared grid"):
         archipelago_grid([base, slip], [(4, 4), (4, 4)])
+
+
+def _mixed(fill_row: int) -> np.ndarray:
+    """Two bands where band 1 is 0 beside a non-zero band 2: the arrangement that
+    issue #32 turned into phantom 1s, and that no earlier fixture contained."""
+    a = np.zeros((2, 8, 8), np.uint8)
+    a[1, fill_row:, :] = 1
+    a[0, fill_row:fill_row + 1, :2] = 2
+    return a
+
+
+def test_a_zero_beside_a_non_zero_band_survives_the_mosaic(tmp_path):
+    a, b = _mixed(2), _mixed(5)
+    _write(tmp_path / "a.tif", a, 0, 0)
+    _write(tmp_path / "b.tif", b, 20, 12)
+    paths = [tmp_path / "a.tif", tmp_path / "b.tif"]
+    out = mosaic(paths, tmp_path / "all.tif", blocksize=16, resampling=Resampling.mode)
+    with rasterio.open(out) as src:
+        got = src.read()
+        assert src.nodata == 0
+    assert np.array_equal(got[:, 0:8, 0:8], a)
+    assert np.array_equal(got[:, 12:20, 20:28], b)
+    assert differences(out, paths, rows=5) == 0, "strips must tile the mosaic exactly"
+
+
+def test_differences_counts_every_value_the_mosaic_does_not_hold(tmp_path):
+    """The read-back gate is only worth having if it fails. A mosaic compared with
+    island files it was not made from must report exactly the values that differ."""
+    a = _mixed(2)
+    _write(tmp_path / "a.tif", a, 0, 0)
+    out = mosaic([tmp_path / "a.tif"], tmp_path / "all.tif", blocksize=16,
+                 resampling=Resampling.mode)
+    changed = a.copy()
+    changed[0, 7, 7] = 9            # one value in band 1
+    changed[1, 0, 0] = 1            # one in band 2
+    _write(tmp_path / "a.tif", changed, 0, 0)
+    assert differences(out, [tmp_path / "a.tif"]) == 2
+
+
+def test_islands_without_nodata_give_a_mosaic_without_nodata(tmp_path):
+    """The density layers declare no nodata, because their 0 is a measurement
+    (issue #18). A mosaic that quietly declared 0 again would bring back the
+    inflated zoomed-out view on the very file the viewer reads."""
+    a = np.zeros((8, 8), np.uint16)
+    a[2:4, 2:4] = 5000
+    _write(tmp_path / "a.tif", a, 0, 0, nodata=None)
+    out = mosaic([tmp_path / "a.tif"], tmp_path / "all.tif", blocksize=16,
+                 resampling=Resampling.average)
+    with rasterio.open(out) as src:
+        assert src.nodata is None
+        assert np.array_equal(src.read(1), a)
+
+
+def test_islands_that_disagree_on_nodata_are_refused(tmp_path):
+    _write(tmp_path / "a.tif", np.ones((4, 4), np.uint8), 0, 0, nodata=0)
+    _write(tmp_path / "b.tif", np.ones((4, 4), np.uint8), 8, 0, nodata=None)
+    with pytest.raises(ValueError, match="nodata"):
+        mosaic([tmp_path / "a.tif", tmp_path / "b.tif"], tmp_path / "all.tif",
+               blocksize=16, resampling=Resampling.mode)
+
+
+def test_band_totals_match_the_in_memory_area_functions(tmp_path):
+    """The statistics gate compares the mosaic with figures `raster.area_km2` and
+    `raster.weighted_km2` computed in memory. Measured strip by strip on the file,
+    with strips that do not divide the height, the same pixels must give the same
+    km2, or the gate would compare two different rulers."""
+    from sensisat.raster import area_km2, weighted_km2
+
+    rng = np.random.default_rng(7)
+    a = rng.integers(0, 4, (2, 23, 17)).astype(np.uint8)
+    path = _write(tmp_path / "a.tif", a, 3, 5)
+    with rasterio.open(path) as src:
+        transform = src.transform
+
+    totals = band_totals(path, classes=(1, 2), rows=4)
+    for band, t in zip(a, totals, strict=True):
+        assert t["nonzero_km2"] == pytest.approx(area_km2(band > 0, transform), rel=1e-12)
+        assert t["percent_km2"] == pytest.approx(weighted_km2(band / 100.0, transform), rel=1e-12)
+        assert t["sum"] == band.sum()
+        for c in (1, 2):
+            assert t["class_km2"][c] == pytest.approx(area_km2(band == c, transform), rel=1e-12)
+
+
+def test_a_partial_rebuild_that_mixes_nodata_fails_a_gate_instead_of_crashing(
+        tmp_path, monkeypatch):
+    """Rebuild one island of a density layer and the others still declare nodata 0
+    from before issue #18. The mosaic refuses to join them, and must say so as a
+    failed gate: by then the statistics are rewritten, and a traceback would skip
+    the catalogue, the documents and the removal of the stale index (CLAUDE.md #20)."""
+    import sys
+
+    from sensisat.config import ROOT
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build
+
+    folder = tmp_path / "density-current"
+    folder.mkdir()
+    _write(folder / "el-hierro.tif", np.full((4, 4), 7, np.uint8), 0, 0, nodata=None)
+    _write(folder / "la-gomera.tif", np.full((4, 4), 7, np.uint8), 8, 0, nodata=0)
+    monkeypatch.setattr(build, "PROCESSED", tmp_path)
+
+    written, gates = build.write_mosaics([{"layer": "density-current"}], {})
+    assert written == []
+    assert len(gates) == 1 and not gates[0].passed and not gates[0].skipped
+    assert "rebuild every island" in gates[0].detail

@@ -456,6 +456,23 @@ def main() -> int:
     if review.returncode != 0:
         print("\n  refusing to assemble dist/ until the figure review is current (/verify-figures)")
         return 3
+    # And the maps must hold what the statistics say. The rasters are not in git: a
+    # merge brings new statistics and leaves the rasters as the last local build
+    # made them, so a checkout that was not rebuilt would ship old maps under new
+    # numbers with every check above green (issue #32: a loss map painting 92.9 km2
+    # of new cover under a readout saying 1.95). Measured on the files dist/ copies.
+    from sensisat import qa
+    from sensisat.catalog import MOSAIC
+    stats = json.loads((PROCESSED / "statistics" / "layers.json").read_text())
+    print("Each map against its statistics:")
+    passed, measured, _ = qa.summarise([
+        qa.mosaic_statistics(PROCESSED / name / f"{MOSAIC}.tif", name, spec.encoding,
+                             stats.get(name, {}))
+        for name, spec in sorted(LAYERS.items())])
+    if passed != measured:
+        print("\n  refusing to assemble dist/ while a map disagrees with its statistics — "
+              "rebuild the layers first: python scripts/build.py --all")
+        return 3
 
     print(f"Assembling {DIST}")
     if not args.skip_bundle:
