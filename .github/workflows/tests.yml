@@ -29,8 +29,11 @@ permissions:
 concurrency:
   # A new push to a pull request's branch cancels the run it has made obsolete. On
   # main nothing is cancelled: every merge keeps its own result, so a break is
-  # blamed on the merge that made it, not on the next one.
-  group: tests-${{ github.ref }}
+  # blamed on the merge that made it, not on the next one. That needs a group per
+  # run on main (github.run_id): GitHub keeps one pending run per group and
+  # replaces it when another arrives, whatever cancel-in-progress says, so three
+  # quick merges sharing one group would lose the middle one's result.
+  group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

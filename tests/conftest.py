@@ -324,8 +324,20 @@ def _block_the_network() -> pytest.MonkeyPatch:
             return real(host, *args, **kwargs)
         return guarded
 
-    for name in ("getaddrinfo", "gethostbyname", "gethostbyname_ex"):
+    # Forward lookups, and the reverse one (an address to a name: gethostbyaddr, which
+    # socket.getfqdn also goes through). Each is a query to a name server.
+    for name in ("getaddrinfo", "gethostbyname", "gethostbyname_ex", "gethostbyaddr"):
         patch.setattr(socket, name, lookup(name))
+
+    real_getnameinfo = socket.getnameinfo
+
+    def getnameinfo(sockaddr, flags):
+        # The other reverse lookup: it takes a socket address, (host, port, ...).
+        if not _is_local(_host_of(sockaddr)):
+            _refuse(f"socket.getnameinfo({sockaddr!r})")
+        return real_getnameinfo(sockaddr, flags)
+
+    patch.setattr(socket, "getnameinfo", getnameinfo)
 
     real_connect, real_connect_ex = socket.socket.connect, socket.socket.connect_ex
     real_sendto = socket.socket.sendto
