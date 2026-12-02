@@ -83,13 +83,15 @@ tok = fs["tokens"]
 n_sections = sum(len(v) for v in fs["sections"].values())
 n_decl = sum(len(v) for v in fs["declarations"].values())
 n_gen = sum(len(v) for v in fs["generated"].values())
+# Counted, not typed: a typed "2" went stale when `{last_year}` was added (issue #31).
+n_placeholders = len(g.stac_placeholders())
 cog.outl("| surface | unit of accounting | today |")
 cog.outl("|---|---|---|")
 cog.outl(f"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |")
 for _rel in sorted(k for k in tok if k.startswith("viewer/") and k.endswith(".js")):
     cog.outl(f"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |")
 cog.outl(f"| `README.md` | every token | {len(tok['README.md'])} declared tokens |")
-cog.outl(f"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 2 placeholders |")
+cog.outl(f"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |")
 cog.outl(f"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |")
 cog.outl(f"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |")
 cog.outl(f"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |")
@@ -101,9 +103,9 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 | `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |
 | `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `README.md` | every token | 9 declared tokens |
-| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 2 placeholders |
+| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |
 | `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |
-| generated regions, all prose | `cog` from `facts.py` | 24 |
+| generated regions, all prose | `cog` from `facts.py` | 26 |
 | `sensisat/provenance.HISTORICAL` | the registry | 63 entries |
 | `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |
 <!--[[[end]]]-->

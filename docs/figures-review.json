@@ -1,7 +1,7 @@
 {
  "counts": {
   "declarations": 87,
-  "generated_regions": 24,
+  "generated_regions": 26,
   "registry_entries": 63,
   "sections_with_figures": 82,
   "token_level_figures": 74
@@ -137,14 +137,18 @@
      "**About the numbers in this document.** Figures fall into two kinds.\n\n*Live figures* are generated from the current build — the same `data/processed/statistics/layers.json` that produced the 7 published layers — by `scripts/sync_docs.py`. They cannot be stale: `scripts/build.py` regenerates them, `pytest` checks them, and `scripts/publish.py` refuses to assemble the site while any disagrees.\n\n*Historical measurements* are recorded as they were when they were taken, and are deliberately NOT updated. They are the evidence for a decision — the number that disqualified a dataset, or justified a threshold — and rewriting them to match a later build would destroy the reasoning they exist to support. Where one is reported, its analysis script is named, so it can be re-run and compared rather than trusted."
     ],
     [
-     "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\ncog.outl(f\"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 2 placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 60 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 2 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 24 |\n| `sensisat/provenance.HISTORICAL` | the registry | 63 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |"
+     "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\ncog.outl(f\"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |\")",
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 60 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 26 |\n| `sensisat/provenance.HISTORICAL` | the registry | 63 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
     [
      "cog.outl(f.contract())",
      "**About the numbers in this document.** Figures fall into two kinds.\n\n*Live figures* are generated from the current build — the same `data/processed/statistics/layers.json` that produced the 7 published layers — by `scripts/sync_docs.py`. They cannot be stale: `scripts/build.py` regenerates them, `pytest` checks them, and `scripts/publish.py` refuses to assemble the site while any disagrees.\n\n*Historical measurements* are recorded as they were when they were taken, and are deliberately NOT updated. They are the evidence for a decision — the number that disqualified a dataset, or justified a threshold — and rewriting them to match a later build would destroy the reasoning they exist to support. Where one is reported, its analysis script is named, so it can be re-run and compared rather than trusted."
+    ],
+    [
+     "# The cadastre has no fixed end year: it ends wherever the register did when it was\n# read. A typed \"1900–2020\" sat in this table, the STAC collection and the viewer\n# while the layer held 2026 (issue #31), so the range is generated here and the\n# catalogue reads it through the same function (layers.temporal_end).\nlo, hi = f.unsettled_years()\ncog.outl(f\"The cadastre's years run from 1900 to {f.last_year()}, the newest year in the \"\n         f\"register as it was read. The newest years are still filling in, {lo}–{hi} most \"\n         \"of all: the register records a building some time after it is finished, so a \"\n         \"flatter end to the series is not evidence that building slowed \"\n         \"(`facts.unsettled_years` holds the measured tail).\")",
+     "The cadastre's years run from 1900 to 2026, the newest year in the register as it was read. The newest years are still filling in, 2025–2026 most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail)."
     ],
     [
      "# Left column: this build. Right column: M0's own measurement of the same quantity,\n# typed here from docs/figures/data/m0_totals.csv, m0_imd_2024.csv and\n# m0_undated_vs_crops.csv — historical by design, so a rebuild moves only the left.\n# Two layers have no comparable M0 total, so their right cell is \"—\" and what used\n# to sit there (our own Gran Canaria greenhouse figure, our own unmasked era-b\n# total) has moved left, where it belongs. A generated number in a column headed\n# \"independent M0 figure\" reads as corroboration and is not.\nbd = area_by(\"buildings-dated\", 2020)\ndc, dc_all = area(\"density-current\"), f.prop_sum(\"density-current\", \"sealed_km2_including_greenhouses\")\neb, eb_all = area(\"settlement-era-b\"), area(\"settlement-era-b\") + f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\")\nrows = [\n    (\"buildings-dated\", f\"**{km2(bd)} km²** (by 2020)\", f\"100.3 km² — agrees to **{bd / 100.3:.3f}×**\"),\n    (\"density-trend\", f\"**{km2(area('density-trend'))} km²** (2020)\",\n     f\"152.9 km² — differs by {abs(area('density-trend') - 152.9):.2f} km²\"),\n    (\"density-current\", f\"{km2(dc, 1)} km² masked / {km2(dc_all, 1)} incl. greenhouses\", \"341.5 km² sealed\"),\n    (\"settlement-era-a\", f\"{km2(area('settlement-era-a'), 1)} km² (2016 baseline, masked)\",\n     \"per-island extents reproduce M0 **exactly**\"),\n    (\"settlement-era-b\",\n     f\"{km2(eb, 1)} km² masked / {km2(eb_all, 1)} unmasked — the \"\n     f\"{km2(eb_all - eb, 1)} km² gap is the greenhouses\", \"—\"),\n    (\"covered-agriculture\",\n     f\"{km2(area('covered-agriculture'), 1)} km² \"\n     f\"({km2(area('covered-agriculture', 'Gran Canaria'), 1)} on Gran Canaria alone)\", \"—\"),\n    (\"loss-events\", f\"{km2(area('loss-events'), 1)} km² of change-layer built-up\", \"—\"),\n]\ncog.outl(\"| layer | archipelago | independent M0 figure |\")\ncog.outl(\"|---|---|---|\")\nfor name, ours, m0 in rows:\n    cog.outl(f\"| `{name}` | {ours} | {m0} |\")",
@@ -156,11 +160,11 @@
     ],
     [
      "cog.out(\"**\" + km2(f.size_published(), 1) + \" MiB**\")",
-     "**67.1 MiB**"
+     "**67.5 MiB**"
     ],
     [
      "cog.outl(\"| | MiB |\")\ncog.outl(\"|---|---|\")\ncog.outl(f\"| six layers (buildings, both settlement eras, greenhouses, trend, loss) \"\n         f\"| **{km2(f.size_six_layers(), 1)}** |\")\ncog.outl(f\"| `density-current` — the sealing map itself | {km2(f.size_mib('density-current'), 1)} |\")\ncog.outl(f\"| `density-current` — the per-pixel confidence companion | {km2(f.size_confidence(), 1)} |\")\ncog.outl(f\"| **total published** | **{km2(f.size_published(), 1)}** |\")",
-     "| | MiB |\n|---|---|\n| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **28.6** |\n| `density-current` — the sealing map itself | 12.5 |\n| `density-current` — the per-pixel confidence companion | 25.5 |\n| **total published** | **67.1** |"
+     "| | MiB |\n|---|---|\n| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **28.6** |\n| `density-current` — the sealing map itself | 12.5 |\n| `density-current` — the per-pixel confidence companion | 25.5 |\n| **total published** | **67.5** |"
     ]
    ],
    "docs/validation.md": [
@@ -211,6 +215,10 @@
     [
      "cog.out(f\"{f.dated_share():.1f} %\")",
      "98.8 %"
+    ],
+    [
+     "cog.out(\"{}–{}\".format(*f.unsettled_years()))",
+     "2025–2026"
     ],
     [
      "cog.out(km2(area(\"covered-agriculture\", \"Gran Canaria\")))",
@@ -302,7 +310,7 @@
    "size_mib(loss-events)": 1.867,
    "size_mib(settlement-era-a)": 6.601,
    "size_mib(settlement-era-b)": 4.708,
-   "size_published()": 67.053,
+   "size_published()": 67.483,
    "size_six_layers()": 28.617,
    "undated_share()": 36.557
   },
@@ -2456,12 +2464,12 @@
    "viewer/count.js": []
   }
  },
- "fingerprint": "c6fa2242252a447b2eae008ad83e63637498e554f6aaf4fc8890da5f3e40bb60",
+ "fingerprint": "ca0779dea8b42802b2c99551cb389c526a1fd9a86bdeea4768b8af3679704a43",
  "judgements": {
-  "declarations_plausible": "The one declaration changed, docs/viewer.md section 3, now names tests/test_coverage.py for the 9.60 % / 4.46 % / 2.15× overview inflation it pins and a dated measurement of the published loss-events mosaic for 92.90 km² and 47.8×, which is where those numbers came from; the other declarations are unchanged and were not re-read in full.",
-  "generated_from_right_fact": "Read every generated region this rebuild changed: 320.95 on the page and 110.62 in viewer.md come from area('density-current') in sentences about sealed surface, the pipeline row's 320.9 / 342.1 from area() and prop_sum('density-current', 'sealed_km2_including_greenhouses'), the 67.1 MiB size table from the size_* facts, and the citation's 'data of 2026-12-01' from data_version(), the date of the commit that holds these statistics; each is the right fact for its sentence.",
-  "registry_holds_no_live_claim": "No registry entry is a live claim: the two keys that newly coincide with live values after the rebuild, '4.7' (La Gomera's sealed area, 4.68) and '2.7' (El Hierro's, 2.69), appear on the page only as the 469.5 / 100.3 spread between products and the ±2.7 accuracy half-width, both historical as filed."
+  "declarations_plausible": "docs/viewer.md §3's declaration is #36's, naming the read-back of the published loss-events mosaic that produced its new figures; it fits. No other declaration changed.",
+  "generated_from_right_fact": "The combined set is #35's attested set plus #36's, each attested on its own branch. What changed against #35's attestation comes from #36 alone: its rebuild's live values, the regenerated regions on the page (the sealed-surface figures and the data date, now 2026-12-01 from the statistics commit), and pipeline.md's published size, regenerated here as 67.5 MiB over the full processed folder that publish.py ships (#36 measured 67.1 in a working copy without the M3 folders). Each region still comes from the fact its sentence names.",
+  "registry_holds_no_live_claim": "Unchanged by the merge: #35's registry plus #36's, no entry edited here."
  },
- "reviewed": "2026-12-01",
- "reviewer": "Claude Opus 5.5 (implementer agent, fix/raster-writer-and-density, read the delta)"
+ "reviewed": "2026-12-02",
+ "reviewer": "Claude Opus 5.5 (main session, merge of main/#36 into PR #35, read the delta)"
 }

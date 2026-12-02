@@ -7,6 +7,7 @@ tests here exist because it was wrong in a way nothing else could see.
 
 from __future__ import annotations
 
+import itertools
 import json
 import shutil
 import subprocess
@@ -18,7 +19,31 @@ import pytest
 from sensisat.config import PROCESSED, ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from publish import CUMULATIVE_SERIES, _sum_cumulative, archipelago_stats  # noqa: E402
+from publish import (  # noqa: E402
+    CLASS_AREA_KEYS,
+    CUMULATIVE_SERIES,
+    _sum_cumulative,
+    archipelago_stats,
+    is_extensive,
+)
+
+#: The per-island statistics the build published. Tracked in git (see .gitignore),
+#: so the tests that read it run in every checkout, built or not.
+STATISTICS = PROCESSED / "statistics" / "layers.json"
+
+
+def _node() -> str:
+    node = shutil.which("node")
+    if node is None:
+        pytest.fail("node is not on PATH; this FAILS rather than skips (CLAUDE.md #11)")
+    return node
+
+
+def _real_per_island() -> dict[str, dict[str, dict]]:
+    """{layer: {island: properties}} exactly as the build wrote them."""
+    stats = json.loads(STATISTICS.read_text())
+    return {layer: {island: entry.get("properties", {}) for island, entry in islands.items()}
+            for layer, islands in stats.items()}
 
 needs_build = pytest.mark.skipif(
     not (PROCESSED / "index.json").exists(),
@@ -92,6 +117,161 @@ def test_the_javascript_and_python_sums_agree():
     from_js = {k: float(v) for k, v in json.loads(result.stdout).items()}
     from_py = {k: float(v) for k, v in archipelago_stats(islands)["extent_by_year"].items()}
     assert from_js == from_py, f"js {from_js} != python {from_py}"
+
+
+def test_islands_that_share_a_period_add_up_rather_than_the_first_one_winning():
+    """The defect of issue #29, at fixture size.
+
+    `change_km2` is nested two deep — `{period: {new_cover_km2, loss_of_cover_km2}}`
+    — and the sum went one level deep only. For a dict at the second level
+    `setdefault` kept whichever island came first, so index.json published El
+    Hierro's 2018-2021 row (+0.05 km² new, 0 lost) as the archipelago's, where the
+    eight islands add to +1.95 and 0.26. The old test above gave its two islands
+    DISJOINT periods, which is the one arrangement where first-wins looks right.
+    """
+    out = archipelago_stats({
+        "a": {"stats": {"change_km2": {"2018-2021": {"new_cover_km2": 1.0, "loss_of_cover_km2": 0.5}}}},
+        "b": {"stats": {"change_km2": {"2018-2021": {"new_cover_km2": 2.0, "loss_of_cover_km2": 0.25}}}},
+    })
+    assert out["change_km2"] == {"2018-2021": {"new_cover_km2": 3.0, "loss_of_cover_km2": 0.75}}
+
+
+def test_a_label_is_never_added():
+    """Only amounts are summed. A calendar year is a number, and that is all it has
+    in common with one: eight greenhouse surveys (2021 to 2025) added up to
+    "surveyed 16187" on the map and in index.json (issue #29).
+
+    Identical labels pass through; differing years become the span they cover;
+    anything else that differs is left out rather than one island speaking for all.
+    """
+    out = archipelago_stats({
+        "a": {"stats": {"area_km2": 1.0, "survey_year": 2021, "epochs": 20,
+                        "municipalities": 3, "caveat": "one survey"}},
+        "b": {"stats": {"area_km2": 2.0, "survey_year": 2025, "epochs": 20,
+                        "municipalities": 31, "caveat": "one survey"}},
+    })
+    assert out == {"area_km2": 3.0, "survey_year": "2021–2025", "epochs": 20,
+                   "caveat": "one survey"}
+    same = archipelago_stats({i: {"stats": {"survey_year": 2022}} for i in "ab"})
+    assert same == {"survey_year": 2022}, "an agreed year must stay a year, not become 2022–2022"
+
+
+#: Numbers in the real statistics that are deliberately NOT added across islands,
+#: each with the reason. A statistic that is neither an amount (`is_extensive`), a
+#: share, a year, nor listed here fails the test below — so the next new key forces
+#: the choice, the way a new figure does at the figure gate, instead of being summed
+#: or dropped by default.
+NOT_AN_AMOUNT = {
+    "municipalities": "municipalities whose extent overlaps the island's box "
+                      "(cadastre.codes_for), so one spanning two islands is counted on "
+                      "both: the eight add to 90 against the 88 the cadastre lists",
+    "epochs": "how many epochs a series has, the same on every island",
+}
+
+
+def test_every_number_in_the_real_statistics_is_classified():
+    """Fail closed: no statistic is summed, or left out, because nobody looked at it."""
+    unclassified = set()
+    for layer, islands in _real_per_island().items():
+        for props in islands.values():
+            for key, value in props.items():
+                if not (isinstance(value, (int, float)) and not isinstance(value, bool)):
+                    continue
+                if is_extensive(key) or key.endswith("_pct") or "share" in key:
+                    continue
+                if key.endswith("_year") or key in NOT_AN_AMOUNT:
+                    continue
+                unclassified.add(f"  {layer}.{key}")
+    assert not unclassified, (
+        "statistics that are neither an amount, a share, a year nor a declared "
+        "non-amount:\n" + "\n".join(sorted(unclassified))
+        + "\n\nDecide which it is: an area belongs in publish.is_extensive (and "
+          "count.js isExtensive); anything else in NOT_AN_AMOUNT, with the reason.")
+
+
+def test_the_archipelago_figures_are_the_sums_of_the_real_islands():
+    """Every amount equals the plain sum of the islands, recomputed here by hand —
+    including the nested gains and losses that were El Hierro's — and no label is
+    ever a sum."""
+    for layer, islands in _real_per_island().items():
+        out = archipelago_stats({i: {"stats": p} for i, p in islands.items()})
+        rows = list(islands.values())
+        # The loop below checks only keys the function returned, so an amount both
+        # aggregators dropped would pass it. Every amount any island carries must be there.
+        amounts = {k for p in rows for k in p if is_extensive(k) or k in CUMULATIVE_SERIES}
+        assert not amounts - out.keys(), f"{layer}: amounts left out: {sorted(amounts - out.keys())}"
+        # The same one level down: a period, or a gain or loss inside it, that both
+        # aggregators dropped would pass the sum checks below, which walk `out`.
+        for key in amounts - set(CUMULATIVE_SERIES):
+            def pairs(d):
+                return {(period, field) for period, inner in d.items()
+                        for field in (inner if isinstance(inner, dict) else (None,))}
+            want = set().union(*(pairs(p[key]) for p in rows if isinstance(p.get(key), dict)))
+            got = pairs(out[key]) if isinstance(out[key], dict) else set()
+            assert not want - got, f"{layer}.{key}: left out: {sorted(map(str, want - got))}"
+        for key, value in out.items():
+            values = [p[key] for p in rows if key in p]
+            if key in CUMULATIVE_SERIES:
+                continue                    # carry-forward, pinned by the tests above
+            if is_extensive(key) and isinstance(value, dict):
+                for period, inner in value.items():
+                    for k, v in inner.items():
+                        expected = sum(p[key][period][k] for p in rows if period in p[key])
+                        assert v == pytest.approx(expected, abs=1e-9), f"{layer}.{key}.{period}.{k}"
+            elif is_extensive(key):
+                assert value == pytest.approx(sum(values), abs=1e-9), f"{layer}.{key}"
+            elif all(v == values[0] for v in values):
+                assert value == values[0], f"{layer}.{key}: an agreed label changed"
+            else:
+                assert value == f"{min(values)}–{max(values)}", f"{layer}.{key}: {value!r}"
+        for key in NOT_AN_AMOUNT:
+            values = [p[key] for p in rows if key in p]
+            if values and len({json.dumps(v) for v in values}) > 1:
+                assert key not in out, f"{layer}.{key}: differing counts were published as one"
+
+
+def test_the_two_sums_agree_on_the_real_statistics_of_every_layer(tmp_path):
+    """The parity that would have caught issue #29 the day either twin drifted.
+
+    The test above uses fixtures, and fixtures hold the shapes their author thought
+    of: the change-layer test gave its islands disjoint periods, so neither the
+    first-island-wins bug nor the summed survey years could show. This runs
+    `sumStats` (viewer/count.js) and `archipelago_stats` (publish.py) over the REAL
+    per-island statistics of all seven layers — every island together, every pair
+    (what the far regime sums when a view straddles two islands) and every island
+    alone — and requires them to agree exactly.
+    """
+    per_island = _real_per_island()
+    combos = {}
+    for layer, islands in per_island.items():
+        names = sorted(islands)
+        groups = [names, *itertools.combinations(names, 2), *([n] for n in names)]
+        for group in groups:
+            combos[f"{layer}|{'+'.join(group)}"] = [islands[n] for n in group]
+    data = tmp_path / "combos.json"
+    data.write_text(json.dumps(combos))
+    script = (
+        "import {readFileSync} from 'node:fs';"
+        "import {sumStats, CLASS_AREA_KEYS} from './count.js';"
+        "const combos = JSON.parse(readFileSync(process.argv[1], 'utf8'));"
+        "const out = {};"
+        "for (const [k, entries] of Object.entries(combos)) out[k] = sumStats(entries);"
+        "console.log(JSON.stringify({sums: out, classAreas: [...CLASS_AREA_KEYS].sort()}));"
+    )
+    result = subprocess.run([_node(), "--input-type=module", "-e", script, str(data)],
+                            cwd=ROOT / "viewer", capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    from_js = json.loads(result.stdout)
+
+    assert from_js["classAreas"] == sorted(CLASS_AREA_KEYS), (
+        "count.js CLASS_AREA_KEYS no longer matches encoding.PROVENANCE")
+    differ = []
+    for key, entries in combos.items():
+        from_py = archipelago_stats({str(i): {"stats": e} for i, e in enumerate(entries)})
+        if from_py != from_js["sums"][key]:
+            differ.append(f"  {key}")
+    assert not differ, (f"{len(differ)} of {len(combos)} sums differ between count.js and "
+                        "publish.py:\n" + "\n".join(differ[:12]))
 
 
 @needs_build
@@ -256,8 +436,9 @@ def test_publish_refuses_links_a_reader_cannot_follow(tmp_path):
     island = write_cog(layer_dir / "gran-canaria.tif", arr, t, "EPSG:4326")
     mosaic = write_cog(layer_dir / "archipelago.tif", arr, t, "EPSG:4326")
 
-    item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria", {},
-                            island, base_dir=data)
+    # A year series, because the cadastre's time span ends where it does.
+    item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria",
+                            {"extent_by_year": {"2026": 0.0}}, island, base_dir=data)
     catalog.save(catalog.build_catalog(
         [catalog.collection_for(layers.LAYERS["buildings-dated"], [item])]), data)
     (data / "index.json").write_text(json.dumps(
