@@ -62,6 +62,20 @@ needs_build = pytest.mark.skipif(
 # ---------------------------------------------------------------------------
 
 @needs_build
+def test_no_generated_region_publishes_an_unfilled_placeholder() -> None:
+    """A cog line that loses its f-prefix prints `{lo}–{hi}` instead of the years, and
+    every digit-based gate passes it, because the broken text has no digits to check.
+    It reached docs/pipeline.md on 2026-12-02 and only CodeRabbit saw it. Reads the
+    committed text, so it needs no build."""
+    from sensisat.figures import generated_regions
+
+    unfilled = [f"{rel}: {out[:80]!r}"
+                for rel in DOCUMENTS
+                for _code, out in generated_regions((ROOT / rel).read_text())
+                if re.search(r"\{\w+\}", out)]
+    assert not unfilled, "generated text with an unfilled placeholder:\n" + "\n".join(unfilled)
+
+
 def test_documents_match_the_build() -> None:
     assert run(check=True) == 0, (
         "a generated figure no longer matches the build — run `python "
