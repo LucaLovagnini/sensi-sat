@@ -18,6 +18,13 @@
   dataset produced it, on what that dataset means by “built”, and on how it was
   measured. This page is those conditions. It is worth ten minutes before quoting
   anything.</p>
+  <p>Two kinds of number appear below. Some are computed from the published layers
+  whenever the site is rebuilt, so they always describe the map as it stands. The
+  rest are kept exactly as they were measured in September 2026, because they are the
+  evidence for decisions, and a rebuild does not change them: the totals of each
+  <em>source product</em> — one of the datasets SensiSat is built from — and a few
+  measurements of our own layers, such as the count of buildings dated to 1900 and
+  the accuracy check in section 9. The text names what each one describes.</p>
 </header>
 
 <section>
@@ -27,17 +34,17 @@
   Six independent, respected products measure built-up land in the Canary Islands.
   They disagree by a factor of <strong>4.7</strong>:</p>
 
-  <table>
-    <thead><tr><th>source</th><th>what it counts</th><th>km²</th></tr></thead>
+  <div class="table-wrap" role="region" tabindex="0" aria-label="Built-up area as each product measures it"><table>
+    <thead><tr><th>source</th><th>what it counts</th><th class="num">km²</th></tr></thead>
     <tbody>
-      <tr><td>CORINE 2018</td><td>“artificial surfaces” — includes quarries, dumps, sports grounds</td><td>469.5</td></tr>
-      <tr><td>WSF Evolution</td><td>30 m pixels containing <em>any</em> settlement</td><td>376.9</td></tr>
-      <tr><td>Copernicus Imperviousness</td><td>m² sealed by anything — buildings, roads, car parks, paving</td><td>341.5</td></tr>
-      <tr><td>Copernicus Impervious Built-Up</td><td>10 m pixels containing buildings</td><td>259.3</td></tr>
-      <tr><td>GHSL</td><td>m² of built <em>surface</em></td><td>152.9</td></tr>
-      <tr><td>Spanish cadastre</td><td>building footprints only</td><td>100.3</td></tr>
+      <tr><td>CORINE 2018</td><td>“artificial surfaces” — includes quarries, dumps, sports grounds</td><td class="num">469.5</td></tr>
+      <tr><td>WSF Evolution</td><td>30 m pixels containing <em>any</em> settlement</td><td class="num">376.9</td></tr>
+      <tr><td>Copernicus Imperviousness</td><td>m² sealed by anything — buildings, roads, car parks, paving</td><td class="num">341.5</td></tr>
+      <tr><td>Copernicus Impervious Built-Up</td><td>10 m pixels containing buildings</td><td class="num">259.3</td></tr>
+      <tr><td>GHSL</td><td>m² of built <em>surface</em></td><td class="num">152.9</td></tr>
+      <tr><td>Spanish cadastre, as summarised by HISDAC-ES (Uhl et&nbsp;al. 2023)</td><td>building footprints only</td><td class="num">100.3</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <p><strong>None of them is wrong.</strong> Each is a stricter idea of what counts
   as built, and they sit in a consistent order. A road is artificial, is sealed,
@@ -56,10 +63,13 @@
   km² of sealed surface — both true of the same islands in the same year.</p>
 
   <p>Those two differ slightly from the matching rows above, and the reason is us
-  rather than them. The table gives each product’s own published total; these are
-  what our layers actually hold. We rasterise the cadastre onto a 10 m grid instead
-  of measuring its polygons exactly, and we take greenhouses out of the
-  sealed-surface layer and publish them separately (section 7).</p>
+  rather than them. The table gives each satellite product as we measured it, from
+  the producer’s own files inside the same island outlines, not a total any producer
+  published; the cadastre’s row is the one published total, from HISDAC-ES, a
+  research dataset that summarises the register on a 100 m grid. These two are what
+  our layers actually hold. We rasterise
+  the cadastre onto a 10 m grid instead of measuring its polygons exactly, and we take
+  greenhouses out of the sealed-surface layer and publish them separately (section 7).</p>
 
   <p>A seventh product, Google’s Dynamic World, reported 308 km² for
   <em>Gran Canaria alone</em> — more than double every artificial thing CORINE can
@@ -79,20 +89,40 @@
     It keeps rising as blocks fill in.</li>
   </ul>
 
-  <p>The gap between them is informative, and <strong>it reverses direction</strong>
-  depending on how a place grows. Measured 1990 → 2015:</p>
+  <p>The gap between them is informative, and <strong>it can reverse direction</strong>
+  depending on how a place grows. Measured 1990 → 2015 on two source products —
+  extent on WSF Evolution’s own 30 m map, surface on GHSL:</p>
 
-  <table>
-    <thead><tr><th>island</th><th>extent</th><th>surface</th><th>what it means</th></tr></thead>
+  <div class="table-wrap" role="region" tabindex="0" aria-label="Extent and surface growth by island"><table>
+    <thead><tr><th>island</th><th class="num">extent (WSF Evolution)</th><th class="num">surface (GHSL)</th><th>what it means</th></tr></thead>
     <tbody>
-      <tr><td>Gran Canaria</td><td>+11 %</td><td>+57 %</td><td>already-built land densifying — <em>infill</em></td></tr>
-      <tr><td>Fuerteventura</td><td>+400 %</td><td>+162 %</td><td>scattered new building over open land — <em>sprawl</em></td></tr>
+      <tr><td>Gran Canaria</td><td class="num">+11 %</td><td class="num">+57 %</td><td>already-built land densifying — <em>infill</em></td></tr>
+      <tr><td>Fuerteventura</td><td class="num">+400 %</td><td class="num">+162 %</td><td>scattered new building over open land — <em>sprawl</em>, though see the note below</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <p>Each scattered new house on Fuerteventura lights up a whole 30 m pixel while
   adding little cover; each new block on Gran Canaria adds cover to a pixel already
   counted. The <em>ratio</em> of the two is a sprawl-versus-infill indicator.</p>
+
+  <p class="warn"><strong>The Fuerteventura row overstates it.</strong> 58 % of that
+  island’s extent growth arrives in just two years, 1994 and 2000. Lanzarote jumps in
+  the same two years, and the building register records no building boom in either,
+  so the jumps are most likely a change in how the satellite product detected
+  settlement, not construction. Without those two years, extent grew +169 % — about
+  the same as the surface.</p>
+
+  <p>Both columns describe the source products as we measured them. The settlement
+  layer on the map takes its years from WSF Evolution but its footprint from a finer
+  10 m product, and over the same years it grows
+  <!--[[[cog cog.out(f"+{f.growth_pct('settlement-era-a', 'Gran Canaria', 1990, 2015):.0f} %") ]]]-->
+  +7 %
+  <!--[[[end]]]-->
+  on Gran Canaria and
+  <!--[[[cog cog.out(f"+{f.growth_pct('settlement-era-a', 'Fuerteventura', 1990, 2015):.0f} %") ]]]-->
+  +276 %
+  <!--[[[end]]]-->
+  on Fuerteventura, the same two jumps included.</p>
 
   <p class="takeaway">Never compare an extent figure with a surface figure. Both
   are given in km², but they measure different things.</p>
@@ -102,17 +132,19 @@
   <h2>The map changes method in 2016, and says so</h2>
 
   <p>Before 2016 and after it, the settlement layers come from different
-  instruments at different resolutions with different definitions. Crossing that
-  join, on the five main islands the measured extent <strong>drops by
-  <!--[[[cog
+  instruments at different resolutions with different definitions. Measured on the
+  source products, on the five main islands the finer instrument used from 2016, with
+  greenhouses removed, sees
+  <strong><!--[[[cog
   lo, hi, n = f.seam_drop_range()
   assert n == 5, f"the prose says 'five main islands' but the criterion selects {n}"
   cog.out(f"{lo:.0f}–{hi:.0f} %")
   ]]]-->
   26–52 %
   <!--[[[end]]]--></strong>
-  — and nothing was demolished. The map simply started being made a different way.
-  (La Gomera goes the other way: its 2016 footprint is only
+  less settled land than the older instrument’s own 30 m map — and nothing was
+  demolished. The two simply measure differently. (La Gomera goes the other way: its
+  2016 footprint is only
   <!--[[[cog cog.out(km2(f.seam_factor("La Gomera", "trk_e1_nogh"), 0) + " km²") ]]]-->
   3 km²
   <!--[[[end]]]-->
@@ -121,6 +153,12 @@
   83 %
   <!--[[[end]]]-->
   more.)</p>
+
+  <p>On this map that difference does not show as a fall at the join. Both settlement
+  layers stand on the same 2016 footprint, drawn by the finer instrument; the older
+  one supplies only the years. Where it has no year to give, the pixel is shown as
+  <em>built, year unknown</em> (section 4). So the change of method appears as that
+  undated class, not as land disappearing in 2016.</p>
 
   <p>We could have blended the two into one smooth timeline. We deliberately did
   not: that would bake the artefact into the data, and no reader could then tell it
@@ -141,11 +179,15 @@
   <strong><!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
   37 %
   <!--[[[end]]]--></strong>
-  of the footprint that existed in 2016 carries no year at all.</p>
+  of the footprint that existed in 2016 —
+  <!--[[[cog cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km²") ]]]-->
+  87 km²
+  <!--[[[end]]]-->
+  of land — carries no year at all.</p>
 
   <p>There were three options: guess a year from a neighbouring pixel, assign
   everything to the earliest frame, or admit it. The first two would have
-  manufactured roughly 115 km² of history that was never observed. So the data has
+  manufactured that much history that was never observed. So the data has
   a <strong>third state</strong> — <em>built, year unknown</em> — drawn in its own
   colour on the map, never switched on by the time slider, and hidden entirely from
   the change view, because a pixel with no date cannot honestly be placed in a
@@ -155,7 +197,7 @@
 <section>
   <h2>Before 1980, building dates are good to about a decade</h2>
 
-  <p>The building layer comes from the Spanish cadastre — the official register,
+  <p>The building layer is derived from the Spanish cadastre — the official register,
   <strong>474,292 buildings</strong> in the Canaries, and
   <strong><!--[[[cog cog.out(f"{f.dated_share():.1f} %") ]]]-->
   98.8 %
@@ -164,17 +206,22 @@
   the pre-2016 timeline is built from it rather than from satellites.</p>
 
   <p>But the register rounds dates it does not know onto round years, and it did so
-  until 1980. Ten “bucket” years — 1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970,
-  1975, 1980 — hold <strong>33.8 % of every dated building in the archipelago</strong>.
-  The year 1900 alone holds 25,971 buildings, which is 1,146 times its neighbouring
-  years and the single largest year in the register: it is the catch-all for
-  “old, date unknown”.</p>
+  heavily until 1980. Ten “bucket” years — 1900, 1910, 1920, 1930, 1940, 1950, 1960,
+  1970, 1975, 1980 — hold <strong>33.8 % of every dated building</strong>, counted
+  the way our layer dates them. The oldest is the catch-all for “old, date unknown”:
+  the register dates 20,136 buildings to exactly 1900. Our layer puts 25,971
+  buildings in 1900, because we also fold into 1900 the 5,835 that the register dates
+  <em>earlier</em> — our step, taken to stay comparable with HISDAC-ES, not the
+  register’s.</p>
 
   <p>Two things stop this being worse than it sounds:</p>
   <ul>
-    <li><strong>It stops.</strong> Every bucket is 1980 or earlier. The 46 years
-    from 1981 to 2026 contain not one, and hold 44.8 % of all dated buildings.
-    Modern dates are good to the year.</li>
+    <li><strong>It weakens after 1980.</strong> Every one of the ten buckets is 1980
+    or earlier, and the 46 years from 1981 to 2026 hold 44.8 % of all dated buildings
+    without one. Rounding does not stop completely: 1990 and 2000 still hold about
+    twice as many buildings as the years beside them (1.9–2.4×). A year after 1980 is
+    rarely a rounded guess, but it can still be the year of a rebuild rather than of
+    the first construction (section 9).</li>
     <li><strong>There is real data in between.</strong> 37 % of pre-1981 buildings
     carry a genuine year — the register did know the exact date for a large
     minority. The era is a mixture, not a set of decade stamps.</li>
@@ -186,17 +233,31 @@
   <p>Two further limits of any building register: it records <em>what still
   stands</em>, so buildings demolished before today were never registered and
   cannot appear; and the date is often the year of the last major reform rather
-  than original construction. The cadastre is therefore <strong>exact for the
-  present and a floor for the past</strong>, apart from its newest years, below.</p>
+  than original construction. The cadastre is therefore <strong>a floor for the
+  past</strong> — and how complete it is even for the present is a question section 9
+  has not yet been able to answer.</p>
 
-  <p>At the other end, <strong>the newest years are still filling in</strong>. The
+  <p><strong>The newest years are still filling in</strong>. The
   register records a building some time after it is finished, so its last years
   hold fewer buildings than were actually built —
   <!--[[[cog cog.out("{}–{}".format(*f.unsettled_years())) ]]]-->
   2025–2026
   <!--[[[end]]]-->
-  most of all. A flatter end to the time slider is not evidence that building
-  slowed.</p>
+  most of all. The copy used here was read on
+  <!--[[[cog cog.out(f.cadastre_read_date() + ",") ]]]-->
+  2026-09-19,
+  <!--[[[end]]]-->
+  so its newest year is also a part year. A flatter end to the time slider is not
+  evidence that building slowed.</p>
+
+  <p class="takeaway"><strong>How far to trust a year</strong>, in one place. Before
+  1980, to about a decade. Before 2005, Spain’s national aerial photographs cannot
+  check it, and the older regional ones have not been used yet. And about a third
+  (32.6 ± 9.6 %) of the squares the map calls new between 2015 and 2024 already held
+  a building in 2015 — the one date boundary that has been checked against
+  photographs — for three different reasons: a small older building the map missed,
+  a shell finished years later, or a rebuild (section 9). The newest years are still filling
+  in (above).</p>
 </section>
 
 <section>
@@ -210,11 +271,21 @@
   layers, built-up land disappears at <strong>0.017–0.052 % per year</strong>. Over
   forty years a growth-only view misplaces roughly 2 % of built pixels.</p>
 
-  <p>One layer is different. The Copernicus change layers can record loss, and they
-  did: when the Tajogaite eruption buried Todoque on La Palma in 2021, built-up land
-  inside the lava flow went from <strong>0.909 km² in 2018 to 0.011 km² in
-  2024</strong>. No other source in this project can show that, and all of them
-  still display the buried village.</p>
+  <p>One layer is different. The Copernicus <em>change</em> layer is made to record
+  gain and loss between two dates, and it recorded the Tajogaite eruption, which
+  buried Todoque on La Palma in 2021: between 2021 and 2024 it shows
+  <strong>0.060 km²</strong> of built-up land lost inside the lava flow, most of the
+  0.094 km² lost across the whole archipelago in those years. No other source in this
+  project can show loss. The satellite settlement layers still display the buried
+  village; the building layer, made from a register that keeps only what still
+  stands, has dropped most of it from every year — including the years when it
+  stood.</p>
+
+  <p class="warn">The same producer also publishes yearly <em>snapshots</em> of
+  built-up land, and the 2018 one shows 0.909 km² inside the flow. Do not subtract a
+  later snapshot from it to measure the loss: snapshots from different releases are
+  made by different methods, so their difference mixes real loss with a change of
+  method. Only the change layer measures change.</p>
 </section>
 
 <section>
@@ -225,16 +296,28 @@
   <!--[[[cog cog.out(km2(area("covered-agriculture", "Gran Canaria"))) ]]]-->
   27.06
   <!--[[[end]]]-->
-  km² of greenhouse parcels, the radar-based settlement product
-  flags <strong>72 %</strong> as built-up, while the mainly-optical one flags
-  <strong>9.5 %</strong>. Both are behaving correctly; they are answering different
-  questions about the same plastic.</p>
+  km² of greenhouse parcels, the radar-based settlement product, WSF Tracker, flags
+  <strong><!--[[[cog cog.out(f"{f.greenhouse_flagged_share('Gran Canaria'):.1f} %") ]]]-->
+  72.6 %
+  <!--[[[end]]]--></strong>
+  as built-up, while the mainly optical Copernicus Impervious Built-Up, in its 2021
+  edition, flagged <strong>9.5 %</strong> (a figure from our first evaluation of the
+  raw product, not from this build). Both are behaving correctly; they are
+  answering different questions about the same plastic.</p>
 
-  <p>Left in, that would put roughly 17 km² of tomatoes into one island’s urban
-  total. Deleted, it would lose real ground cover — under a greenhouse the soil is
-  as covered as under a car park, which matters if your interest is habitat. So
-  covered agriculture is <strong>removed from the urban layers and published as its
-  own layer</strong>. Anyone who disagrees with that call can add it back exactly.</p>
+  <p>Left in, that would put
+  <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2", "Gran Canaria"), 1)) ]]]-->
+  19.6
+  <!--[[[end]]]-->
+  km² of tomatoes into one island’s urban total, and
+  <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1)) ]]]-->
+  42.8
+  <!--[[[end]]]-->
+  km² across the archipelago. Deleted, it would lose real ground cover — under a
+  greenhouse the soil is as covered as under a car park, which matters if your
+  interest is habitat. So covered agriculture is <strong>removed from the urban
+  layers and published as its own layer</strong>. Anyone who disagrees with that call
+  can add it back exactly.</p>
 </section>
 
 <section>
@@ -243,49 +326,101 @@
   <p>This is not a disclaimer. The small western islands are measurably weaker in
   <em>both</em> of our pre-2016 sources at once:</p>
 
-  <table>
-    <thead><tr><th>island</th><th>cadastral dates in a bucket year</th></tr></thead>
+  <div class="table-wrap" role="region" tabindex="0" aria-label="How well each island’s buildings can be dated"><table>
+    <thead><tr><th>island</th><th class="num">cadastral dates in a bucket year</th><th class="num">settlement footprint the satellite layer can date</th></tr></thead>
     <tbody>
-      <tr><td>La Gomera</td><td>50.3 %</td></tr>
-      <tr><td>La Palma</td><td>45.5 %</td></tr>
-      <tr><td>El Hierro</td><td>43.2 %</td></tr>
-      <tr><td>Gran Canaria</td><td>35.4 %</td></tr>
-      <tr><td>Tenerife</td><td>34.8 %</td></tr>
-      <tr><td>Lanzarote</td><td>24.9 %</td></tr>
-      <tr><td>Fuerteventura</td><td>19.0 %</td></tr>
+      <tr><td>La Gomera</td><td class="num">50.3 %</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'La Gomera'):.1f} %") ]]]-->
+21.9 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td>La Palma</td><td class="num">45.5 %</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'La Palma'):.1f} %") ]]]-->
+38.6 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td>El Hierro</td><td class="num">43.2 %</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'El Hierro'):.1f} %") ]]]-->
+24.5 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td>Gran Canaria</td><td class="num">35.4 %</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Gran Canaria'):.1f} %") ]]]-->
+66.6 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td>Tenerife</td><td class="num">34.8 %</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Tenerife'):.1f} %") ]]]-->
+58.8 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td>Lanzarote</td><td class="num">24.9 %</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Lanzarote'):.1f} %") ]]]-->
+84.9 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td>Fuerteventura</td><td class="num">19.0 %</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Fuerteventura'):.1f} %") ]]]-->
+68.1 %
+<!--[[[end]]]-->
+      </td></tr>
     </tbody>
-  </table>
+  </table></div>
 
-  <p>And the satellite alternative fails on the same islands: it can date only
-  24.5 % of El Hierro’s settlement footprint, against 66–68 % on Gran Canaria and
-  Fuerteventura. It maps settlement <em>clusters</em>, and the western islands are
+  <p>The last column is the satellite alternative, WSF Evolution, and it fails on the
+  same islands: it maps settlement <em>clusters</em>, and the western islands are
   dispersed hamlets rather than clusters.</p>
 
-  <p class="takeaway">Work on Gran Canaria or Tenerife and both sources are solid.
-  Work on La Gomera before 1980 and you are on the weakest ground in the archive.</p>
+  <p class="takeaway">Lanzarote and Fuerteventura are the strongest islands on both
+  measures, and Gran Canaria and Tenerife sit in the middle. Work on La Gomera before
+  1980 and you are on the weakest ground in the archive.</p>
 </section>
 
 <section id="accuracy">
   <h2>How accurate is it?</h2>
-  <p>Someone checked. A computer picked 911 spots at random across the islands, and
-  a person looked at aerial photographs of each one — from 2015 and from today — and
-  answered one question: <em>is there a building here?</em> They could not see our
-  map while doing it. Then we compared. 838 of the spots gave a clear answer; the
-  rest were genuinely too hard to call. The arithmetic follows standard practice
-  for this kind of assessment.<sup><a href="#n2">2</a></sup></p>
+
+  <p>This section covers one of the seven layers: the building layer derived from the
+  cadastre, archipelago-wide, judged in 30-metre squares. It does not cover the
+  satellite settlement layers, the density layers or the loss layer, and no single
+  island has enough points for a number of its own.</p>
+
+  <p>One person checked it: the project’s author. A computer picked 911 spots at
+  random across the islands, and he looked at aerial photographs of each one from
+  Spain’s national programme (PNOA, flown by the Instituto Geográfico Nacional) — one
+  from 2015 and one from 2024 — and answered one question: <em>is there a building
+  here?</em> He could not see our map while doing it. Then we compared. 838 of the
+  spots gave a clear answer; the rest were too hard to call. The arithmetic follows
+  standard practice for this kind of assessment.<sup><a href="#n2">2</a></sup></p>
 
   <p>The map makes four different claims, and it is <strong>not equally good at all
   four</strong>:</p>
 
-  <table>
-    <thead><tr><th>what the map says about a 30 m square</th><th>how often it is right</th></tr></thead>
+  <div class="table-wrap" role="region" tabindex="0" aria-label="How often each of the map’s claims is right"><table>
+    <thead><tr><th>what the map says about a 30 m square</th><th class="num">how often it is right</th></tr></thead>
     <tbody>
-      <tr><td>“a building stood here before 2015”</td><td><strong>right 98 times in 100</strong> <span class="pm">± 2.7</span></td></tr>
-      <tr><td>“nothing is built here”</td><td><strong>right 98 times in 100</strong> <span class="pm">± 1.2</span></td></tr>
-      <tr><td>“a building appeared here, 2015–2024”</td><td><strong>right 6 to 7 times in 10</strong></td></tr>
-      <tr><td>“a building is here, age unknown”</td><td><strong>right about 7 times in 10</strong></td></tr>
+      <tr><td>“a building stood here before 2015”</td><td class="num"><strong>right 98 times in 100</strong> <span class="pm">± 2.7</span></td></tr>
+      <tr><td>“nothing is built here”</td><td class="num"><strong>right 98 times in 100</strong> <span class="pm">± 1.2</span></td></tr>
+      <tr><td>“a building appeared here, 2015–2024”</td><td class="num"><strong>right 64 times in 100</strong> <span class="pm">± 9.9</span></td></tr>
+      <tr><td>“a building is here, age unknown”</td><td class="num"><strong>right 72 times in 100</strong> <span class="pm">± 9.6</span></td></tr>
     </tbody>
-  </table>
+  </table></div>
+
+  <p>The <strong>±</strong> after each row is a 95 % confidence interval, in
+  percentage points: how far the figure could be off through the luck of which
+  squares happened to be drawn. It does not cover two other kinds of uncertainty:</p>
+  <ul>
+    <li><strong>Squares that could not be called.</strong> They are left out of the
+    table. Counted all against the map or all for it, the third row would read
+    between 52 % and 71 %, and the fourth between 54 % and 79 %.</li>
+    <li><strong>One reader.</strong> Every square was judged by the same person, and
+    the top two rows rest on that single reading. Only the two bottom classes — 228
+    squares — were judged a second time: by the same person, on the same day, after
+    the first result had been discussed, so the second reading was not blind to it.
+    It gave 74 % for the third row and 67 % for the fourth. Knowing a result can pull
+    undecided squares towards it, so we publish the first reading and treat the
+    second as a check, not as the other end of a range. A blind re-reading of the
+    classes that matter most is planned.</li>
+  </ul>
 
   <p>Each check covers a <strong>30-metre square</strong>, not a single building.
   What was checked is whether a square the map marks as holding a building really
@@ -297,92 +432,100 @@
   tall. Below 30 metres, the photograph and the map are not describing the same
   thing. Our first attempt tried anyway and was thrown away.</p>
 
-  <p>The bottom two rows are ranges rather than single figures because the whole
-  set was judged <em>twice</em>, the second time from scratch with the first answers
-  hidden. The top two rows came out identical both times and are settled. The bottom
-  two moved by about as much as the statistical margin, which tells you something
-  real: those two things are genuinely hard to see on an aerial photograph, and they
-  are the same two the reader most often could not call at all.</p>
-
   <p><strong>Before you use the time slider, read the third row.</strong> Of the
-  squares we colour as new construction between 2015 and 2024, a quarter to a third
-  (24–33 %) already had a building in 2015 — and that is a definition, not a fault. The
-  Spanish cadastre resets a building’s year when it is comprehensively rebuilt:
-  <em lang="es">“en el supuesto de rehabilitación integral de una construcción, la
-  fecha de finalización de dicha rehabilitación tiene la consideración de fecha de
-  construcción”</em>.<sup><a href="#n1">1</a></sup> The map the cadastre itself
-  publishes from this field is titled “Fecha de construcción <em>o reforma
-  integral</em>”.</p>
+  squares we colour as new construction between 2015 and 2024, about a third
+  (32.6 ± 9.6 % in the first reading, 24 % in the second) already held a building in
+  2015. Looking at those squares again, against the register itself and the
+  photographs, turned up three different reasons, and the sample cannot yet say how
+  they split:</p>
+  <ul>
+    <li>an older building that <em>is</em> in the register but is too small to cover
+    the centre of any of our 10-metre pixels — which is how the map decides that a
+    pixel is built — so the map never drew it;</li>
+    <li>concrete shells left unfinished in the 2008 crash and completed years later,
+    which the register dates to their completion;</li>
+    <li>older buildings demolished and replaced, or comprehensively renovated. The
+    Spanish cadastre resets a building’s year when it is comprehensively rebuilt:
+    <em lang="es">“en el supuesto de rehabilitación integral de una construcción, la
+    fecha de finalización de dicha rehabilitación tiene la consideración de fecha de
+    construcción”</em>.<sup><a href="#n1">1</a></sup> The map the cadastre itself
+    publishes from this field is titled “Fecha de construcción <em>o reforma
+    integral</em>”.</li>
+  </ul>
 
-  <p class="takeaway">So <strong>read every year on this map as “built or
-  comprehensively rebuilt”</strong>. A 1970 house gutted in 2019 shows as 2019, and
-  the register is right about it — our label was what was wrong. Recent growth
-  therefore partly shows renovation rather than new ground being taken, which
-  matters if you are counting habitat loss.</p>
+  <p class="takeaway">So <strong>read every year on this map as “built, finished or
+  comprehensively rebuilt”</strong>, and do not read recent growth as new ground
+  being taken: part of it is renovation, the completion of older works, and small
+  older buildings the map missed. That matters if you are counting habitat loss.</p>
 
-  <p><strong>The register misses isolated rural buildings.</strong> Of the squares we
-  mark as empty, about 2 % hold a building — and because empty land is 95 % of the
-  archipelago, that small percentage is the largest correction on this page. Ten of
-  the eleven cases found have no building in the Catastro within 60 m, and seven are
-  more than 200 m from anything mapped: they are structures in open country that the
-  register does not hold. Some will be sheds, pens or ruins that a tax register
-  reasonably ignores. Treat the building layer as a <em>floor</em> in the countryside,
-  and as reliable in towns.</p>
+  <p><strong>What the map misses is not published yet.</strong> The table answers one
+  question: when the map claims something, how often is it right? The other question
+  — how many real buildings the map leaves out — rests mainly on the few sampled
+  squares the map calls empty where a building was recorded, and a review of their
+  photographs found that most of them show no structure at all. That estimate, and
+  the corrected area figure built on it, are withdrawn until those squares have been
+  judged again. If the review is right, the second row is better than the table
+  shows.</p>
 
-  <p><strong>The undated class is about a quarter (28 %) empty.</strong> Where we say
-  “holds a building, year unknown”, that share showed no building at all. Copernicus
-  Imperviousness, an independent product the interpreter never saw, agrees on both
-  sides of that split: a median of 91 % sealed ground where the photographs found a
-  building, and 3 % where they did not. The leading explanation — that these are
-  greenhouses, which radar reads as structures — was tested and is wrong: none of
-  107 checked points fell inside a mapped greenhouse parcel.</p>
-
-  <p class="takeaway">Corrected for both kinds of error, about <strong>463 ± 83 km²</strong>
-  of the archipelago sits in a 30 m square holding a building, against the 324 km²
-  the map marks. That is an <em>extent</em> figure and it saturates — it is not square
-  metres of roof, and it must not be compared with the
-  <!--[[[cog cog.out(km2(area("buildings-dated"))) ]]]-->
-  104.33
-  <!--[[[end]]]-->
-  km² of building footprint quoted in section 1. It sits where it should between the settlement
-  extent of satellite products (377 km²) and CORINE's artificial surface (470 km²).</p>
+  <p><strong>The register’s undated class is about a quarter (28 %) empty.</strong>
+  This is the building layer’s own small “year unknown” class — outlines in the
+  register with no usable construction year — and not the much larger undated class
+  of the satellite settlement layer in section 4. Of the squares where the map shows
+  one of these outlines, 28 % showed no building on either photograph in the first
+  reading (33 % in the second). Most of these outlines carry no attributes in the
+  register at all — no date, no condition, no use — and some are public-domain
+  parcels such as roads, which probably explains much of the empty share. Whether
+  greenhouses explain the <em>satellite</em> layer’s undated class was not tested by
+  this sample.</p>
 
   <p><strong>One more limit, and it is the largest.</strong> Everything above is
   about whether buildings are <em>there</em>. It says much less about whether their
-  <em>years</em> are right. Spain's aerial photography of the Canaries only goes back
-  to 2005 — the islands are flown about every three years, and the older national
-  flights never covered them — so <strong>85 % of the buildings on this map carry a
-  date no photograph can check</strong>. The one date boundary we could test, 2015,
-  came back a quarter to a third (24–33 %) wrong. And there is separate evidence that the
-  older years are worse: before 1980 the register piles buildings onto round years,
-  with 25,971 of them dated to 1900 alone.</p>
+  <em>years</em> are right. We checked dates only against the national PNOA
+  programme, which has photographed the Canaries about every three years since 2005,
+  so
+  <!--[[[cog cog.out(f"{100 * area_by('buildings-dated', 2004) / f.prop_sum('buildings-dated', 'dated by the source'):.0f} %") ]]]-->
+  85 %
+  <!--[[[end]]]-->
+  of the building layer’s dated footprint area — 90 % of its dated buildings —
+  carries a year nobody has checked against a photograph. That is <em>unchecked</em>,
+  not uncheckable: older aerial photographs of the islands exist — the Canary
+  government’s GRAFCAN archive reaches back to the 1950s, and the Catastro publishes a
+  1987–1999 mosaic of most of the islands — and they have not been used yet. The one
+  date boundary we did test, 2015, found a building already standing in about a third
+  (32.6 ± 9.6 %) of the sampled squares the map marks as new. And there is separate evidence that the older years are
+  weaker: before 1980 the register piles buildings onto round years (section 5).</p>
 
-  <p class="takeaway">So: trust this map on <em>where</em> buildings are. Treat any
-  year it gives before 2005 as an estimate that has not been checked and probably
-  cannot be.</p>
-
-  <p>The assessment covers the cadastral building layer, archipelago-wide, at 30 m.
-  It does not cover the satellite settlement layers, the density layers or the loss
-  layer, and no single island has enough points for a number of its own.</p>
+  <p class="takeaway">So: where the register holds a building, trust this map on
+  <em>where</em> it is, to within a 30-metre square. Treat any year it gives before
+  2005 as an estimate that has not yet been checked against a photograph.</p>
 </section>
 
 <section>
   <h2>Sources, licences and reuse</h2>
-  <table>
+  <div class="table-wrap" role="region" tabindex="0" aria-label="Sources, producers and licences"><table>
     <thead><tr><th>source</th><th>producer</th><th>licence</th></tr></thead>
     <tbody>
-      <tr><td>Cadastre (INSPIRE Buildings)</td><td>Dirección General del Catastro, Spain</td><td>transformed reuse, incl. commercial, with attribution (INSPIRE licence v1.0); never presented as cadastral cartography</td></tr>
-      <tr><td>World Settlement Footprint</td><td>DLR (German Aerospace Center)</td><td>CC BY 4.0</td></tr>
-      <tr><td>WSF Tracker</td><td>DLR + MindEarth</td><td>CC BY 4.0</td></tr>
-      <tr><td>GHS-BUILT-S</td><td>EU Joint Research Centre</td><td>CC BY 4.0</td></tr>
-      <tr><td>Imperviousness, Impervious Built-Up, CORINE</td><td>Copernicus / EEA</td><td>Regulation (EU) 1159/2013 — attribution; modifications stated; no EU endorsement implied</td></tr>
-      <tr><td>Mapa de Cultivos</td><td>Gobierno de Canarias</td><td>CC BY 4.0</td></tr>
-      <tr><td>Protected areas (ENP)</td><td>Gobierno de Canarias</td><td>CC BY 4.0</td></tr>
+      <tr><td>Cadastre (INSPIRE Buildings) — the building layer is derived from it</td><td><a href="https://www.catastro.hacienda.gob.es/webinspire/index.html">Dirección General del Catastro</a>, Spain; accessed 2026-09-19</td><td>reuse of transformed data, including commercial, naming the Dirección General del Catastro as source and the date the data was accessed (INSPIRE licence v1.0); the result is never to be presented as cadastral cartography or cadastral information</td></tr>
+      <tr><td>HISDAC-ES — the cadastre summarised on a 100 m grid; the source of the footprint total in section 1</td><td>Uhl et&nbsp;al. (2023), <a href="https://doi.org/10.6084/m9.figshare.22009643">doi:10.6084/m9.figshare.22009643</a></td><td>CC BY 4.0</td></tr>
+      <tr><td>World Settlement Footprint (Evolution, 2019)</td><td><a href="https://geoservice.dlr.de/web/datasets/wsf_evo">DLR (German Aerospace Center)</a></td><td>CC BY 4.0</td></tr>
+      <tr><td>WSF Tracker</td><td>DLR + <a href="https://source.coop/mindearth/wsf">MindEarth</a>; cite the WSF Tracker and acknowledge MindEarth</td><td>CC BY 4.0</td></tr>
+      <tr><td>GHS-BUILT-S</td><td><a href="https://human-settlement.emergency.copernicus.eu/download.php">EU Joint Research Centre</a>; cite Pesaresi &amp; Politis (2023)</td><td>CC BY 4.0</td></tr>
+      <tr><td>Imperviousness, Impervious Built-Up, CORINE</td><td>Copernicus Land Monitoring Service / EEA (land.copernicus.eu)</td><td>Regulation (EU) 1159/2013 — attribution; modifications stated; no EU endorsement implied</td></tr>
+      <tr><td>Mapa de Cultivos</td><td><a href="https://opendata.sitcan.es/">Gobierno de Canarias</a>; credit “Fuente: Gobierno de Canarias”</td><td>CC BY 4.0</td></tr>
+      <tr><td>Protected areas (ENP)</td><td><a href="https://opendata.sitcan.es/">Gobierno de Canarias</a>; credit “Fuente: Gobierno de Canarias”</td><td>CC BY 4.0</td></tr>
+      <tr><td>Island boundaries — every layer is cut to them</td><td>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></td><td>Open Database Licence (ODbL): attribution, and share-alike for derived databases (see below)</td></tr>
+      <tr><td>PNOA aerial photographs — the reference for section 9, and two of the map’s backgrounds</td><td><a href="https://pnoa.ign.es/">Instituto Geográfico Nacional de España</a></td><td>CC BY 4.0 scne.es</td></tr>
+      <tr><td>Dynamic World — quoted in section 1, used in no layer</td><td><a href="https://dynamicworld.app/">Google</a>, with the National Geographic Society and the World Resources Institute</td><td>CC BY 4.0</td></tr>
     </tbody>
-  </table>
-  <p>Every figure on this page is computed from the datasets listed above, by the
-  methods described, and nothing here is an estimate unless it says so. The code,
-  the evidence tables behind every number and the working notes are at
+  </table></div>
+  <p>The map’s backgrounds (basemaps) come from Esri and from IGN, and the map shows
+  the credit of whichever one is on screen. The open-source code the map runs on is
+  listed, with its licences, in the
+  <a href="THIRD-PARTY-NOTICES.txt">third-party notices</a>.</p>
+  <p>Every figure on this page is computed from the datasets listed above, or from
+  the accuracy assessment in section 9, by the methods described, and nothing here is
+  an estimate unless it says so. The code, the evidence tables behind every number
+  and the working notes are at
   <a href="https://github.com/LucaLovagnini/sensi-sat">github.com/LucaLovagnini/sensi-sat</a>;
   each figure on this page is either generated from the published statistics or
   names the analysis that produced it, and a test fails the build otherwise.</p>
@@ -391,12 +534,18 @@
   <p>The layers, the statistics and this page are published under
   <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: reuse them
   for any purpose, credit SensiSat and the sources in the table above, and say if
-  you changed them. Every source is attribution-only, which is why the whole can be
-  too. Two conditions come from the sources: the building layer is a
-  <em>transformation</em> of cadastral data and is not cadastral cartography, and the
-  Copernicus-derived layers are modified data that the EU has not endorsed. Cite the
-  data build you used — the figures change when the sources are re-fetched or the
-  pipeline is re-run:</p>
+  you changed them. Every source but one asks only for attribution, which is why the
+  whole can be CC BY 4.0. The exception is OpenStreetMap: its licence, the ODbL, also
+  asks that a derived <em>database</em> be shared under the same terms. Our layers use
+  its island outlines only to cut each raster to the coastline, and whether that makes
+  a layer a derived database is a question we have not yet settled; until we have,
+  credit OpenStreetMap whenever you redistribute the layers. Three more conditions
+  come from the sources: the building layer is <em>derived from</em> cadastral data —
+  a transformation, not cadastral cartography or cadastral information; anything made
+  from it names the Dirección General del Catastro as source and the date the data was
+  accessed (2026-09-19); and the Copernicus-derived layers are modified data that the
+  EU has not endorsed. Cite the data build you used — the figures change when the
+  sources are re-fetched or the pipeline is re-run:</p>
   <blockquote class="cite">Lovagnini, L. (2026). <cite>SensiSat — urban expansion in
   the Canary Islands, 1900–2026</cite>
   (<!--[[[cog cog.out(f.data_version()) ]]]-->
@@ -420,7 +569,9 @@
       renovation-affected date the register holds.</li>
     <li id="n2">Accuracy assessed by the method of Olofsson et&nbsp;al. (2014),
       <cite>Good practices for estimating area and assessing accuracy of land
-      change</cite>, <a href="https://doi.org/10.1016/j.rse.2014.02.015">doi:10.1016/j.rse.2014.02.015</a>.</li>
+      change</cite>, <a href="https://doi.org/10.1016/j.rse.2014.02.015">doi:10.1016/j.rse.2014.02.015</a>.
+      Every ± on this page is 1.96 standard errors, computed by
+      <code>scripts/m3_score.py</code> in the repository.</li>
   </ol>
 </section>
 

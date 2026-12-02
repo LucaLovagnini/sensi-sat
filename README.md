@@ -25,7 +25,7 @@ the archipelago by six independent, respected products:
 | Copernicus Imperviousness | m² sealed by anything, incl. roads and paving | 341.5 |
 | Copernicus Impervious Built-Up | 10 m pixels containing buildings | 259.3 |
 | GHSL | m² of built surface | 152.9 |
-| Spanish cadastre | building footprints | 100.3 |
+| Spanish cadastre, as summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0) | building footprints | 100.3 |
 
 None of these is wrong. Each is a stricter idea of what "built" means, and they
 sit in a consistent order. Choosing between them *is* the design of this project,
@@ -73,7 +73,10 @@ Next is M5: a per-zone statistics panel, attribution, releases.
 
 Code: MIT (`LICENSE`). Published layers, statistics, evidence tables, documentation
 and the public page: **CC BY 4.0** (`LICENSE-DATA.md`, which also lists every
-source's own terms and the attribution to give when reusing).
+source's own terms and the attribution to give when reusing). Two things inside them
+are not ours to license: the island outlines every layer is clipped to are
+© OpenStreetMap contributors under the ODbL, and three documentation figures carry
+Esri basemap imagery — `LICENSE-DATA.md` says what each requires.
 
 There is deliberately no cloud infrastructure yet. The complete archipelago
 timeline is a few megabytes, which a browser can read directly from static files —

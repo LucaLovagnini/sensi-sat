@@ -34,10 +34,16 @@ source · **estimate** = our arithmetic, shown.
 2. **Lava is not the problem we feared — and the lava burial IS now recorded by one
    product.** Timanfaya National Park — 51 km² of bare lava — comes back clean in every
    product (≤ 0.08 %); no lava mask is needed. And **Copernicus Impervious Built-Up
-   captures Todoque's destruction**: inside the 2021 Tajogaite flow, built-up falls from
-   0.909 km² (2018) to 0.084 (2021) to 0.011 km² (2024), and the 2021→2024 change layer
-   records 0.060 km² of "loss of cover" there — 64 % of all loss in the archipelago for
-   the period. Every WSF product and GHSL still show those buildings (§6f).
+   captures Todoque's destruction**: inside the 2021 Tajogaite flow, the 2021→2024
+   **change** layer records 0.060 km² of "loss of cover" — 64 % of all loss in the
+   archipelago for the period. That is the figure to quote. The same product's
+   **status** snapshots read 0.909 km² (2018), 0.084 (2021) and 0.011 km² (2024) there,
+   but they come from releases made by different methods, so subtracting them
+   (0.909 − 0.011 = 0.898 km², 15× the change layer's figure) mixes burial with method
+   change — §6e, and
+   trap #1 in CLAUDE.md. Corrected 2026-12-01 (issue #28): this paragraph and the
+   public page had quoted the subtraction. Every WSF product and GHSL still show those
+   buildings (§6f).
 3. **WSF 2015 and WSF 2019 are not a time series.** They imply 9.7 %/yr growth,
    against WSF Evolution's own 0.49 %/yr. The difference is method, not building.
 4. **The WSF family and GHSL cannot measure demolition — Copernicus can, and the
@@ -136,7 +142,7 @@ polygon, WSF Evolution at 30 m reports 4.8× the extent that WSF 2015 reports at
 whole coarse pixel. **measured**
 
 ## 3. Extent vs surface: the direction of the gap depends on density (analysis 1)
-<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv @ 2026-09-19 -->
+<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; data/processed/statistics/layers.json @ 2026-12-01 -->
 
 Growth 1990 → 2015, same island polygon, extent (WSF Evolution) vs surface (GHSL):
 
@@ -164,6 +170,25 @@ faces:
 Neither product is wrong. **Reporting only one of them would misrepresent
 whichever half of the archipelago it suits less**, which settles the plan's
 decision to publish both.
+
+**Caveat, added 2026-12-01 (issue #27): most of the eastern islands' extent growth
+is two single-year steps.** Read year by year from the same CSV, WSF Evolution's
+Fuerteventura series jumps 8.67 → 17.86 km² from 1993 to 1994 (+106 % in one year)
+and 27.70 → 37.99 km² from 1999 to 2000 (+37 %). Those two years are 57.9 % of its
+1990–2015 growth (+9.19 and +10.29 of +33.67 km²); without them the growth is
++168.7 %, not +400 %. Lanzarote steps in the same two years (+72 % and +20 %; 63.8 %
+of its growth), La Graciosa too (48 %); Gran Canaria's and Tenerife's largest
+single-year step is 1.0–1.2 %. The building register shows nothing like it on
+Fuerteventura: the cadastral layer's footprint (`layers.json`, `extent_by_year`)
+grows +2.8 % in 1994 and +9.3 % in 2000, and +166.8 % over 1990–2015 — against
+GHSL's +161.8 %. A step on two neighbouring islands in the same years, absent from
+the register, is a detection step in the satellite product, not construction (the
+cause is not proven: Landsat scene availability was not checked). So the steps
+inflate both islands' extent: Fuerteventura's row overstates the reversal, and
+Lanzarote's "balanced" row would read as infill without them; Gran Canaria's infill row,
+and El Hierro's milder reversal (+26 % against +13 %, no step above 4 %), do not
+depend on it. The published `settlement-era-a` layer takes its years from WSF
+Evolution and inherits both steps.
 
 ## 4. The 1985 baseline (analysis 1)
 <!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv @ 2026-09-19 -->
@@ -700,9 +725,14 @@ Tables are written to `docs/figures/data/m0_*.csv`.
 Sources: WSF Evolution / 2015 / 2019 © DLR (CC-BY-4.0, CC0-1.0) via
 download.geoservice.dlr.de · GHS-BUILT-S R2023A © European Union, JRC (CC BY 4.0)
 via jeodpp.jrc.ec.europa.eu · WSF Tracker © DLR / MindEarth / ESA GDA (CC BY 4.0)
-via source.coop/mindearth/wsf · island and control boundaries © OpenStreetMap
-contributors (ODbL) via Nominatim and Overpass · Dynamic World figures from the
-project's own earlier notebook.
+via source.coop/mindearth/wsf · HISDAC-ES © Uhl, Royé, Burghardt, Aldrey Vázquez,
+Borobio Sanchiz & Leyk (2023), CC BY 4.0, doi:10.6084/m9.figshare.22009643 — the
+source of the cadastral footprint series and totals in §6c · Spanish cadastre ©
+Dirección General del Catastro, INSPIRE Buildings, accessed 2026-09-19 · island and
+control boundaries © OpenStreetMap contributors (ODbL) via Nominatim and Overpass ·
+Dynamic World figures from the project's own earlier notebook (Dynamic World is
+CC BY 4.0, produced by Google with the National Geographic Society and the World
+Resources Institute).
 
 ## 10. The cadastre's construction years are bucketed before 1980 (analysis 19)
 <!-- figures: scripts/analysis_19_cadastre_placeholder_years.py; docs/figures/data/m0_cadastre_spike_years.csv; docs/figures/data/m0_cadastre_spike_by_island.csv; docs/figures/data/m0_cadastre_year_histogram.csv @ 2026-09-20 -->
@@ -741,8 +771,15 @@ The ten major buckets:
 | 1930 | 6,529 | 24.5× | 1.39 % |
 | 1910 | 2,102 | 30.5× | 0.45 % |
 
-1900 alone is the largest single year in the register — the catch-all for "old,
-date unknown".
+1900 is the catch-all for "old, date unknown" — but its row describes **our layer,
+not the register** (corrected 2026-12-01, issue #26). This analysis counts years
+after `sensisat/datasets/cadastre.py` clamps every earlier date to 1900 (`YEAR_MIN`,
+on purpose, to stay comparable with HISDAC-ES). The register itself dates 20,136
+buildings to exactly 1900 (§11, analysis 20) and 5,835 earlier; 20,136 + 5,835 =
+25,971. In the register 1960, 1970 and 1980 are each larger than 1900, and 1900 sits
+at 442.5× its neighbours by §11's measure; the 1,146× here exists because the clamp
+empties 1897–1899. The register's ten buckets hold a little less than this table's
+33.8 % for the same reason.
 
 **The five minor buckets are statistically real and practically invisible.** They
 sit 3–5× above their neighbours, but their neighbours are tiny, so the absolute
@@ -752,11 +789,15 @@ for it on the map finds nothing. Anyone hunting for these on screen is wasting
 their time, and the viewer does not flag them — warning about a year that moves
 0.07 % of the data would only teach the reader to ignore the warnings that matter.
 
-### Where it stops
+### Where it weakens
 
 Every bucket is 1980 or earlier. The 46 years from **1981 to 2026 contain not one
-spike**, and hold 44.8 % of all dated buildings. This is a bounded artefact of how
-old records were entered, not a property of the dataset.
+spike** above this analysis's 3× threshold, and hold 44.8 % of all dated buildings.
+But the habit does not stop outright: 1990 sits at 2.4× its neighbours and 2000 at
+1.9× (the histogram's `ratio` column), and §11 reports both. *Corrected 2026-12-01
+(issue #26): this heading said "Where it stops", and the public page said modern
+dates are "good to the year".* The bucketing is a bounded artefact of how old
+records were entered, strongest before 1980 and weak after it.
 
 ### There is real data between the buckets
 
@@ -800,14 +841,19 @@ therefore a usable per-island quality measure, not just a caveat.
 ### A cross-check that could not run, and what that tells us
 
 An attempt to test the bucket years against WSF Evolution failed for a structural
-reason: WSF Evolution covers 1985–2015 and **no bucket year falls inside it**. The
-bucketing ended before the independent source began, so the two cannot be
-compared — and equally, nothing in the satellite-covered era is affected.
+reason: WSF Evolution covers 1985–2015 and **no bucket year falls inside it** — no
+year above this analysis's 3× threshold. The large buckets ended before the
+independent source began, so the two cannot be compared on them. That does not make
+the satellite-covered era untouched: the weaker rounding at 1990 and 2000 described
+under "Where it weakens" falls inside it. *Corrected 2026-12-01 (issue #26): this
+paragraph said nothing in that era is affected.*
 
 ### What was changed
 
-Nothing in the published data. These are the register's own values, and
-substituting different ones would be inventing them. The viewer warns when the
+Nothing in the published data beyond what the build already did: the register's
+own values are kept, and substituting different ones would be inventing them. The
+one change the build makes is the clamp described above — dates before 1900 become
+1900 — which the public page now states. The viewer warns when the
 slider sits below 1980, and names the year when it sits on one of the ten major
 buckets.
 
@@ -824,8 +870,11 @@ buckets.
 
 Established 2026-09-20, after M3 found that a quarter to a third (24–33 %) of the buildings
 our map dates 2016–2024 were already standing in 2015. That looked like a data
-quality problem. It is not. **The field does not mean what this project assumed**,
-and the Dirección General del Catastro says so in its own methodology:
+quality problem. It is not only one. **The field does not mean what this project
+assumed**, and the Dirección General del Catastro says so in its own methodology.
+*(Qualified 2026-12-01, issue #23: the renovation rule below is real, but the
+pre-launch review found it is one of three reasons for that finding, not the whole
+cause — `validation.md` §5. The finding is now published as 32.6 % ± 9.6.)*
 
 > *"Fecha de construcción. Fecha de finalización de la construcción que consta en la
 > base de datos catastral. **En el supuesto de rehabilitación integral de una
@@ -941,11 +990,16 @@ choice, and a ruin is one candidate explanation for the buildings M3 found in
 1. **Rename what the layer claims.** It is not "year first built". It is **"year
    first built or comprehensively rebuilt"**, and the viewer and the public page
    must say so.
-2. **M3's dating finding is explained, not outstanding.** The register is behaving
-   as documented; our label was wrong.
-3. **The pre-2005 dates remain uncheckable** (see `validation.md` §7b), and this
+2. **M3's dating finding is partly explained.** Where the register reset a year
+   after a comprehensive rebuild it is behaving as documented, and our label was
+   wrong. *(2026-12-01: the other two reasons found since — older buildings our raster
+   dropped, and shells finished years later — are not this rule; `validation.md` §5.)*
+3. **The pre-2005 dates remain unchecked** (see `validation.md` §7b), and this
    finding makes them harder to interpret rather than easier: an old building
-   rebuilt in 1995 carries 1995, and no photograph before 2005 exists to catch it.
+   rebuilt in 1995 carries 1995, and PNOA, which starts in 2005, cannot catch it.
+   *(Corrected 2026-12-01, issue #23: this said "uncheckable" and "no photograph
+   before 2005 exists". GRAFCAN's orthophotos from the 1950s on and the Catastro's
+   1987–1999 mosaic exist; they have not been used.)*
 4. **A possible future layer.** `end` gives, for 21 % of buildings, the date of the
    most recent construction unit. A "buildings with recorded works since year X"
    layer is derivable from data already downloaded. Not built; recorded here.
@@ -953,10 +1007,12 @@ choice, and a ruin is one candidate explanation for the buildings M3 found in
 ## 12. GHSL and the cadastre agree before 2010 and diverge after (analysis 21)
 <!-- figures: scripts/analysis_21_ghsl_vs_cadastre_timing.py @ 2026-09-20 -->
 
-M3 left a gap it could not close: aerial photography of the Canaries begins in
-2005, so **85 % of the building layer carries a date no photograph can check**
-(`validation.md` §7b). GHSL is the only independent source reaching further back —
-its **1975, 1990 and 2000 epochs are observed Landsat**, not interpolation.
+M3 left a gap it could not close: the national PNOA photography of the Canaries
+begins in 2005, so **85 % of the building layer's dated area carries a date M3 could
+not check** (`validation.md` §7b; *corrected 2026-12-01: older regional orthophotos
+exist and were not used, so this is unchecked, not uncheckable*). GHSL is the only
+independent source used so far that reaches further back — its **1975, 1990 and 2000
+epochs are observed Landsat**, not interpolation.
 
 The two measure different quantities (GHSL = built *surface* m² per ~93 m cell;
 cadastre = building *footprint* area), so levels are not comparable. Shapes are.
@@ -976,7 +1032,7 @@ cadastre = building *footprint* area), so levels are not comparable. Shapes are.
 
 **Before 2010 the increment ratio stays within 0.58–1.26.** Two independent
 sources, built by unrelated methods, agreeing on *when* growth happened across the
-decades no photograph can reach. This is the only corroboration the pre-2005 dates
+decades PNOA does not reach. This is the only corroboration the pre-2005 dates
 have, and it is better than nothing by a wide margin: had the bucketed pre-1980
 years (§10) been badly distorting the timeline, this is where it would show.
 

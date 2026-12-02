@@ -428,6 +428,7 @@ def live_values() -> list[tuple[str, float, str]]:
             ("size_published()", f.size_published(), "mib"), ("dated_share()", f.dated_share(), "pct"),
             ("undated_share()", f.undated_share(), "pct"), ("sealed_vs_built_ratio()", f.sealed_vs_built_ratio(), "x"),
             ("crash_pct()", f.crash_pct(), "pct"),
+            ("greenhouse_flagged_share()", f.greenhouse_flagged_share(), "pct"),
             ("growth_pct(era-a, Gran Canaria, 1995, 2015)", f.growth_pct("settlement-era-a", "Gran Canaria", 1995, 2015), "pct")]
     return out
 

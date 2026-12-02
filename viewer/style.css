@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;     /* unstyled controls and links get dark-theme defaults */
   --bg: #11161c;
   --panel: #171e26;
   --line: #2a3542;

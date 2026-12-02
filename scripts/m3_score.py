@@ -179,7 +179,17 @@ def main() -> int:
     else:
         print()
 
-    print("Confusion matrix — rows are what the MAP says, columns what the PHOTOS show")
+    # With a tolerance, `counts` is no longer what the photographs showed: a point
+    # judged one class was moved to the map's class above, because the map holds that
+    # class within N pixels. Every line that names the columns says which it is.
+    if args.tolerance_px:
+        columns = (f"the class after the {args.tolerance_px}-pixel tolerance "
+                   f"(TOLERANCE-ADJUSTED agreement, not what the photos show)")
+        row_word = "counted as "            # as wide as "photos show", so rows align
+    else:
+        columns = "what the PHOTOS show"
+        row_word = "photos show"
+    print(f"Confusion matrix — rows are what the MAP says, columns {columns}")
     head = f"{'map class':22s} {'n':>3s} " + " ".join(f"{c[:14]:>15s}" for c in ref_classes)
     print(head)
     for s in strata:
@@ -240,14 +250,51 @@ def main() -> int:
               f"{areas.get(c, 0):10.2f} {total_km2 * p_dot_c:14.2f} "
               f"{'±' + format(1.96 * se_km2, '.2f'):>14s}")
 
+    import collections
+    by_stratum = collections.Counter(st for _, st, _, _ in excluded)
     if excluded:
-        import collections
-        by_stratum = collections.Counter(st for _, st, _, _ in excluded)
         print("\nUnsure, by what the map claimed — a class that is hard to judge is "
               "itself a finding:")
         for st, k in by_stratum.most_common():
             base = k + n[st]
             print(f"  {st:22s} {k:3d} of {base:3d} judged ({100 * k / base:4.1f} %)")
+
+    # What each map class turned out to hold, as plain shares of that class's own
+    # usable points. Within one stratum the area weight cancels (as for user's
+    # accuracy above), so each share is a plain binomial with the same 95 % interval:
+    # 1.96 standard errors, the margin that the luck of the draw alone could explain.
+    #
+    # Then the second kind of uncertainty, which that interval does not cover: the
+    # points the interpreter could not call. They are left out of every figure above,
+    # so the bound below says how far the claim's figure could move if every one of
+    # them had gone against the map, or every one for it. The public page quotes a
+    # weak class with both: the interval, and this bound.
+    #
+    # "undated" claims only that a building is there, so a building of either age
+    # makes it right; every other class claims one reference class.
+    claim_holds = {"undated": {"built_before_2015", "new_2015_2024"}}
+
+    def share(k: int, m: int) -> str:
+        p_ = k / m
+        ci = 1.96 * math.sqrt(p_ * (1 - p_) / (m - 1)) if m > 1 else float("nan")
+        return f"{100 * p_:.1f} % ± {100 * ci:.1f}"
+
+    print("\nWhat each map class holds — shares of its own usable points, 95 % interval"
+          + (f"; columns are {columns}:" if args.tolerance_px else ":"))
+    for s in strata:
+        if not n[s]:
+            continue
+        print(f"  {s}")
+        for c in ref_classes:
+            if counts[s].get(c):
+                print(f"    {row_word} {c:20s} {counts[s][c]:4d} of {n[s]:3d}  "
+                      f"{share(counts[s][c], n[s])}")
+        right = sum(counts[s].get(c, 0) for c in claim_holds.get(s, {s}))
+        print(f"    the map's claim holds          {right:4d} of {n[s]:3d}  {share(right, n[s])}")
+        if (u := by_stratum.get(s, 0)):
+            lo, hi = 100 * right / (n[s] + u), 100 * (right + u) / (n[s] + u)
+            print(f"    with its {u} unsure points counted all against / all for the claim: "
+                  f"{lo:.1f} % / {hi:.1f} %")
 
     # How much narrower the interval gets if the sample is finished. The standard
     # error falls as 1/sqrt(n), so this is the honest projection rather than a promise.

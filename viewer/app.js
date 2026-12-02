@@ -19,6 +19,7 @@
 // way while wiring the readout's file cache.
 import OLMap from 'ol/Map.js';
 import View from 'ol/View.js';
+import { defaults as defaultControls } from 'ol/control/defaults.js';
 import TileLayer from 'ol/layer/Tile.js';
 import WebGLTileLayer from 'ol/layer/WebGLTile.js';
 import XYZ from 'ol/source/XYZ.js';
@@ -114,7 +115,7 @@ const LAYERS = {
     // promises. It opened on 2020 by accident (the same commit set max to 2026).
     // Parked alternative: open on the last COMPLETE year, which would hide the
     // still-filling years entirely at the cost of hiding real buildings too.
-    note: `Every registered building and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished: a flatter end to the curve does not mean building slowed.`,
+    note: `Every registered building, derived from the Spanish cadastre, and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a flatter end to the curve does not mean building slowed.`,
     kind: 'year', min: 1900, max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR,
     yearMeans: 'built or comprehensively rebuilt', subject: 'buildings',
     sinceNote: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).',
@@ -123,9 +124,12 @@ const LAYERS = {
     title: 'Settlement extent to 2015',
     // Live figures come from facts.generated.js — one definition shared with the
     // prose page and the STAC descriptions. Never type a number into these strings.
-    note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour.`,
+    note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are most likely the satellite product changing, not a building boom: the register shows none.`,
     kind: 'year', min: 1985, max: 2015, start: 2015,
-    seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition — on the ${FACTS.seam_main_islands} main islands extent drops ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % at the join with nothing demolished.`,
+    // Said as what is compared. The drop is between the two SOURCE products; both
+    // layers here stand on the same 2016 footprint, so on screen nothing falls at
+    // the join — the method change shows as the undated colour instead.
+    seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition: on the ${FACTS.seam_main_islands} main islands it sees ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % less settlement than this layer’s 30 m source, with nothing demolished. Both layers share one 2016 footprint, so here that difference shows as the undated colour, not as a drop.`,
     // Measured on THIS layer (facts.growth_pct('settlement-era-a', ...)), and only
     // here does its point hold: a few per cent of growth is invisible between two
     // maps. It used to be printed on every timed layer, beside the cadastre's own
@@ -140,7 +144,7 @@ const LAYERS = {
   },
   'covered-agriculture': {
     title: 'Covered agriculture (greenhouses)',
-    note: 'Removed from the urban layers and published separately: radar reads plastic as structure, so WSF Tracker calls 72 % of these parcels built-up.',
+    note: `Removed from the urban layers and published separately: radar reads plastic as structure, so WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
     kind: 'binary',
   },
   'density-current': {
@@ -379,8 +383,11 @@ function variables() {
  * Measured (analysis 19), and the buckets are NOT all alike:
  *
  *   10 major buckets  1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1975, 1980
- *                     158,658 buildings — 33.8 % of every dated building. 1900
- *                     alone holds 25,971, the largest single year in the register.
+ *                     158,658 buildings — 33.8 % of every dated building in our
+ *                     layer. 1900 holds 25,971 in the layer, but only 20,136 of
+ *                     them are dated 1900 in the register: the other 5,835 are
+ *                     earlier dates that cadastre.py clamps to 1900 (YEAR_MIN). In
+ *                     the register 1960, 1970 and 1980 are each larger than 1900.
  *    5 minor buckets  1905, 1915, 1925, 1935, 1945
  *                     4,471 buildings between them — 0.95 %. Statistically visible
  *                     (3–5x their neighbours) but practically invisible: 1915 adds
@@ -389,8 +396,10 @@ function variables() {
  * Only the major ones are called out. Warning about a year that moves 0.07 % of the
  * data would train the reader to ignore the warning that matters.
  *
- * After 1980 there is not one spike in 46 years, so dates from 1981 on are good to
- * the year. Before it they are good to about a decade — but 37 % of pre-1981
+ * After 1980 the rounding weakens rather than stops: no year passes the 3x spike
+ * threshold, but 1990 and 2000 still sit at about twice their neighbours (analysis
+ * 19), and any year can be a rebuild year. Before 1980 dates are good to about a
+ * decade — but 37 % of pre-1981
  * buildings do carry a genuine year, which is why the slider still moves a year at
  * a time rather than snapping to five.
  */
@@ -407,11 +416,19 @@ const PNOA_YEARS = [2005, 2009, 2012, 2015, 2018, 2021, 2024];
 const PNOA_FIRST_YEAR = PNOA_YEARS[0];
 const PNOA_LAST_YEAR = PNOA_YEARS[PNOA_YEARS.length - 1];
 
+/*
+ * Each basemap's credit is the provider's OWN string, not our paraphrase: Esri's
+ * from the service's `copyrightText` (MapServer?f=json), IGN's from the WMS
+ * capabilities' <AccessConstraints>, all read 2026-12-01. Esri's Light Gray carries
+ * OpenStreetMap data, so it names OSM too. Plain text, no links: a URL inside an
+ * attribution would also swallow the "CC" of the licence next to it for the figure
+ * gate's reader, which only exempts "CC BY 4.0" written whole.
+ */
 const BASEMAPS = {
   light: {
     title: 'Map', kind: 'xyz',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    attributions: 'Tiles © Esri',
+    attributions: 'Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community',
     // Light Gray Canvas is a GENERALISED basemap and stops at z16. Past that it
     // answers 200 with a 2,521-byte "Map data not yet available" image — the same
     // bytes at z17, z18 and z19 — so nothing errors and the map simply fills with
@@ -424,17 +441,17 @@ const BASEMAPS = {
     title: 'Aerial', kind: 'wms',
     url: 'https://www.ign.es/wms-inspire/pnoa-ma',
     layers: 'OI.OrthoimageCoverage',
-    attributions: 'PNOA © Instituto Geográfico Nacional de España',
+    attributions: 'PNOA © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
   },
   pnoaYear: {
     title: 'Aerial by year', kind: 'wms-year',
     url: 'https://www.ign.es/wms/pnoa-historico',
-    attributions: 'PNOA histórico © Instituto Geográfico Nacional de España',
+    attributions: 'PNOA histórico © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
   },
   satellite: {
     title: 'Satellite', kind: 'xyz',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attributions: 'Imagery © Esri, Maxar, Earthstar Geographics',
+    attributions: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
     maxZoom: 19,     // verified: real imagery at z19 over Las Palmas, 14.8 KiB
   },
 };
@@ -548,9 +565,16 @@ const base = new TileLayer({source: basemapSource('light')});
  * reproject, so a GeoTIFF source whose projection differs from the view simply
  * never renders, with no error to say why. The basemap is the piece that gets
  * reprojected instead, which an ordinary raster TileLayer does support.
+ *
+ * The attribution control is made NON-collapsible. OpenLayers' default starts
+ * collapsed behind a small "i" button, so no basemap credit was visible until a
+ * visitor clicked — and the providers ask for the credit to be shown, not findable.
+ * The footer no longer names a basemap at all: it said "Esri" even over IGN's
+ * photographs, so the credit now lives only here, where it follows the basemap.
  */
 const map = new OLMap({
   target: 'map', layers: [base],
+  controls: defaultControls({attributionOptions: {collapsible: false}}),
   view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19}),
 });
 let dataLayer = null;

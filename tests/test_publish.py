@@ -558,3 +558,75 @@ def test_prune_does_not_read_a_failed_check_as_absence(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", timeout)
     with pytest.raises(SystemExit, match="refusing to guess"):
         prune_r2._exists("k")
+
+
+# ---------------------------------------------------------------------------
+# Third-party notices: the licences of the bundled JavaScript travel with the site
+# ---------------------------------------------------------------------------
+
+def test_runtime_packages_leave_out_build_tools(tmp_path):
+    """The notices list what the bundle can contain: the lockfile's runtime packages,
+    nested ones included, never a dev-only build tool. Each is named by where it is
+    installed, so a nested copy is not mistaken for a top-level one."""
+    from publish import runtime_packages
+
+    lock = tmp_path / "package-lock.json"
+    lock.write_text(json.dumps({"packages": {
+        "": {"name": "sensisat-viewer"},
+        "node_modules/ol": {"version": "10.0.0"},
+        "node_modules/geotiff/node_modules/pako": {"version": "2.0.0"},
+        "node_modules/esbuild": {"version": "0.24.0", "dev": True},
+    }}))
+    assert runtime_packages(lock) == ["geotiff/node_modules/pako", "ol"]
+
+
+def test_notices_read_each_installation_where_it_is(tmp_path):
+    """npm nests a second copy of a package when two dependants need different
+    versions. The notice must come from the copy that is actually installed there:
+    reading node_modules/<name> instead crashes when there is no top-level copy, and
+    when there is one it reports that copy's version and licence for both."""
+    from publish import third_party_notices
+
+    def install(path: str, version: str, licence_text: str) -> None:
+        root = tmp_path / "node_modules" / path
+        root.mkdir(parents=True)
+        (root / "package.json").write_text(json.dumps({"version": version, "license": "MIT"}))
+        (root / "LICENSE").write_text(licence_text)
+
+    lock = tmp_path / "package-lock.json"
+    packages = {"": {"name": "sensisat-viewer"},
+                "node_modules/geotiff": {"version": "2.1.0"},
+                "node_modules/geotiff/node_modules/pako": {"version": "2.1.0"}}
+    install("geotiff", "2.1.0", "geotiff licence")
+    install("geotiff/node_modules/pako", "2.1.0", "nested pako licence")
+
+    # Only a nested copy: the old lookup read node_modules/pako and crashed.
+    lock.write_text(json.dumps({"packages": packages}))
+    text = third_party_notices(tmp_path / "node_modules", lock)
+    assert "\npako 2.1.0 " in text and "nested pako licence" in text
+
+    # A different top-level copy as well: both are listed, each with its own notice.
+    packages["node_modules/pako"] = {"version": "1.0.11"}
+    install("pako", "1.0.11", "top-level pako licence")
+    lock.write_text(json.dumps({"packages": packages}))
+    text = third_party_notices(tmp_path / "node_modules", lock)
+    assert "\npako 1.0.11 " in text and "top-level pako licence" in text
+    assert "\npako 2.1.0 " in text and "nested pako licence" in text
+    assert "node_modules/geotiff/node_modules/pako" in text
+
+
+def test_every_runtime_package_has_its_notice_in_the_shipped_file():
+    """OpenLayers (BSD-2-Clause) and geotiff.js (MIT) require their notice to travel
+    with every copy of their code; the bundle is minified with legal comments dropped,
+    so this file is where the notices live. Every runtime package must appear in it,
+    and OpenLayers' own copyright line with it."""
+    from publish import VIEWER, runtime_packages, third_party_notices
+
+    if not (VIEWER / "node_modules").exists():
+        pytest.skip("viewer/node_modules not installed")
+    text = third_party_notices()
+    for path in runtime_packages():
+        name = path.split("node_modules/")[-1]
+        assert f"\n{name} " in text, f"{path} is bundled but has no entry in the notices"
+    assert "OpenLayers Contributors" in text, "the OpenLayers BSD notice is missing"
+    assert "Permission is hereby granted" in text, "no MIT notice text was included"

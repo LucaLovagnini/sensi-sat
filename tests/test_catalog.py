@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -209,3 +210,54 @@ def test_the_data_asset_names_the_published_mosaic_not_the_intermediate(built_la
         f"the published item links to {target.name}, which publish.py does not ship")
     # The item is still about one island: its bbox is the island's, not the mosaic's.
     assert only.properties["island"] == "Gran Canaria"
+
+
+def test_source_terms_carry_the_catastro_access_date_from_the_manifest(tmp_path):
+    """The Catastro licence asks every product to state the date the data was
+    accessed. The date comes from the download manifest, so a re-fetch moves it: the
+    LATEST day among the cadastre's own files, ignoring every other source's."""
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "u1": {"path": "data/raw/catastro/a.zip", "downloaded_at": "2026-09-18T23:59:00+0100"},
+        "u2": {"path": "data/raw/catastro/b.zip", "downloaded_at": "2026-09-19T10:00:00+0100"},
+        "u3": {"path": "data/raw/ghsl/c.tif", "downloaded_at": "2026-10-01T10:00:00+0100"},
+    }))
+    terms = catalog.source_terms(["Catastro INSPIRE Buildings"], manifest=manifest)
+    assert "accessed 2026-09-19" in terms["Catastro INSPIRE Buildings"]
+    assert "{" not in terms["Catastro INSPIRE Buildings"], "an unfilled placeholder was published"
+    assert "never presented as cadastral cartography" in terms["Catastro INSPIRE Buildings"]
+
+
+def test_every_collection_credits_the_island_boundaries(built_layer, tmp_path):
+    """Every layer is clipped to OpenStreetMap's island outlines (derive.island_mask),
+    so every collection carries OSM's terms, whichever sources its values come from.
+    Until 2026-12-01 no published surface credited OpenStreetMap at all."""
+    built, path, base = built_layer
+    item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria",
+                            built.properties, path, base_dir=base)
+    coll = catalog.collection_for(layers.LAYERS["buildings-dated"], [item])
+    terms = coll.extra_fields["sensisat:source_terms"]
+    assert "OpenStreetMap contributors" in terms[catalog.ISLAND_BOUNDARIES]
+    assert "ODbL" in terms[catalog.ISLAND_BOUNDARIES]
+    assert all("{" not in t for t in terms.values()), "an unfilled placeholder was published"
+
+
+def test_the_published_access_date_matches_the_manifest():
+    """The page, the map's footer and LICENSE-DATA.md state the Catastro access date
+    by hand (a static page cannot read the manifest). This is what keeps them honest:
+    after a re-fetch, the manifest's date moves and this fails until the three are
+    updated. Skipped in a clone that never downloaded the cadastre."""
+    from sensisat.download import MANIFEST
+
+    root = Path(__file__).resolve().parents[1]
+    date = catalog.access_dates()["catastro_accessed"]
+    if not MANIFEST.exists() or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        pytest.skip("no download manifest with cadastre files in this clone")
+    # The read date the cadastre layer declares (its catalogue end, the page's and
+    # the map's "read on") must be the same day.
+    assert layers.LAYERS["buildings-dated"].read == date, (
+        "the cadastre was re-fetched: update LayerSpec.read in sensisat/layers.py")
+    for rel in ("viewer/about-the-data.html", "viewer/index.html", "LICENSE-DATA.md"):
+        # "accessed" then the date, across a line break or a Markdown quote marker
+        assert re.search(rf"accessed[\s>]+\(?{date}", (root / rel).read_text()), (
+            f"{rel} does not state the Catastro access date the manifest records ({date})")

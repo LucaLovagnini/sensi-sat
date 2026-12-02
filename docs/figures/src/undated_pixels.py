@@ -105,9 +105,13 @@ def main(island: str = "Gran Canaria"):
         ax.set_title(f"3. Largest undated cluster: {ha:.0f} ha at {lat:.3f} N, {lon:.3f} W\n(red = undated, blue = dated; today's imagery)", fontsize=11)
 
     fig.suptitle("The 'pre-2016, undated' class — Tracker says built by 2016, WSF Evolution never saw it", fontsize=13)
-    fig.text(0.5, 0.005, "Imagery: Esri World Imagery (streamed). WSF Tracker © DLR/MindEarth CC BY 4.0 · WSF Evolution © DLR CC-BY-4.0.",
-             ha="center", fontsize=8)
-    plt.tight_layout(rect=(0, 0.015, 1, 0.96))
+    # The provider's own credit (the service's copyrightText, read 2026-12-01). The map
+    # streams the tiles; this saved image keeps a copy, which SensiSat cannot license.
+    fig.text(0.5, 0.005, "Imagery: Esri World Imagery — Source: Esri, Vantor, Earthstar Geographics, and the GIS "
+             "User Community. Its pixels are Esri's and its licensors', not covered by SensiSat's CC BY 4.0.\n"
+             "WSF Tracker © DLR/MindEarth CC BY 4.0 · WSF Evolution © DLR CC-BY-4.0.",
+             ha="center", va="bottom", fontsize=8)
+    plt.tight_layout(rect=(0, 0.03, 1, 0.96))  # room for the two-line caption below
     out = FIGURES / f"undated_pixels_{island.replace(' ', '_').lower()}.png"
     plt.savefig(out, dpi=110)
     print("saved", out)

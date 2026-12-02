@@ -99,14 +99,14 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 ]]]-->
 | surface | unit of accounting | today |
 |---|---|---|
-| `viewer/about-the-data.html` — the public page | every token | 60 declared tokens, plus generated regions |
+| `viewer/about-the-data.html` — the public page | every token | 64 declared tokens, plus generated regions |
 | `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |
 | `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `README.md` | every token | 9 declared tokens |
 | `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |
 | `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |
-| generated regions, all prose | `cog` from `facts.py` | 26 |
-| `sensisat/provenance.HISTORICAL` | the registry | 63 entries |
+| generated regions, all prose | `cog` from `facts.py` | 40 |
+| `sensisat/provenance.HISTORICAL` | the registry | 67 entries |
 | `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |
 <!--[[[end]]]-->
 

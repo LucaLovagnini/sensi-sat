@@ -71,12 +71,14 @@ here, deliberately, and the fact is recorded in their catalogue entry.
 # catalogue reads it through the same function (layers.temporal_end).
 lo, hi = f.unsettled_years()
 cog.outl(f"The cadastre's years run from 1900 to {f.last_year()}, the newest year in the "
-         f"register as it was read. The newest years are still filling in, {lo}–{hi} most "
+         f"register as it was read on {f.cadastre_read_date()} (`LayerSpec.read`; the "
+         "catalogue's time span ends that day, not on 31 December). "
+         f"The newest years are still filling in, {lo}–{hi} most "
          "of all: the register records a building some time after it is finished, so a "
          "flatter end to the series is not evidence that building slowed "
          "(`facts.unsettled_years` holds the measured tail).")
 ]]]-->
-The cadastre's years run from 1900 to 2026, the newest year in the register as it was read. The newest years are still filling in, 2025–2026 most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail).
+The cadastre's years run from 1900 to 2026, the newest year in the register as it was read on 2026-09-19 (`LayerSpec.read`; the catalogue's time span ends that day, not on 31 December). The newest years are still filling in, 2025–2026 most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail).
 <!--[[[end]]]-->
 
 ### Why two settlement layers instead of one timeline
@@ -85,10 +87,18 @@ The obvious thing to build is a single raster running 1985 to today. We
 deliberately did not, and this is the most important design decision in M2.
 
 At 2016 the source changes: instrument, resolution and definition all at once.
-Crossing that join the measured extent **drops by 26–52 %** — not because anything
-was demolished, but because the map started being made a different way. Splicing
-the eras into one raster would bake that artefact into the data, and no reader
-could then tell it apart from a real event.
+Measured on the two **source products**, the masked 10 m Tracker baseline reads
+**26–52 % less** settled land than WSF Evolution's own 30 m map on the five main
+islands — not because anything was demolished, but because the map started being
+made a different way. Splicing the eras into one raster would bake that artefact
+into the data, and no reader could then tell it apart from a real event.
+
+On the **published layers** the drop is not visible as a fall: era-a is built on the
+same masked Tracker footprint as era-b's baseline and only takes its *years* from WSF
+Evolution, so the two layers' 2016 footprints are equal by construction, and the
+method change shows up as era-a's undated class instead (§3). *Wording corrected
+2026-12-01 (issue #27): this said "the measured extent drops by 26–52 %", which a
+reader checking the published layers would not find.*
 
 So the eras stay separate, the viewer announces the transition, and the measured
 size of the discontinuity ships alongside the data in `statistics/seam.json`. This

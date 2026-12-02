@@ -43,6 +43,20 @@ def test_temporal_extents_are_ordered_and_parseable():
         assert start < end, name
 
 
+def test_a_read_date_caps_the_time_span_only_when_it_comes_first():
+    """CodeRabbit on #35: the cadastre copy was read in September 2026, so a span
+    ending 2026-12-31 claimed months no data could cover. The read date caps the
+    end in the read year, and leaves an earlier year's 31 December alone."""
+    from dataclasses import replace
+
+    spec = replace(layers.LAYERS["buildings-dated"], read="2026-09-19")
+    series = {"a": {"extent_by_year": {"2025": 1.0, "2026": 1.1}}}
+    assert layers.temporal_end(spec, series) == "2026-09-19"
+    older = {"a": {"extent_by_year": {"2024": 1.0, "2025": 1.1}}}
+    assert layers.temporal_end(spec, older) == "2025-12-31"
+    assert layers.temporal_end(replace(spec, read=None), series) == "2026-12-31"
+
+
 def test_the_cadastre_time_span_ends_where_its_data_does():
     """Issue #31. The cadastre's range was typed as 1900-2020 — in its STAC
     description and temporal extent, the viewer's note, docs/pipeline.md — while
@@ -56,7 +70,9 @@ def test_the_cadastre_time_span_ends_where_its_data_does():
     assert spec.end is None, "the cadastre's end is typed again"
     islands = _published_per_island()["buildings-dated"]
     newest = max(int(y) for props in islands.values() for y in props["extent_by_year"])
-    assert layers.temporal_end(spec, islands) == f"{newest}-12-31"
+    # The span ends on the day the register was read when that came before the
+    # newest year's 31 December: no data covers the months after the read.
+    assert layers.temporal_end(spec, islands) == min(f"{newest}-12-31", spec.read)
     assert facts.last_year("buildings-dated") == newest
 
     stats = {"buildings-dated": {i: {"properties": p} for i, p in islands.items()}}

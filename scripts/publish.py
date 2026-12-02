@@ -66,8 +66,8 @@ def build_bundle() -> None:
     if not (VIEWER / "node_modules").exists():
         raise SystemExit("  refusing to assemble dist/: viewer/node_modules is missing, so the "
                          "bundle cannot be rebuilt and app.bundle.js may be stale.\n"
-                         "  run `npm install` in viewer/, or pass --skip-bundle to ship the "
-                         "bundle on disk knowingly")
+                         "  run `npm install` in viewer/ — the third-party notices need it too, "
+                         "so --skip-bundle is no way round it")
     print("  bundling javascript…")
     subprocess.run(["npm", "run", "build", "--silent"], cwd=VIEWER, check=True,
                    capture_output=True)
@@ -350,7 +350,73 @@ def _build_intermediates(directory: str, names: list[str]) -> set[str]:
     return {n for n in names if is_build_intermediate(n)}
 
 
+#: The licence notices of the JavaScript bundled into app.bundle.js, shipped beside the
+#: page and linked from its licence section. OpenLayers is BSD-2-Clause and geotiff.js
+#: MIT, and both licences ask for their notice to travel with every copy of the code —
+#: a minified bundle included. The build drops comments (`--legal-comments=none`,
+#: which keeps the bundle small), and OpenLayers keeps its notice in LICENSE.md rather
+#: than in a source comment anyway, so `linked` legal comments would miss it. Hence a
+#: file gathered from each package's own licence file.
+NOTICES = "THIRD-PARTY-NOTICES.txt"
+_LICENCE_FILE = re.compile(r"(?i)^(licen[cs]e|copying|notice)(\.(md|txt))?$")
+
+
+def runtime_packages(lock: Path = VIEWER / "package-lock.json") -> list[str]:
+    """Every package the bundle can contain: the lockfile's packages not marked dev.
+
+    A superset of what esbuild keeps after tree-shaking — the safe direction for a
+    notices file, where a missing notice is the breach and a spare one costs nothing.
+
+    Each is given by where it is installed, relative to node_modules/: `ol`, or
+    `geotiff/node_modules/pako` for a copy npm nested because two dependants need
+    different versions. Reduced to the bare name, a nested copy would be read from
+    the top-level directory instead, which is missing or holds another version.
+    """
+    packages = json.loads(Path(lock).read_text())["packages"]
+    prefix = "node_modules/"
+    return sorted(p[len(prefix):] for p, meta in packages.items()
+                  if p.startswith(prefix) and not meta.get("dev"))
+
+
+def third_party_notices(modules: Path = VIEWER / "node_modules",
+                        lock: Path = VIEWER / "package-lock.json") -> str:
+    """The text of THIRD-PARTY-NOTICES.txt: per package, its name, version, declared
+    licence and the full text of its licence file. A package that ships no licence
+    file (lerc, today) is listed with its declared licence and its repository, so it
+    is visible rather than silently left out."""
+    modules = Path(modules)
+    if not modules.exists():
+        # Refuse rather than ship the site without the notices its code requires.
+        raise SystemExit(f"  refusing to assemble dist/: {modules} is missing, so the "
+                         f"third-party notices cannot be written — run `npm install` in viewer/")
+    out = ["Third-party software in the SensiSat map (app.bundle.js)",
+           "=" * 56, "",
+           "The map's JavaScript bundles the open-source packages below. Each is listed",
+           "with its version, its declared licence and that licence's full text, as",
+           "shipped in the package. Written by scripts/publish.py.", ""]
+    for path in runtime_packages(lock):
+        root = modules / path
+        name = path.split("node_modules/")[-1]
+        meta = json.loads((root / "package.json").read_text())
+        files = sorted(p for p in root.iterdir() if p.is_file() and _LICENCE_FILE.match(p.name))
+        out += ["-" * 78, f"{name} {meta.get('version', '')} — {meta.get('license', 'licence not declared')}"]
+        if path != name:
+            out += [f"(a second copy, installed at node_modules/{path})"]
+        if not files:
+            repo = meta.get("repository")
+            repo = repo.get("url") if isinstance(repo, dict) else repo
+            out += ["(no licence file in the package; declared licence above"
+                    + (f"; source: {repo}" if repo else "") + ")"]
+        for f in files:
+            out += ["", f.read_text(errors="replace").strip()]
+        out.append("")
+    return "\n".join(out) + "\n"
+
+
 def copy_tree() -> None:
+    # Written before dist/ is wiped: it refuses when node_modules is missing, and a
+    # refusal must leave the previous dist/ whole rather than half-assembled.
+    notices = third_party_notices()
     if DIST.exists():
         shutil.rmtree(DIST)
     SITE.mkdir(parents=True)
@@ -360,6 +426,7 @@ def copy_tree() -> None:
         if not src.exists():
             raise FileNotFoundError(f"{src} is missing — run `npm run build` in viewer/")
         shutil.copy2(src, SITE / name)
+    (SITE / NOTICES).write_text(notices)
 
     shutil.copytree(PROCESSED, DATA, ignore=_build_intermediates)
 
