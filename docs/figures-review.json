@@ -2644,10 +2644,10 @@
  },
  "fingerprint": "d1b8d9f4b8166f8e77537ffec68b06f24a73bb2bb3d7ddb8a0ee7730017897f8",
  "judgements": {
-  "declarations_plausible": "Unchanged: no declaration added, removed or edited.",
-  "generated_from_right_fact": "One region changed: pipeline.md's cadastre sentence printed a literal {lo}–{hi} because a continuation line lost its f-prefix in 8de8b6b; it now prints unsettled_years() (2025–2026) again beside last_year() and cadastre_read_date(). Nothing else generated changed; the about-page edit is prose with no figure.",
-  "registry_holds_no_live_claim": "Unchanged: no registry entry added, removed or edited."
+  "declarations_plausible": "Read all 87; each names a script, data file or dated measurement that can produce its section's numbers. Spot-checked: analysis_19 writes m0_cadastre_spike_by_island.csv, which holds the page's 50.3 % (La Gomera) and 19.0 % (Fuerteventura); m0_seam_factors.csv carries the trk_e1_nogh and net_evo_to_tracker_masked columns the seam regions read; pipeline.md's 67.8/67.9 MiB paragraph is explicitly frozen at 2026-09-30 beside the generated 67.5.",
+  "generated_from_right_fact": "Read all 40 regions with their code: the page's footprint and sealed totals are area() of buildings-dated and density-current; growth, seam, La Gomera, undated-share, dated-share, greenhouse and read-date regions each call the fact their sentence names; the island table's generated column is dated_share('settlement-era-a', island), the column headed 'satellite layer can date'; the 85 % is area_by(2004) over dated footprint, checked to count dated pixels only (87.66 of 103.12 km²) and to have 2004 on every island; pipeline.md's tables (101.98 by 2020, 67.5 MiB over the full processed tree) and viewer.md's per-island and overview figures match their facts. Found, outside the published figures: area_by returns 0 for an island whose series ended before the year (archipelago by 2026 reads 93.87, not 103.12); no generated figure uses such a year; filed separately.",
+  "registry_holds_no_live_claim": "Read all 67 entries: each is a frozen M0, analysis 19/20 or M3 measurement naming its source. Checked the six that coincide with a live value on the page: 11 % is Gran Canaria's WSF Evolution growth in the M0 table, 37 % typed is the pre-1981 genuine-year share (the live 37 % is generated), 2.7 is an interval half-width, 4.7 the products' spread, 152.9 GHSL's M0 total; none is a hand-typed live figure."
  },
  "reviewed": "2026-12-02",
- "reviewer": "Claude Opus 5.5 (main session, CodeRabbit round on PR #37, read the delta)"
+ "reviewer": "Claude Opus 5.5 (main session, full /verify-figures run at Luca's request, read the whole --list)"
 }
