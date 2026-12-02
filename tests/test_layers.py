@@ -96,3 +96,83 @@ def test_the_encoding_key_is_dispatch_and_must_not_be_corrected():
     assert layers.LAYERS["buildings-dated"].encoding == "year first built"
     assert layers.LAYERS["settlement-era-a"].encoding == "year first built"
     assert "year first built" in UNITS, "the encoding key is looked up, not read"
+
+
+def _fake_density_sources(monkeypatch, tiny_transform, imd):
+    """Stand-ins for the Copernicus, crop-survey and island-outline adapters, so the
+    real `_density_current` runs on a few hand-made pixels."""
+    import numpy as np
+
+    from sensisat import derive
+    from sensisat.datasets import copernicus, crops
+
+    shape = imd.shape
+    greenhouse = np.zeros(shape, bool)
+    greenhouse[0, 0] = True
+    conf = np.full(shape, 90, "uint8")
+
+    monkeypatch.setattr(layers, "for_island", lambda island: (tiny_transform, shape))
+    monkeypatch.setattr(copernicus, "on_grid", lambda product, island, **kw: (
+        (imd if product == "imd_2024" else conf), tiny_transform, "EPSG:4326"))
+    monkeypatch.setattr(crops, "greenhouse_mask", lambda island, **kw: (
+        greenhouse, tiny_transform, "EPSG:4326"))
+    monkeypatch.setattr(derive, "island_mask", lambda *a, **kw: np.ones(shape, bool))
+
+
+def test_density_current_rounds_the_bilinear_percentage(monkeypatch, tiny_transform):
+    """Issue #33. Bilinear resampling hands the layer fractional percentages, and a
+    bare astype("uint8") TRUNCATES them: 37.9 became 37 and 0.9 became 0, so every
+    pixel lost half a percent (0.5 %) on average and the published sealed surface was about
+    1 % low. Each must round to the nearest whole percent, and the published
+    figures must be measured on the rounded layer that a reader downloads."""
+    import numpy as np
+
+    from sensisat.raster import weighted_km2
+
+    pattern = np.array([[37.9, 0.9, 0.4],
+                        [99.6, 255.0, 12.1]], dtype="float32")   # 255: IMD's "not measured"
+    # Tiled to 60,000 pixels (about 5 km2), so the areas show at three decimals.
+    imd = np.tile(pattern, (100, 100))
+    _fake_density_sources(monkeypatch, tiny_transform, imd)
+    built = layers.build("density-current", "Gran Canaria")
+
+    # [0, 0] is a greenhouse parcel, removed from this layer (decision M1.2)
+    assert built.data[:2, :3].tolist() == [[0, 1, 0], [100, 0, 12]]
+    assert built.data[2:4, 3:6].tolist() == [[38, 1, 0], [100, 0, 12]]
+    sealed = built.properties["sealed_km2"]
+    assert sealed == round(weighted_km2(built.data / 100.0, tiny_transform), 3), \
+        "the published figure must be the one a reader gets by summing the file"
+    truncated = np.where(imd > 100, 0, imd).astype("uint8")
+    truncated[0, 0] = 0
+    assert sealed > round(weighted_km2(truncated / 100.0, tiny_transform), 3)
+    with_greenhouses = np.tile(np.array([[38, 1, 0], [100, 0, 12]], "uint8"), (100, 100))
+    assert built.properties["sealed_km2_including_greenhouses"] == round(
+        weighted_km2(with_greenhouses / 100.0, tiny_transform), 3)
+
+
+def test_the_density_layers_declare_no_nodata(monkeypatch, tiny_transform):
+    """Issue #18. In both density layers 0 is a measurement (0 % sealed, 0 m2 built).
+    Declared as nodata, every empty pixel dropped out of the averaged overviews and
+    the zoomed-out map drew about twice (2.15x) the real sealing. The confidence companion
+    keeps nodata 0: there, 0 means no confidence value at all."""
+    import numpy as np
+
+    from sensisat import derive
+    from sensisat.datasets import ghsl
+
+    _fake_density_sources(monkeypatch, tiny_transform, np.zeros((2, 3), "float32"))
+    current = layers.build("density-current", "Gran Canaria")
+    assert current.nodata is None
+    assert [c.nodata for c in current.companions] == [0]
+
+    monkeypatch.setattr(ghsl, "load", lambda epoch, bbox: (
+        np.zeros((2, 3), "uint16"), tiny_transform, "EPSG:4326"))
+    monkeypatch.setattr(derive, "island_mask", lambda *a, **kw: np.ones((2, 3), bool))
+    assert layers.build("density-trend", "Gran Canaria").nodata is None
+
+    # Every other layer keeps the default, nodata 0, which MODE overviews depend on:
+    # leaving 0 out is what lets a lone building survive zooming out.
+    assert inspect.signature(layers.Built).parameters["nodata"].default == 0
+    for name, spec in layers.LAYERS.items():
+        if name not in ("density-current", "density-trend"):
+            assert "nodata" not in inspect.getsource(spec.build), name

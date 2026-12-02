@@ -331,7 +331,7 @@ for name, ours, m0 in rows:
 |---|---|---|
 | `buildings-dated` | **101.98 km²** (by 2020) | 100.3 km² — agrees to **1.017×** |
 | `density-trend` | **152.87 km²** (2020) | 152.9 km² — differs by 0.03 km² |
-| `density-current` | 317.9 km² masked / 338.8 incl. greenhouses | 341.5 km² sealed |
+| `density-current` | 320.9 km² masked / 342.1 incl. greenhouses | 341.5 km² sealed |
 | `settlement-era-a` | 239.1 km² (2016 baseline, masked) | per-island extents reproduce M0 **exactly** |
 | `settlement-era-b` | 262.5 km² masked / 305.2 unmasked — the 42.8 km² gap is the greenhouses | — |
 | `covered-agriculture` | 63.3 km² (27.1 on Gran Canaria alone) | — |
@@ -489,7 +489,7 @@ assembled, and moves automatically if that predicate ever changes.
 M2's plan asked for the published output to stay in **single-digit MiB**. The total is
 
 <!--[[[cog cog.out("**" + km2(f.size_published(), 1) + " MiB**") ]]]-->
-**67.9 MiB**
+**67.1 MiB**
 <!--[[[end]]]-->
 
 That target was set before the sealing layer had been measured, and it is worth
@@ -506,10 +506,10 @@ cog.outl(f"| **total published** | **{km2(f.size_published(), 1)}** |")
 ]]]-->
 | | MiB |
 |---|---|
-| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **28.8** |
-| `density-current` — the sealing map itself | 12.7 |
+| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **28.6** |
+| `density-current` — the sealing map itself | 12.5 |
 | `density-current` — the per-pixel confidence companion | 25.5 |
-| **total published** | **67.9** |
+| **total published** | **67.1** |
 <!--[[[end]]]-->
 
 **It was 54.1 MiB when M2 closed and 60.2 MiB when the figure gate shipped.** Two

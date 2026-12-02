@@ -108,7 +108,7 @@
    ],
    "docs/viewer.md": [
     "measured:arithmetic stated in the text (years × zoom levels) @ 2026-09-20",
-    "sensisat/raster.py; measured:M4 experiments on a synthetic island and Tenerife's building layer on 2026-09-20 @ 2026-09-20",
+    "sensisat/raster.py; measured:M4 experiments on a synthetic island and Tenerife's building layer on 2026-09-20; tests/test_coverage.py; measured:the published loss-events mosaic read back against statistics/layers.json on 2026-12-01 @ 2026-12-01",
     "viewer/count.js; scripts/publish.py; sensisat/raster.py; measured:browser decode timings and a slider sweep in Chrome against the published layers on 2026-09-25; measured:browser-versus-rasterio parity on identical windows over HTTP on 2026-09-25; measured:overview inflation read off the published buildings-dated mosaic at 8x and 32x, and per island, on 2026-09-25 — pinned in tests/test_coverage.py; tests/test_coverage.py @ 2026-09-25",
     "viewer/count.js @ 2026-09-25",
     "scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-09-24"
@@ -148,7 +148,7 @@
     ],
     [
      "# Left column: this build. Right column: M0's own measurement of the same quantity,\n# typed here from docs/figures/data/m0_totals.csv, m0_imd_2024.csv and\n# m0_undated_vs_crops.csv — historical by design, so a rebuild moves only the left.\n# Two layers have no comparable M0 total, so their right cell is \"—\" and what used\n# to sit there (our own Gran Canaria greenhouse figure, our own unmasked era-b\n# total) has moved left, where it belongs. A generated number in a column headed\n# \"independent M0 figure\" reads as corroboration and is not.\nbd = area_by(\"buildings-dated\", 2020)\ndc, dc_all = area(\"density-current\"), f.prop_sum(\"density-current\", \"sealed_km2_including_greenhouses\")\neb, eb_all = area(\"settlement-era-b\"), area(\"settlement-era-b\") + f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\")\nrows = [\n    (\"buildings-dated\", f\"**{km2(bd)} km²** (by 2020)\", f\"100.3 km² — agrees to **{bd / 100.3:.3f}×**\"),\n    (\"density-trend\", f\"**{km2(area('density-trend'))} km²** (2020)\",\n     f\"152.9 km² — differs by {abs(area('density-trend') - 152.9):.2f} km²\"),\n    (\"density-current\", f\"{km2(dc, 1)} km² masked / {km2(dc_all, 1)} incl. greenhouses\", \"341.5 km² sealed\"),\n    (\"settlement-era-a\", f\"{km2(area('settlement-era-a'), 1)} km² (2016 baseline, masked)\",\n     \"per-island extents reproduce M0 **exactly**\"),\n    (\"settlement-era-b\",\n     f\"{km2(eb, 1)} km² masked / {km2(eb_all, 1)} unmasked — the \"\n     f\"{km2(eb_all - eb, 1)} km² gap is the greenhouses\", \"—\"),\n    (\"covered-agriculture\",\n     f\"{km2(area('covered-agriculture'), 1)} km² \"\n     f\"({km2(area('covered-agriculture', 'Gran Canaria'), 1)} on Gran Canaria alone)\", \"—\"),\n    (\"loss-events\", f\"{km2(area('loss-events'), 1)} km² of change-layer built-up\", \"—\"),\n]\ncog.outl(\"| layer | archipelago | independent M0 figure |\")\ncog.outl(\"|---|---|---|\")\nfor name, ours, m0 in rows:\n    cog.outl(f\"| `{name}` | {ours} | {m0} |\")",
-     "| layer | archipelago | independent M0 figure |\n|---|---|---|\n| `buildings-dated` | **101.98 km²** (by 2020) | 100.3 km² — agrees to **1.017×** |\n| `density-trend` | **152.87 km²** (2020) | 152.9 km² — differs by 0.03 km² |\n| `density-current` | 317.9 km² masked / 338.8 incl. greenhouses | 341.5 km² sealed |\n| `settlement-era-a` | 239.1 km² (2016 baseline, masked) | per-island extents reproduce M0 **exactly** |\n| `settlement-era-b` | 262.5 km² masked / 305.2 unmasked — the 42.8 km² gap is the greenhouses | — |\n| `covered-agriculture` | 63.3 km² (27.1 on Gran Canaria alone) | — |\n| `loss-events` | 167.2 km² of change-layer built-up | — |"
+     "| layer | archipelago | independent M0 figure |\n|---|---|---|\n| `buildings-dated` | **101.98 km²** (by 2020) | 100.3 km² — agrees to **1.017×** |\n| `density-trend` | **152.87 km²** (2020) | 152.9 km² — differs by 0.03 km² |\n| `density-current` | 320.9 km² masked / 342.1 incl. greenhouses | 341.5 km² sealed |\n| `settlement-era-a` | 239.1 km² (2016 baseline, masked) | per-island extents reproduce M0 **exactly** |\n| `settlement-era-b` | 262.5 km² masked / 305.2 unmasked — the 42.8 km² gap is the greenhouses | — |\n| `covered-agriculture` | 63.3 km² (27.1 on Gran Canaria alone) | — |\n| `loss-events` | 167.2 km² of change-layer built-up | — |"
     ],
     [
      "excess = f\"{100 * (area_by('buildings-dated', 2020) / 100.3 - 1):.1f} %\"\ncog.outl(f\"The cadastre's {excess} excess over M0 is not an error in either: M0 used HISDAC-ES, \"\n         \"which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. \"\n         \"A small building narrower than a pixel still lights the whole pixel. The two measure \"\n         f\"slightly different things and agreeing to {excess} is what should happen.\")",
@@ -156,11 +156,11 @@
     ],
     [
      "cog.out(\"**\" + km2(f.size_published(), 1) + \" MiB**\")",
-     "**67.9 MiB**"
+     "**67.1 MiB**"
     ],
     [
      "cog.outl(\"| | MiB |\")\ncog.outl(\"|---|---|\")\ncog.outl(f\"| six layers (buildings, both settlement eras, greenhouses, trend, loss) \"\n         f\"| **{km2(f.size_six_layers(), 1)}** |\")\ncog.outl(f\"| `density-current` — the sealing map itself | {km2(f.size_mib('density-current'), 1)} |\")\ncog.outl(f\"| `density-current` — the per-pixel confidence companion | {km2(f.size_confidence(), 1)} |\")\ncog.outl(f\"| **total published** | **{km2(f.size_published(), 1)}** |\")",
-     "| | MiB |\n|---|---|\n| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **28.8** |\n| `density-current` — the sealing map itself | 12.7 |\n| `density-current` — the per-pixel confidence companion | 25.5 |\n| **total published** | **67.9** |"
+     "| | MiB |\n|---|---|\n| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **28.6** |\n| `density-current` — the sealing map itself | 12.5 |\n| `density-current` — the per-pixel confidence companion | 25.5 |\n| **total published** | **67.1** |"
     ]
    ],
    "docs/validation.md": [
@@ -176,7 +176,7 @@
    "docs/viewer.md": [
     [
      "cog.outl(f\"{km2(area('buildings-dated', 'Gran Canaria'))} km² of buildings on Gran Canaria, \"\n         f\"{km2(area('covered-agriculture', 'Gran Canaria'))} km² of greenhouses, \"\n         f\"{km2(area('density-current', 'Gran Canaria'))} km² sealed.\")",
-     "35.65 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 109.68 km² sealed."
+     "35.65 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 110.62 km² sealed."
     ],
     [
      "cog.outl(\"| what the browser holds | implied built area |\")\ncog.outl(\"|---|---|\")\ncog.outl(f\"| full resolution | **{km2(area('buildings-dated'))} km²** ← the published figure |\")\ncog.outl(\"| zoomed out 8× | 1,026.7 km² |\")\ncog.outl(\"| zoomed out 32× | **3,310.3 km²** |\")",
@@ -190,7 +190,7 @@
     ],
     [
      "cog.out(km2(area(\"density-current\")))",
-     "317.91"
+     "320.95"
     ],
     [
      "lo, hi, n = f.seam_drop_range()\n  assert n == 5, f\"the prose says 'five main islands' but the criterion selects {n}\"\n  cog.out(f\"{lo:.0f}–{hi:.0f} %\")",
@@ -222,7 +222,7 @@
     ],
     [
      "cog.out(f.data_version())",
-     "sensisat 0.1.0, data of 2026-09-21"
+     "sensisat 0.1.0, data of 2026-12-01"
     ]
    ]
   },
@@ -245,15 +245,15 @@
    "area(covered-agriculture, La Palma)": 6.199,
    "area(covered-agriculture, Lanzarote)": 0.076,
    "area(covered-agriculture, Tenerife)": 28.14,
-   "area(density-current)": 317.907,
-   "area(density-current, El Hierro)": 2.645,
-   "area(density-current, Fuerteventura)": 36.881,
-   "area(density-current, Gran Canaria)": 109.682,
-   "area(density-current, La Gomera)": 4.614,
-   "area(density-current, La Graciosa)": 0.18,
-   "area(density-current, La Palma)": 12.277,
-   "area(density-current, Lanzarote)": 33.325,
-   "area(density-current, Tenerife)": 118.303,
+   "area(density-current)": 320.948,
+   "area(density-current, El Hierro)": 2.688,
+   "area(density-current, Fuerteventura)": 37.238,
+   "area(density-current, Gran Canaria)": 110.62,
+   "area(density-current, La Gomera)": 4.684,
+   "area(density-current, La Graciosa)": 0.182,
+   "area(density-current, La Palma)": 12.461,
+   "area(density-current, Lanzarote)": 33.649,
+   "area(density-current, Tenerife)": 119.426,
    "area(density-trend)": 152.866,
    "area(density-trend, El Hierro)": 1.622,
    "area(density-trend, Fuerteventura)": 14.776,
@@ -293,17 +293,17 @@
    "crash_pct()": 10.532,
    "dated_share()": 98.839,
    "growth_pct(era-a, Gran Canaria, 1995, 2015)": 5.207,
-   "sealed_vs_built_ratio()": 2.08,
+   "sealed_vs_built_ratio()": 2.1,
    "size_confidence()": 25.538,
    "size_mib(buildings-dated)": 7.53,
    "size_mib(covered-agriculture)": 1.808,
-   "size_mib(density-current)": 12.719,
-   "size_mib(density-trend)": 6.231,
-   "size_mib(loss-events)": 1.908,
+   "size_mib(density-current)": 12.519,
+   "size_mib(density-trend)": 6.104,
+   "size_mib(loss-events)": 1.867,
    "size_mib(settlement-era-a)": 6.601,
    "size_mib(settlement-era-b)": 4.708,
-   "size_published()": 67.853,
-   "size_six_layers()": 28.785,
+   "size_published()": 67.053,
+   "size_six_layers()": 28.617,
    "undated_share()": 36.557
   },
   "registry": [
@@ -2284,16 +2284,24 @@
      "0",
      "0.47 %",
      "0.5 %",
+     "1",
+     "1.",
      "1.1",
      "1.435 MiB",
      "1.513 MiB",
      "10 m",
+     "2.15×",
      "200,",
+     "2018–21,",
      "256",
      "256×",
+     "4.46 %",
+     "47.8×",
      "4×",
      "5 %",
-     "7.67 %"
+     "7.67 %",
+     "9.60 %",
+     "92.90 km²"
     ],
     "## 5. The readout follows the map": [
      "0 km²",
@@ -2448,12 +2456,12 @@
    "viewer/count.js": []
   }
  },
- "fingerprint": "cdef4833bee4b3697002425a0d9d8a429c0ec19f65d3dc6ec8a07fc7b17d2661",
+ "fingerprint": "c6fa2242252a447b2eae008ad83e63637498e554f6aaf4fc8890da5f3e40bb60",
  "judgements": {
-  "declarations_plausible": "§7 gains 3.1 (the KiB the items grew) and a bare 67.8 (the rounding-edge sentence). The subsection's declaration now names size_published() before and after the catalogue fix.",
-  "generated_from_right_fact": "size_published() 67.85 -> 67.853 MiB: the STAC items grew 3.1 KiB with their mosaic links and per-asset grids. Renders 67.8 -> 67.9 in pipeline.md's headline and size table.",
-  "registry_holds_no_live_claim": "Unchanged — 63 entries, same set. The 67.8 MiB collision was removed because the live value moved off it."
+  "declarations_plausible": "The one declaration changed, docs/viewer.md section 3, now names tests/test_coverage.py for the 9.60 % / 4.46 % / 2.15× overview inflation it pins and a dated measurement of the published loss-events mosaic for 92.90 km² and 47.8×, which is where those numbers came from; the other declarations are unchanged and were not re-read in full.",
+  "generated_from_right_fact": "Read every generated region this rebuild changed: 320.95 on the page and 110.62 in viewer.md come from area('density-current') in sentences about sealed surface, the pipeline row's 320.9 / 342.1 from area() and prop_sum('density-current', 'sealed_km2_including_greenhouses'), the 67.1 MiB size table from the size_* facts, and the citation's 'data of 2026-12-01' from data_version(), the date of the commit that holds these statistics; each is the right fact for its sentence.",
+  "registry_holds_no_live_claim": "No registry entry is a live claim: the two keys that newly coincide with live values after the rebuild, '4.7' (La Gomera's sealed area, 4.68) and '2.7' (El Hierro's, 2.69), appear on the page only as the 469.5 / 100.3 spread between products and the ±2.7 accuracy half-width, both historical as filed."
  },
- "reviewed": "2026-10-08",
- "reviewer": "Luca Lovagnini (read the delta)"
+ "reviewed": "2026-12-01",
+ "reviewer": "Claude Opus 5.5 (implementer agent, fix/raster-writer-and-density, read the delta)"
 }

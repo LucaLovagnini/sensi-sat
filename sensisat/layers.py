@@ -73,6 +73,10 @@ class Companion:
     title: str
     roles: list[str] = field(default_factory=lambda: ["metadata"])
     resampling: Resampling = Resampling.nearest
+    # Its own, not the layer's: the confidence grid's 0 means "no confidence value
+    # here" (sea, or a pixel IMD does not cover), so it keeps nodata 0 while the
+    # sealing layer it annotates has none.
+    nodata: float | None = 0
 
 
 @dataclass(frozen=True)
@@ -95,7 +99,20 @@ class Built:
     therefore shows a representative year for that cell, never a computed one.
 
     The percentage and surface layers use AVERAGE, because averaging a quantity is
-    what averaging a quantity means.
+    what averaging a quantity means. **And they declare no nodata** (`nodata=None`),
+    because their 0 is a measurement: 0 % sealed, 0 m2 built. GDAL leaves nodata
+    out of the average, so with nodata 0 every empty pixel dropped out, each
+    zoomed-out pixel became the mean of only its non-empty children, and the map
+    drew Gran Canaria at about twice its real sealing (2.15x: 9.60 % against
+    4.46 % measured in the browser, issue #18). Exclusion is right for MODE, where
+    it keeps a lone building visible, and wrong for AVERAGE, where it inflates the
+    quantity being averaged. Checked before the change, on
+    every island's land: GHSL has no gap at all, so its 0 always means 0 m2 built;
+    IMD leaves 1,494 of 84.8 million land pixels "not measured" (0.13 km2 of
+    coastline slivers, and the 2021 Tajogaite lava delta that Copernicus's
+    coastline still calls sea). Those become 0 % sealed, exactly as every published
+    statistic already counted them; even at 100 % sealed they could move the
+    archipelago total by 0.13 km2 in about 321.
     """
 
     data: np.ndarray                 # (height, width) or (bands, height, width)
@@ -103,7 +120,7 @@ class Built:
     crs: str
     band_descriptions: list[str]
     properties: dict = field(default_factory=dict)
-    nodata: float = 0
+    nodata: float | None = 0
     resampling: Resampling = Resampling.mode
     companions: list[Companion] = field(default_factory=list)
 
@@ -315,8 +332,15 @@ def _density_current(island: str) -> Built:
     gh, _, _ = crops.greenhouse_mask(island, transform=transform, shape=shape)
 
     sealed = np.where(imd > 100, 0, imd)        # 255 means "not measured", not "very sealed"
-    sealed_all = np.where(land, sealed, 0).astype("uint8")
-    sealed_urban = np.where(land & ~gh.astype(bool), sealed, 0).astype("uint8")
+    # Bilinear resampling (each 10 m pixel takes a distance-weighted blend of the
+    # four nearest source pixels) leaves fractional percentages such as 37.9. The
+    # layer stores whole percentages, so each is ROUNDED to the nearest one. A bare
+    # astype("uint8") truncates instead: 37.9 became 37, every pixel lost half a
+    # percent (0.5 %) on average, every 0.x % became 0, and the published sealed surface
+    # came out about 1 % low (issue #33).
+    sealed_all = np.rint(np.where(land, sealed, 0)).astype("uint8")
+    sealed_urban = np.rint(np.where(land & ~gh.astype(bool), sealed, 0)).astype("uint8")
+    # Nearest-neighbour keeps the confidence product's own whole numbers; nothing to round.
     conf = np.where(land & (conf <= 100), conf, 0).astype("uint8")
 
     return Built(
@@ -328,6 +352,13 @@ def _density_current(island: str) -> Built:
             band_descriptions=["confidence %, Copernicus Imperviousness Density 2024"],
             title="Imperviousness confidence",
         )],
+        # The sealed areas are measured on the rounded layer, the bytes a reader
+        # downloads, and not on the unrounded blend. The two differ by 0.009 km2 in
+        # about 321 for the archipelago (rounding, unlike truncation, errs both
+        # ways and cancels). Measured on the layer, the island figures, the zone
+        # statistics, the viewer's pixel count and a reader's own sum over the file
+        # all give one number; measured on the blend, the viewer's readout (the sum
+        # of these properties) would print 320.96 beside the page's 320.95.
         properties={
             "sealed_km2": round(weighted_km2(sealed_urban / 100.0, transform), 3),
             "sealed_km2_including_greenhouses": round(weighted_km2(sealed_all / 100.0, transform), 3),
@@ -338,6 +369,7 @@ def _density_current(island: str) -> Built:
             "note": "sealing = buildings + roads + paving; ~2.2x GHSL built surface",
         },
         resampling=Resampling.average,          # a percentage may be averaged
+        nodata=None,                            # ...including its zeros (issue #18; see Built)
     )
 
 
@@ -377,6 +409,7 @@ def _density_trend(island: str) -> Built:
             "caveat": "growth-only by construction: JRC's process can never show a decrease",
         },
         resampling=Resampling.average,
+        nodata=None,                            # 0 m2 built is a measurement (issue #18; see Built)
     )
 
 
