@@ -1,0 +1,90 @@
+# The tests, on every pull request and on every merge to main.
+#
+# CI ("continuous integration") means a GitHub machine checks out the branch and runs
+# the commands a contributor runs locally: ruff, pytest (which also runs the viewer's
+# own `node --test` suite) and the viewer bundle build. CONTRIBUTING.md says why the
+# suite refuses network access and what a pull request from a fork can see.
+#
+# Security, because the tests execute the branch's code, including the Python inside
+# the documents' `[[[cog` blocks:
+#   - the trigger is `pull_request`, never `pull_request_target`, so a pull request
+#     from a fork runs with a read-only token and without the repository's secrets;
+#   - the token may only read the repository (`permissions` below), and no step uses
+#     a secret: the deploy credentials never enter this workflow;
+#   - every action is pinned to a full commit SHA (the hash naming one exact version
+#     of its code), with the version in a comment. A tag such as `v6` can be moved to
+#     different code by whoever controls the action's repository; a SHA cannot.
+#     Look one up with `git ls-remote --tags https://github.com/<owner>/<action> <tag>`
+#     (for an annotated tag, take the line ending in ^{}).
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]          # one run per merge: the baseline a pull request is compared with
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to the same branch cancels the run it has made obsolete.
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:                      # this job name is the status check branch protection can require
+    runs-on: ubuntu-latest
+    timeout-minutes: 20       # a hung run stops here instead of occupying the runner for hours
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          # The whole history. facts.data_version() dates the published data by the last
+          # commit that touched data/processed/statistics/layers.json; in a shallow clone
+          # that would be the newest commit, and the figure gate would fail.
+          fetch-depth: 0
+          # Do not leave the token in .git/config, where the code under test could read it.
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6.5.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: viewer/package-lock.json
+
+      # constraints.txt pins every Python package to the version the suite last passed
+      # with, so a new release of numpy or rasterio cannot break main without a change
+      # in the repository. It is refreshed on purpose, in its own pull request.
+      - name: Install the package and the test tools
+        run: python -m pip install -e ".[zarr,test]" -c constraints.txt
+
+      # Before pytest: a test reads the licence notices of the viewer's npm packages,
+      # which exist only once installed. Without them it skips, and in CI that skip
+      # fails the run.
+      - name: Install the viewer's packages
+        run: npm ci
+        working-directory: viewer
+
+      - name: Lint
+        run: ruff check .
+
+      # -rs lists each skipped test with its reason, and tests/conftest.py prints the
+      # count per reason. SENSISAT_CI=1 fails the run on any skip whose reason is not
+      # on the allowed list there (CLAUDE.md #11: a skipped check is not a passed one).
+      # -p no:cacheprovider stops pytest writing its cache folder into the checkout.
+      - name: Tests
+        run: python -m pytest -q -rs -p no:cacheprovider
+        env:
+          SENSISAT_CI: "1"
+
+      # The bundle is not committed, but it must still build from app.js.
+      - name: Build the viewer bundle
+        run: npm run build
+        working-directory: viewer

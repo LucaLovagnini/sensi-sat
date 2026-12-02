@@ -23,8 +23,17 @@ Nothing mechanical enforces this — `sync_docs.py` pre-imports `sensisat.facts`
 convenience, but cog executes whatever Python a block contains — so reading the diff
 is the protection, not the convention.
 
-If continuous integration is ever added, workflows triggered by pull requests from
-forks must run with **no secrets and no deploy token** for the same reason.
+**Continuous integration** (CI: GitHub running the checks on its own machines) runs
+`ruff`, the whole `pytest` suite and the viewer bundle build on every pull request
+and every merge to `main` (`.github/workflows/tests.yml`). Because the tests execute
+the branch's code, cog blocks included, the workflow is triggered by `pull_request`,
+never `pull_request_target`: a pull request from a fork runs with a read-only token
+and **no secrets**, and no deploy credential exists anywhere in the workflow. The
+suite also refuses network access (`tests/conftest.py`), and a test that tries fails
+even if the code under test catches the error: a test must not depend on a
+third-party service being up, nor quietly download data on every clean checkout, as
+one once did. Every skip is counted by reason at the end of a run, and in CI a skip
+whose reason is not on the short allowed list fails it.
 
 ## Every number is accounted for
 
