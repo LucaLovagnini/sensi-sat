@@ -28,15 +28,20 @@ dependencies = [
 [project.optional-dependencies]
 # WSF Tracker ships as GeoZarr (Zarr v3) on an S3-compatible endpoint.
 zarr = ["xarray>=2024.1", "zarr>=3.0", "fsspec>=2024.1", "s3fs>=2024.1", "aiohttp>=3.9"]
-# fastapi is a TEST dependency, not a runtime one. Decision 7 says the per-zone
-# statistics must have exactly one implementation, shared by the batch build and by
-# a future web API. tests/test_api_parity.py stands up a throwaway route to prove
-# the two callers return byte-identical JSON; nothing in sensisat/ imports fastapi.
-dev = [
-    "pytest>=8.0", "ruff>=0.5", "jupyterlab>=4.0", "nbformat>=5.9",
+# What the test suite and the CI workflow need. fastapi is a TEST dependency, not a
+# runtime one. Decision 7 says the per-zone statistics must have exactly one
+# implementation, shared by the batch build and by a future web API.
+# tests/test_api_parity.py stands up a throwaway route to prove the two callers
+# return byte-identical JSON; nothing in sensisat/ imports fastapi.
+# Exact versions for CI are pinned in constraints.txt.
+test = [
+    "pytest>=8.0", "ruff>=0.5",
     "fastapi>=0.110", "httpx>=0.27", "stac-validator>=3.3",
     "cogapp>=3.4",
 ]
+# The test tools plus the notebook ones, which nothing in the suite imports and CI
+# does not install.
+dev = ["sensisat[test]", "jupyterlab>=4.0", "nbformat>=5.9"]
 
 [build-system]
 requires = ["setuptools>=68"]
