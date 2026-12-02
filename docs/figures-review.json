@@ -1,7 +1,7 @@
 {
  "counts": {
   "declarations": 87,
-  "generated_regions": 39,
+  "generated_regions": 40,
   "registry_entries": 67,
   "sections_with_figures": 82,
   "token_level_figures": 78
@@ -138,7 +138,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\ncog.outl(f\"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 64 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 39 |\n| `sensisat/provenance.HISTORICAL` | the registry | 67 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 64 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 40 |\n| `sensisat/provenance.HISTORICAL` | the registry | 67 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -147,8 +147,8 @@
      "**About the numbers in this document.** Figures fall into two kinds.\n\n*Live figures* are generated from the current build — the same `data/processed/statistics/layers.json` that produced the 7 published layers — by `scripts/sync_docs.py`. They cannot be stale: `scripts/build.py` regenerates them, `pytest` checks them, and `scripts/publish.py` refuses to assemble the site while any disagrees.\n\n*Historical measurements* are recorded as they were when they were taken, and are deliberately NOT updated. They are the evidence for a decision — the number that disqualified a dataset, or justified a threshold — and rewriting them to match a later build would destroy the reasoning they exist to support. Where one is reported, its analysis script is named, so it can be re-run and compared rather than trusted."
     ],
     [
-     "# The cadastre has no fixed end year: it ends wherever the register did when it was\n# read. A typed \"1900–2020\" sat in this table, the STAC collection and the viewer\n# while the layer held 2026 (issue #31), so the range is generated here and the\n# catalogue reads it through the same function (layers.temporal_end).\nlo, hi = f.unsettled_years()\ncog.outl(f\"The cadastre's years run from 1900 to {f.last_year()}, the newest year in the \"\n         f\"register as it was read. The newest years are still filling in, {lo}–{hi} most \"\n         \"of all: the register records a building some time after it is finished, so a \"\n         \"flatter end to the series is not evidence that building slowed \"\n         \"(`facts.unsettled_years` holds the measured tail).\")",
-     "The cadastre's years run from 1900 to 2026, the newest year in the register as it was read. The newest years are still filling in, 2025–2026 most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail)."
+     "# The cadastre has no fixed end year: it ends wherever the register did when it was\n# read. A typed \"1900–2020\" sat in this table, the STAC collection and the viewer\n# while the layer held 2026 (issue #31), so the range is generated here and the\n# catalogue reads it through the same function (layers.temporal_end).\nlo, hi = f.unsettled_years()\ncog.outl(f\"The cadastre's years run from 1900 to {f.last_year()}, the newest year in the \"\n         f\"register as it was read on {f.cadastre_read_date()} (`LayerSpec.read`; the \"\n         \"catalogue's time span ends that day, not on 31 December). The newest years are still filling in, {lo}–{hi} most \"\n         \"of all: the register records a building some time after it is finished, so a \"\n         \"flatter end to the series is not evidence that building slowed \"\n         \"(`facts.unsettled_years` holds the measured tail).\")",
+     "The cadastre's years run from 1900 to 2026, the newest year in the register as it was read on 2026-09-19 (`LayerSpec.read`; the catalogue's time span ends that day, not on 31 December). The newest years are still filling in, {lo}–{hi} most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail)."
     ],
     [
      "# Left column: this build. Right column: M0's own measurement of the same quantity,\n# typed here from docs/figures/data/m0_totals.csv, m0_imd_2024.csv and\n# m0_undated_vs_crops.csv — historical by design, so a rebuild moves only the left.\n# Two layers have no comparable M0 total, so their right cell is \"—\" and what used\n# to sit there (our own Gran Canaria greenhouse figure, our own unmasked era-b\n# total) has moved left, where it belongs. A generated number in a column headed\n# \"independent M0 figure\" reads as corroboration and is not.\nbd = area_by(\"buildings-dated\", 2020)\ndc, dc_all = area(\"density-current\"), f.prop_sum(\"density-current\", \"sealed_km2_including_greenhouses\")\neb, eb_all = area(\"settlement-era-b\"), area(\"settlement-era-b\") + f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\")\nrows = [\n    (\"buildings-dated\", f\"**{km2(bd)} km²** (by 2020)\", f\"100.3 km² — agrees to **{bd / 100.3:.3f}×**\"),\n    (\"density-trend\", f\"**{km2(area('density-trend'))} km²** (2020)\",\n     f\"152.9 km² — differs by {abs(area('density-trend') - 152.9):.2f} km²\"),\n    (\"density-current\", f\"{km2(dc, 1)} km² masked / {km2(dc_all, 1)} incl. greenhouses\", \"341.5 km² sealed\"),\n    (\"settlement-era-a\", f\"{km2(area('settlement-era-a'), 1)} km² (2016 baseline, masked)\",\n     \"per-island extents reproduce M0 **exactly**\"),\n    (\"settlement-era-b\",\n     f\"{km2(eb, 1)} km² masked / {km2(eb_all, 1)} unmasked — the \"\n     f\"{km2(eb_all - eb, 1)} km² gap is the greenhouses\", \"—\"),\n    (\"covered-agriculture\",\n     f\"{km2(area('covered-agriculture'), 1)} km² \"\n     f\"({km2(area('covered-agriculture', 'Gran Canaria'), 1)} on Gran Canaria alone)\", \"—\"),\n    (\"loss-events\", f\"{km2(area('loss-events'), 1)} km² of change-layer built-up\", \"—\"),\n]\ncog.outl(\"| layer | archipelago | independent M0 figure |\")\ncog.outl(\"|---|---|---|\")\nfor name, ours, m0 in rows:\n    cog.outl(f\"| `{name}` | {ours} | {m0} |\")",
@@ -231,6 +231,10 @@
     [
      "cog.out(\"{}–{}\".format(*f.unsettled_years()))",
      "2025–2026"
+    ],
+    [
+     "cog.out(f.cadastre_read_date() + \",\")",
+     "2026-09-19,"
     ],
     [
      "cog.out(km2(area(\"covered-agriculture\", \"Gran Canaria\")))",
@@ -2638,12 +2642,12 @@
    "viewer/count.js": []
   }
  },
- "fingerprint": "b8535ab0b86545330daf4e6faea2c2bcf84be7d1ed6aefd76f3244f450e60582",
+ "fingerprint": "ed9f3dc42575f57f4efd401b866189397da9f54b6c8c390f1cedfc7dcc77f3da",
  "judgements": {
-  "declarations_plausible": "Unchanged by the merge: #37's validation.md declarations (re-dated in its own commits) and main's viewer.md/pipeline.md ones; each still names the source of its section's numbers.",
-  "generated_from_right_fact": "The combined set is #37's attested set plus main's (#35 and #36, attested on their branches and at #35's merge). The merge adds no generated region of its own: the cadastre note keeps #35's last_year/unsettled_years values, the page keeps #35's still-filling-in region and #37's regions, and the data date is 2026-12-01 from #36's statistics commit.",
-  "registry_holds_no_live_claim": "Unchanged by the merge: #37's registry entries plus main's; none edited here."
+  "declarations_plausible": "Unchanged: no declaration added, removed or edited.",
+  "generated_from_right_fact": "Three regions changed and each comes from the fact it states: the page's and pipeline.md's 'read on' date is facts.cadastre_read_date(), the cadastre layer's declared LayerSpec.read (2026-09-19, checked equal to the download manifest's latest Catastro file); pipeline.md's sentence otherwise keeps last_year() and unsettled_years(); the provenance table's region count rose by one for the new page region.",
+  "registry_holds_no_live_claim": "Unchanged: no registry entry added, removed or edited."
  },
  "reviewed": "2026-12-02",
- "reviewer": "Claude Opus 5.5 (main session, merge of main/#35/#36 into PR #37, read the delta)"
+ "reviewer": "Claude Opus 5.5 (main session, cadastre read date on PR #37, read the delta)"
 }

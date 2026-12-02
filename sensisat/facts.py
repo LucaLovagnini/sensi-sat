@@ -202,6 +202,13 @@ def last_year(layer: str = "buildings-dated") -> int:
 CADASTRE_UNSETTLED_YEARS = 2
 
 
+def cadastre_read_date() -> str:
+    """The day the cadastre copy behind the layer was read (YYYY-MM-DD): why its
+    newest year is a part year. Declared on the layer (`LayerSpec.read`)."""
+    from .layers import LAYERS
+    return LAYERS["buildings-dated"].read
+
+
 def unsettled_years(layer: str = "buildings-dated") -> tuple[int, int]:
     """(first, last) of the newest years that are still filling in — see above."""
     last = last_year(layer)

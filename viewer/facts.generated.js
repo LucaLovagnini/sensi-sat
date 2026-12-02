@@ -12,4 +12,5 @@ export const FACTS = {
   greenhouse_flagged_pct: "68",
   cadastre_last_year: "2026",
   cadastre_unsettled_from: "2025",
+  cadastre_read_date: "2026-09-19",
 };

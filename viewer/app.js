@@ -115,7 +115,7 @@ const LAYERS = {
     // promises. It opened on 2020 by accident (the same commit set max to 2026).
     // Parked alternative: open on the last COMPLETE year, which would hide the
     // still-filling years entirely at the cost of hiding real buildings too.
-    note: `Every registered building, derived from the Spanish cadastre, and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished: a flatter end to the curve does not mean building slowed.`,
+    note: `Every registered building, derived from the Spanish cadastre, and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a flatter end to the curve does not mean building slowed.`,
     kind: 'year', min: 1900, max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR,
     yearMeans: 'built or comprehensively rebuilt', subject: 'buildings',
     sinceNote: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).',

@@ -71,12 +71,13 @@ here, deliberately, and the fact is recorded in their catalogue entry.
 # catalogue reads it through the same function (layers.temporal_end).
 lo, hi = f.unsettled_years()
 cog.outl(f"The cadastre's years run from 1900 to {f.last_year()}, the newest year in the "
-         f"register as it was read. The newest years are still filling in, {lo}–{hi} most "
+         f"register as it was read on {f.cadastre_read_date()} (`LayerSpec.read`; the "
+         "catalogue's time span ends that day, not on 31 December). The newest years are still filling in, {lo}–{hi} most "
          "of all: the register records a building some time after it is finished, so a "
          "flatter end to the series is not evidence that building slowed "
          "(`facts.unsettled_years` holds the measured tail).")
 ]]]-->
-The cadastre's years run from 1900 to 2026, the newest year in the register as it was read. The newest years are still filling in, 2025–2026 most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail).
+The cadastre's years run from 1900 to 2026, the newest year in the register as it was read on 2026-09-19 (`LayerSpec.read`; the catalogue's time span ends that day, not on 31 December). The newest years are still filling in, {lo}–{hi} most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail).
 <!--[[[end]]]-->
 
 ### Why two settlement layers instead of one timeline

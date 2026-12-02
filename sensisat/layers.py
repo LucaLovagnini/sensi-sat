@@ -147,6 +147,13 @@ class LayerSpec:
     # anything after 2020 did not find it (issue #31).
     start: str = "1975-01-01"
     end: str | None = "2026-01-01"
+    # The day the source was read, for a layer whose end is its source's own. The
+    # newest year's data cannot reach past it: the cadastre copy was read in
+    # September 2026, so a span ending 2026-12-31 claimed three months no data could
+    # cover (CodeRabbit on #35). Declared here, not read from the download manifest,
+    # so the catalogue, the page and CI agree in a clone that never downloaded
+    # anything; tests/test_catalog.py pins it to the manifest wherever one exists.
+    read: str | None = None
     # Block size for the archipelago mosaic. 1024 keeps the tile-offset table small
     # -- a reader fetches it IN FULL before drawing anything, and at 256 the
     # archipelago grid costs 334 KiB of header against 23 KiB at 1024. The exception
@@ -181,8 +188,9 @@ def temporal_end(spec: LayerSpec, per_island: dict[str, dict] | None) -> str:
 
     `spec.end` when the layer declares one. Otherwise 31 December of the newest
     year its own statistics hold — the cadastre's case, whose end is the register's
-    and so is only known once the build has read it. Refuses rather than guessing
-    when there are no statistics to read it from.
+    and so is only known once the build has read it — or the day the source was
+    read (`spec.read`), if that came first. Refuses rather than guessing when there
+    are no statistics to read it from.
     """
     if spec.end is not None:
         return spec.end
@@ -190,7 +198,8 @@ def temporal_end(spec: LayerSpec, per_island: dict[str, dict] | None) -> str:
     if last is None:
         raise ValueError(f"{spec.name}: its time span ends where its data does, "
                          "and no statistics were given to read that from")
-    return f"{last}-12-31"
+    year_end = f"{last}-12-31"
+    return min(year_end, spec.read) if spec.read else year_end   # ISO dates sort as text
 
 
 # ---------------------------------------------------------------------------
@@ -503,7 +512,7 @@ LAYERS: dict[str, LayerSpec] = {
         "records a building some time after it is finished. Sees dispersed rural "
         "buildings satellites miss; blind to roads, ports and anything demolished "
         "before today.",
-        start="1900-01-01", end=None,
+        start="1900-01-01", end=None, read="2026-09-19",
     ),
     "settlement-era-a": LayerSpec(
         "settlement-era-a", "Settlement extent to 2015", "extent", "year first built", 10,

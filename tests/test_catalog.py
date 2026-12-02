@@ -253,6 +253,10 @@ def test_the_published_access_date_matches_the_manifest():
     date = catalog.access_dates()["catastro_accessed"]
     if not MANIFEST.exists() or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
         pytest.skip("no download manifest with cadastre files in this clone")
+    # The read date the cadastre layer declares (its catalogue end, the page's and
+    # the map's "read on") must be the same day.
+    assert layers.LAYERS["buildings-dated"].read == date, (
+        "the cadastre was re-fetched: update LayerSpec.read in sensisat/layers.py")
     for rel in ("viewer/about-the-data.html", "viewer/index.html", "LICENSE-DATA.md"):
         # "accessed" then the date, across a line break or a Markdown quote marker
         assert re.search(rf"accessed[\s>]+\(?{date}", (root / rel).read_text()), (
