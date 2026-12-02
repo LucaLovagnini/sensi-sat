@@ -309,7 +309,8 @@ def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
     byte-identical to the build, `allIslands` present in it and absent from the
     previous one), which left the per-island asset with no reader.
 
-    The DANGEROUS half of this test is the second assertion, not the first. The
+    The DANGEROUS half of this test is the check that the statistics stayed, not
+    that the asset went (the shape check is split out below, to run in CI). The
     per-island `bbox` and `stats` are not compatibility shims: the far regime sums
     the published figures of the islands a view touches, so deleting the islands
     dict along with the asset would silently empty every zoomed-out readout — the
@@ -319,7 +320,6 @@ def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
 
     from sensisat.layers import LAYERS
     index = runtime_index()
-    assert index["shape"] == "archipelago", "the shape field still advertises the shim"
 
     stray, missing = [], []
     for name in LAYERS:
@@ -335,6 +335,14 @@ def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
                 missing.append(f"  {name}/{island}: lost bbox or stats — the far regime needs both")
     assert not stray, "\n".join(stray)
     assert not missing, "\n".join(missing)
+
+
+def test_the_index_no_longer_advertises_the_per_island_shape():
+    """The first half of the contract above. It needs no build, so it runs in CI:
+    `runtime_index()` sets the shape whether or not any layer is built."""
+    from publish import runtime_index
+
+    assert runtime_index()["shape"] == "archipelago", "the shape field still advertises the shim"
 
 
 @pytest.mark.needs_rasters      # reads the STAC item folders of buildings-dated

@@ -35,7 +35,10 @@ if ! python scripts/review_figures.py --check; then
   echo "pre-push: the figure review is stale — run /verify-figures, then push again." >&2
   exit 1
 fi
-if ! out=$(python -m pytest -q -p no:cacheprovider tests/test_documented_numbers.py 2>&1); then
+# SENSISAT_NO_SKIPS=1: a skipped test fails here (tests/conftest.py). Without it, a
+# clone without the local build skipped the checks that compare the documents with
+# the build, and this hook said "figure gate passed" for checks that never ran.
+if ! out=$(SENSISAT_NO_SKIPS=1 python -m pytest -q -p no:cacheprovider tests/test_documented_numbers.py 2>&1); then
   printf '%s\n' "$out" | tail -40 >&2
   echo "pre-push: the figure gate fails (output above)." >&2
   exit 1

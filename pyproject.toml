@@ -79,3 +79,6 @@ testpaths = ["tests"]
 # marked `needs_raster` instead of `needs_rasters` would never skip and would fail on
 # a fresh clone for a reason its author did not see.
 addopts = "--strict-markers"
+# An xfail ("expected to fail") that passes is a failure: the expectation is stale,
+# and leaving it marked would hide the next real regression of that test.
+xfail_strict = true

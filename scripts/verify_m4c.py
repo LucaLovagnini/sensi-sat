@@ -50,7 +50,9 @@ def main() -> int:
     page = PAGE.read_text()
 
     # A. Nothing unaccounted for --------------------------------------------------
-    gate = run(sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(GATE))
+    # SENSISAT_NO_SKIPS=1: a gate that skipped a check has not passed it (tests/conftest.py).
+    gate = run(sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(GATE),
+               env={"SENSISAT_NO_SKIPS": "1"})
     summary = gate.stdout.strip().splitlines()[-1] if gate.stdout.strip() else gate.stderr[-200:]
     report("1", gate.returncode == 0, f"the whole gate: {summary}")
 

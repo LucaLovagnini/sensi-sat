@@ -53,9 +53,12 @@ from sensisat.figures import (  # noqa: E402
     viewer_js_surfaces,
 )
 
-# The tests that read the local build (raster sizes, STAC items) carry
-# @pytest.mark.needs_rasters, defined in tests/conftest.py. They used to be guarded on
-# STATS, which is tracked, so the guard never skipped and they failed on a fresh clone.
+# The tests that read the local build carry a marker defined in tests/conftest.py:
+# needs_raster_sizes for the two that check the documents (three facts stat the
+# rasters until #46 tracks their sizes), needs_rasters for the one that reads STAC
+# items. They used to be guarded on STATS, which is tracked, so the guard never
+# skipped and they failed on a fresh clone. Wherever this file runs as a gate
+# (build.py, publish.py, the pre-push hook) SENSISAT_NO_SKIPS=1 makes a skip fail.
 
 
 # ---------------------------------------------------------------------------
@@ -76,7 +79,7 @@ def test_no_generated_region_publishes_an_unfilled_placeholder() -> None:
     assert not unfilled, "generated text with an unfilled placeholder:\n" + "\n".join(unfilled)
 
 
-@pytest.mark.needs_rasters      # facts.size_* measure the published rasters
+@pytest.mark.needs_raster_sizes   # facts.size_* measure the published rasters
 def test_documents_match_the_build() -> None:
     assert run(check=True) == 0, (
         "a generated figure no longer matches the build — run `python "
@@ -328,7 +331,7 @@ def test_markdown_cog_regions_stand_alone() -> None:
 # The collision check: a live value typed by hand anywhere in prose
 # ---------------------------------------------------------------------------
 
-@pytest.mark.needs_rasters      # facts.size_* measure the published rasters
+@pytest.mark.needs_raster_sizes   # facts.size_* measure the published rasters
 def test_no_live_figure_is_typed_by_hand() -> None:
     """The check that closes the docs/ drift hole without 1,700 registry entries.
     A figure the build computes, found typed in prose, is a copy that the next build
