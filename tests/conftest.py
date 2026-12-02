@@ -79,12 +79,18 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers", "needs_index: as needs_rasters, and also reads data/processed/index.json")
 
 
-def pytest_runtest_setup(item: pytest.Item) -> None:
-    wants_index = item.get_closest_marker("needs_index") is not None
-    if (wants_index or item.get_closest_marker("needs_rasters")) and not BUILD_RASTER.exists():
-        pytest.skip(LOCAL_BUILD)
-    if wants_index and not RUNTIME_INDEX.exists():
-        pytest.skip(NOT_PUBLISHED)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Turn the two markers into ordinary `skipif` marks, checked in this order.
+
+    Done as marks rather than a `pytest.skip()` call so that `-rs` reports each
+    skip at the test's own line, not at a line of this file.
+    """
+    for item in items:
+        wants_index = item.get_closest_marker("needs_index") is not None
+        if wants_index or item.get_closest_marker("needs_rasters"):
+            item.add_marker(pytest.mark.skipif(not BUILD_RASTER.exists(), reason=LOCAL_BUILD))
+        if wants_index:
+            item.add_marker(pytest.mark.skipif(not RUNTIME_INDEX.exists(), reason=NOT_PUBLISHED))
 
 
 # ---------------------------------------------------------------------------
