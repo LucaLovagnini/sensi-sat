@@ -61,7 +61,6 @@ needs_build = pytest.mark.skipif(
 # The generated figures match the build
 # ---------------------------------------------------------------------------
 
-@needs_build
 def test_no_generated_region_publishes_an_unfilled_placeholder() -> None:
     """A cog line that loses its f-prefix prints `{lo}–{hi}` instead of the years, and
     every digit-based gate passes it, because the broken text has no digits to check.
@@ -76,6 +75,7 @@ def test_no_generated_region_publishes_an_unfilled_placeholder() -> None:
     assert not unfilled, "generated text with an unfilled placeholder:\n" + "\n".join(unfilled)
 
 
+@needs_build
 def test_documents_match_the_build() -> None:
     assert run(check=True) == 0, (
         "a generated figure no longer matches the build — run `python "
