@@ -27,9 +27,11 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to the same branch cancels the run it has made obsolete.
+  # A new push to a pull request's branch cancels the run it has made obsolete. On
+  # main nothing is cancelled: every merge keeps its own result, so a break is
+  # blamed on the merge that made it, not on the next one.
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:                      # this job name is the status check branch protection can require
@@ -77,8 +79,16 @@ jobs:
 
       # -rs lists each skipped test with its reason, and tests/conftest.py prints the
       # count per reason. SENSISAT_CI=1 fails the run on any skip whose reason is not
-      # on the allowed list there (CLAUDE.md #11: a skipped check is not a passed one).
+      # on the allowed list there, or that skips a different number of tests than the
+      # list records (CLAUDE.md #11: a skipped check is not a passed one).
       # -p no:cacheprovider stops pytest writing its cache folder into the checkout.
+      #
+      # NOT YET COVERED HERE: the figure gate's two build-dependent checks (that the
+      # documents match the build, and that no live figure is typed by hand). Three
+      # facts measure raster files that only a local build has, so those two tests skip
+      # in CI until #46 records the sizes in a tracked file. Until then they run only
+      # where the build is: the pre-push hook, build.py and publish.py, which fail
+      # rather than skip (SENSISAT_NO_SKIPS).
       - name: Tests
         run: python -m pytest -q -rs -p no:cacheprovider
         env:
