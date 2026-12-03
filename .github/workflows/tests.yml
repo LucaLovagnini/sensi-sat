@@ -99,8 +99,9 @@ jobs:
         env:
           SENSISAT_CI: "1"
 
-      # The viewer's tests again, under c8, which counts the lines each JavaScript file
-      # executed (its settings are in viewer/package.json). Also for information.
+      # The viewer's tests again, under monocart-coverage-reports, which counts the
+      # lines of code each JavaScript file executed, comments and blank lines left out
+      # (its settings are in viewer/mcr.config.mjs). Also for information.
       - name: Viewer coverage
         run: npm run coverage
         working-directory: viewer

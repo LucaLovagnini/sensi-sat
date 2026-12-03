@@ -12,37 +12,22 @@ from sensisat.config import ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from coverage_summary import lcov_totals, summary  # noqa: E402
+from coverage_summary import main, summary, viewer_totals  # noqa: E402
 
-#: Two files as c8 writes them, with the records the totals must NOT add: function
-#: counts (FNF, FNH), per-line hits (DA) and per-branch detail (BRDA).
-LCOV = """TN:
-SF:app.js
-FNF:3
-FNH:1
-DA:1,0
-BRDA:1,0,0,0
-LF:10
-LH:4
-BRF:2
-BRH:1
-end_of_record
-TN:
-SF:count.js
-DA:1,5
-LF:6
-LH:6
-BRF:0
-BRH:0
-end_of_record
-"""
+#: The shape of monocart-coverage-reports' JSON report, cut to what is read. The
+#: blank and comment counts sit beside the line total and must not be added to it.
+VIEWER_REPORT = {"summary": {
+    "lines": {"total": 16, "covered": 10, "blank": 7, "comment": 40, "uncovered": 6, "pct": 62.5},
+    "branches": {"total": 2, "covered": 1, "uncovered": 1, "pct": 50},
+    "bytes": {"total": 900, "covered": 500},
+}}
 
 
-def test_lcov_totals_add_each_files_line_and_branch_counts():
-    """Summed per record over both files: 10 + 6 lines found, 4 + 6 hit, 2 + 0
-    branches found, 1 + 0 hit. A parser matching on a prefix would also add FNF/FNH
-    or BRDA into them."""
-    assert lcov_totals(LCOV) == (16, 10, 2, 1)
+def test_viewer_totals_are_lines_of_code_not_physical_lines():
+    """16 lines of code, 10 covered, 2 branches, 1 covered. Adding the blank (7) or
+    comment (40) lines would bring back the physical-line count this tool was chosen
+    to avoid, and would make the share 17 of 63 instead of 10 of 16."""
+    assert viewer_totals(VIEWER_REPORT) == (16, 10, 2, 1)
 
 
 def test_the_combined_figure_counts_lines_not_an_average_of_percentages():
@@ -63,3 +48,16 @@ def test_nothing_counted_reads_as_not_applicable_rather_than_zero():
     lines = summary(python, (0, 0, 0, 0))
     assert "branches   n/a (none counted)" in lines[0]
     assert lines[1] == "viewer   lines   n/a (none counted)   branches   n/a (none counted)"
+
+
+def test_a_missing_report_is_named_with_the_command_that_writes_it(tmp_path, monkeypatch, capsys):
+    """Relative paths are taken from where the command was started, both of them
+    (the script itself then works from the repository root), and each missing report
+    is named with what writes it, instead of a traceback from deep inside coverage.py."""
+    monkeypatch.chdir(tmp_path)
+    assert main(["--data", "here.coverage", "--viewer", "there.json"]) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert out == [
+        f"no coverage report at {tmp_path.resolve() / 'here.coverage'}: run `python -m pytest --cov` first",
+        f"no coverage report at {tmp_path.resolve() / 'there.json'}: run `cd viewer && npm run coverage` first",
+    ]

@@ -50,8 +50,10 @@ the pre-push hook and in `build.py` and `publish.py`, which run the gate with
 
 **Coverage** is the share of the code the tests executed. CI prints it for Python
 (`pytest-cov`, configured under `[tool.coverage]` in `pyproject.toml`), for the viewer
-(`c8`, configured in `viewer/package.json`), and combined, for information: there is
-no threshold yet. A file left out of the measurement is listed there with its reason.
+(monocart-coverage-reports, configured in `viewer/mcr.config.mjs`), and combined, for
+information: there is no threshold yet. Both count lines of code, so comments and blank
+lines are not in either figure. A file left out of the measurement is listed in those
+two files with its reason.
 
 ## Every number is accounted for
 
