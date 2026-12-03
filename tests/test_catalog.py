@@ -250,9 +250,13 @@ def test_every_collection_credits_the_island_boundaries(built_layer, tmp_path):
 # are checked against that declaration everywhere, and the declaration against the
 # manifest wherever there is one.
 
-#: Where a reuser reads the Catastro access date, written by hand: the page, the map's
-#: footer, and the data licence.
-ACCESS_DATE_SURFACES = ("viewer/about-the-data.html", "viewer/index.html", "LICENSE-DATA.md")
+#: Where a reuser reads the Catastro access date, written by hand, and how many times
+#: each states it: the page in its sources table and its citing paragraph, the map's
+#: footer once, the data licence in its attribution block and its table of sources.
+#: Pinned, because a statement reworded out of the pattern's reach ("retrieved", a
+#: date in words) would otherwise drop out of the check while the file's other
+#: statement kept it green. A changed count fails until someone looks and decides.
+ACCESS_DATE_SURFACES = {"viewer/about-the-data.html": 2, "viewer/index.html": 1, "LICENSE-DATA.md": 2}
 
 #: One statement of an access date: "accessed" or "access date", then a few characters
 #: that are not digits (a line break, a Markdown quote marker, "on", bold markers, an
@@ -284,15 +288,19 @@ def test_the_published_access_date_is_the_declared_read_date():
     licence requires it. EVERY statement of it must be the day the cadastre layer
     declares it was read (`LayerSpec.read`), which the catalogue's time span and the
     page's notes already use: the page and the licence each state it twice, and one
-    right statement must not vouch for a wrong one beside it. Tracked files only, so
+    right statement must not vouch for a wrong one beside it, nor for one reworded so
+    that it is no longer seen. Tracked files only, so
     this runs in CI: the pull request that moves the declared date fails until every
     statement follows it."""
     root = Path(__file__).resolve().parents[1]
     date = layers.LAYERS["buildings-dated"].read
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", date or ""), f"LayerSpec.read is not a date: {date!r}"
-    for rel in ACCESS_DATE_SURFACES:
+    for rel, expected in ACCESS_DATE_SURFACES.items():
         stated = access_dates_stated((root / rel).read_text())
-        assert stated, f"{rel} no longer states the Catastro access date at all"
+        assert len(stated) == expected, (
+            f"{rel} states the Catastro access date {len(stated)} times where {expected} are recorded: "
+            f"a statement was reworded out of reach of ACCESS_DATE_STATEMENT, or one was added or "
+            f"removed. Check every statement, then change the count in ACCESS_DATE_SURFACES.")
         wrong = [d for d in stated if d != date]
         assert not wrong, (f"{rel} states the Catastro access date as {wrong}; the cadastre layer "
                            f"declares {date} (LayerSpec.read in sensisat/layers.py)")
@@ -330,8 +338,9 @@ def test_published_sizes_count_what_publish_ships(tmp_path):
     so every one of those mistakes gives a different wrong total."""
     _file(tmp_path / ".DS_Store", 6000)                                    # Finder's, not ours
     _file(tmp_path / "statistics" / "layers.json~", 7000)                 # an editor's backup
-    _file(tmp_path / ".cache" / "points.json", 8000)                      # a hidden folder
+    _file(tmp_path / ".ipynb_checkpoints" / "points.json", 8000)          # Jupyter's checkpoints
     _file(tmp_path / "density-current" / "._tenerife.confidence.tif", 9000)  # a macOS companion
+    _file(tmp_path / "trend.zarr" / ".zattrs", 13)                       # hidden, but data: counted
     _file(tmp_path / "buildings-dated" / "archipelago.tif", 100)
     _file(tmp_path / "buildings-dated" / "gran-canaria.tif", 1000)       # intermediate, not shipped
     _file(tmp_path / "density-current" / "archipelago.tif", 50)
@@ -348,15 +357,17 @@ def test_published_sizes_count_what_publish_ships(tmp_path):
 
     assert sizes["mosaic_bytes"] == {"buildings-dated": 100, "density-current": 50}
     assert sizes["confidence_bytes"] == 30 + 20
-    # mosaics 150, companions 50, catalogue 7, statistics 11, M3 3, the index as written 40
-    assert sizes["published_bytes"] == 261
+    # mosaics 150, companions 50, catalogue 7, statistics 11, M3 3, Zarr metadata 13,
+    # the index as written 40
+    assert sizes["published_bytes"] == 274
 
 
 def test_what_publish_copies_is_what_the_record_counts(tmp_path):
     """One rule decides both what `publish.py` copies into dist/data/ and what the
     published total counts, so the two cannot drift: copied with publish's own
     ignore rule, the tree weighs exactly the recorded total. A stray `.DS_Store`
-    must neither ship nor move a committed figure."""
+    must neither ship nor move a committed figure; a hidden name that is data, a
+    Zarr store's `.zarray`, must do both."""
     import shutil
     import sys
 
@@ -374,14 +385,16 @@ def test_what_publish_copies_is_what_the_record_counts(tmp_path):
     _file(tree / "statistics" / "layers.json", 11)
     _file(tree / "statistics" / "layers.json~", 7000)
     _file(tree / "#notes#", 5)
-    _file(tree / ".cache" / "points.json", 8000)
+    _file(tree / ".ipynb_checkpoints" / "points.json", 8000)
+    # A hidden name is not clutter by itself: a Zarr v2 store's metadata must ship.
+    _file(tree / "trend.zarr" / ".zarray", 17)
 
     shutil.copytree(tree, tmp_path / "dist", ignore=publish._not_published)
     shipped = sorted(str(f.relative_to(tmp_path / "dist")) for f in (tmp_path / "dist").rglob("*") if f.is_file())
     assert shipped == ["buildings-dated/archipelago.tif", "density-current/tenerife.confidence.tif",
-                       "statistics/layers.json"]
+                       "statistics/layers.json", "trend.zarr/.zarray"]
     weight = sum((tmp_path / "dist" / f).stat().st_size for f in shipped)
-    assert catalog.published_sizes(tree, index_bytes=0)["published_bytes"] == weight == 131
+    assert catalog.published_sizes(tree, index_bytes=0)["published_bytes"] == weight == 148
 
 
 def test_the_build_writes_the_sizes_the_facts_read(tmp_path, monkeypatch):

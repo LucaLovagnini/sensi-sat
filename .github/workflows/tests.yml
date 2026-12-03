@@ -76,6 +76,7 @@ jobs:
       # which exist only once installed. Without them it skips, and in CI that skip
       # fails the run.
       - name: Install the viewer's packages
+        id: npm
         run: npm ci
         working-directory: viewer
 
@@ -95,7 +96,11 @@ jobs:
       # --cov measures which lines the tests executed, child processes included
       # ([tool.coverage] in pyproject.toml), and lists the lines no test reached. For
       # information only: there is no threshold yet (issue #42).
+      #
+      # Run even when the lint failed (not when an installation did), so a lint error
+      # cannot hide the test results.
       - name: Tests, with Python coverage
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.npm.outcome == 'success' }}
         run: python -m pytest -q -rs -p no:cacheprovider --cov --cov-report=term-missing:skip-covered
         env:
           SENSISAT_CI: "1"
@@ -112,13 +117,18 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python scripts/review_figures.py --check
 
-      # The bundle is not committed, but it must still build from app.js.
+      # The bundle is not committed, but it must still build from app.js. Run even when
+      # an earlier check failed, so a stale attestation (the usual state of a pull
+      # request that changes a figure) cannot hide whether app.js still bundles.
       - name: Build the viewer bundle
+        if: ${{ !cancelled() && steps.npm.outcome == 'success' }}
         run: npm run build
         working-directory: viewer
 
       # Last, the coverage reports, which are for information: placed after every
-      # check, so a failure in this tooling can hide none of them.
+      # check, so a failure in this tooling can hide none of them. They keep the
+      # default condition (run only when every step before passed): after a failure the
+      # run is red for a stated reason, and a partial report would only add noise.
       #
       # The viewer's tests again, under monocart-coverage-reports, which counts the
       # lines of code each JavaScript file executed, comments and blank lines left out

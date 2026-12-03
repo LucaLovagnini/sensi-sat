@@ -36,6 +36,7 @@ grid is the tile-offset table, which block size controls (sensisat/mosaic.py).
 
 from __future__ import annotations
 
+import fnmatch
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -193,16 +194,31 @@ def is_build_intermediate(name: str) -> bool:
             and not name.endswith(".confidence.tif"))
 
 
+#: Names a machine leaves behind in a folder, which no build writes. A list rather than
+#: "every hidden name", see `is_local_clutter`.
+LOCAL_CLUTTER = (
+    ".DS_Store",            # macOS Finder's folder settings
+    "._*",                  # macOS's companion files, on disks that are not APFS or HFS+
+    "Thumbs.db",            # Windows Explorer's thumbnail cache
+    "*.swp", "*.swo",       # vim's swap files, kept while a file is open
+    "*~",                   # editor backups: layers.json~
+    "#*#",                  # Emacs autosaves: #layers.json#
+    ".ipynb_checkpoints",   # Jupyter's checkpoint folder (Jupyter is in the dev extra)
+)
+
+
 def is_local_clutter(name: str) -> bool:
     """Is this a file or folder a machine leaves behind, which no build wrote?
 
-    A hidden name (macOS's `.DS_Store` and `._*` companions, an editor's `.swp`, a
-    cache folder), an editor backup (`layers.json~`) or an Emacs autosave (`#x#`).
-    Never published and never counted: `publish.py` leaves them out of dist/ and
+    Never published and never counted: `publish.py` leaves these out of dist/ and
     `published_sizes()` out of the published total, through this one rule, so a
     stray `.DS_Store` can neither ship nor move a committed figure.
+
+    An explicit list, not "every name starting with a dot": a Zarr v2 store keeps its
+    metadata in `.zarray`, `.zattrs` and `.zgroup`, and a dot rule would publish such
+    a store without them, and count it without them, consistently and in silence.
     """
-    return name.startswith(".") or name.endswith("~") or (name.startswith("#") and name.endswith("#"))
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in LOCAL_CLUTTER)
 
 
 #: The tracked record of what the published files weigh, in data/processed/statistics/
