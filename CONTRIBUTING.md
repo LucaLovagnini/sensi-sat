@@ -23,8 +23,27 @@ Nothing mechanical enforces this — `sync_docs.py` pre-imports `sensisat.facts`
 convenience, but cog executes whatever Python a block contains — so reading the diff
 is the protection, not the convention.
 
-If continuous integration is ever added, workflows triggered by pull requests from
-forks must run with **no secrets and no deploy token** for the same reason.
+**Continuous integration** (CI: GitHub running the checks on its own machines) runs
+`ruff`, the whole `pytest` suite and the viewer bundle build on every pull request
+and every merge to `main` (`.github/workflows/tests.yml`). Because the tests execute
+the branch's code, cog blocks included, the workflow is triggered by `pull_request`,
+never `pull_request_target`: a pull request from a fork runs with a read-only token
+and **no secrets**, and no deploy credential exists anywhere in the workflow. Within
+the test process, Python's sockets refuse any connection or name lookup that would
+leave the machine, and the proxy settings are cleared (`tests/conftest.py`); a test
+that tries fails even if the code under test catches the error, because a test must
+not depend on a third-party service being up, nor quietly download data on every
+clean checkout, as one once did. That is all it enforces: child processes and C
+libraries (GDAL's own downloads) are not covered, so keep network code out of them in
+tests. Every skip is counted by reason at the end of a run, and in CI a skip whose
+reason is not on the short allowed list, or not in its recorded number, fails it.
+
+**CI does not yet run the figure gate's build-dependent checks**: that the documents
+match the build, and that no live figure is typed by hand. Three facts measure raster
+files that only a local build has, so those two tests skip in CI until #46 records the
+sizes in a tracked file. Until then they run only where the build is, in the pre-push
+hook and in `build.py` and `publish.py`, which run the gate with `SENSISAT_NO_SKIPS=1`
+and so fail, rather than pass, when a check could not run.
 
 ## Every number is accounted for
 
@@ -37,7 +56,7 @@ build is generated (`sensisat/facts.py` + a cog region, or a key in
 written in words carries its digits: "a quarter (28 %)".
 
 ```bash
-pip install -e ".[zarr,dev]"
+pip install -e ".[zarr,dev]" -c constraints.txt   # the exact versions CI tests with
 python -m pytest -q && ruff check .        # includes the figure gate
 python scripts/review_figures.py --list    # what a reviewer still judges by eye
 ```

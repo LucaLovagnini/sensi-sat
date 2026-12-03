@@ -45,9 +45,9 @@ def _real_per_island() -> dict[str, dict[str, dict]]:
     return {layer: {island: entry.get("properties", {}) for island, entry in islands.items()}
             for layer, islands in stats.items()}
 
-needs_build = pytest.mark.skipif(
-    not (PROCESSED / "index.json").exists(),
-    reason="run scripts/build.py --all and scripts/publish.py first")
+# Tests that read what the local build wrote under data/processed (rasters, STAC
+# items, catalog.json, index.json), none of it in git, carry @pytest.mark.needs_rasters
+# or @pytest.mark.needs_index from tests/conftest.py.
 
 #: Three islands with series of different lengths — the shape that broke it.
 UNEVEN = [
@@ -274,7 +274,7 @@ def test_the_two_sums_agree_on_the_real_statistics_of_every_layer(tmp_path):
                         "publish.py:\n" + "\n".join(differ[:12]))
 
 
-@needs_build
+@pytest.mark.needs_index
 def test_every_published_running_total_rises():
     """The same invariant, over what is actually published.
 
@@ -295,6 +295,7 @@ def test_every_published_running_total_rises():
     assert not problems, "a published running total decreases:\n" + "\n".join(problems)
 
 
+@pytest.mark.needs_rasters      # runtime_index() lists only the layers whose raster is built
 def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
     """The CONTRACT of expand-migrate-contract, done 2026-10-06.
 
@@ -308,7 +309,8 @@ def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
     byte-identical to the build, `allIslands` present in it and absent from the
     previous one), which left the per-island asset with no reader.
 
-    The DANGEROUS half of this test is the second assertion, not the first. The
+    The DANGEROUS half of this test is the check that the statistics stayed, not
+    that the asset went (the shape check is split out below, to run in CI). The
     per-island `bbox` and `stats` are not compatibility shims: the far regime sums
     the published figures of the islands a view touches, so deleting the islands
     dict along with the asset would silently empty every zoomed-out readout — the
@@ -318,7 +320,6 @@ def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
 
     from sensisat.layers import LAYERS
     index = runtime_index()
-    assert index["shape"] == "archipelago", "the shape field still advertises the shim"
 
     stray, missing = [], []
     for name in LAYERS:
@@ -335,6 +336,16 @@ def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
     assert not stray, "\n".join(stray)
     assert not missing, "\n".join(missing)
 
+
+def test_the_index_no_longer_advertises_the_per_island_shape():
+    """The first half of the contract above. It needs no build, so it runs in CI:
+    `runtime_index()` sets the shape whether or not any layer is built."""
+    from publish import runtime_index
+
+    assert runtime_index()["shape"] == "archipelago", "the shape field still advertises the shim"
+
+
+@pytest.mark.needs_rasters      # reads the STAC item folders of buildings-dated
 def test_one_rule_decides_the_island_slug():
     """"Gran Canaria" is stored as gran-canaria.tif, and ONE rule must decide that.
 
@@ -351,8 +362,6 @@ def test_one_rule_decides_the_island_slug():
     from sensisat.config import ISLAND_BBOX
 
     layer_dir = PROCESSED / "buildings-dated"
-    if not layer_dir.exists():
-        pytest.skip("buildings-dated is not built in this checkout")
 
     slugs = {_slug(i) for i in ISLAND_BBOX}
     found = {d.name.removeprefix("buildings-dated-")
@@ -360,11 +369,16 @@ def test_one_rule_decides_the_island_slug():
     assert found, "no per-island item directories on disk"
     assert found <= slugs, f"item directories no island slug explains: {sorted(found - slugs)}"
 
-    # publish.py must not grow its own copy of the rule again.
+
+def test_publish_has_no_island_slug_rule_of_its_own():
+    """The other half of the test above. It needs no build, so it runs in CI.
+
+    publish.py must not grow its own copy of the island naming rule again."""
     assert "_slug" not in (ROOT / "scripts" / "publish.py").read_text(), (
-        "publish.py imports _slug again — it has no per-island paths left to build")
+        "publish.py imports _slug again: it has no per-island paths left to build")
 
 
+@pytest.mark.needs_rasters      # reads catalog.json and the STAC items
 def test_every_item_links_only_to_files_that_are_published():
     """The published catalogue must not link to a build intermediate.
 
@@ -390,8 +404,6 @@ def test_every_item_links_only_to_files_that_are_published():
     from sensisat.catalog import is_build_intermediate
 
     root = PROCESSED / "catalog.json"
-    if not root.exists():
-        pytest.skip("no catalogue in this checkout")
 
     unpublished = []
     checked = 0

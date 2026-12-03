@@ -26,6 +26,7 @@ generates the entire line that carries the figure.
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -138,15 +139,24 @@ def figure_gate() -> int:
     checks: the same file, the same tests, the same exit code. Zero means every figure
     on every surface is generated, declared or excepted, no live value is typed by
     hand, and every quantity word carries its digits.
+
+    SENSISAT_NO_SKIPS=1 makes any skipped or deselected test a failure
+    (tests/conftest.py). Without it, a checkout that lacks the local build skipped the
+    checks that compare the documents with the build, and this printed "passed" for
+    checks that never ran. PYTEST_ADDOPTS is dropped, so a developer's own pytest
+    options cannot narrow or weaken the gate.
     """
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
     proc = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
                            str(ROOT / "tests" / "test_documented_numbers.py")],
-                          cwd=ROOT, capture_output=True, text=True)
+                          cwd=ROOT, capture_output=True, text=True,
+                          env={**env, "SENSISAT_NO_SKIPS": "1"})
     if proc.returncode == 0:
         print("  figure gate: passed")
     else:
         tail = "\n".join(proc.stdout.strip().splitlines()[-25:])
-        print("  FAIL: the figure gate — a number somewhere has no accounted source.\n")
+        print("  FAIL: the figure gate. Either a number has no accounted source, or a check")
+        print("  could not run here (a skip, refused in a gate); the lines below say which.\n")
         print(tail)
         print("\n  Full report: python -m pytest tests/test_documented_numbers.py")
     return proc.returncode
