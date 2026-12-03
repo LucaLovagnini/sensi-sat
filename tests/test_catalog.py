@@ -251,24 +251,51 @@ def test_every_collection_credits_the_island_boundaries(built_layer, tmp_path):
 # manifest wherever there is one.
 
 #: Where a reuser reads the Catastro access date, written by hand: the page, the map's
-#: footer, and the attribution block of the data licence.
+#: footer, and the data licence.
 ACCESS_DATE_SURFACES = ("viewer/about-the-data.html", "viewer/index.html", "LICENSE-DATA.md")
+
+#: One statement of an access date: "accessed" or "access date", then a few characters
+#: that are not digits (a line break, a Markdown quote marker, "on", bold markers, an
+#: opening bracket), then the date. Not "accessed [date]", the citation's placeholder.
+ACCESS_DATE_STATEMENT = re.compile(r"access(?:ed|\s+date)\b[^0-9\[]{0,12}?(\d{4}-\d{2}-\d{2})", re.I)
+
+
+def access_dates_stated(text: str) -> list[str]:
+    """Every date the text states as an access date, in order."""
+    return ACCESS_DATE_STATEMENT.findall(text)
+
+
+def test_every_statement_of_an_access_date_is_found():
+    """The forms the three surfaces use today, each found; a pattern that missed one
+    would leave that statement unchecked. And two mentions of access that state no
+    date, which must not borrow a date from the text after them."""
+    stated = ("Catastro, Spain; accessed 2026-09-19</td> ... the data was\n  accessed (2026-09-20);"
+              " INSPIRE Buildings, accessed\n> 2026-09-21 ... with the access date, **2026-09-22** ..."
+              " accessed on 2026-09-23")
+    assert access_dates_stated(stated) == ["2026-09-19", "2026-09-20", "2026-09-21", "2026-09-22", "2026-09-23"]
+    undated = ("the date the data was accessed (INSPIRE licence v1.0); built 2026-09-24 ..."
+               " https://sensisat.org, accessed [date]. Data of 2026-09-25")
+    assert access_dates_stated(undated) == []
 
 
 def test_the_published_access_date_is_the_declared_read_date():
     """The page, the map's footer and LICENSE-DATA.md state the Catastro access date
     by hand (a static page cannot read anything at run time), and the Catastro's
-    licence requires it. They must state the day the cadastre layer declares it was
-    read (`LayerSpec.read`), which the catalogue's time span and the page's notes
-    already use. Tracked files only, so this runs in CI: the pull request that moves
-    the declared date fails until all three surfaces follow it."""
+    licence requires it. EVERY statement of it must be the day the cadastre layer
+    declares it was read (`LayerSpec.read`), which the catalogue's time span and the
+    page's notes already use: the page and the licence each state it twice, and one
+    right statement must not vouch for a wrong one beside it. Tracked files only, so
+    this runs in CI: the pull request that moves the declared date fails until every
+    statement follows it."""
     root = Path(__file__).resolve().parents[1]
     date = layers.LAYERS["buildings-dated"].read
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", date or ""), f"LayerSpec.read is not a date: {date!r}"
     for rel in ACCESS_DATE_SURFACES:
-        # "accessed" then the date, across a line break or a Markdown quote marker
-        assert re.search(rf"accessed[\s>]+\(?{re.escape(date)}", (root / rel).read_text()), (
-            f"{rel} does not state the Catastro access date the cadastre layer declares ({date})")
+        stated = access_dates_stated((root / rel).read_text())
+        assert stated, f"{rel} no longer states the Catastro access date at all"
+        wrong = [d for d in stated if d != date]
+        assert not wrong, (f"{rel} states the Catastro access date as {wrong}; the cadastre layer "
+                           f"declares {date} (LayerSpec.read in sensisat/layers.py)")
 
 
 def test_the_declared_read_date_matches_the_manifest():
