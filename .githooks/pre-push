@@ -23,7 +23,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 done
 
-surfaces="docs CLAUDE.md README.md viewer/about-the-data.html viewer/*.js sensisat/provenance.py sensisat/facts.py"
+# data/processed/statistics holds what the live figures are computed from (layers.json,
+# seam.json, sizes.json): an uncommitted copy there would let the checks below pass on
+# numbers the pushed commit does not contain.
+surfaces="docs CLAUDE.md README.md viewer/about-the-data.html viewer/*.js sensisat/provenance.py sensisat/facts.py data/processed/statistics"
 if ! git diff --quiet HEAD -- $surfaces; then
   echo "pre-push: figure-bearing files differ from the commit being pushed:" >&2
   git diff --name-only HEAD -- $surfaces | sed 's/^/  /' >&2

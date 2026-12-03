@@ -69,6 +69,7 @@ jobs:
       # with, so a new release of numpy or rasterio cannot break main without a change
       # in the repository. It is refreshed on purpose, in its own pull request.
       - name: Install the package and the test tools
+        id: install
         run: python -m pip install -e ".[zarr,test]" -c constraints.txt
 
       # Before pytest: a test reads the licence notices of the viewer's npm packages,
@@ -99,28 +100,33 @@ jobs:
         env:
           SENSISAT_CI: "1"
 
-      # The viewer's tests again, under monocart-coverage-reports, which counts the
-      # lines of code each JavaScript file executed, comments and blank lines left out
-      # (its settings are in viewer/mcr.config.mjs). Also for information.
-      - name: Viewer coverage
-        run: npm run coverage
-        working-directory: viewer
-
-      # One line per language and one for both, from the two reports above.
-      - name: Coverage summary
-        run: python scripts/coverage_summary.py
-
-      # The bundle is not committed, but it must still build from app.js.
-      - name: Build the viewer bundle
-        run: npm run build
-        working-directory: viewer
-
       # The figure review (docs/figures-review.json, decision D3 of issue #42): a named
       # reviewer has judged the figures this branch publishes, which the gate above
       # cannot. Until now it was checked only on the owner's machine, by publish.py and
       # by the pre-push hook, which `git push --no-verify` skips. It reads tracked
       # files only, the published sizes included, so a branch that changes a figure
       # stays red here until the owner re-attests (/verify-figures) and pushes the
-      # attestation.
+      # attestation. Straight after the tests, and run even when they failed (but not
+      # when the installation did), so the author learns both answers from one run.
       - name: The figure review is current
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python scripts/review_figures.py --check
+
+      # The bundle is not committed, but it must still build from app.js.
+      - name: Build the viewer bundle
+        run: npm run build
+        working-directory: viewer
+
+      # Last, the coverage reports, which are for information: placed after every
+      # check, so a failure in this tooling can hide none of them.
+      #
+      # The viewer's tests again, under monocart-coverage-reports, which counts the
+      # lines of code each JavaScript file executed, comments and blank lines left out
+      # (its settings are in viewer/mcr.config.mjs). A failing test fails this step.
+      - name: Viewer coverage
+        run: npm run coverage
+        working-directory: viewer
+
+      # One line per language and one for both, from the two reports.
+      - name: Coverage summary
+        run: python scripts/coverage_summary.py
