@@ -7,13 +7,32 @@
   "scripts": {
     "build": "esbuild app.js --bundle --minify --format=esm --target=es2022 --outfile=app.bundle.js --legal-comments=none",
     "watch": "esbuild app.js --bundle --format=esm --target=es2022 --outfile=app.bundle.js --sourcemap --watch",
-    "test": "node --test"
+    "test": "node --test",
+    "coverage": "c8 node --test"
+  },
+  "c8": {
+    "//": [
+      "npm run coverage: the tests of npm test, with the lines each file executed counted.",
+      "all: a file no test loads (app.js today) counts at 0 % instead of being left out.",
+      "include: every module at the top of this folder, so a new one is counted by default.",
+      "exclude: the tests themselves, and the bundle, which is built from the modules counted here.",
+      "exclude label.js: the M3 interpreters' labelling tool, not part of the published map; it",
+      "fetches aerial photographs from the national WMS server (decision D1, issue 42).",
+      "No check-coverage: this pull request measures, and a later one sets the bar (issue 42)."
+    ],
+    "all": true,
+    "src": ["."],
+    "include": ["*.js"],
+    "exclude": ["*.test.js", "app.bundle*.js", "label.js"],
+    "reporter": ["text", "lcovonly"],
+    "report-dir": "coverage"
   },
   "dependencies": {
     "geotiff": "3.1.0-beta.0",
     "ol": "^10.2.1"
   },
   "devDependencies": {
+    "c8": "^12.0.0",
     "esbuild": "^0.24.0"
   }
 }

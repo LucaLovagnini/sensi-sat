@@ -2,8 +2,9 @@
 #
 # CI ("continuous integration") means a GitHub machine checks out the branch and runs
 # the commands a contributor runs locally: ruff, pytest (which also runs the viewer's
-# own `node --test` suite) and the viewer bundle build. CONTRIBUTING.md says why the
-# suite refuses network access and what a pull request from a fork can see.
+# own `node --test` suite), the coverage reports and the viewer bundle build.
+# CONTRIBUTING.md says why the suite refuses network access and what a pull request
+# from a fork can see.
 #
 # Security, because the tests execute the branch's code, including the Python inside
 # the documents' `[[[cog` blocks:
@@ -89,10 +90,24 @@ jobs:
       # The figure gate runs here in full except the tests that read the rasters
       # themselves: the documents' size figures come from the tracked
       # data/processed/statistics/sizes.json, which build.py writes.
-      - name: Tests
-        run: python -m pytest -q -rs -p no:cacheprovider
+      #
+      # --cov measures which lines the tests executed, child processes included
+      # ([tool.coverage] in pyproject.toml), and lists the lines no test reached. For
+      # information only: there is no threshold yet (issue #42).
+      - name: Tests, with Python coverage
+        run: python -m pytest -q -rs -p no:cacheprovider --cov --cov-report=term-missing:skip-covered
         env:
           SENSISAT_CI: "1"
+
+      # The viewer's tests again, under c8, which counts the lines each JavaScript file
+      # executed (its settings are in viewer/package.json). Also for information.
+      - name: Viewer coverage
+        run: npm run coverage
+        working-directory: viewer
+
+      # One line per language and one for both, from the two reports above.
+      - name: Coverage summary
+        run: python scripts/coverage_summary.py
 
       # The bundle is not committed, but it must still build from app.js.
       - name: Build the viewer bundle

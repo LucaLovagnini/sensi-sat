@@ -38,6 +38,10 @@ test = [
     "pytest>=8.0", "ruff>=0.5",
     "fastapi>=0.110", "httpx>=0.27", "stac-validator>=3.3",
     "cogapp>=3.4",
+    # Coverage: which lines the tests executed. 7.0 or later because it leaves
+    # measuring child processes to coverage.py's own `patch = ["subprocess"]`
+    # (configured in [tool.coverage.run] below).
+    "pytest-cov>=7.0",
 ]
 # The test tools plus the notebook ones, which nothing in the suite imports and CI
 # does not install.
@@ -82,3 +86,50 @@ addopts = "--strict-markers"
 # An xfail ("expected to fail") that passes is a failure: the expectation is stale,
 # and leaving it marked would hide the next real regression of that test.
 xfail_strict = true
+# No --cov here, on purpose. Coverage is asked for per run (`python -m pytest --cov`,
+# as CI does), because pytest also runs as a GATE in child processes: the figure gate
+# in build.py and publish.py, the pre-push hook and verify_m4c.py. With --cov in
+# addopts every one of those would measure itself too, run slower, and leave coverage
+# data files in the checkout.
+
+# Coverage ("which lines did the tests execute?"), read by pytest-cov when a run
+# passes --cov. Line coverage is what issue #42 measures; branch coverage (did both
+# outcomes of each `if` run) is reported beside it and not used as a target.
+[tool.coverage.run]
+source = ["sensisat", "scripts"]
+branch = true
+# Several processes write data, so each writes its own file, which pytest-cov
+# combines at the end. `patch = ["subprocess"]` is what makes a child Python process
+# measure itself at all (since pytest-cov 7, coverage.py does this, not pytest-cov):
+# sync_docs.run() runs cog in one, figure_gate() runs pytest in one, and the tests
+# start several of each.
+parallel = true
+patch = ["subprocess"]
+# Every file left out of the measurement is a decision, written here with its reason.
+# Decision D1 of issue #42 also leaves out viewer/serve.py (the local development
+# server) and docs/figures/src/*.py (the sources of the published figures); both sit
+# outside sensisat/ and scripts/, so `source` above already leaves them out.
+omit = [
+    # D5: the download run of milestone M0. It calls the WSF and GHSL adapters' fetch
+    # functions, which are measured on their own, and prints what was fetched.
+    "scripts/fetch_m0.py",
+    # D5: a one-off tool that put code older than the reviewer in front of it
+    # (CLAUDE.md, "Existing code"): it builds branches with git and can push them.
+    "scripts/review_sweep.py",
+    # D5: the acceptance script of milestone M4c, which closed on 2026-09-21. It
+    # rewrites the public page and restores it, so it cannot run safely as a test.
+    "scripts/verify_m4c.py",
+]
+
+[tool.coverage.report]
+# No fail_under yet: this measures, and the last pull request of issue #42 sets the
+# bar once the tests that can reach it exist.
+precision = 1
+show_missing = true
+skip_covered = false
+exclude_also = [
+    # The standard two-line entry point of a script, exactly as written in most of
+    # scripts/. Nothing is learned by executing it. A guard holding more than this
+    # call is still measured, because the pattern matches only these two lines.
+    'if __name__ == .__main__.:\n\s*raise SystemExit\(main\(\)\)',
+]

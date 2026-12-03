@@ -24,9 +24,9 @@ convenience, but cog executes whatever Python a block contains — so reading th
 is the protection, not the convention.
 
 **Continuous integration** (CI: GitHub running the checks on its own machines) runs
-`ruff`, the whole `pytest` suite and the viewer bundle build on every pull request
-and every merge to `main` (`.github/workflows/tests.yml`). Because the tests execute
-the branch's code, cog blocks included, the workflow is triggered by `pull_request`,
+`ruff`, the whole `pytest` suite, the coverage reports and the viewer bundle build on
+every pull request and every merge to `main` (`.github/workflows/tests.yml`). Because
+the tests execute the branch's code, cog blocks included, the workflow is triggered by `pull_request`,
 never `pull_request_target`: a pull request from a fork runs with a read-only token
 and **no secrets**, and no deploy credential exists anywhere in the workflow. Within
 the test process, Python's sockets refuse any connection or name lookup that would
@@ -47,6 +47,10 @@ are not in git: they skip there with one stated reason, and run where the build 
 the pre-push hook and in `build.py` and `publish.py`, which run the gate with
 `SENSISAT_NO_SKIPS=1` and so fail, rather than pass, when a check could not run.
 
+**Coverage** is the share of the code the tests executed. CI prints it for Python
+(`pytest-cov`, configured under `[tool.coverage]` in `pyproject.toml`), for the viewer
+(`c8`, configured in `viewer/package.json`), and combined, for information: there is
+no threshold yet. A file left out of the measurement is listed there with its reason.
 
 ## Every number is accounted for
 
@@ -62,6 +66,9 @@ written in words carries its digits: "a quarter (28 %)".
 pip install -e ".[zarr,dev]" -c constraints.txt   # the exact versions CI tests with
 python -m pytest -q && ruff check .        # includes the figure gate
 python scripts/review_figures.py --list    # what a reviewer still judges by eye
+python -m pytest -q --cov                  # the same tests, counting the lines they ran
+(cd viewer && npm run coverage)            # the viewer's tests, counted the same way
+python scripts/coverage_summary.py         # both reports summed up, and combined
 ```
 
 ## Every change is reviewed twice
