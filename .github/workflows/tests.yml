@@ -113,3 +113,13 @@ jobs:
       - name: Build the viewer bundle
         run: npm run build
         working-directory: viewer
+
+      # The figure review (docs/figures-review.json, decision D3 of issue #42): a named
+      # reviewer has judged the figures this branch publishes, which the gate above
+      # cannot. Until now it was checked only on the owner's machine, by publish.py and
+      # by the pre-push hook, which `git push --no-verify` skips. It reads tracked
+      # files only, the published sizes included, so a branch that changes a figure
+      # stays red here until the owner re-attests (/verify-figures) and pushes the
+      # attestation.
+      - name: The figure review is current
+        run: python scripts/review_figures.py --check

@@ -25,8 +25,9 @@ is the protection, not the convention.
 
 **Continuous integration** (CI: GitHub running the checks on its own machines) runs
 `ruff`, the whole `pytest` suite, the coverage reports and the viewer bundle build on
-every pull request and every merge to `main` (`.github/workflows/tests.yml`). Because
-the tests execute the branch's code, cog blocks included, the workflow is triggered by `pull_request`,
+every pull request and every merge to `main`, and checks that the figure review is
+current (`.github/workflows/tests.yml`). Because the tests execute
+the branch's code, cog blocks included, the workflow is triggered by `pull_request`,
 never `pull_request_target`: a pull request from a fork runs with a read-only token
 and **no secrets**, and no deploy credential exists anywhere in the workflow. Within
 the test process, Python's sockets refuse any connection or name lookup that would
@@ -60,7 +61,9 @@ build is generated (`sensisat/facts.py` + a cog region, or a key in
 `viewer/facts.generated.js` for the viewer); a historical measurement is declared
 (`sensisat/provenance.py` for the page, viewer and README; a
 `<!-- figures: … @ date -->` line under the section heading in `docs/`). A quantity
-written in words carries its digits: "a quarter (28 %)".
+written in words carries its digits: "a quarter (28 %)". Changing a figure also
+expires the figure review (`docs/figures-review.json`), so CI stays red until the
+owner has read the change and re-attested it with `/verify-figures`.
 
 ```bash
 pip install -e ".[zarr,dev]" -c constraints.txt   # the exact versions CI tests with

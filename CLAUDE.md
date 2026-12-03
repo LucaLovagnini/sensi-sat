@@ -91,7 +91,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | `scripts/review_figures.py`, `.claude/skills/verify-figures/` | the three judgements the gate cannot make, and their attestation `docs/figures-review.json` |
 | `.githooks/pre-push` | refuses to push while the review is stale; enable per clone with `git config core.hooksPath .githooks` |
 | `tests/conftest.py` | the rules every test runs under: no network for the whole session (Python sockets in the test process, proxies cleared); a test reading the untracked build carries `needs_rasters` or `needs_index`; every skip and xfail is counted by reason; `SENSISAT_CI` refuses any skip not in `ALLOWED_IN_CI` or not in its recorded count; `SENSISAT_NO_SKIPS`, set by every gate that runs pytest, refuses them all |
-| `.github/workflows/tests.yml` | CI on every pull request and merge: ruff, pytest under `SENSISAT_CI` with coverage, the viewer's coverage, the bundle build; forks get no secrets. The figure gate runs there; only the tests that read the rasters, STAC items or `index.json` skip |
+| `.github/workflows/tests.yml` | CI on every pull request and merge: ruff, pytest under `SENSISAT_CI` with coverage, the viewer's coverage, the bundle build, and that the figure review is current; forks get no secrets. The figure gate runs there; only the tests that read the rasters, STAC items or `index.json` skip |
 | `scripts/coverage_summary.py` | the share of lines the tests executed, per language and combined, from `pytest --cov` (`[tool.coverage]` in `pyproject.toml`) and `npm run coverage` (`c8` in `viewer/package.json`). Measured, not yet required; any file left out is listed there with its reason |
 | `constraints.txt` | the exact Python package versions CI installs; install with `-c constraints.txt` to test what CI tests, and refresh it on purpose in its own pull request |
 | `.coderabbit.yaml` | the second reviewer's instructions — points it at the traps below, per path |
@@ -328,7 +328,8 @@ model family: CodeRabbit states that code is sent to "OpenAI and/or Anthropic".
    (with the commit), **rejected** (with the evidence) or **parked** (with the issue),
    reply, and only then resolve.
 4. Merge. Branch protection on `main` refuses the merge until CodeRabbit's status has
-   run and every conversation is resolved. **It never requires CodeRabbit to approve**:
+   run, the `tests` workflow has passed (required since 2026-12-03, #55), and every
+   conversation is resolved. **It never requires CodeRabbit to approve**:
    an advisory model that can block at random trains everyone to click past it. The
    requirement is that the review *ran* and every comment was *answered* — a skipped
    review must not read as a passed one (#11).
@@ -355,8 +356,9 @@ exactly that part. Those pull requests are triaged and closed, never merged.
 
 **Setup — done.** Luca installed the CodeRabbit app in the browser. Branch protection
 on `main` was set through the API at his request on 2026-09-30, with the personal
-token: a pull request is required with no approvals, the status context `CodeRabbit`
-must pass, every conversation must be resolved, administrators are included, and
+token: a pull request is required with no approvals, the status contexts `CodeRabbit`
+and `tests` must pass (`tests` since 2026-12-03, #55), every conversation must be
+resolved, administrators are included, and
 force-pushes and deletion are refused. Merged head branches delete themselves
 (`delete_branch_on_merge`). Changing any of this is a repository-security setting:
 it is Luca's decision, never a session's own initiative. Read the rule back with
