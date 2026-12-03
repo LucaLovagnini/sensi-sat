@@ -53,11 +53,11 @@ from sensisat.figures import (  # noqa: E402
     viewer_js_surfaces,
 )
 
-# The tests that read the local build carry a marker defined in tests/conftest.py:
-# needs_raster_sizes for the two that check the documents (three facts stat the
-# rasters until #46 tracks their sizes), needs_rasters for the one that reads STAC
-# items. They used to be guarded on STATS, which is tracked, so the guard never
-# skipped and they failed on a fresh clone. Wherever this file runs as a gate
+# The tests that read the local build carry `needs_rasters`, a marker defined in
+# tests/conftest.py: the one that reads STAC items, and the one that checks the
+# tracked sizes against the files. Everything else here reads tracked files only, so
+# it runs on a fresh clone and in CI; the size figures come from the tracked
+# statistics/sizes.json, which the build writes. Wherever this file runs as a gate
 # (build.py, publish.py, the pre-push hook) SENSISAT_NO_SKIPS=1 makes a skip fail.
 
 
@@ -79,7 +79,6 @@ def test_no_generated_region_publishes_an_unfilled_placeholder() -> None:
     assert not unfilled, "generated text with an unfilled placeholder:\n" + "\n".join(unfilled)
 
 
-@pytest.mark.needs_raster_sizes   # facts.size_* measure the published rasters
 def test_documents_match_the_build() -> None:
     assert run(check=True) == 0, (
         "a generated figure no longer matches the build — run `python "
@@ -248,6 +247,28 @@ def test_generated_facts_module_is_current() -> None:
 # The catalogue: descriptions filled at write time, from that run's own numbers
 # ---------------------------------------------------------------------------
 
+@pytest.mark.needs_rasters      # measures the published files under data/processed
+def test_the_tracked_sizes_still_describe_the_build() -> None:
+    """The size figures are read from statistics/sizes.json, so that a clone without
+    the rasters can check the documents. The price is that the record can go stale
+    while the files move: an M3 script rewriting its folder under data/processed, or
+    a mosaic rewritten by hand, changes what is published and not the record. Where
+    the files exist, they are measured again here, exactly as `build.py` measures
+    them, so a stale record fails the gate in build.py, publish.py and the pre-push
+    hook before a figure built on it is published."""
+    from publish import index_json, runtime_index
+
+    from sensisat.catalog import published_sizes
+    from sensisat.config import PROCESSED
+    from sensisat.facts import SIZES
+
+    measured = published_sizes(PROCESSED, len(index_json(runtime_index()).encode()))
+    assert json.loads(SIZES.read_text()) == measured, (
+        f"{SIZES.relative_to(ROOT)} no longer describes the files under data/processed. "
+        "Rewrite it with `python scripts/build.py --catalog-only`, then run "
+        "`python scripts/sync_docs.py` and review the diff.")
+
+
 @pytest.mark.needs_rasters      # reads the STAC items under data/processed
 def test_stac_descriptions_are_filled_from_the_same_run() -> None:
     """The item states ITS island's figure; the collection the archipelago's.
@@ -331,7 +352,6 @@ def test_markdown_cog_regions_stand_alone() -> None:
 # The collision check: a live value typed by hand anywhere in prose
 # ---------------------------------------------------------------------------
 
-@pytest.mark.needs_raster_sizes   # facts.size_* measure the published rasters
 def test_no_live_figure_is_typed_by_hand() -> None:
     """The check that closes the docs/ drift hole without 1,700 registry entries.
     A figure the build computes, found typed in prose, is a copy that the next build

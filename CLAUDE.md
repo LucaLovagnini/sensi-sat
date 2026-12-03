@@ -83,20 +83,20 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | `scripts/m3_*.py` | M3: `sample` (draw), `label` via viewer, `score` (Olofsson), `diagnose`, `recheck`, `review` |
 | `scripts/sync_docs.py` | rewrite (or `--check`) every live figure in the documents |
 | `scripts/plan_review.py` | list the plan's forward-looking sentences and the build figures typed into it — the plan is outside the repo, so nothing else checks it |
-| `sensisat/facts.py` | the published figures as functions — the single source for prose |
+| `sensisat/facts.py` | the published figures as functions — the single source for prose. The size figures are read from `data/processed/statistics/sizes.json`, which `build.py` writes, so they need no rasters |
 | `sensisat/provenance.py` | where every hand-written figure on the public page came from |
 | `viewer/` | M4: the map. `python viewer/serve.py` then open `/viewer/`. **The page loads `app.bundle.js`** — after editing `app.js`, run `cd viewer && npm run build` |
 | `tests/` | the pytest suite over small fixture rasters — `pytest` counts them |
 | `sensisat/figures.py`, `tests/test_documented_numbers.py` | the figure gate: what a figure is, and the tests that every one is accounted for |
 | `scripts/review_figures.py`, `.claude/skills/verify-figures/` | the three judgements the gate cannot make, and their attestation `docs/figures-review.json` |
 | `.githooks/pre-push` | refuses to push while the review is stale; enable per clone with `git config core.hooksPath .githooks` |
-| `tests/conftest.py` | the rules every test runs under: no network for the whole session (Python sockets in the test process, proxies cleared); a test reading the untracked build carries `needs_rasters`, `needs_index` or `needs_raster_sizes`; every skip and xfail is counted by reason; `SENSISAT_CI` refuses any skip not in `ALLOWED_IN_CI` or not in its recorded count; `SENSISAT_NO_SKIPS`, set by every gate that runs pytest, refuses them all |
-| `.github/workflows/tests.yml` | CI on every pull request and merge: ruff, pytest under `SENSISAT_CI`, the bundle build; forks get no secrets. The figure gate's build-dependent checks skip there until the raster sizes are tracked |
+| `tests/conftest.py` | the rules every test runs under: no network for the whole session (Python sockets in the test process, proxies cleared); a test reading the untracked build carries `needs_rasters` or `needs_index`; every skip and xfail is counted by reason; `SENSISAT_CI` refuses any skip not in `ALLOWED_IN_CI` or not in its recorded count; `SENSISAT_NO_SKIPS`, set by every gate that runs pytest, refuses them all |
+| `.github/workflows/tests.yml` | CI on every pull request and merge: ruff, pytest under `SENSISAT_CI`, the bundle build; forks get no secrets. The figure gate runs there; only the tests that read the rasters, STAC items or `index.json` skip |
 | `constraints.txt` | the exact Python package versions CI installs; install with `-c constraints.txt` to test what CI tests, and refresh it on purpose in its own pull request |
 | `.coderabbit.yaml` | the second reviewer's instructions — points it at the traps below, per path |
 | `.claude/skills/triage-review/` | how every review thread is answered: verify, then fixed / rejected / parked, reply, resolve |
 | `scripts/review_sweep.py` | put existing code in front of the reviewer, which only ever sees diffs |
-| `data/` | gitignored: `raw/` downloads (~13 GiB), `processed/` published layers |
+| `data/` | gitignored: `raw/` downloads (~13 GiB), `processed/` published layers. Except `processed/statistics/`, tracked: the statistics, the seam and the published sizes, which every live figure is computed from |
 
 ### The documentation, and which question each file answers
 

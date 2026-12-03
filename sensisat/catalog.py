@@ -185,12 +185,50 @@ def is_build_intermediate(name: str) -> bool:
     pixels twice and put `dist/` over its size budget.
 
     One definition, because two would drift: `publish.py` uses it to decide what to
-    copy and `facts.size_published()` uses it to decide what to count, and a figure
+    copy and `published_sizes()` uses it to decide what to count, and a figure
     describing "what a host would serve" must be measured over exactly what is
     served.
     """
     return (name.endswith(".tif") and name != f"{MOSAIC}.tif"
             and not name.endswith(".confidence.tif"))
+
+
+#: The tracked record of what the published files weigh, in data/processed/statistics/
+#: beside layers.json. `build.py` writes it; `facts.size_*` read it.
+SIZES = "sizes.json"
+#: The viewer's runtime index, which `publish.py` writes into data/processed/.
+RUNTIME_INDEX = "index.json"
+
+
+def published_sizes(processed: Path, index_bytes: int) -> dict:
+    """What the published files weigh, in bytes: the content of statistics/sizes.json.
+
+    The rasters are not in git, so the documents' size figures cannot be measured
+    where only the tracked files exist (a fresh clone, CI). The build measures them
+    here, once, and records them beside the statistics, which are tracked.
+
+    - `mosaic_bytes`: per layer, its archipelago COG, the one file the viewer reads.
+    - `confidence_bytes`: the per-island confidence companions of density-current,
+      published as STAC assets of their own, so inside no layer's mosaic.
+    - `published_bytes`: every file `publish.py` copies into dist/data/, which is
+      every file under `processed` that is not a build intermediate, measured as it
+      will be served. Two files are counted differently from what is on disk:
+      - `index.json` counts as `index_bytes`, the size `publish.py` will write. The
+        copy on disk is stale or gone, because `build.py` deletes it as soon as the
+        statistics change (CLAUDE.md #20), and measuring the disk once published a
+        total short by the whole index (docs/pipeline.md, "Two ways a partial build
+        leaves the published folder inconsistent").
+      - this record itself is left out: its size depends on the numbers it holds,
+        and it is under a kilobyte.
+    """
+    processed = Path(processed)
+    mosaics = {p.parent.name: p.stat().st_size for p in sorted(processed.glob(f"*/{MOSAIC}.tif"))}
+    confidence = sum(p.stat().st_size for p in (processed / "density-current").glob("*.confidence.tif"))
+    counted_apart = {processed / RUNTIME_INDEX, processed / "statistics" / SIZES}
+    on_disk = sum(f.stat().st_size for f in processed.rglob("*")
+                  if f.is_file() and f not in counted_apart and not is_build_intermediate(f.name))
+    return {"mosaic_bytes": mosaics, "confidence_bytes": confidence,
+            "published_bytes": on_disk + index_bytes}
 
 
 def mosaic_path(base_dir: Path, layer: str) -> Path:

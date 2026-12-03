@@ -335,6 +335,13 @@ def runtime_index() -> dict:
             "pixel_area_m2": pixel_area_table(), "layers": layers}
 
 
+def index_json(index: dict) -> str:
+    """index.json as written: compact. Not cosmetic: the published size counts these
+    bytes (`catalog.published_sizes`), so the separators move a published figure
+    (docs/pipeline.md). `build.py` measures the total with this, before the file exists."""
+    return json.dumps(index, separators=(",", ":"))
+
+
 def _build_intermediates(directory: str, names: list[str]) -> set[str]:
     """The per-island COGs, which are no longer published.
 
@@ -549,7 +556,7 @@ def main() -> int:
     index = runtime_index()
     # Written into data/ so the path is identical locally and deployed: the viewer
     # asks for `<data>/index.json` in both, with no build-time path rewriting.
-    payload = json.dumps(index, separators=(",", ":"))
+    payload = index_json(index)
     (PROCESSED / "index.json").write_text(payload)
     (DATA / "index.json").write_text(payload)
     n_islands = sum(len(v["islands"]) for v in index["layers"].values())

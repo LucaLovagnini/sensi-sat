@@ -282,3 +282,87 @@ def test_the_declared_read_date_matches_the_manifest():
         pytest.skip("no download manifest with cadastre files in this clone")
     assert layers.LAYERS["buildings-dated"].read == date, (
         f"the cadastre was re-fetched on {date}: update LayerSpec.read in sensisat/layers.py")
+
+
+# The published sizes: measured by the build into statistics/sizes.json, read by facts.
+
+def _file(path: Path, size: int) -> Path:
+    """A file of exactly `size` bytes, without writing them (a sparse file: only the
+    size matters here)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "wb") as f:
+        f.truncate(size)
+    return path
+
+
+def test_published_sizes_count_what_publish_ships(tmp_path):
+    """The published total is what `publish.py` copies into dist/data/, as it will be
+    served: not the per-island COGs it leaves behind, not a stale `index.json` on
+    disk but the one it will write, and not the size record itself. Each file has a
+    size no other combination adds up to, so every one of those mistakes gives a
+    different wrong total."""
+    _file(tmp_path / "buildings-dated" / "archipelago.tif", 100)
+    _file(tmp_path / "buildings-dated" / "gran-canaria.tif", 1000)       # intermediate, not shipped
+    _file(tmp_path / "density-current" / "archipelago.tif", 50)
+    _file(tmp_path / "density-current" / "tenerife.tif", 2000)           # intermediate, not shipped
+    _file(tmp_path / "density-current" / "gran-canaria.confidence.tif", 30)
+    _file(tmp_path / "density-current" / "tenerife.confidence.tif", 20)
+    _file(tmp_path / "catalog.json", 7)
+    _file(tmp_path / "statistics" / "layers.json", 11)
+    _file(tmp_path / "statistics" / catalog.SIZES, 500)                 # the record itself
+    _file(tmp_path / catalog.RUNTIME_INDEX, 4000)                       # stale: counted as written
+    _file(tmp_path / "m3" / "points.json", 3)                            # the M3 folders ship too
+
+    sizes = catalog.published_sizes(tmp_path, index_bytes=40)
+
+    assert sizes["mosaic_bytes"] == {"buildings-dated": 100, "density-current": 50}
+    assert sizes["confidence_bytes"] == 30 + 20
+    # mosaics 150, companions 50, catalogue 7, statistics 11, M3 3, the index as written 40
+    assert sizes["published_bytes"] == 261
+
+
+def test_the_build_writes_the_sizes_the_facts_read(tmp_path, monkeypatch):
+    """`build.py` writes sizes.json and `facts.size_*` read it, through two spellings
+    of the same keys and the same path. A key renamed on one side, or a file written
+    where facts does not look, fails here rather than as a wrong figure in a document.
+    Sizes in whole fractions of a MiB, so each expected figure is exact."""
+    import sys
+
+    from sensisat import facts
+    from sensisat.config import PROCESSED, ROOT
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build
+
+    mib = 2**20
+    _file(tmp_path / "buildings-dated" / "archipelago.tif", 3 * mib)
+    _file(tmp_path / "density-current" / "archipelago.tif", mib // 2)
+    _file(tmp_path / "density-current" / "tenerife.confidence.tif", mib // 4)
+    path = build.write_sizes(tmp_path, index_bytes=mib // 8)
+
+    assert facts.SIZES == PROCESSED / path.relative_to(tmp_path), "facts reads another file than the build writes"
+    monkeypatch.setattr(facts, "SIZES", path)
+    facts.sizes.cache_clear()
+    try:
+        assert facts.size_mib("buildings-dated") == 3.0
+        assert facts.size_mib("density-current") == 0.5
+        assert facts.size_confidence() == 0.25
+        assert facts.size_published() == 3 + 0.5 + 0.25 + 0.125
+    finally:
+        facts.sizes.cache_clear()
+
+
+def test_the_build_refuses_to_size_another_tree_with_the_real_index(tmp_path):
+    """The index's size is computed from data/processed (`publish.runtime_index`), so
+    measuring any other tree without saying how big its index is would add the real
+    index to a total it does not belong to."""
+    import sys
+
+    from sensisat.config import ROOT
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build
+
+    with pytest.raises(ValueError, match="index_bytes"):
+        build.write_sizes(tmp_path)
+    assert not (tmp_path / "statistics").exists()

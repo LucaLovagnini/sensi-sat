@@ -38,12 +38,15 @@ libraries (GDAL's own downloads) are not covered, so keep network code out of th
 tests. Every skip is counted by reason at the end of a run, and in CI a skip whose
 reason is not on the short allowed list, or not in its recorded number, fails it.
 
-**CI does not yet run the figure gate's build-dependent checks**: that the documents
-match the build, and that no live figure is typed by hand. Three facts measure raster
-files that only a local build has, so those two tests skip in CI until #46 records the
-sizes in a tracked file. Until then they run only where the build is, in the pre-push
-hook and in `build.py` and `publish.py`, which run the gate with `SENSISAT_NO_SKIPS=1`
-and so fail, rather than pass, when a check could not run.
+**CI runs the figure gate**, including the checks that the documents match the build
+and that no live figure is typed by hand. The documents' size figures are read from
+`data/processed/statistics/sizes.json`, which `build.py` writes beside the statistics
+and git tracks, so they need no rasters. What CI cannot run are the tests that read
+the published rasters, STAC items and runtime index themselves, since those files
+are not in git: they skip there with one stated reason, and run where the build is, in
+the pre-push hook and in `build.py` and `publish.py`, which run the gate with
+`SENSISAT_NO_SKIPS=1` and so fail, rather than pass, when a check could not run.
+
 
 ## Every number is accounted for
 

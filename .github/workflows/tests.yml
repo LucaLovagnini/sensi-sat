@@ -86,12 +86,9 @@ jobs:
       # list records (CLAUDE.md #11: a skipped check is not a passed one).
       # -p no:cacheprovider stops pytest writing its cache folder into the checkout.
       #
-      # NOT YET COVERED HERE: the figure gate's two build-dependent checks (that the
-      # documents match the build, and that no live figure is typed by hand). Three
-      # facts measure raster files that only a local build has, so those two tests skip
-      # in CI until #46 records the sizes in a tracked file. Until then they run only
-      # where the build is: the pre-push hook, build.py and publish.py, which fail
-      # rather than skip (SENSISAT_NO_SKIPS).
+      # The figure gate runs here in full except the tests that read the rasters
+      # themselves: the documents' size figures come from the tracked
+      # data/processed/statistics/sizes.json, which build.py writes.
       - name: Tests
         run: python -m pytest -q -rs -p no:cacheprovider
         env:
