@@ -36,6 +36,7 @@ grid is the tile-offset table, which block size controls (sensisat/mosaic.py).
 
 from __future__ import annotations
 
+import fnmatch
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -185,12 +186,84 @@ def is_build_intermediate(name: str) -> bool:
     pixels twice and put `dist/` over its size budget.
 
     One definition, because two would drift: `publish.py` uses it to decide what to
-    copy and `facts.size_published()` uses it to decide what to count, and a figure
+    copy and `published_sizes()` uses it to decide what to count, and a figure
     describing "what a host would serve" must be measured over exactly what is
     served.
     """
     return (name.endswith(".tif") and name != f"{MOSAIC}.tif"
             and not name.endswith(".confidence.tif"))
+
+
+#: Names a machine leaves behind in a folder, which no build writes. A list rather than
+#: "every hidden name", see `is_local_clutter`.
+LOCAL_CLUTTER = (
+    ".DS_Store",            # macOS Finder's folder settings
+    "._*",                  # macOS's companion files, on disks that are not APFS or HFS+
+    "Thumbs.db",            # Windows Explorer's thumbnail cache
+    "*.swp", "*.swo",       # vim's swap files, kept while a file is open
+    "*~",                   # editor backups: layers.json~
+    "#*#",                  # Emacs autosaves: #layers.json#
+    ".ipynb_checkpoints",   # Jupyter's checkpoint folder (Jupyter is in the dev extra)
+)
+
+
+def is_local_clutter(name: str) -> bool:
+    """Is this a file or folder a machine leaves behind, which no build wrote?
+
+    Never published and never counted: `publish.py` leaves these out of dist/ and
+    `published_sizes()` out of the published total, through this one rule, so a
+    stray `.DS_Store` can neither ship nor move a committed figure.
+
+    An explicit list, not "every name starting with a dot": a Zarr v2 store keeps its
+    metadata in `.zarray`, `.zattrs` and `.zgroup`, and a dot rule would publish such
+    a store without them, and count it without them, consistently and in silence.
+    """
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in LOCAL_CLUTTER)
+
+
+#: The tracked record of what the published files weigh, in data/processed/statistics/
+#: beside layers.json. `build.py` writes it; `facts.size_*` read it.
+SIZES = "sizes.json"
+#: The viewer's runtime index, which `publish.py` writes into data/processed/.
+RUNTIME_INDEX = "index.json"
+
+
+def published_sizes(processed: Path, index_bytes: int) -> dict:
+    """What the published files weigh, in bytes: the content of statistics/sizes.json.
+
+    The rasters are not in git, so the documents' size figures cannot be measured
+    where only the tracked files exist (a fresh clone, CI). The build measures them
+    here, once, and records them beside the statistics, which are tracked.
+
+    - `mosaic_bytes`: per layer, its archipelago COG, the one file the viewer reads.
+    - `confidence_bytes`: the per-island confidence companions of density-current,
+      published as STAC assets of their own, so inside no layer's mosaic.
+    - `published_bytes`: every file `publish.py` copies into dist/data/, which is
+      every file under `processed` that is neither a build intermediate nor local
+      clutter (`is_local_clutter`), measured as it will be served. Two files are
+      counted differently from what is on disk:
+      - `index.json` counts as `index_bytes`, the size `publish.py` will write. The
+        copy on disk is stale or gone, because `build.py` deletes it as soon as the
+        statistics change (CLAUDE.md #20), and measuring the disk once published a
+        total short by the whole index (docs/pipeline.md, "Two ways a partial build
+        leaves the published folder inconsistent").
+      - this record itself is left out, although it ships: its size depends on the
+        numbers it holds, and it is under a kilobyte. Counting it would move the
+        attested published size in its third decimal (see `facts.size_published`).
+    """
+    processed = Path(processed)
+
+    def wanted(path: Path) -> bool:
+        return not any(is_local_clutter(part) for part in path.relative_to(processed).parts)
+
+    mosaics = {p.parent.name: p.stat().st_size for p in sorted(processed.glob(f"*/{MOSAIC}.tif")) if wanted(p)}
+    confidence = sum(p.stat().st_size for p in (processed / "density-current").glob("*.confidence.tif")
+                     if wanted(p))
+    counted_apart = {processed / RUNTIME_INDEX, processed / "statistics" / SIZES}
+    on_disk = sum(f.stat().st_size for f in processed.rglob("*")
+                  if f.is_file() and wanted(f) and f not in counted_apart and not is_build_intermediate(f.name))
+    return {"mosaic_bytes": mosaics, "confidence_bytes": confidence,
+            "published_bytes": on_disk + index_bytes}
 
 
 def mosaic_path(base_dir: Path, layer: str) -> Path:

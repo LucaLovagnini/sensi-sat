@@ -15,6 +15,7 @@ charset-normalizer==3.5.3
 click==8.5.1
 cogapp==3.6.1
 contourpy==1.4.0
+coverage==7.18.0
 cycler==0.12.1
 donfig==0.8.1.post1
 fastapi==0.165.0
@@ -76,6 +77,7 @@ pystac-ext-version==1.2.2
 pystac-ext-view==1.0.2
 pystac-ext-xarray-assets==1.0.2
 pytest==9.2.0
+pytest-cov==7.1.0
 python-dateutil==2.9.0.post0
 PyYAML==6.0.4
 rasterio==1.5.2

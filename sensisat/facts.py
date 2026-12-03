@@ -39,6 +39,8 @@ from .config import PROCESSED
 #: single most important property of the design, testable without a rebuild.
 STATS = Path(os.environ.get("SENSISAT_STATS", PROCESSED / "statistics" / "layers.json"))
 SEAM = PROCESSED / "statistics" / "seam.json"
+#: What the published files weigh (`catalog.SIZES`, written by `scripts/build.py`).
+SIZES = PROCESSED / "statistics" / "sizes.json"
 
 ISLANDS = 8
 #: Every layer except the sealing map, which is an order of magnitude larger and is
@@ -87,6 +89,18 @@ def prop_sum(layer: str, key: str, island: str | None = None) -> float:
 
 
 # --- sizes, which is what went stale the first time ------------------------
+#
+# Read from statistics/sizes.json, which the build writes (`catalog.published_sizes`)
+# and git tracks. They used to be measured from the rasters here, which only a local
+# build has, so a fresh clone or CI could not check any document that quotes them.
+
+@cache
+def sizes() -> dict:
+    if not SIZES.exists():
+        raise FileNotFoundError(
+            f"{SIZES} missing: run `python scripts/build.py --catalog-only`, which writes it")
+    return json.loads(SIZES.read_text())
+
 
 def size_mib(layer: str) -> float:
     """What a layer costs to publish: its one archipelago COG.
@@ -96,9 +110,7 @@ def size_mib(layer: str) -> float:
     and a size table that mixed the two would not add up — which is how this was
     noticed.
     """
-    from sensisat.catalog import MOSAIC
-    path = PROCESSED / layer / f"{MOSAIC}.tif"
-    return path.stat().st_size / 2**20
+    return sizes()["mosaic_bytes"][layer] / 2**20
 
 
 def size_six_layers() -> float:
@@ -108,7 +120,7 @@ def size_six_layers() -> float:
 def size_confidence() -> float:
     """The per-pixel confidence companion, the largest object in the project. It is
     a separate STAC asset, so it is not in any layer's file_MiB."""
-    return sum(f.stat().st_size for f in (PROCESSED / "density-current").glob("*.confidence.tif")) / 2**20
+    return sizes()["confidence_bytes"] / 2**20
 
 
 def size_published() -> float:
@@ -117,11 +129,14 @@ def size_published() -> float:
     Not simply everything under data/processed: since the archipelago mosaics
     arrived, that folder also holds the per-island COGs they are built from, which
     are no longer published. Counting them would overstate the published total by
-    roughly the size of the whole site.
+    roughly the size of the whole site. `index.json` counts at the size `publish.py`
+    writes, whether or not a copy is on disk; files a machine leaves behind
+    (`.DS_Store`, editor backups) are neither published nor counted; and the size
+    record itself ships but is not counted, because its size depends on the numbers
+    it holds and counting it would move the attested figure in its third decimal.
+    The definition, in code, is `catalog.published_sizes`.
     """
-    from sensisat.catalog import is_build_intermediate
-    return sum(f.stat().st_size for f in PROCESSED.rglob("*")
-               if f.is_file() and not is_build_intermediate(f.name)) / 2**20
+    return sizes()["published_bytes"] / 2**20
 
 
 # --- shares, which drift faster than totals and are quoted as percentages ---
@@ -311,6 +326,7 @@ def reload() -> None:
     """Forget cached statistics — for a process that writes them and then reads them."""
     stats.cache_clear()
     seam.cache_clear()
+    sizes.cache_clear()
 
 
 # --- the version a citation names --------------------------------------------

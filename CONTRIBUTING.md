@@ -24,8 +24,9 @@ convenience, but cog executes whatever Python a block contains — so reading th
 is the protection, not the convention.
 
 **Continuous integration** (CI: GitHub running the checks on its own machines) runs
-`ruff`, the whole `pytest` suite and the viewer bundle build on every pull request
-and every merge to `main` (`.github/workflows/tests.yml`). Because the tests execute
+`ruff`, the whole `pytest` suite, the coverage reports and the viewer bundle build on
+every pull request and every merge to `main`, and checks that the figure review is
+current (`.github/workflows/tests.yml`). Because the tests execute
 the branch's code, cog blocks included, the workflow is triggered by `pull_request`,
 never `pull_request_target`: a pull request from a fork runs with a read-only token
 and **no secrets**, and no deploy credential exists anywhere in the workflow. Within
@@ -38,12 +39,21 @@ libraries (GDAL's own downloads) are not covered, so keep network code out of th
 tests. Every skip is counted by reason at the end of a run, and in CI a skip whose
 reason is not on the short allowed list, or not in its recorded number, fails it.
 
-**CI does not yet run the figure gate's build-dependent checks**: that the documents
-match the build, and that no live figure is typed by hand. Three facts measure raster
-files that only a local build has, so those two tests skip in CI until #46 records the
-sizes in a tracked file. Until then they run only where the build is, in the pre-push
-hook and in `build.py` and `publish.py`, which run the gate with `SENSISAT_NO_SKIPS=1`
-and so fail, rather than pass, when a check could not run.
+**CI runs the figure gate**, including the checks that the documents match the build
+and that no live figure is typed by hand. The documents' size figures are read from
+`data/processed/statistics/sizes.json`, which `build.py` writes beside the statistics
+and git tracks, so they need no rasters. What CI cannot run are the tests that read
+the published rasters, STAC items and runtime index themselves, since those files
+are not in git: they skip there with one stated reason, and run where the build is, in
+the pre-push hook and in `build.py` and `publish.py`, which run the gate with
+`SENSISAT_NO_SKIPS=1` and so fail, rather than pass, when a check could not run.
+
+**Coverage** is the share of the code the tests executed. CI prints it for Python
+(`pytest-cov`, configured under `[tool.coverage]` in `pyproject.toml`), for the viewer
+(monocart-coverage-reports, configured in `viewer/mcr.config.mjs`), and combined, for
+information: there is no threshold yet. Both count lines of code, so comments and blank
+lines are not in either figure. A file left out of the measurement is listed in those
+two files with its reason.
 
 ## Every number is accounted for
 
@@ -53,12 +63,17 @@ build is generated (`sensisat/facts.py` + a cog region, or a key in
 `viewer/facts.generated.js` for the viewer); a historical measurement is declared
 (`sensisat/provenance.py` for the page, viewer and README; a
 `<!-- figures: … @ date -->` line under the section heading in `docs/`). A quantity
-written in words carries its digits: "a quarter (28 %)".
+written in words carries its digits: "a quarter (28 %)". Changing a figure also
+expires the figure review (`docs/figures-review.json`), so CI stays red until the
+owner has read the change and re-attested it with `/verify-figures`.
 
 ```bash
 pip install -e ".[zarr,dev]" -c constraints.txt   # the exact versions CI tests with
 python -m pytest -q && ruff check .        # includes the figure gate
 python scripts/review_figures.py --list    # what a reviewer still judges by eye
+python -m pytest -q --cov                  # the same tests, counting the lines they ran
+(cd viewer && npm run coverage)            # the viewer's tests, counted the same way
+python scripts/coverage_summary.py         # both reports summed up, and combined
 ```
 
 ## Every change is reviewed twice

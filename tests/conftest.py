@@ -64,15 +64,12 @@ BUILD_RASTER = PROCESSED / "buildings-dated" / "archipelago.tif"
 RUNTIME_INDEX = PROCESSED / "index.json"
 
 LOCAL_BUILD = "needs the local build (data/processed rasters are not in git)"
-SIZES_PENDING = ("needs the local build: facts.size_* measure the rasters "
-                 "(CI cannot run this until sizes.json lands, #46)")
 NOT_PUBLISHED = "needs data/processed/index.json: run scripts/publish.py after scripts/build.py"
 NO_MANIFEST = "no download manifest with cadastre files in this clone"  # tests/test_catalog.py
 
 MARKERS = {
     "needs_rasters": f"reads untracked files under data/processed; skips with {LOCAL_BUILD!r}",
     "needs_index": "as needs_rasters, and also reads data/processed/index.json",
-    "needs_raster_sizes": f"a figure-gate test that reads the rasters' sizes; skips with {SIZES_PENDING!r}",
 }
 
 
@@ -87,23 +84,18 @@ class Allowed:
 #: recorded one (or none at all, where the cause is absent), so a new allowed skip
 #: needs an edit here, beside its justification. Matching is exact.
 ALLOWED_IN_CI = {
-    LOCAL_BUILD: Allowed(13, (
+    LOCAL_BUILD: Allowed(14, (
         "build.py and publish.py write these files from about 13 GiB of downloads, and "
         "they are not committed. These tests check the published data itself (the "
-        "rasters, the STAC items, index.json), which only changes when someone "
-        "rebuilds, on a machine that holds the build, where they run.")),
-    # TEMPORARY: delete this entry when #46 merges. These two tests check the TRACKED
-    # documents, which ordinary pull requests change, so CI should run them; it cannot
-    # yet, because three facts stat the rasters. Until then they run only where the
-    # build is: in the pre-push hook and in build.py and publish.py, which refuse to
-    # pass when they skip (SENSISAT_NO_SKIPS).
-    SIZES_PENDING: Allowed(2, (
-        "the documents-match-the-build and hand-typed-figure checks need three raster "
-        "sizes that only a local build has, until #46 records them in a tracked file.")),
+        "rasters, the STAC items, index.json, and that the tracked sizes.json still "
+        "describes them), which only changes when someone rebuilds, on a machine that "
+        "holds the build, where they run.")),
     NO_MANIFEST: Allowed(1, (
         "data/raw/manifest.json is the local record of every file ever downloaded, and "
-        "it is not committed. The access-date test compares the published Catastro date "
-        "with it, so it can only run on a machine that fetched the cadastre.")),
+        "it is not committed. One half of the access-date check compares the cadastre's "
+        "declared read date with it, so it can only run on a machine that fetched the "
+        "cadastre. The other half, the published surfaces against that declared date, "
+        "reads tracked files and runs everywhere.")),
 }
 
 #: Expected failures (xfail) a CI run accepts, in the same form. None today: an
@@ -119,8 +111,6 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     skip at the test's own line, not at a line of this file.
     """
     for item in items:
-        if item.get_closest_marker("needs_raster_sizes"):
-            item.add_marker(pytest.mark.skipif(not BUILD_RASTER.exists(), reason=SIZES_PENDING))
         wants_index = item.get_closest_marker("needs_index") is not None
         if wants_index or item.get_closest_marker("needs_rasters"):
             item.add_marker(pytest.mark.skipif(not BUILD_RASTER.exists(), reason=LOCAL_BUILD))

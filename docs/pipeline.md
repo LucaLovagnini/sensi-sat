@@ -467,6 +467,22 @@ from sensisat.config import PROCESSED
 
 then `python scripts/sync_docs.py`, and re-attest if the figure moved.
 
+**Closed by the tracked size record (issue #46).** The size figures are no longer
+measured from this tree when the documents are synced. `build.py` measures them once,
+after every published file is written, into `data/processed/statistics/sizes.json`,
+and counts `index.json` at the size `publish.py` will write, computed from the same
+files, whatever copy is or is not on disk (`catalog.published_sizes`). A missing or
+stale index therefore no longer moves the figure, and the restore above is no longer
+needed for it. What can still go stale is the record itself, if a published file
+changes without a build (an M3 script rewriting its folder, say). Wherever the files
+exist the figure gate measures them again
+(`test_the_tracked_sizes_still_describe_the_build`) and fails until
+`python scripts/build.py --catalog-only` rewrites the record. CI cannot do that
+measurement, so a pull request that edits the record by hand, or changes how it is
+measured, passes CI as long as its documents agree with it, and is caught at the
+owner's next pre-push or `publish.py`: the same trust CI already places in
+`layers.json`.
+
 ### The catalogue linked to files the publisher does not ship — fixed 2026-10-07
 <!-- figures: sensisat/catalog.py; scripts/publish.py; sensisat/qa.py; tests/test_publish.py; measured:HEAD requests against data.sensisat.org, 2026-10-06 @ 2026-10-07 -->
 

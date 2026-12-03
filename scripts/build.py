@@ -289,10 +289,32 @@ def write_catalog(stats: dict) -> Path:
     return path
 
 
-def published_mib(records: list[dict]) -> float:
-    """Total size of everything written — the number that decides if this can be
-    hosted as static files rather than served."""
-    return sum(f.stat().st_size for f in PROCESSED.rglob("*") if f.is_file()) / 1048576
+def write_sizes(processed: Path = PROCESSED, index_bytes: int | None = None) -> Path:
+    """Record what the published files weigh, beside the statistics (`catalog.SIZES`).
+
+    The documents quote these sizes and the rasters are not in git, so without this
+    record no fresh clone, and no CI run, could check a document that quotes them.
+    Called last, once everything that ships is on disk: the mosaics, the catalogue,
+    the statistics and the seam. The runtime index counts at the size `publish.py`
+    will write, computed here from the same files (`catalog.published_sizes`).
+    """
+    if index_bytes is None:
+        # runtime_index() reads data/processed, so it can only size that tree's index.
+        if Path(processed) != PROCESSED:
+            raise ValueError(f"give index_bytes to measure {processed}: the index is built from {PROCESSED}")
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from publish import index_json, runtime_index
+        index_bytes = len(index_json(runtime_index()).encode())
+    record = catalog.published_sizes(processed, index_bytes)
+    path = Path(processed) / "statistics" / catalog.SIZES
+    before = path.read_text() if path.exists() else None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    print(f"wrote {path}: {record['published_bytes'] / 1048576:.1f} MiB published")
+    if before is not None and before != path.read_text():
+        print("  the published sizes moved: the documents quoting them are synced by a full "
+              "build, or by `python scripts/sync_docs.py`")
+    return path
 
 
 def main() -> int:
@@ -320,6 +342,9 @@ def main() -> int:
         print("Archipelago mosaics:")
         _, gates = write_mosaics([], stats)
         catalog_path = write_catalog(stats)
+        # The mosaics and the catalogue were just rewritten, so what they weigh may
+        # have moved. This is also how to refresh the tracked sizes without a rebuild.
+        write_sizes()
         gates += [qa.stac_valid(catalog_path), qa.assets_resolve(catalog_path)]
         passed, measured, skipped = qa.summarise(gates)
         print(f"\n  {passed}/{measured} catalogue and mosaic gates passed")
@@ -360,7 +385,8 @@ def main() -> int:
     # right, until publish.py regenerates the index.
     # Removed here, the moment the statistics change, rather than at the end of the
     # run: anything that fails between here and the end must not leave the stale
-    # copy behind, and the documents synced below must not count its size.
+    # copy behind. The documents synced below do count an index, but at the size
+    # publish.py will write it, which write_sizes() computes; never this stale copy.
     index = PROCESSED / "index.json"
     if index.exists():
         index.unlink()
@@ -394,6 +420,9 @@ def main() -> int:
 
     if not args.no_seam:
         write_seam([i for i in chosen_islands if i in ISLAND_BBOX])
+    # Last of the published files, so it measures all of them, and before the
+    # documents are synced, because their size figures are read from it.
+    sizes_path = write_sizes()
 
     by_gate: dict[str, list[int]] = {}
     for g in all_gates:
@@ -419,7 +448,10 @@ def main() -> int:
         print(f"  (could not sync documents or run the figure gate: {exc})")
         gate_ok = False
 
-    print(f"\nPublished {published_mib(records):.1f} MiB to {PROCESSED}")
+    # The published total, as the documents state it: not everything under PROCESSED,
+    # which also holds the per-island intermediates publish.py does not ship.
+    published = json.loads(sizes_path.read_text())["published_bytes"] / 1048576
+    print(f"\nBuilt into {PROCESSED}: {published:.1f} MiB of it is published (statistics/{catalog.SIZES})")
     if passed != measured:
         return 2
     if not gate_ok:

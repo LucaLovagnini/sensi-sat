@@ -2,8 +2,9 @@
 #
 # CI ("continuous integration") means a GitHub machine checks out the branch and runs
 # the commands a contributor runs locally: ruff, pytest (which also runs the viewer's
-# own `node --test` suite) and the viewer bundle build. CONTRIBUTING.md says why the
-# suite refuses network access and what a pull request from a fork can see.
+# own `node --test` suite), the coverage reports and the viewer bundle build.
+# CONTRIBUTING.md says why the suite refuses network access and what a pull request
+# from a fork can see.
 #
 # Security, because the tests execute the branch's code, including the Python inside
 # the documents' `[[[cog` blocks:
@@ -68,12 +69,14 @@ jobs:
       # with, so a new release of numpy or rasterio cannot break main without a change
       # in the repository. It is refreshed on purpose, in its own pull request.
       - name: Install the package and the test tools
+        id: install
         run: python -m pip install -e ".[zarr,test]" -c constraints.txt
 
       # Before pytest: a test reads the licence notices of the viewer's npm packages,
       # which exist only once installed. Without them it skips, and in CI that skip
       # fails the run.
       - name: Install the viewer's packages
+        id: npm
         run: npm ci
         working-directory: viewer
 
@@ -86,18 +89,54 @@ jobs:
       # list records (CLAUDE.md #11: a skipped check is not a passed one).
       # -p no:cacheprovider stops pytest writing its cache folder into the checkout.
       #
-      # NOT YET COVERED HERE: the figure gate's two build-dependent checks (that the
-      # documents match the build, and that no live figure is typed by hand). Three
-      # facts measure raster files that only a local build has, so those two tests skip
-      # in CI until #46 records the sizes in a tracked file. Until then they run only
-      # where the build is: the pre-push hook, build.py and publish.py, which fail
-      # rather than skip (SENSISAT_NO_SKIPS).
-      - name: Tests
-        run: python -m pytest -q -rs -p no:cacheprovider
+      # The figure gate runs here in full except the tests that read the rasters
+      # themselves: the documents' size figures come from the tracked
+      # data/processed/statistics/sizes.json, which build.py writes.
+      #
+      # --cov measures which lines the tests executed, child processes included
+      # ([tool.coverage] in pyproject.toml), and lists the lines no test reached. For
+      # information only: there is no threshold yet (issue #42).
+      #
+      # Run even when the lint failed (not when an installation did), so a lint error
+      # cannot hide the test results.
+      - name: Tests, with Python coverage
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.npm.outcome == 'success' }}
+        run: python -m pytest -q -rs -p no:cacheprovider --cov --cov-report=term-missing:skip-covered
         env:
           SENSISAT_CI: "1"
 
-      # The bundle is not committed, but it must still build from app.js.
+      # The figure review (docs/figures-review.json, decision D3 of issue #42): a named
+      # reviewer has judged the figures this branch publishes, which the gate above
+      # cannot. Until now it was checked only on the owner's machine, by publish.py and
+      # by the pre-push hook, which `git push --no-verify` skips. It reads tracked
+      # files only, the published sizes included, so a branch that changes a figure
+      # stays red here until the owner re-attests (/verify-figures) and pushes the
+      # attestation. Straight after the tests, and run even when they failed (but not
+      # when the installation did), so the author learns both answers from one run.
+      - name: The figure review is current
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python scripts/review_figures.py --check
+
+      # The bundle is not committed, but it must still build from app.js. Run even when
+      # an earlier check failed, so a stale attestation (the usual state of a pull
+      # request that changes a figure) cannot hide whether app.js still bundles.
       - name: Build the viewer bundle
+        if: ${{ !cancelled() && steps.npm.outcome == 'success' }}
         run: npm run build
         working-directory: viewer
+
+      # Last, the coverage reports, which are for information: placed after every
+      # check, so a failure in this tooling can hide none of them. They keep the
+      # default condition (run only when every step before passed): after a failure the
+      # run is red for a stated reason, and a partial report would only add noise.
+      #
+      # The viewer's tests again, under monocart-coverage-reports, which counts the
+      # lines of code each JavaScript file executed, comments and blank lines left out
+      # (its settings are in viewer/mcr.config.mjs). A failing test fails this step.
+      - name: Viewer coverage
+        run: npm run coverage
+        working-directory: viewer
+
+      # One line per language and one for both, from the two reports.
+      - name: Coverage summary
+        run: python scripts/coverage_summary.py
