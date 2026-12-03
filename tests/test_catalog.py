@@ -242,22 +242,43 @@ def test_every_collection_credits_the_island_boundaries(built_layer, tmp_path):
     assert all("{" not in t for t in terms.values()), "an unfilled placeholder was published"
 
 
-def test_the_published_access_date_matches_the_manifest():
-    """The page, the map's footer and LICENSE-DATA.md state the Catastro access date
-    by hand (a static page cannot read the manifest). This is what keeps them honest:
-    after a re-fetch, the manifest's date moves and this fails until the three are
-    updated. Skipped in a clone that never downloaded the cadastre."""
-    from sensisat.download import MANIFEST
+# The Catastro access date, checked in two halves (decision D9 of issue #42). The
+# download manifest that records it is not in git, so a single test comparing the
+# published text with the manifest skipped on every fresh clone and in CI, and a pull
+# request could change the published date unchecked. The cadastre layer also declares
+# the day its copy was read (`LayerSpec.read`, tracked), so: the published surfaces
+# are checked against that declaration everywhere, and the declaration against the
+# manifest wherever there is one.
 
+#: Where a reuser reads the Catastro access date, written by hand: the page, the map's
+#: footer, and the attribution block of the data licence.
+ACCESS_DATE_SURFACES = ("viewer/about-the-data.html", "viewer/index.html", "LICENSE-DATA.md")
+
+
+def test_the_published_access_date_is_the_declared_read_date():
+    """The page, the map's footer and LICENSE-DATA.md state the Catastro access date
+    by hand (a static page cannot read anything at run time), and the Catastro's
+    licence requires it. They must state the day the cadastre layer declares it was
+    read (`LayerSpec.read`), which the catalogue's time span and the page's notes
+    already use. Tracked files only, so this runs in CI: the pull request that moves
+    the declared date fails until all three surfaces follow it."""
     root = Path(__file__).resolve().parents[1]
-    date = catalog.access_dates()["catastro_accessed"]
-    if not MANIFEST.exists() or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
-        pytest.skip("no download manifest with cadastre files in this clone")
-    # The read date the cadastre layer declares (its catalogue end, the page's and
-    # the map's "read on") must be the same day.
-    assert layers.LAYERS["buildings-dated"].read == date, (
-        "the cadastre was re-fetched: update LayerSpec.read in sensisat/layers.py")
-    for rel in ("viewer/about-the-data.html", "viewer/index.html", "LICENSE-DATA.md"):
+    date = layers.LAYERS["buildings-dated"].read
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", date or ""), f"LayerSpec.read is not a date: {date!r}"
+    for rel in ACCESS_DATE_SURFACES:
         # "accessed" then the date, across a line break or a Markdown quote marker
-        assert re.search(rf"accessed[\s>]+\(?{date}", (root / rel).read_text()), (
-            f"{rel} does not state the Catastro access date the manifest records ({date})")
+        assert re.search(rf"accessed[\s>]+\(?{re.escape(date)}", (root / rel).read_text()), (
+            f"{rel} does not state the Catastro access date the cadastre layer declares ({date})")
+
+
+def test_the_declared_read_date_matches_the_manifest():
+    """The other half: the declared read date must be the day the download manifest
+    records for the cadastre's files. After a re-fetch the manifest's date moves, and
+    this fails on the machine that fetched until `LayerSpec.read` moves with it (and
+    then the test above fails until the three surfaces do). Skipped where no cadastre
+    file was ever downloaded, which includes every fresh clone and CI."""
+    date = catalog.access_dates()["catastro_accessed"]
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        pytest.skip("no download manifest with cadastre files in this clone")
+    assert layers.LAYERS["buildings-dated"].read == date, (
+        f"the cadastre was re-fetched on {date}: update LayerSpec.read in sensisat/layers.py")

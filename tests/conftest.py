@@ -102,8 +102,10 @@ ALLOWED_IN_CI = {
         "sizes that only a local build has, until #46 records them in a tracked file.")),
     NO_MANIFEST: Allowed(1, (
         "data/raw/manifest.json is the local record of every file ever downloaded, and "
-        "it is not committed. The access-date test compares the published Catastro date "
-        "with it, so it can only run on a machine that fetched the cadastre.")),
+        "it is not committed. One half of the access-date check compares the cadastre's "
+        "declared read date with it, so it can only run on a machine that fetched the "
+        "cadastre. The other half, the published surfaces against that declared date, "
+        "reads tracked files and runs everywhere.")),
 }
 
 #: Expected failures (xfail) a CI run accepts, in the same form. None today: an
