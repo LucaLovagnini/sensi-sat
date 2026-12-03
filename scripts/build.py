@@ -317,12 +317,6 @@ def write_sizes(processed: Path = PROCESSED, index_bytes: int | None = None) -> 
     return path
 
 
-def published_mib(records: list[dict]) -> float:
-    """Total size of everything written — the number that decides if this can be
-    hosted as static files rather than served."""
-    return sum(f.stat().st_size for f in PROCESSED.rglob("*") if f.is_file()) / 1048576
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--layer", action="append", choices=sorted(layers.LAYERS), help="repeatable")
@@ -391,7 +385,8 @@ def main() -> int:
     # right, until publish.py regenerates the index.
     # Removed here, the moment the statistics change, rather than at the end of the
     # run: anything that fails between here and the end must not leave the stale
-    # copy behind, and the documents synced below must not count its size.
+    # copy behind. The documents synced below do count an index, but at the size
+    # publish.py will write it, which write_sizes() computes; never this stale copy.
     index = PROCESSED / "index.json"
     if index.exists():
         index.unlink()
@@ -427,7 +422,7 @@ def main() -> int:
         write_seam([i for i in chosen_islands if i in ISLAND_BBOX])
     # Last of the published files, so it measures all of them, and before the
     # documents are synced, because their size figures are read from it.
-    write_sizes()
+    sizes_path = write_sizes()
 
     by_gate: dict[str, list[int]] = {}
     for g in all_gates:
@@ -453,7 +448,10 @@ def main() -> int:
         print(f"  (could not sync documents or run the figure gate: {exc})")
         gate_ok = False
 
-    print(f"\nPublished {published_mib(records):.1f} MiB to {PROCESSED}")
+    # The published total, as the documents state it: not everything under PROCESSED,
+    # which also holds the per-island intermediates publish.py does not ship.
+    published = json.loads(sizes_path.read_text())["published_bytes"] / 1048576
+    print(f"\nBuilt into {PROCESSED}: {published:.1f} MiB of it is published (statistics/{catalog.SIZES})")
     if passed != measured:
         return 2
     if not gate_ok:

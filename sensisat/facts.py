@@ -129,8 +129,12 @@ def size_published() -> float:
     Not simply everything under data/processed: since the archipelago mosaics
     arrived, that folder also holds the per-island COGs they are built from, which
     are no longer published. Counting them would overstate the published total by
-    roughly the size of the whole site. And `index.json` counts at the size
-    `publish.py` writes, whether or not a copy is on disk (`catalog.published_sizes`).
+    roughly the size of the whole site. `index.json` counts at the size `publish.py`
+    writes, whether or not a copy is on disk; files a machine leaves behind
+    (`.DS_Store`, editor backups) are neither published nor counted; and the size
+    record itself ships but is not counted, because its size depends on the numbers
+    it holds and counting it would move the attested figure in its third decimal.
+    The definition, in code, is `catalog.published_sizes`.
     """
     return sizes()["published_bytes"] / 2**20
 

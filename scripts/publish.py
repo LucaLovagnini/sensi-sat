@@ -342,19 +342,22 @@ def index_json(index: dict) -> str:
     return json.dumps(index, separators=(",", ":"))
 
 
-def _build_intermediates(directory: str, names: list[str]) -> set[str]:
-    """The per-island COGs, which are no longer published.
+def _not_published(directory: str, names: list[str]) -> set[str]:
+    """What `copy_tree` leaves out of dist/data/ (a `shutil.copytree` ignore callable).
 
-    They are still built, still gated and still the thing statistics are computed
-    from — but every STAC item now names the archipelago mosaic, and the viewer
-    reads that one file. Shipping both would put dist/ at roughly 101 MiB against
-    the 100 MiB budget (G6), to publish the same pixels twice.
+    The per-island COGs, which are no longer published. They are still built, still
+    gated and still the thing statistics are computed from — but every STAC item now
+    names the archipelago mosaic, and the viewer reads that one file. Shipping both
+    would put dist/ at roughly 101 MiB against the 100 MiB budget (G6), to publish
+    the same pixels twice. The confidence companions stay: they are per-island by
+    nature, they are separate STAC assets, and nothing fetches them until asked.
 
-    The confidence companions stay: they are per-island by nature, they are separate
-    STAC assets, and nothing fetches them until asked.
+    And anything a machine left behind (`.DS_Store`, editor backups): the same rule
+    keeps them out of the published total (`catalog.published_sizes`), so what is
+    copied here and what the documents say is published cannot drift apart.
     """
-    from sensisat.catalog import is_build_intermediate
-    return {n for n in names if is_build_intermediate(n)}
+    from sensisat.catalog import is_build_intermediate, is_local_clutter
+    return {n for n in names if is_build_intermediate(n) or is_local_clutter(n)}
 
 
 #: The licence notices of the JavaScript bundled into app.bundle.js, shipped beside the
@@ -435,7 +438,7 @@ def copy_tree() -> None:
         shutil.copy2(src, SITE / name)
     (SITE / NOTICES).write_text(notices)
 
-    shutil.copytree(PROCESSED, DATA, ignore=_build_intermediates)
+    shutil.copytree(PROCESSED, DATA, ignore=_not_published)
 
 
 def report() -> float:

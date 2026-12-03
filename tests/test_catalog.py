@@ -325,9 +325,13 @@ def _file(path: Path, size: int) -> Path:
 def test_published_sizes_count_what_publish_ships(tmp_path):
     """The published total is what `publish.py` copies into dist/data/, as it will be
     served: not the per-island COGs it leaves behind, not a stale `index.json` on
-    disk but the one it will write, and not the size record itself. Each file has a
-    size no other combination adds up to, so every one of those mistakes gives a
-    different wrong total."""
+    disk but the one it will write, not the size record itself, and not what a
+    machine left lying about. Each file has a size no other combination adds up to,
+    so every one of those mistakes gives a different wrong total."""
+    _file(tmp_path / ".DS_Store", 6000)                                    # Finder's, not ours
+    _file(tmp_path / "statistics" / "layers.json~", 7000)                 # an editor's backup
+    _file(tmp_path / ".cache" / "points.json", 8000)                      # a hidden folder
+    _file(tmp_path / "density-current" / "._tenerife.confidence.tif", 9000)  # a macOS companion
     _file(tmp_path / "buildings-dated" / "archipelago.tif", 100)
     _file(tmp_path / "buildings-dated" / "gran-canaria.tif", 1000)       # intermediate, not shipped
     _file(tmp_path / "density-current" / "archipelago.tif", 50)
@@ -346,6 +350,38 @@ def test_published_sizes_count_what_publish_ships(tmp_path):
     assert sizes["confidence_bytes"] == 30 + 20
     # mosaics 150, companions 50, catalogue 7, statistics 11, M3 3, the index as written 40
     assert sizes["published_bytes"] == 261
+
+
+def test_what_publish_copies_is_what_the_record_counts(tmp_path):
+    """One rule decides both what `publish.py` copies into dist/data/ and what the
+    published total counts, so the two cannot drift: copied with publish's own
+    ignore rule, the tree weighs exactly the recorded total. A stray `.DS_Store`
+    must neither ship nor move a committed figure."""
+    import shutil
+    import sys
+
+    from sensisat.config import ROOT
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import publish
+
+    tree = tmp_path / "processed"
+    _file(tree / "buildings-dated" / "archipelago.tif", 100)
+    _file(tree / "buildings-dated" / "tenerife.tif", 1000)
+    _file(tree / "buildings-dated" / ".DS_Store", 6000)
+    _file(tree / "density-current" / "tenerife.confidence.tif", 20)
+    _file(tree / "density-current" / "._tenerife.confidence.tif", 9000)
+    _file(tree / "statistics" / "layers.json", 11)
+    _file(tree / "statistics" / "layers.json~", 7000)
+    _file(tree / "#notes#", 5)
+    _file(tree / ".cache" / "points.json", 8000)
+
+    shutil.copytree(tree, tmp_path / "dist", ignore=publish._not_published)
+    shipped = sorted(str(f.relative_to(tmp_path / "dist")) for f in (tmp_path / "dist").rglob("*") if f.is_file())
+    assert shipped == ["buildings-dated/archipelago.tif", "density-current/tenerife.confidence.tif",
+                       "statistics/layers.json"]
+    weight = sum((tmp_path / "dist" / f).stat().st_size for f in shipped)
+    assert catalog.published_sizes(tree, index_bytes=0)["published_bytes"] == weight == 131
 
 
 def test_the_build_writes_the_sizes_the_facts_read(tmp_path, monkeypatch):

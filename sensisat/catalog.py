@@ -193,6 +193,18 @@ def is_build_intermediate(name: str) -> bool:
             and not name.endswith(".confidence.tif"))
 
 
+def is_local_clutter(name: str) -> bool:
+    """Is this a file or folder a machine leaves behind, which no build wrote?
+
+    A hidden name (macOS's `.DS_Store` and `._*` companions, an editor's `.swp`, a
+    cache folder), an editor backup (`layers.json~`) or an Emacs autosave (`#x#`).
+    Never published and never counted: `publish.py` leaves them out of dist/ and
+    `published_sizes()` out of the published total, through this one rule, so a
+    stray `.DS_Store` can neither ship nor move a committed figure.
+    """
+    return name.startswith(".") or name.endswith("~") or (name.startswith("#") and name.endswith("#"))
+
+
 #: The tracked record of what the published files weigh, in data/processed/statistics/
 #: beside layers.json. `build.py` writes it; `facts.size_*` read it.
 SIZES = "sizes.json"
@@ -211,22 +223,29 @@ def published_sizes(processed: Path, index_bytes: int) -> dict:
     - `confidence_bytes`: the per-island confidence companions of density-current,
       published as STAC assets of their own, so inside no layer's mosaic.
     - `published_bytes`: every file `publish.py` copies into dist/data/, which is
-      every file under `processed` that is not a build intermediate, measured as it
-      will be served. Two files are counted differently from what is on disk:
+      every file under `processed` that is neither a build intermediate nor local
+      clutter (`is_local_clutter`), measured as it will be served. Two files are
+      counted differently from what is on disk:
       - `index.json` counts as `index_bytes`, the size `publish.py` will write. The
         copy on disk is stale or gone, because `build.py` deletes it as soon as the
         statistics change (CLAUDE.md #20), and measuring the disk once published a
         total short by the whole index (docs/pipeline.md, "Two ways a partial build
         leaves the published folder inconsistent").
-      - this record itself is left out: its size depends on the numbers it holds,
-        and it is under a kilobyte.
+      - this record itself is left out, although it ships: its size depends on the
+        numbers it holds, and it is under a kilobyte. Counting it would move the
+        attested published size in its third decimal (see `facts.size_published`).
     """
     processed = Path(processed)
-    mosaics = {p.parent.name: p.stat().st_size for p in sorted(processed.glob(f"*/{MOSAIC}.tif"))}
-    confidence = sum(p.stat().st_size for p in (processed / "density-current").glob("*.confidence.tif"))
+
+    def wanted(path: Path) -> bool:
+        return not any(is_local_clutter(part) for part in path.relative_to(processed).parts)
+
+    mosaics = {p.parent.name: p.stat().st_size for p in sorted(processed.glob(f"*/{MOSAIC}.tif")) if wanted(p)}
+    confidence = sum(p.stat().st_size for p in (processed / "density-current").glob("*.confidence.tif")
+                     if wanted(p))
     counted_apart = {processed / RUNTIME_INDEX, processed / "statistics" / SIZES}
     on_disk = sum(f.stat().st_size for f in processed.rglob("*")
-                  if f.is_file() and f not in counted_apart and not is_build_intermediate(f.name))
+                  if f.is_file() and wanted(f) and f not in counted_apart and not is_build_intermediate(f.name))
     return {"mosaic_bytes": mosaics, "confidence_bytes": confidence,
             "published_bytes": on_disk + index_bytes}
 
