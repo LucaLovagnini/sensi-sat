@@ -191,6 +191,9 @@ def built_by(series: dict[str, float], year: int) -> float:
     year the total stays what it was, because the buildings are still standing.
     Before the first year it is 0. The same rule as `_sum_cumulative` in
     scripts/publish.py, which makes the archipelago series the viewer reads.
+
+    One series cannot tell whether its layer covers `year` at all. The callers check
+    that first, against `series_last_year`.
     """
     reached = [y for y in map(int, series) if y <= year]
     return series[str(max(reached))] if reached else 0.0

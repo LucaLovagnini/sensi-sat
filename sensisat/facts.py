@@ -77,10 +77,20 @@ def area_by(layer: str, year: int, island: str | None = None) -> float:
 
     A year past the end of an island's series used to count that island as 0, so
     the archipelago read 93.87 km² built by 2026 instead of 103.12 (issue #44).
-    A layer with no yearly series is a KeyError, not 0 km².
+
+    Only an island that stops before its LAYER does is carried forward: the register
+    was read later and holds nothing newer there. After the layer's own last year
+    nobody looked, so there is no answer, and a year there is an error. The years of
+    `settlement-era-a` end in 2015 because the satellite product does, not because
+    building stopped. A layer with no yearly series is an error too, not 0 km².
     """
     from .layers import built_by
     d = stats()[layer]
+    last = last_year(layer)
+    if last is None:
+        raise ValueError(f"{layer} has no yearly series (extent_by_year)")
+    if year > last:
+        raise ValueError(f"{layer} ends in {last}: it cannot say what was built by {year}")
     rows = [d[island]] if island else list(d.values())
     return sum(built_by(v["properties"]["extent_by_year"], year) for v in rows)
 

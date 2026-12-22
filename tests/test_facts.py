@@ -30,7 +30,6 @@ def _layer(**series) -> dict:
     (2000, 1.0, 0.0, 1.0),        # b has not started
     (2001, 2.0, 5.0, 7.0),
     (2002, 2.0, 6.0, 8.0),        # a has ended: its 2 km2 are still standing
-    (2030, 2.0, 6.0, 8.0),        # both have ended
 ])
 def test_an_island_keeps_its_last_total_after_its_series_ends(monkeypatch, year, a, b, both):
     published = _layer(a={"2000": 1.0, "2001": 2.0}, b={"2001": 5.0, "2002": 6.0})
@@ -38,6 +37,23 @@ def test_an_island_keeps_its_last_total_after_its_series_ends(monkeypatch, year,
     assert facts.area_by("layer", year, "a") == a
     assert facts.area_by("layer", year, "b") == b
     assert facts.area_by("layer", year) == both
+
+
+@pytest.mark.parametrize("island", [None, "a", "b"])
+def test_a_year_after_the_whole_layer_ends_is_an_error(monkeypatch, island):
+    """Nothing was measured there, for either island, so no total can be stated."""
+    published = _layer(a={"2000": 1.0, "2001": 2.0}, b={"2001": 5.0, "2002": 6.0})
+    monkeypatch.setattr(facts, "stats", lambda: published)
+    with pytest.raises(ValueError, match="layer ends in 2002: it cannot say what was built by 2003"):
+        facts.area_by("layer", 2003, island)
+
+
+def test_the_satellite_era_is_not_carried_past_the_product_that_dates_it():
+    """Its years end in 2015 with the satellite product. Carried forward, 2020 read as
+    a believable area on the far side of the 2015/2016 change of method."""
+    assert facts.area_by("settlement-era-a", 2015) > 0
+    with pytest.raises(ValueError, match="ends in 2015"):
+        facts.area_by("settlement-era-a", 2016)
 
 
 def test_the_newest_year_holds_everything_the_register_dates():
@@ -90,5 +106,5 @@ def test_a_series_that_ends_before_the_crash_years_gives_no_crash_figure():
 
 
 def test_a_layer_without_a_yearly_series_is_an_error_not_zero():
-    with pytest.raises(KeyError, match="extent_by_year"):
+    with pytest.raises(ValueError, match="extent_by_year"):
         facts.area_by("density-trend", 2020)
