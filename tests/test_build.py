@@ -100,8 +100,9 @@ def test_a_failure_with_no_earlier_record_never_writes_an_empty_file(seam, monke
     assert problems == [ALL_FAILED, f"seam.json has no record for {', '.join(ISLANDS)}"]
 
 
-#: Three ways the file can be unreadable: cut short, in a git conflict, not a list.
-UNREADABLE = {"cut short": TRACKED[:300], "conflict": f"<<<<<<< HEAD\n{TRACKED}", "not a list": '{"a": 1}'}
+#: Ways the file can be unreadable. The empty mapping once passed for "no records yet".
+UNREADABLE = {"cut short": TRACKED[:300], "conflict": f"<<<<<<< HEAD\n{TRACKED}",
+              "not a list": '{"a": 1}', "an empty mapping": "{}"}
 
 
 @pytest.mark.parametrize("content", UNREADABLE.values(), ids=UNREADABLE)
@@ -148,7 +149,7 @@ def test_a_record_for_a_name_that_is_not_an_island_is_dropped(seam, monkeypatch,
 
 def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=False,
               gate_passes=True, figure_gate=0, sync=lambda check: 0, argv=None,
-              layer_steps=None) -> int:
+              layer_steps=None, missing=()) -> int:
     """`main()` for one layer on every island, with every step that needs rasters or
     rewrites documents replaced. Each step passes unless a test says otherwise, so only
     the failure under test can make the exit code non-zero. `argv` replaces the whole
@@ -177,6 +178,7 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=Fals
     for name, step in steps.items():
         monkeypatch.setattr(build, name, layer_steps or step)
     monkeypatch.setattr(build, "write_sizes", write_sizes)
+    monkeypatch.setattr(build, "_missing_rasters", lambda: list(missing))
     monkeypatch.setattr(build.qa, "stac_valid", gate)
     monkeypatch.setattr(build.qa, "assets_resolve", gate)
     monkeypatch.setattr(sync_docs, "run", sync)
@@ -271,7 +273,7 @@ def test_seam_only_writes_the_seam_and_the_sizes_and_nothing_else(seam, monkeypa
         (tmp_path / name).write_text(text)
     _measure(monkeypatch, evo30=999.0)
     synced = []
-    assert _seam_only(monkeypatch, tmp_path, sync=lambda check: synced.append(check)) == 0
+    assert _seam_only(monkeypatch, tmp_path, sync=lambda check: synced.append(check) or 0) == 0
     after = _files(tmp_path)
     assert {r["evo30"] for r in json.loads(after.pop("statistics/seam.json"))} == {999.0}
     assert after.pop("statistics/sizes.json") == '{"published_bytes": 0}'
@@ -293,6 +295,43 @@ def test_seam_only_fails_when_a_measurement_or_the_figure_gate_does(seam, monkey
     assert "To measure the seam again: python scripts/build.py --seam-only" in capsys.readouterr().out
     _measure(monkeypatch)
     assert _seam_only(monkeypatch, tmp_path, figure_gate=1) == 4
+
+
+@pytest.mark.parametrize("arguments", [["--seam-only"], ["--layer", "density-trend"], ["--catalog-only"]],
+                         ids=lambda a: a[0])
+def test_the_recorded_sizes_survive_a_run_without_every_raster(
+        seam, monkeypatch, tmp_path, capsys, arguments):
+    """sizes.json is tracked and the rasters are not, so a clone holding some of them
+    would record the weight of those as the size of the release."""
+    sizes = tmp_path / "statistics" / "sizes.json"
+    sizes.write_text("the release")
+    (tmp_path / "statistics" / "layers.json").write_text("{}")
+    _measure(monkeypatch)
+    missing = ["loss-events/archipelago.tif"]
+    assert _run_main(monkeypatch, tmp_path, argv=arguments, missing=missing) == 1
+    assert sizes.read_text() == "the release"
+    assert ("INCOMPLETE: sizes.json was left alone, because 1 published raster(s) are not on disk "
+            "to be measured: loss-events/archipelago.tif") in capsys.readouterr().out
+
+
+def test_missing_rasters_names_each_published_file_that_is_not_there(seam, tmp_path):
+    wanted = [f"{name}/archipelago.tif" for name in build.layers.LAYERS]
+    wanted += [f"density-current/{i.lower().replace(' ', '-')}.confidence.tif" for i in ISLANDS]
+    assert sorted(build._missing_rasters()) == sorted(wanted)
+    for name in wanted:
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).touch()
+    assert build._missing_rasters() == []
+    (tmp_path / "density-current" / "tenerife.confidence.tif").unlink()
+    assert build._missing_rasters() == ["density-current/tenerife.confidence.tif"]
+
+
+def test_a_document_sync_that_returns_an_error_is_reported(seam, monkeypatch, tmp_path, capsys):
+    """`sync_docs.run` returns cog's exit code; only an exception used to be noticed."""
+    _measure(monkeypatch)
+    assert _run_main(monkeypatch, tmp_path, sync=lambda check: 1) == 4
+    out = capsys.readouterr().out
+    assert "the documents could not be synced" in out and "FIGURE GATE FAILED" not in out
 
 
 @pytest.mark.parametrize("flags", [["--all"], ["--layer", "density-trend"], ["--skip-existing"],

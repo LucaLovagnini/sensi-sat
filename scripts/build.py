@@ -230,7 +230,10 @@ def _seam_on_disk() -> dict[str, dict] | None:
     if not SEAM_PATH.exists():
         return {}
     try:
-        records = {r["island"]: r for r in json.loads(SEAM_PATH.read_text())}
+        listed = json.loads(SEAM_PATH.read_text())
+        if not isinstance(listed, list):        # `{}` would otherwise read as "no records yet"
+            raise TypeError(f"expected a list of records, found {type(listed).__name__}")
+        records = {r["island"]: r for r in listed}
     except (OSError, ValueError, TypeError, KeyError) as exc:
         print(f"  ! {SEAM_PATH} is unreadable: {type(exc).__name__}: {exc}")
         return None
@@ -411,6 +414,29 @@ def write_sizes(processed: Path = PROCESSED, index_bytes: int | None = None) -> 
     return path
 
 
+def _missing_rasters() -> list[str]:
+    """The published rasters that are not on disk: every layer's mosaic, and the
+    per-island confidence companions of density-current."""
+    wanted = [catalog.mosaic_path(PROCESSED, name) for name in sorted(layers.LAYERS)]
+    wanted += [PROCESSED / "density-current" / f"{catalog._slug(island)}.confidence.tif"
+               for island in sorted(ISLAND_BBOX)]
+    return [str(path.relative_to(PROCESSED)) for path in wanted if not path.exists()]
+
+
+def refresh_sizes() -> str | None:
+    """`write_sizes`, but only where every published raster is on disk.
+
+    sizes.json is tracked and the rasters are not. In a clone that holds only some of
+    them, measuring the folder would replace the release's sizes with the weight of
+    whatever happens to be there. Returns what went wrong, or None.
+    """
+    if missing := _missing_rasters():
+        return (f"{catalog.SIZES} was left alone, because {len(missing)} published raster(s) are not "
+                f"on disk to be measured: {', '.join(missing)}")
+    write_sizes()
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--layer", action="append", choices=sorted(layers.LAYERS), help="repeatable")
@@ -455,10 +481,13 @@ def main() -> int:
         catalog_path = write_catalog(stats)
         # The mosaics and the catalogue were just rewritten, so what they weigh may
         # have moved. This is also how to refresh the tracked sizes without a rebuild.
-        write_sizes()
+        sizes_problem = refresh_sizes()
         gates += [qa.stac_valid(catalog_path), qa.assets_resolve(catalog_path)]
         passed, measured, skipped = qa.summarise(gates)
         print(f"\n  {passed}/{measured} catalogue and mosaic gates passed")
+        if sizes_problem:
+            print(f"  INCOMPLETE: {sizes_problem}")
+            return 1
         return 0 if passed == measured else 2
 
     chosen_layers = sorted(layers.LAYERS) if args.all else args.layer
@@ -565,7 +594,9 @@ def finish(islands: list[str], all_gates: list[qa.Gate], failed_builds: list[str
                      for text in write_seam(islands)]
     # Last of the published files, so it measures all of them, and before the
     # documents are synced, because their size figures are read from it.
-    sizes_path = write_sizes()
+    sizes_problem = refresh_sizes()
+    if sizes_problem:
+        problems.append((1, f"INCOMPLETE: {sizes_problem}"))
 
     by_gate: dict[str, list[int]] = {}
     for g in all_gates:
@@ -581,9 +612,11 @@ def finish(islands: list[str], all_gates: list[qa.Gate], failed_builds: list[str
     from sync_docs import figure_gate
     from sync_docs import run as sync_documents
     try:
-        sync_documents(check=False)
+        synced = sync_documents(check=False) == 0        # it returns cog's exit code
     except Exception as exc:                      # the layers are the deliverable
         print(f"  (could not sync the documents: {type(exc).__name__}: {exc})")
+        synced = False
+    if not synced:
         problems.append((4, "the documents could not be synced with this build, see above"))
     # Regenerating fixed what the build changed. What it cannot fix is a number a human
     # typed since — the gate says so now, while the change is fresh, rather than at
@@ -600,8 +633,11 @@ def finish(islands: list[str], all_gates: list[qa.Gate], failed_builds: list[str
 
     # The published total, as the documents state it: not everything under PROCESSED,
     # which also holds the per-island intermediates publish.py does not ship.
-    published = json.loads(sizes_path.read_text())["published_bytes"] / 1048576
-    print(f"\nBuilt into {PROCESSED}: {published:.1f} MiB of it is published (statistics/{catalog.SIZES})")
+    if sizes_problem:
+        print(f"\nBuilt into {PROCESSED}")
+    else:
+        published = json.loads((STATS_DIR / catalog.SIZES).read_text())["published_bytes"] / 1048576
+        print(f"\nBuilt into {PROCESSED}: {published:.1f} MiB of it is published (statistics/{catalog.SIZES})")
     if failed_gates := [g for g in all_gates if not g.passed and not g.skipped]:
         problems.append((2, f"{len(failed_gates)} QA gate(s) FAILED, listed above"))
     # Every problem is printed, and the lowest code wins: 1 says the most about what is

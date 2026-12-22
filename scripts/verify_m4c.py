@@ -176,9 +176,9 @@ def main() -> int:
     report("16", not orphans, f"every file in docs/figures/data is named by code or in the manifest ({len(manifest)} manifest entries)")
 
     build_src, pub_src = (ROOT / "scripts/build.py").read_text(), (ROOT / "scripts/publish.py").read_text()
-    wired = "figure_gate()" in build_src and "return 4" in build_src and "figure_gate()" in pub_src and "review_figures.py" in pub_src
+    wired = "figure_gate()" in build_src and '(4, "the FIGURE GATE FAILED' in build_src and "figure_gate()" in pub_src and "review_figures.py" in pub_src
     report("17", wired, "build.py runs the gate and exits 4 on failure; publish.py runs the gate and the review check and returns 3 "
-                        "(structural; the exit-3 refusal with an untouched dist/ was demonstrated by hand on 2026-09-21)")
+                        "(structural; tests/test_build.py runs the exit-4 path; the exit-3 refusal with an untouched dist/ was demonstrated by hand on 2026-09-21)")
 
     base = g.fingerprint()
     reworded = g.fingerprint({"viewer/about-the-data.html": page.replace("Every number on the map", "Each figure on the map", 1)})
