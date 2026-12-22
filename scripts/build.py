@@ -2,7 +2,8 @@
 
     python scripts/build.py --layer buildings-dated --island "Gran Canaria"
     python scripts/build.py --all
-    python scripts/build.py --all --skip-existing        # resume an interrupted run
+    python scripts/build.py --all --skip-existing        # resume an interrupted run, or
+                                                         # retry the seam on its own
 
 Everything lands in data/processed/ and is verified locally. There is no cloud and
 no server in M2: the output is exactly the set of files M4 would upload, so the
@@ -17,19 +18,23 @@ What one build does, per layer per island:
      would call (decision 7 — there must never be a second implementation)
   5. writes a STAC item, so the caveats travel with the data
 
-Exit codes, the first that applies:
-  0  everything asked for was produced, and every gate passed
+Exit codes, the first that applies. The end of the output names every problem, not
+only the one that chose the code:
+  0  everything asked for was produced, and no gate failed
   1  something asked for was not produced: a layer build or a seam measurement
-     failed (what an earlier run left on disk for it is still there), or no
-     layer was built at all
+     failed, or there was nothing to do. What is on disk for a failed layer can come
+     from an earlier run or partly from this one, because `build_one` writes the
+     raster before it runs the gates and computes the statistics
   2  a QA gate failed
-  4  the figure gate failed: a document holds a number with no accounted source
+  4  the figure gate failed (a document holds a number with no accounted source), or
+     the documents could not be synced
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 import warnings
@@ -196,6 +201,43 @@ def write_statistics(records: list[dict]) -> dict:
     return payload
 
 
+def _replace_text(path: Path, text: str) -> None:
+    """Write a file so that a reader finds the old content or the new, never half.
+
+    `write_text` empties the file first, so a run stopped at that moment leaves it cut
+    short. Here the text goes to a second file in the same folder, which then takes the
+    name in one step (a rename inside one folder cannot be half done).
+    """
+    # The "~" ending is one `catalog.is_local_clutter` knows, so a copy left by a killed
+    # process is never published or counted.
+    temporary = path.with_name(path.name + "~")
+    try:
+        temporary.write_text(text)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)       # still there only if the write failed
+
+
+def _seam_on_disk() -> dict[str, dict] | None:
+    """The records already in seam.json, by island. None if the file cannot be read.
+
+    Unreadable means cut short, holding git conflict markers, or not a list of records.
+    A name that is not one of the islands (one renamed in `ISLAND_BBOX`, say) is left
+    out: no run would ever measure it again, and `facts.seam_drop_range` would count it.
+    """
+    if not SEAM_PATH.exists():
+        return {}
+    try:
+        records = {r["island"]: r for r in json.loads(SEAM_PATH.read_text())}
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        print(f"  ! {SEAM_PATH} is unreadable: {type(exc).__name__}: {exc}")
+        return None
+    for name in sorted(set(records) - set(ISLAND_BBOX)):
+        print(f"  ! seam.json has a record for {name!r}, which is not an island here: ignored")
+        del records[name]
+    return records
+
+
 def write_seam(islands: list[str]) -> list[str]:
     """The measured 2015/2016 discontinuity, published beside the data (decision 13).
 
@@ -208,16 +250,17 @@ def write_seam(islands: list[str]) -> list[str]:
     only what it had just measured, so a run while the satellite source was offline
     replaced eight good records with an empty list (issue #58).
 
+    If the file cannot be read there is nothing to merge with. It is then replaced only
+    when this run measured every island, and otherwise left for a person to repair.
+
     Records are sorted by island name, so measuring the same values again gives the
     same bytes whatever order the islands were asked for in.
 
-    Returns the islands whose measurement failed. `main` turns them into a non-zero
-    exit code: a kept record is an old one, and the run must not look complete.
+    Returns what went wrong, one sentence each. `main` prints them and exits non-zero:
+    a kept record is an old one, and the run must not look complete.
     """
     STATS_DIR.mkdir(parents=True, exist_ok=True)
-    on_disk: dict[str, dict] = {}
-    if SEAM_PATH.exists():
-        on_disk = {r["island"]: r for r in json.loads(SEAM_PATH.read_text())}
+    on_disk = _seam_on_disk()
     measured: dict[str, dict] = {}
     failed = []
     for island in islands:
@@ -226,20 +269,31 @@ def write_seam(islands: list[str]) -> list[str]:
         except Exception as exc:
             failed.append(island)
             print(f"  ! seam {island}: {type(exc).__name__}: {exc}")
-            print("    its earlier record is kept" if island in on_disk
-                  else "    it has no earlier record, so seam.json does not cover it")
-    if not measured:
-        print(f"\nSeam at 2015/2016: nothing measured, {SEAM_PATH} left as it was")
-        return failed
 
-    merged = {**on_disk, **measured}
-    records = [merged[island] for island in sorted(merged)]
-    SEAM_PATH.write_text(json.dumps(records, indent=2))
-    print("\nSeam at 2015/2016 — the join is declared, never blended:")
-    print(pd.DataFrame(records).to_string(index=False))
-    print(f"wrote {SEAM_PATH}: {len(measured)} measured in this run, "
-          f"{len(records) - len(measured)} kept from before")
-    return failed
+    problems = []
+    if failed:
+        problems.append(f"the seam measurement FAILED for {', '.join(failed)}")
+    if on_disk is None and set(measured) != set(ISLAND_BBOX):
+        problems.append(f"{SEAM_PATH.name} is unreadable and was left alone, because this run did not "
+                        f"measure every island: restore it from git, or measure all of them")
+        return problems
+
+    kept = sorted(set(on_disk or {}) - set(measured))
+    if missing := sorted(set(failed) - set(kept)):
+        problems.append(f"{SEAM_PATH.name} has no record for {', '.join(missing)}")
+    if measured:
+        merged = {**(on_disk or {}), **measured}
+        records = [merged[island] for island in sorted(merged)]
+        _replace_text(SEAM_PATH, json.dumps(records, indent=2))
+        print("\nSeam at 2015/2016 — the join is declared, never blended:")
+        print(pd.DataFrame(records).to_string(index=False))
+        print(f"wrote {SEAM_PATH}: {len(measured)} measured in this run")
+    else:
+        print(f"\nSeam at 2015/2016: nothing measured, {SEAM_PATH} not touched")
+    if kept:
+        # By name, because a kept record is only as recent as the run that measured it.
+        print(f"  kept from an earlier run, not measured now: {', '.join(kept)}")
+    return problems
 
 
 def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa.Gate]]:
@@ -405,9 +459,17 @@ def main() -> int:
                 records.append(record)
                 all_gates.extend(record["gates"])
 
-    if not records:
+    if not records and (failed_builds or args.no_seam):
         print("nothing built")
+        if failed_builds:
+            print(f"  INCOMPLETE: {_builds_failed(failed_builds)}\n"
+                  f"  The statistics, the mosaics, the catalogue and the seam were not updated.")
         return 1
+    if not records:
+        # --skip-existing found every layer on disk. That is also the state after a run
+        # in which only the seam failed, so this is where the seam is retried.
+        print("no layer to build: every one asked for is on disk, so no QA gate runs. Measuring the seam")
+        return finish(chosen_islands, [], [])
 
     # Outputs first, then the gates — two of them (the COG check aside) can only be
     # run against what was actually written, and a gate that runs before the file
@@ -457,9 +519,27 @@ def main() -> int:
             if not g.passed and not g.skipped:
                 print(f"   {g}")
 
-    failed_seams = []
-    if not args.no_seam:
-        failed_seams = write_seam([i for i in chosen_islands if i in ISLAND_BBOX])
+    return finish(chosen_islands, all_gates, failed_builds, seam=not args.no_seam)
+
+
+def _builds_failed(failed: list[str]) -> str:
+    return (f"{len(failed)} layer build(s) FAILED: {', '.join(failed)}.\n"
+            f"  Build them again by name (--layer, --island): --skip-existing passes over any "
+            f"raster already on disk, however old.")
+
+
+def finish(islands: list[str], all_gates: list[qa.Gate], failed_builds: list[str],
+           *, seam: bool = True) -> int:
+    """Everything after the layers: the seam, the sizes, the documents, the exit code."""
+    problems: list[tuple[int, str]] = []         # (exit code, what to say)
+    if failed_builds:
+        # A failed build has no gate to fail: gates only run on what was produced, so
+        # all of them can pass while an island is missing or out of date.
+        problems.append((1, f"INCOMPLETE: {_builds_failed(failed_builds)}\n"
+                            f"  Until then the mosaics, the catalogue and the statistics use what is on "
+                            f"disk for them,\n  which can be from an earlier build or partly from this one."))
+    if seam:
+        problems += [(1, f"INCOMPLETE: {text}.") for text in write_seam(islands)]
     # Last of the published files, so it measures all of them, and before the
     # documents are synced, because their size figures are read from it.
     sizes_path = write_sizes()
@@ -468,48 +548,49 @@ def main() -> int:
     for g in all_gates:
         row = by_gate.setdefault(g.gate, [0, 0])
         row[1 if g.skipped else 0] += 1
-    print("\n  by gate:  " + " | ".join(
-        f"{name} {m}" + (f" (+{s} n/a)" if s else "") for name, (m, s) in sorted(by_gate.items())))
+    if by_gate:
+        print("\n  by gate:  " + " | ".join(
+            f"{name} {m}" + (f" (+{s} n/a)" if s else "") for name, (m, s) in sorted(by_gate.items())))
 
     # A rebuild is what makes the documents stale, so it is what fixes them. The
     # change then arrives as a reviewable git diff rather than as silent drift.
-    gate_ok = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from sync_docs import figure_gate
+    from sync_docs import run as sync_documents
     try:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from sync_docs import figure_gate
-        from sync_docs import run as sync_documents
         sync_documents(check=False)
-        # Regenerating fixed what the build changed. What it cannot fix is a number
-        # a human typed since — the gate says so now, while the change is fresh,
-        # rather than at publish time. The layers are already on disk; only the
-        # exit code carries it (CLAUDE.md #11: a skipped check is not a passed one).
-        gate_ok = figure_gate() == 0
     except Exception as exc:                      # the layers are the deliverable
-        print(f"  (could not sync documents or run the figure gate: {exc})")
+        print(f"  (could not sync the documents: {type(exc).__name__}: {exc})")
+        problems.append((4, "the documents could not be synced with this build, see above"))
+    # Regenerating fixed what the build changed. What it cannot fix is a number a human
+    # typed since — the gate says so now, while the change is fresh, rather than at
+    # publish time. The layers are already on disk; only the exit code carries it
+    # (CLAUDE.md #11: a skipped check is not a passed one). It runs even when the sync
+    # failed, since it is what says which documents that left wrong.
+    try:
+        gate_ok = figure_gate() == 0
+    except Exception as exc:
+        print(f"  (could not run the figure gate: {type(exc).__name__}: {exc})")
         gate_ok = False
+    if not gate_ok:
+        problems.append((4, "the FIGURE GATE FAILED, see above"))
 
     # The published total, as the documents state it: not everything under PROCESSED,
     # which also holds the per-island intermediates publish.py does not ship.
     published = json.loads(sizes_path.read_text())["published_bytes"] / 1048576
     print(f"\nBuilt into {PROCESSED}: {published:.1f} MiB of it is published (statistics/{catalog.SIZES})")
-    # A failed build or measurement has no gate to fail: gates only run on what was
-    # produced, so all of them can pass while an island is missing or out of date.
-    # Checked first, because it says the most about what is now on disk.
-    if failed_builds:
-        print(f"  INCOMPLETE: {len(failed_builds)} layer build(s) FAILED: {', '.join(failed_builds)}.\n"
-              f"  The mosaics, the catalogue and the statistics above use whatever an earlier "
-              f"build left on disk for them (exit 1)")
-    if failed_seams:
-        print(f"  INCOMPLETE: the seam measurement FAILED for {', '.join(failed_seams)}.\n"
-              f"  seam.json keeps the earlier record of each island that had one (exit 1)")
-    if failed_builds or failed_seams:
-        return 1
-    if passed != measured:
-        return 2
-    if not gate_ok:
-        print("  build complete, but the FIGURE GATE FAILED — see above (exit 4)")
-        return 4
-    return 0
+    if failed_gates := [g for g in all_gates if not g.passed and not g.skipped]:
+        problems.append((2, f"{len(failed_gates)} QA gate(s) FAILED, listed above"))
+    # Every problem is printed, and the lowest code wins: 1 says the most about what is
+    # now on disk, and a later failure is often only its consequence.
+    problems.sort(key=lambda p: p[0])
+    for _, text in problems:
+        print(f"  {text}")
+    code = problems[0][0] if problems else 0
+    if code:
+        print(f"  exit {code}")
+    return code
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

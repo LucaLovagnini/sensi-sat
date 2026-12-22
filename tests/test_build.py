@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -25,6 +26,7 @@ TRACKED = (PROCESSED / "statistics" / "seam.json").read_text()
 RECORDS = {r["island"]: r for r in json.loads(TRACKED)}
 ISLANDS = ["El Hierro", "Fuerteventura", "Gran Canaria", "La Gomera",
            "La Graciosa", "La Palma", "Lanzarote", "Tenerife"]
+ALL_FAILED = f"the seam measurement FAILED for {', '.join(ISLANDS)}"
 
 
 @pytest.fixture
@@ -54,52 +56,101 @@ def test_a_full_seam_run_gives_the_tracked_file_byte_for_byte(seam, monkeypatch,
     if start == "from no file":
         seam.unlink()
     _measure(monkeypatch)
-    failed = build.write_seam(ISLANDS[::-1])
+    problems = build.write_seam(ISLANDS[::-1])
     assert seam.read_text() == TRACKED
-    assert failed == []
+    assert problems == []
 
 
 def test_one_failed_island_keeps_its_record_and_the_others_are_updated(seam, monkeypatch, capsys):
     _measure(monkeypatch, failing=["Gran Canaria"], evo30=999.0)
-    failed = build.write_seam(ISLANDS)
+    problems = build.write_seam(ISLANDS)
     after = json.loads(seam.read_text())
     assert [r["island"] for r in after] == ISLANDS
     assert {r["island"]: r["evo30"] for r in after} == {
-        **dict.fromkeys(ISLANDS, 999.0), "Gran Canaria": 125.52}     # 125.52: the tracked value
-    assert failed == ["Gran Canaria"]
+        **dict.fromkeys(ISLANDS, 999.0), "Gran Canaria": RECORDS["Gran Canaria"]["evo30"]}
+    assert problems == ["the seam measurement FAILED for Gran Canaria"]
     out = capsys.readouterr().out
-    assert "seam Gran Canaria: OSError" in out and "earlier record is kept" in out
+    assert "seam Gran Canaria: OSError" in out
+    assert "7 measured in this run" in out and "not measured now: Gran Canaria\n" in out
 
 
 def test_when_every_island_fails_the_file_is_left_alone(seam, monkeypatch):
     """What happened on 2026-12-22: the source was offline and the file became `[]`."""
     _measure(monkeypatch, failing=ISLANDS)
-    failed = build.write_seam(ISLANDS)
+    problems = build.write_seam(ISLANDS)
     assert seam.read_text() == TRACKED
-    assert failed == ISLANDS
+    assert problems == [ALL_FAILED]
 
 
-def test_islands_not_asked_for_keep_their_record(seam, monkeypatch):
+def test_islands_not_asked_for_keep_their_record(seam, monkeypatch, capsys):
     """`--island Tenerife` knows nothing about the other seven (CLAUDE.md #15)."""
     _measure(monkeypatch, evo30=999.0)
     build.write_seam(["Tenerife"])
     after = json.loads(seam.read_text())
     assert after == [RECORDS[i] for i in ISLANDS[:-1]] + [{**RECORDS["Tenerife"], "evo30": 999.0}]
+    # Named, because a kept record is only as recent as the run that measured it.
+    assert f"not measured now: {', '.join(ISLANDS[:-1])}\n" in capsys.readouterr().out
 
 
-def test_a_failure_with_no_earlier_record_never_writes_an_empty_file(seam, monkeypatch, capsys):
+def test_a_failure_with_no_earlier_record_never_writes_an_empty_file(seam, monkeypatch):
     seam.unlink()
     _measure(monkeypatch, failing=ISLANDS)
-    failed = build.write_seam(ISLANDS)
+    problems = build.write_seam(ISLANDS)
     assert not seam.exists()
-    assert failed == ISLANDS
-    assert "no earlier record" in capsys.readouterr().out
+    assert problems == [ALL_FAILED, f"seam.json has no record for {', '.join(ISLANDS)}"]
 
 
-def _run_main(monkeypatch, tmp_path, *, failing_builds=(), gate_passes=True) -> int:
+#: Three ways the file can be unreadable: cut short, in a git conflict, not a list.
+UNREADABLE = {"cut short": TRACKED[:300], "conflict": f"<<<<<<< HEAD\n{TRACKED}", "not a list": '{"a": 1}'}
+
+
+@pytest.mark.parametrize("content", UNREADABLE.values(), ids=UNREADABLE)
+def test_an_unreadable_file_is_replaced_only_by_a_complete_measurement(seam, monkeypatch, content):
+    seam.write_text(content)
+    _measure(monkeypatch, failing=["Tenerife"])
+    problems = build.write_seam(ISLANDS)
+    assert seam.read_text() == content, "a file nobody could read was overwritten by seven islands"
+    assert problems[0] == "the seam measurement FAILED for Tenerife"
+    assert "unreadable and was left alone" in problems[1]
+
+    _measure(monkeypatch)
+    assert "unreadable and was left alone" in build.write_seam(["Tenerife"])[0]
+    assert seam.read_text() == content
+
+    assert build.write_seam(ISLANDS) == []
+    assert seam.read_text() == TRACKED
+
+
+def test_a_write_that_stops_halfway_leaves_the_old_file(seam, monkeypatch):
+    """Ctrl-C while writing. `write_text` had already emptied the file by then."""
+    _measure(monkeypatch, evo30=999.0)
+    real = Path.write_text
+
+    def interrupted(path, text, *args, **kwargs):
+        real(path, text[:100], *args, **kwargs)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(Path, "write_text", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        build.write_seam(ISLANDS)
+    assert seam.read_text() == TRACKED
+    assert [p.name for p in seam.parent.iterdir()] == ["seam.json"], "a half-written file would be published"
+
+
+def test_a_record_for_a_name_that_is_not_an_island_is_dropped(seam, monkeypatch, capsys):
+    """No run would measure it again, and `facts.seam_drop_range` would count it."""
+    old_name = {**RECORDS["Tenerife"], "island": "Tenerife (old name)"}
+    seam.write_text(json.dumps([*RECORDS.values(), old_name], indent=2))
+    _measure(monkeypatch)
+    assert build.write_seam(["Tenerife"]) == []
+    assert seam.read_text() == TRACKED
+    assert "'Tenerife (old name)', which is not an island here" in capsys.readouterr().out
+
+
+def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=False,
+              gate_passes=True, figure_gate=0, sync=lambda check: 0) -> int:
     """`main()` for one layer on every island, with every step that needs rasters or
-    rewrites documents replaced. The figure gate always passes, so it cannot be what
-    makes the exit code non-zero."""
+    rewrites documents replaced. Each step passes unless a test says otherwise, so only
+    the failure under test can make the exit code non-zero."""
     import sync_docs
 
     layer = "density-trend"          # not on the shared 10 m grid, so no alignment gate
@@ -108,23 +159,26 @@ def _run_main(monkeypatch, tmp_path, *, failing_builds=(), gate_passes=True) -> 
     def build_one(name, island, *, skip_existing=False):
         if island in failing_builds:
             raise OSError("the satellite source is offline")
-        return {"layer": name, "island": island, "gates": []}
+        return None if skipped else {"layer": name, "island": island, "gates": []}
 
     def gate(_path):
         return qa.Gate("stub", layer, "archipelago", gate_passes, 1.0, "stub")
 
-    sizes = tmp_path / "statistics" / "sizes.json"
-    sizes.write_text('{"published_bytes": 0}')
+    def write_sizes():
+        sizes = tmp_path / "statistics" / "sizes.json"
+        sizes.write_text('{"published_bytes": 0}')
+        return sizes
+
     monkeypatch.setattr(build, "build_one", build_one)
     monkeypatch.setattr(build, "write_statistics", lambda records: {})
     monkeypatch.setattr(build, "write_mosaics", lambda records, stats: ([], []))
     monkeypatch.setattr(build, "write_catalog", lambda stats: tmp_path / "catalog.json")
-    monkeypatch.setattr(build, "write_sizes", lambda: sizes)
+    monkeypatch.setattr(build, "write_sizes", write_sizes)
     monkeypatch.setattr(build.qa, "stac_valid", gate)
     monkeypatch.setattr(build.qa, "assets_resolve", gate)
-    monkeypatch.setattr(sync_docs, "run", lambda check: 0)
-    monkeypatch.setattr(sync_docs, "figure_gate", lambda: 0)
-    monkeypatch.setattr(sys, "argv", ["build.py", "--layer", layer])
+    monkeypatch.setattr(sync_docs, "run", sync)
+    monkeypatch.setattr(sync_docs, "figure_gate", lambda: figure_gate)
+    monkeypatch.setattr(sys, "argv", ["build.py", "--layer", layer, *arguments])
     return build.main()
 
 
@@ -132,7 +186,7 @@ def test_a_build_with_no_failure_exits_zero(seam, monkeypatch, tmp_path, capsys)
     """The control: without it, the tests below could pass because of a stub."""
     _measure(monkeypatch)
     assert _run_main(monkeypatch, tmp_path) == 0
-    assert "INCOMPLETE" not in capsys.readouterr().out
+    assert "FAILED" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("failing", [["Gran Canaria"], ISLANDS], ids=["one", "all"])
@@ -140,8 +194,7 @@ def test_a_failed_seam_measurement_makes_the_exit_code_non_zero(
         seam, monkeypatch, tmp_path, capsys, failing):
     _measure(monkeypatch, failing=failing)
     assert _run_main(monkeypatch, tmp_path) == 1
-    out = capsys.readouterr().out
-    assert f"the seam measurement FAILED for {', '.join(failing)}." in out
+    assert f"INCOMPLETE: the seam measurement FAILED for {', '.join(failing)}." in capsys.readouterr().out
     assert seam.read_text() == TRACKED
 
 
@@ -153,17 +206,65 @@ def test_a_failed_layer_build_makes_the_exit_code_non_zero_by_itself(
     assert _run_main(monkeypatch, tmp_path, failing_builds=["Tenerife"]) == 1
     out = capsys.readouterr().out
     assert "2/2 gates passed" in out
-    assert "1 layer build(s) FAILED: density-trend / Tenerife." in out
+    assert "INCOMPLETE: 1 layer build(s) FAILED: density-trend / Tenerife." in out
 
 
-def test_a_failed_gate_still_exits_two(seam, monkeypatch, tmp_path):
+def test_an_unreadable_seam_file_does_not_stop_the_steps_after_it(seam, monkeypatch, tmp_path, capsys):
+    """By then the statistics are rewritten and index.json is gone. A traceback here
+    skipped the sizes, the documents and the figure gate, on every run until someone
+    repaired the file. The document sync reads seam.json too, and fails with it."""
+    seam.write_text(TRACKED[:300])
+    _measure(monkeypatch, failing=["Tenerife"])
+
+    def sync(check):
+        json.loads(seam.read_text())
+    assert _run_main(monkeypatch, tmp_path, sync=sync, figure_gate=1) == 1
+    out = capsys.readouterr().out
+    assert (tmp_path / "statistics" / "sizes.json").exists()
+    assert "seam.json is unreadable and was left alone" in out
+    assert "the documents could not be synced" in out
+    assert "the FIGURE GATE FAILED" in out
+
+
+def test_when_every_layer_build_fails_the_run_says_so(seam, monkeypatch, tmp_path, capsys):
     _measure(monkeypatch)
-    assert _run_main(monkeypatch, tmp_path, gate_passes=False) == 2
+    assert _run_main(monkeypatch, tmp_path, failing_builds=ISLANDS) == 1
+    assert "INCOMPLETE: 8 layer build(s) FAILED: density-trend / El Hierro, " in capsys.readouterr().out
 
 
-def test_an_empty_seam_file_is_a_clear_error(monkeypatch):
+def test_resuming_with_every_layer_on_disk_measures_the_seam_again(seam, monkeypatch, tmp_path, capsys):
+    """After a run in which only the seam failed, `--skip-existing` finds every layer
+    built. It used to stop at "nothing built", so the seam could not be retried
+    without rebuilding a layer."""
+    _measure(monkeypatch, evo30=999.0)
+    assert _run_main(monkeypatch, tmp_path, "--skip-existing", skipped=True) == 0
+    assert {r["evo30"] for r in json.loads(seam.read_text())} == {999.0}
+    assert (tmp_path / "statistics" / "sizes.json").exists()
+    assert "no QA gate runs" in capsys.readouterr().out
+
+    _measure(monkeypatch, failing=["Tenerife"])
+    assert _run_main(monkeypatch, tmp_path, "--skip-existing", skipped=True) == 1
+
+
+@pytest.mark.parametrize("seam_fails, gate_passes, figure_gate, code", [
+    (True, False, 1, 1), (False, False, 1, 2), (False, True, 1, 4), (True, True, 1, 1)])
+def test_every_failure_is_named_and_the_lowest_code_wins(
+        seam, monkeypatch, tmp_path, capsys, seam_fails, gate_passes, figure_gate, code):
+    _measure(monkeypatch, failing=["Tenerife"] if seam_fails else [])
+    assert _run_main(monkeypatch, tmp_path, gate_passes=gate_passes, figure_gate=figure_gate) == code
+    ending = capsys.readouterr().out.split("Built into")[1]
+    assert ("seam measurement FAILED" in ending) == seam_fails
+    assert ("2 QA gate(s) FAILED" in ending) == (not gate_passes)
+    assert "FIGURE GATE FAILED" in ending
+    assert f"exit {code}" in ending
+
+
+@pytest.mark.parametrize("left_out", [ISLANDS, ["Gran Canaria"]], ids=["all", "one main island"])
+def test_an_incomplete_seam_file_is_a_clear_error(monkeypatch, left_out):
+    """Without Gran Canaria the range was stated over the four main islands left."""
     from sensisat import facts
 
-    monkeypatch.setattr(facts, "seam", lambda: [])
-    with pytest.raises(ValueError, match=r"seam\.json has no island"):
+    records = [r for i, r in RECORDS.items() if i not in left_out]
+    monkeypatch.setattr(facts, "seam", lambda: records)
+    with pytest.raises(ValueError, match=rf"seam\.json has {len(records)} records for 8 islands"):
         facts.seam_drop_range()

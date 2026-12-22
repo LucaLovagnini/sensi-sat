@@ -214,7 +214,7 @@ implementation, that test fails.
 ```bash
 python scripts/build.py --all                              # everything
 python scripts/build.py --layer buildings-dated --island "Gran Canaria"
-python scripts/build.py --all --skip-existing               # resume
+python scripts/build.py --all --skip-existing               # resume, or retry the seam alone
 pytest                                                      # the unit tests
 ```
 
