@@ -337,8 +337,8 @@ model family: CodeRabbit states that code is sent to "OpenAI and/or Anthropic".
 2. **Trigger the review by hand** — comment `@coderabbitai review` on the pull request.
    Since 2026-11-24 CodeRabbit skips automatic reviews here because the repository
    has too few stars, and its check then concludes *skipped*, which GitHub counts as
-   passed. Wait for "Review completed" on the head commit; `/triage-review` has the
-   commands, and re-triggers after every push.
+   passed. Wait for "Review completed" on the head commit (the merge step has the one
+   exception); `/triage-review` has the commands, and re-triggers after every push.
 3. Answer every thread with `/triage-review <PR>`: verify the claim, then **fixed**
    (with the commit), **rejected** (with the evidence) or **parked** (with the issue),
    reply, and only then resolve.
@@ -346,7 +346,10 @@ model family: CodeRabbit states that code is sent to "OpenAI and/or Anthropic".
    protection refuses the merge until CodeRabbit's status exists, the `tests` workflow
    has passed (required since 2026-12-03, #55) and every conversation is resolved, but
    it cannot tell a skipped or paused review from a real one, so this check is ours
-   (#11). **It never requires CodeRabbit to approve**:
+   (#11). One exception, spelled out in `/triage-review`: a commit that changes only files
+   CodeRabbit is told to ignore is never reviewed, so the commit before it must carry
+   "Review completed", or, when the whole pull request is such files, the owner
+   decides. **It never requires CodeRabbit to approve**:
    an advisory model that can block at random trains everyone to click past it. The
    requirement is that the review *ran* and every comment was *answered* — a skipped
    review must not read as a passed one (#11).
