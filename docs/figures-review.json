@@ -49,6 +49,7 @@
     "scripts/analysis_20_cadastre_date_validity.py; external:Catastro methodology note and the INSPIRE Buildings specification @ 2026-09-20",
     "scripts/analysis_21_ghsl_vs_cadastre_timing.py @ 2026-09-20"
    ],
+   "docs/decisions.md": [],
    "docs/design/figure-provenance.md": [
     "sensisat/figures.py; tests/test_documented_numbers.py; scripts/review_figures.py; measured:the runs of this mechanism on 2026-09-21, recorded in the M4c commits @ 2026-09-21",
     "sensisat/facts.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv @ 2026-09-21",
@@ -1661,6 +1662,7 @@
      "90 MiB"
     ]
    },
+   "docs/decisions.md": {},
    "docs/design/figure-provenance.md": {
     "## 1. The problem in one paragraph": [
      "2.1×",
@@ -2642,12 +2644,12 @@
    "viewer/count.js": []
   }
  },
- "fingerprint": "d71d9aa0fb72bf99f3d02a2fdad571253e9c240f48b4695b4a9c4da48217e173",
+ "fingerprint": "d4096aa02aa0fc74faab9f8d6373818181ae78d7a6a5508a54c7040fc702c145",
  "judgements": {
-  "declarations_plausible": "Unchanged: no declaration added, removed or edited.",
-  "generated_from_right_fact": "No generated region changed. One live value behind them moved: size_published() from 67.483 to 67.486 MiB, because the rebuilt catalogue carries the text #35 and #37 added (OpenStreetMap terms, the access date, the 2026-09-19 end). It still prints as 67.5 MiB.",
+  "declarations_plausible": "docs/decisions.md is new and declares nothing, because it states no figures: its entries point to the documents that hold the evidence, and the three rows added today carry dates and issue numbers only. No existing declaration changed. The licence paragraph in LICENSE-DATA.md states no measured figure.",
+  "generated_from_right_fact": "Unchanged by this branch: no generated region added or edited.",
   "registry_holds_no_live_claim": "Unchanged: no registry entry added, removed or edited."
  },
  "reviewed": "2026-12-22",
- "reviewer": "Claude Opus 5.6 (main session, release rebuild of 2026-12-22, read the delta)"
+ "reviewer": "Claude Opus 5.6 (main session, merge of main into PR #16, read the delta)"
 }

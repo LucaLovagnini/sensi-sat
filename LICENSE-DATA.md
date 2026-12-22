@@ -47,13 +47,19 @@ OpenStreetMap (`sensisat/derive.py` `island_mask`; the polygons are fetched thro
 Nominatim by `sensisat/zones.py`). OpenStreetMap data is under the **Open Database
 Licence (ODbL)**, which requires the credit "© OpenStreetMap contributors" wherever
 the data, or something produced from it, is used, and has a **share-alike** clause
-for *derived databases*. Whether a raster whose edge is cut to an OSM coastline is a
-derived database, or a "produced work" that may carry its own licence with the
-credit, is **not yet decided** (recorded 2026-12-01; the two ways out are a reading
-of the OpenStreetMap Foundation's guidance on that question, or replacing the mask
-with an official CC BY boundary at the next rebuild and recording the area
-difference). Until it is decided: every published collection carries OSM's terms,
-and anyone redistributing the layers should credit OpenStreetMap and read the ODbL.
+for *derived databases*.
+
+**Decided 2026-12-22 (issue #40): the layers stay under CC BY 4.0, with the
+OpenStreetMap credit.** The OpenStreetMap Foundation's guidelines treat a small,
+one-off extraction as not *substantial*, and a raster image as normally a "produced
+work", which may carry its own licence as long as it gives the credit. We use only
+the outlines of the eight islands, only to cut data that comes from other sources,
+and do not publish the outlines. This is our reading of the Foundation's
+[community guidelines](https://osmfoundation.org/wiki/Licence/Community_Guidelines),
+not legal advice: none of them discusses this exact use. Replacing the outlines with
+an official Spanish boundary stays open for a later data update. Every published
+collection carries OSM's terms, and anyone redistributing the layers should keep the
+credit.
 
 ## Attribution — what to credit when you reuse SensiSat
 
@@ -87,7 +93,7 @@ different quantities across layers (see the ladder of definitions on the page).
 | GHS-BUILT-S R2023A | European Commission, JRC | European Commission reuse notice — "reuse is authorised, provided the source is acknowledged", implemented by CC BY 4.0; requested citation Pesaresi, M. & Politis, P. (2023) | attribution with the requested citation |
 | Imperviousness Density, Impervious Built-Up (+ Change), CORINE Land Cover | Copernicus Land Monitoring Service / EEA | Regulation (EU) No 1159/2013: free, full and open access, provided users inform the public of the source, **state clearly if data has been adapted or modified**, do not convey official endorsement by the Union, and acknowledge the data remain the property of the Union | attribution; "modified"; no implied endorsement |
 | Mapa de Cultivos; Red Canaria de Espacios Naturales Protegidos | Gobierno de Canarias (SITCAN open data) | CC BY 4.0; "Fuente: Gobierno de Canarias" | attribution |
-| Island boundaries | © OpenStreetMap contributors, via Nominatim | Open Database Licence (ODbL) | the credit "© OpenStreetMap contributors" wherever the layers are shown or shared; share-alike for a derived database — whether that applies is undecided (above) |
+| Island boundaries | © OpenStreetMap contributors, via Nominatim | Open Database Licence (ODbL) | the credit "© OpenStreetMap contributors" wherever the layers are shown or shared; share-alike for a derived database, which we judge these layers are not (above) |
 | Dynamic World | Google, with the National Geographic Society and the World Resources Institute | CC BY 4.0; "This dataset is produced for the Dynamic World Project by Google in partnership with National Geographic Society and the World Resources Institute." | quoted once on the page (the figure that excluded it); no layer uses it |
 
 **Imagery used to check the layers and shown under them, not redistributed.**
