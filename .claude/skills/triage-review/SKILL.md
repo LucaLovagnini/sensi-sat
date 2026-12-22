@@ -84,9 +84,10 @@ review of an earlier commit does not cover fixes pushed after it.
 **One exception: a commit CodeRabbit is told to ignore.** When a push changes only
 files that `path_filters` in `.coderabbit.yaml` leaves out (the figure-review record,
 `data/**`, `docs/figures/**`, lock files), the trigger answers "Path filters excluded"
-and the check stays *skipped* for good. Do not wait for it. If the commit before it
-carries "Review completed", say so in the pull request and go on; if the whole pull
-request is such files, no review is possible, and the owner decides the merge.
+and the check stays *skipped* for good. Do not wait for it. Look back to the
+last reviewed commit instead: if it carries "Review completed" and **every** commit
+after it changes only such files, say so in the pull request and go on. If the whole
+pull request is such files, no review is possible, and the owner decides the merge.
 
 ## 1. Read everything before answering anything
 

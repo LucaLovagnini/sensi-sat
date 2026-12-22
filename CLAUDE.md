@@ -347,9 +347,9 @@ model family: CodeRabbit states that code is sent to "OpenAI and/or Anthropic".
    has passed (required since 2026-12-03, #55) and every conversation is resolved, but
    it cannot tell a skipped or paused review from a real one, so this check is ours
    (#11). One exception, spelled out in `/triage-review`: a commit that changes only files
-   CodeRabbit is told to ignore is never reviewed, so the commit before it must carry
-   "Review completed", or, when the whole pull request is such files, the owner
-   decides. **It never requires CodeRabbit to approve**:
+   CodeRabbit is told to ignore is never reviewed. Then the last commit that changed
+   anything else must carry "Review completed", or, when the whole pull request is such
+   files, the owner decides. **It never requires CodeRabbit to approve**:
    an advisory model that can block at random trains everyone to click past it. The
    requirement is that the review *ran* and every comment was *answered* — a skipped
    review must not read as a passed one (#11).
