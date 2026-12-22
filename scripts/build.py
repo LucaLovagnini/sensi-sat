@@ -16,6 +16,14 @@ What one build does, per layer per island:
   4. computes per-zone statistics through the same stats.zonal() a web API
      would call (decision 7 — there must never be a second implementation)
   5. writes a STAC item, so the caveats travel with the data
+
+Exit codes, the first that applies:
+  0  everything asked for was produced, and every gate passed
+  1  something asked for was not produced: a layer build or a seam measurement
+     failed (what an earlier run left on disk for it is still there), or no
+     layer was built at all
+  2  a QA gate failed
+  4  the figure gate failed: a document holds a number with no accounted source
 """
 
 from __future__ import annotations
@@ -188,20 +196,50 @@ def write_statistics(records: list[dict]) -> dict:
     return payload
 
 
-def write_seam(islands: list[str]) -> None:
-    """The measured 2015/2016 discontinuity, published beside the data (decision 13)."""
+def write_seam(islands: list[str]) -> list[str]:
+    """The measured 2015/2016 discontinuity, published beside the data (decision 13).
+
+    The seam is the jump in measured extent where one satellite product ends and the
+    next begins. `seam.json` holds one record per island describing it.
+
+    Merge, not replace, for the same reason as `write_statistics`. An island measured
+    in this run gets its new record. An island that was not asked for, or whose
+    measurement failed, keeps the record already on disk. This function used to write
+    only what it had just measured, so a run while the satellite source was offline
+    replaced eight good records with an empty list (issue #58).
+
+    Records are sorted by island name, so measuring the same values again gives the
+    same bytes whatever order the islands were asked for in.
+
+    Returns the islands whose measurement failed. `main` turns them into a non-zero
+    exit code: a kept record is an old one, and the run must not look complete.
+    """
     STATS_DIR.mkdir(parents=True, exist_ok=True)
-    records = []
+    on_disk: dict[str, dict] = {}
+    if SEAM_PATH.exists():
+        on_disk = {r["island"]: r for r in json.loads(SEAM_PATH.read_text())}
+    measured: dict[str, dict] = {}
+    failed = []
     for island in islands:
         try:
-            records.append(derive.seam_record(island))
+            measured[island] = derive.seam_record(island)
         except Exception as exc:
+            failed.append(island)
             print(f"  ! seam {island}: {type(exc).__name__}: {exc}")
+            print("    its earlier record is kept" if island in on_disk
+                  else "    it has no earlier record, so seam.json does not cover it")
+    if not measured:
+        print(f"\nSeam at 2015/2016: nothing measured, {SEAM_PATH} left as it was")
+        return failed
+
+    merged = {**on_disk, **measured}
+    records = [merged[island] for island in sorted(merged)]
     SEAM_PATH.write_text(json.dumps(records, indent=2))
-    df = pd.DataFrame(records)
     print("\nSeam at 2015/2016 — the join is declared, never blended:")
-    print(df.to_string(index=False))
-    print(f"wrote {SEAM_PATH}")
+    print(pd.DataFrame(records).to_string(index=False))
+    print(f"wrote {SEAM_PATH}: {len(measured)} measured in this run, "
+          f"{len(records) - len(measured)} kept from before")
+    return failed
 
 
 def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa.Gate]]:
@@ -354,13 +392,14 @@ def main() -> int:
     chosen_islands = args.island or sorted(ISLAND_BBOX)
 
     print(f"Building {len(chosen_layers)} layer(s) x {len(chosen_islands)} island(s) -> {PROCESSED}\n")
-    records, all_gates = [], []
+    records, all_gates, failed_builds = [], [], []
     for layer in chosen_layers:
         for island in chosen_islands:
             try:
                 record = build_one(layer, island, skip_existing=args.skip_existing)
             except Exception as exc:
                 print(f"  {layer:20s} {island:14s} FAILED {type(exc).__name__}: {exc}")
+                failed_builds.append(f"{layer} / {island}")
                 continue
             if record:
                 records.append(record)
@@ -418,8 +457,9 @@ def main() -> int:
             if not g.passed and not g.skipped:
                 print(f"   {g}")
 
+    failed_seams = []
     if not args.no_seam:
-        write_seam([i for i in chosen_islands if i in ISLAND_BBOX])
+        failed_seams = write_seam([i for i in chosen_islands if i in ISLAND_BBOX])
     # Last of the published files, so it measures all of them, and before the
     # documents are synced, because their size figures are read from it.
     sizes_path = write_sizes()
@@ -452,6 +492,18 @@ def main() -> int:
     # which also holds the per-island intermediates publish.py does not ship.
     published = json.loads(sizes_path.read_text())["published_bytes"] / 1048576
     print(f"\nBuilt into {PROCESSED}: {published:.1f} MiB of it is published (statistics/{catalog.SIZES})")
+    # A failed build or measurement has no gate to fail: gates only run on what was
+    # produced, so all of them can pass while an island is missing or out of date.
+    # Checked first, because it says the most about what is now on disk.
+    if failed_builds:
+        print(f"  INCOMPLETE: {len(failed_builds)} layer build(s) FAILED: {', '.join(failed_builds)}.\n"
+              f"  The mosaics, the catalogue and the statistics above use whatever an earlier "
+              f"build left on disk for them (exit 1)")
+    if failed_seams:
+        print(f"  INCOMPLETE: the seam measurement FAILED for {', '.join(failed_seams)}.\n"
+              f"  seam.json keeps the earlier record of each island that had one (exit 1)")
+    if failed_builds or failed_seams:
+        return 1
     if passed != measured:
         return 2
     if not gate_ok:

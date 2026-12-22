@@ -276,6 +276,9 @@ def seam_drop_range(min_km2: float = SEAM_MAIN_ISLAND_KM2) -> tuple[float, float
     apparent drop with nothing demolished — resolution and definition, not change.
     """
     rows = [r for r in seam() if r["trk_e1_nogh"] >= min_km2]
+    if not rows:
+        raise ValueError(f"{SEAM} has no island of {min_km2} km2 or more, so there is no seam "
+                         f"drop to state: restore the tracked file, or run scripts/build.py")
     drops = [100 * (1 - r["net_evo_to_tracker_masked"]) for r in rows]
     return min(drops), max(drops), len(rows)
 
