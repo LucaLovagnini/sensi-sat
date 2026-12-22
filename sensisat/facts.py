@@ -292,7 +292,7 @@ def seam_drop_range(min_km2: float = SEAM_MAIN_ISLAND_KM2) -> tuple[float, float
     if len(seam()) != ISLANDS:
         # A missing main island would quietly narrow the published range.
         raise ValueError(f"{SEAM} has {len(seam())} records for {ISLANDS} islands, so no seam drop can "
-                         f"be stated: restore the tracked file, or run scripts/build.py --all --skip-existing")
+                         f"be stated: restore the tracked file, or run scripts/build.py --seam-only")
     rows = [r for r in seam() if r["trk_e1_nogh"] >= min_km2]
     drops = [100 * (1 - r["net_evo_to_tracker_masked"]) for r in rows]
     return min(drops), max(drops), len(rows)

@@ -2,8 +2,8 @@
 
     python scripts/build.py --layer buildings-dated --island "Gran Canaria"
     python scripts/build.py --all
-    python scripts/build.py --all --skip-existing        # resume an interrupted run, or
-                                                         # retry the seam on its own
+    python scripts/build.py --all --skip-existing        # resume an interrupted run
+    python scripts/build.py --seam-only                  # measure only the 2015/2016 seam again
 
 Everything lands in data/processed/ and is verified locally. There is no cloud and
 no server in M2: the output is exactly the set of files M4 would upload, so the
@@ -20,11 +20,13 @@ What one build does, per layer per island:
 
 Exit codes, the first that applies. The end of the output names every problem, not
 only the one that chose the code:
-  0  everything asked for was produced, and no gate failed
+  0  everything asked for was produced, and no gate failed. With --skip-existing, a
+     raster already on disk counts as produced however old it is: nothing checks it,
+     and its statistics are not computed again
   1  something asked for was not produced: a layer build or a seam measurement
-     failed, or there was nothing to do. What is on disk for a failed layer can come
-     from an earlier run or partly from this one, because `build_one` writes the
-     raster before it runs the gates and computes the statistics
+     failed, or nothing was built. What is on disk for a failed layer can come from
+     an earlier run or partly from this one, because `build_one` writes the raster
+     before it runs the gates and computes the statistics
   2  a QA gate failed
   4  the figure gate failed (a document holds a number with no accounted source), or
      the documents could not be synced
@@ -414,14 +416,31 @@ def main() -> int:
     ap.add_argument("--layer", action="append", choices=sorted(layers.LAYERS), help="repeatable")
     ap.add_argument("--island", action="append", choices=sorted(ISLAND_BBOX), help="repeatable")
     ap.add_argument("--all", action="store_true", help="every layer on every island")
-    ap.add_argument("--skip-existing", action="store_true")
+    ap.add_argument("--skip-existing", action="store_true",
+                    help="build only the rasters that are not on disk; one that is there is "
+                         "accepted however old it is")
     ap.add_argument("--no-seam", action="store_true")
     ap.add_argument("--catalog-only", action="store_true",
                     help="rewrite the STAC catalogue from what is on disk (metadata changes such "
                          "as the licence); builds no layer, runs the catalogue gates and the "
                          "gates on the mosaics it rewrites")
+    ap.add_argument("--seam-only", action="store_true",
+                    help="measure the 2015/2016 seam again, for every --island given or all of them, "
+                         "then refresh the sizes and the documents; builds no layer and leaves the "
+                         "rasters, layers.json and the catalogue alone")
     args = ap.parse_args()
 
+    if args.seam_only:
+        refused = [flag for flag, given in (
+            ("--all", args.all), ("--layer", args.layer), ("--skip-existing", args.skip_existing),
+            ("--no-seam", args.no_seam), ("--catalog-only", args.catalog_only)) if given]
+        if refused:
+            ap.error(f"--seam-only builds nothing, so it cannot be combined with {', '.join(refused)}")
+        # index.json stays. It is a copy of layers.json and the mosaics' sizes, neither
+        # of which changes here, and it holds nothing from seam.json
+        # (`publish.runtime_index`). So the seam cannot make it stale (CLAUDE.md #20).
+        print("Measuring the seam only: no layer is built, so no QA gate runs")
+        return finish(args.island or sorted(ISLAND_BBOX), [], [])
     if not (args.all or args.layer or args.catalog_only):
         ap.error("give --layer/--island or --all")
     if args.catalog_only:
@@ -459,17 +478,16 @@ def main() -> int:
                 records.append(record)
                 all_gates.extend(record["gates"])
 
-    if not records and (failed_builds or args.no_seam):
+    if not records:
+        # Never a success, even when --skip-existing found every raster on disk: a run
+        # killed after its last raster leaves exactly that, with the statistics, the
+        # mosaics and the catalogue still the old ones.
         print("nothing built")
         if failed_builds:
-            print(f"  INCOMPLETE: {_builds_failed(failed_builds)}\n"
-                  f"  The statistics, the mosaics, the catalogue and the seam were not updated.")
+            print(f"  INCOMPLETE: {_builds_failed(failed_builds)}")
+        print("  The statistics, the mosaics, the catalogue and the seam were not updated.\n"
+              f"  To measure only the seam: {SEAM_COMMAND}")
         return 1
-    if not records:
-        # --skip-existing found every layer on disk. That is also the state after a run
-        # in which only the seam failed, so this is where the seam is retried.
-        print("no layer to build: every one asked for is on disk, so no QA gate runs. Measuring the seam")
-        return finish(chosen_islands, [], [])
 
     # Outputs first, then the gates — two of them (the COG check aside) can only be
     # run against what was actually written, and a gate that runs before the file
@@ -522,6 +540,10 @@ def main() -> int:
     return finish(chosen_islands, all_gates, failed_builds, seam=not args.no_seam)
 
 
+#: How to retry the seam without building a layer.
+SEAM_COMMAND = "python scripts/build.py --seam-only"
+
+
 def _builds_failed(failed: list[str]) -> str:
     return (f"{len(failed)} layer build(s) FAILED: {', '.join(failed)}.\n"
             f"  Build them again by name (--layer, --island): --skip-existing passes over any "
@@ -539,7 +561,8 @@ def finish(islands: list[str], all_gates: list[qa.Gate], failed_builds: list[str
                             f"  Until then the mosaics, the catalogue and the statistics use what is on "
                             f"disk for them,\n  which can be from an earlier build or partly from this one."))
     if seam:
-        problems += [(1, f"INCOMPLETE: {text}.") for text in write_seam(islands)]
+        problems += [(1, f"INCOMPLETE: {text}.\n  To measure the seam again: {SEAM_COMMAND}")
+                     for text in write_seam(islands)]
     # Last of the published files, so it measures all of them, and before the
     # documents are synced, because their size figures are read from it.
     sizes_path = write_sizes()

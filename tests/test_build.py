@@ -147,10 +147,12 @@ def test_a_record_for_a_name_that_is_not_an_island_is_dropped(seam, monkeypatch,
 
 
 def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=False,
-              gate_passes=True, figure_gate=0, sync=lambda check: 0) -> int:
+              gate_passes=True, figure_gate=0, sync=lambda check: 0, argv=None,
+              layer_steps=None) -> int:
     """`main()` for one layer on every island, with every step that needs rasters or
     rewrites documents replaced. Each step passes unless a test says otherwise, so only
-    the failure under test can make the exit code non-zero."""
+    the failure under test can make the exit code non-zero. `argv` replaces the whole
+    command line, and `layer_steps` replaces every step of a layer build."""
     import sync_docs
 
     layer = "density-trend"          # not on the shared 10 m grid, so no alignment gate
@@ -169,16 +171,17 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=Fals
         sizes.write_text('{"published_bytes": 0}')
         return sizes
 
-    monkeypatch.setattr(build, "build_one", build_one)
-    monkeypatch.setattr(build, "write_statistics", lambda records: {})
-    monkeypatch.setattr(build, "write_mosaics", lambda records, stats: ([], []))
-    monkeypatch.setattr(build, "write_catalog", lambda stats: tmp_path / "catalog.json")
+    steps = {"build_one": build_one, "write_statistics": lambda records: {},
+             "write_mosaics": lambda records, stats: ([], []),
+             "write_catalog": lambda stats: tmp_path / "catalog.json"}
+    for name, step in steps.items():
+        monkeypatch.setattr(build, name, layer_steps or step)
     monkeypatch.setattr(build, "write_sizes", write_sizes)
     monkeypatch.setattr(build.qa, "stac_valid", gate)
     monkeypatch.setattr(build.qa, "assets_resolve", gate)
     monkeypatch.setattr(sync_docs, "run", sync)
     monkeypatch.setattr(sync_docs, "figure_gate", lambda: figure_gate)
-    monkeypatch.setattr(sys, "argv", ["build.py", "--layer", layer, *arguments])
+    monkeypatch.setattr(sys, "argv", ["build.py", *(argv or ["--layer", layer, *arguments])])
     return build.main()
 
 
@@ -194,7 +197,9 @@ def test_a_failed_seam_measurement_makes_the_exit_code_non_zero(
         seam, monkeypatch, tmp_path, capsys, failing):
     _measure(monkeypatch, failing=failing)
     assert _run_main(monkeypatch, tmp_path) == 1
-    assert f"INCOMPLETE: the seam measurement FAILED for {', '.join(failing)}." in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert f"INCOMPLETE: the seam measurement FAILED for {', '.join(failing)}." in out
+    assert "To measure the seam again: python scripts/build.py --seam-only" in out
     assert seam.read_text() == TRACKED
 
 
@@ -232,18 +237,73 @@ def test_when_every_layer_build_fails_the_run_says_so(seam, monkeypatch, tmp_pat
     assert "INCOMPLETE: 8 layer build(s) FAILED: density-trend / El Hierro, " in capsys.readouterr().out
 
 
-def test_resuming_with_every_layer_on_disk_measures_the_seam_again(seam, monkeypatch, tmp_path, capsys):
-    """After a run in which only the seam failed, `--skip-existing` finds every layer
-    built. It used to stop at "nothing built", so the seam could not be retried
-    without rebuilding a layer."""
+def test_when_nothing_is_built_the_run_fails_even_if_the_seam_would_not(
+        seam, monkeypatch, tmp_path, capsys):
+    """A run killed after its last raster leaves every raster on disk beside the old
+    statistics, mosaics and catalogue. `--skip-existing` then builds nothing, and must
+    not report success over that."""
     _measure(monkeypatch, evo30=999.0)
-    assert _run_main(monkeypatch, tmp_path, "--skip-existing", skipped=True) == 0
-    assert {r["evo30"] for r in json.loads(seam.read_text())} == {999.0}
-    assert (tmp_path / "statistics" / "sizes.json").exists()
-    assert "no QA gate runs" in capsys.readouterr().out
-
-    _measure(monkeypatch, failing=["Tenerife"])
     assert _run_main(monkeypatch, tmp_path, "--skip-existing", skipped=True) == 1
+    assert seam.read_text() == TRACKED
+    out = capsys.readouterr().out
+    assert "nothing built" in out and "were not updated" in out and "--seam-only" in out
+
+
+def _seam_only(monkeypatch, tmp_path, *arguments, **stubs) -> int:
+    """`build.py --seam-only`, where any step that belongs to a layer build is an error."""
+    def forbidden(*args, **kwargs):
+        raise AssertionError("--seam-only ran a step of a layer build")
+    return _run_main(monkeypatch, tmp_path, argv=["--seam-only", *arguments],
+                     layer_steps=forbidden, **stubs)
+
+
+def _files(folder: Path) -> dict[str, str]:
+    return {str(p.relative_to(folder)): p.read_text() for p in folder.rglob("*") if p.is_file()}
+
+
+def test_seam_only_writes_the_seam_and_the_sizes_and_nothing_else(seam, monkeypatch, tmp_path):
+    """`index.json` stays too: it copies layers.json, which does not change here, and
+    holds nothing from the seam, so unlike after a layer build it is not stale."""
+    others = {"index.json": "index", "catalog.json": "catalogue", "statistics/layers.json": "layers",
+              "density-trend/tenerife.tif": "raster", "density-trend/archipelago.tif": "mosaic"}
+    for name, text in others.items():
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(text)
+    _measure(monkeypatch, evo30=999.0)
+    synced = []
+    assert _seam_only(monkeypatch, tmp_path, sync=lambda check: synced.append(check)) == 0
+    after = _files(tmp_path)
+    assert {r["evo30"] for r in json.loads(after.pop("statistics/seam.json"))} == {999.0}
+    assert after.pop("statistics/sizes.json") == '{"published_bytes": 0}'
+    assert after == others
+    assert synced == [False], "the documents quote the seam, so they are rewritten (check=False)"
+
+
+def test_seam_only_measures_the_islands_asked_for(seam, monkeypatch, tmp_path):
+    _measure(monkeypatch, evo30=999.0)
+    assert _seam_only(monkeypatch, tmp_path, "--island", "Tenerife", "--island", "La Palma") == 0
+    changed = {r["island"] for r in json.loads(seam.read_text()) if r != RECORDS[r["island"]]}
+    assert changed == {"Tenerife", "La Palma"}
+
+
+def test_seam_only_fails_when_a_measurement_or_the_figure_gate_does(seam, monkeypatch, tmp_path, capsys):
+    _measure(monkeypatch, failing=ISLANDS)
+    assert _seam_only(monkeypatch, tmp_path) == 1
+    assert seam.read_text() == TRACKED
+    assert "To measure the seam again: python scripts/build.py --seam-only" in capsys.readouterr().out
+    _measure(monkeypatch)
+    assert _seam_only(monkeypatch, tmp_path, figure_gate=1) == 4
+
+
+@pytest.mark.parametrize("flags", [["--all"], ["--layer", "density-trend"], ["--skip-existing"],
+                                   ["--no-seam"], ["--catalog-only"]], ids=lambda f: f[0])
+def test_seam_only_refuses_flags_that_ask_for_something_else(seam, monkeypatch, tmp_path, capsys, flags):
+    _measure(monkeypatch, evo30=999.0)
+    with pytest.raises(SystemExit) as stopped:
+        _seam_only(monkeypatch, tmp_path, *flags)
+    assert stopped.value.code == 2                      # argparse's code for a wrong command line
+    assert f"cannot be combined with {flags[0]}" in capsys.readouterr().err
+    assert _files(tmp_path) == {"statistics/seam.json": TRACKED}
 
 
 @pytest.mark.parametrize("seam_fails, gate_passes, figure_gate, code", [
