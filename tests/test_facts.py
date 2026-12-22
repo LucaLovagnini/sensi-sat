@@ -70,6 +70,25 @@ def test_an_island_whose_series_ended_does_not_count_as_demolished(monkeypatch):
     assert facts.crash_pct("layer") == 100.0
 
 
+def test_the_catalogue_states_the_same_crash_figure_as_the_documents(monkeypatch):
+    """The STAC description of `density-trend` quotes it too. It had its own copy of the
+    sum, which on these uneven series still gave -400 after `facts` was corrected."""
+    from sensisat import layers
+    from sensisat.catalog import _description_values
+
+    uneven = {"buildings-dated": _layer(a={str(y): float(y - 1998) for y in range(1999, 2020)},
+                                        b={str(y): 10.0 for y in range(1999, 2006)})["layer"]}
+    monkeypatch.setattr(facts, "stats", lambda: uneven)
+    stated = _description_values(layers.LAYERS["density-trend"], {}, uneven)["crash_pct"]
+    assert stated == "100" == f"{facts.crash_pct():.0f}"
+
+
+def test_a_series_that_ends_before_the_crash_years_gives_no_crash_figure():
+    """`settlement-era-a` ends in 2015: 2016 to 2019 would read as nothing built."""
+    with pytest.raises(ValueError, match="no yearly series covering"):
+        facts.crash_pct("settlement-era-a")
+
+
 def test_a_layer_without_a_yearly_series_is_an_error_not_zero():
     with pytest.raises(KeyError, match="extent_by_year"):
         facts.area_by("density-trend", 2020)

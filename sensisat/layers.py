@@ -183,6 +183,39 @@ def series_last_year(per_island: dict[str, dict] | None) -> int | None:
     return max(years) if years else None
 
 
+def built_by(series: dict[str, float], year: int) -> float:
+    """One island's cumulative km² at `year`, from its `extent_by_year` series.
+
+    The series is a running total that stops at the island's last recorded
+    construction: Fuerteventura's ends in 2025, La Graciosa's in 2023. After that
+    year the total stays what it was, because the buildings are still standing.
+    Before the first year it is 0. The same rule as `_sum_cumulative` in
+    scripts/publish.py, which makes the archipelago series the viewer reads.
+    """
+    reached = [y for y in map(int, series) if y <= year]
+    return series[str(max(reached))] if reached else 0.0
+
+
+def crash_pct(stats: dict | None, layer: str = "buildings-dated") -> float | None:
+    """Footprint added per year in 2012-2019 as a % of the 2000-2007 rate.
+
+    `stats` has the shape of `layers.json`. The one implementation: `facts.crash_pct`
+    calls it for the documents and `catalog` for a STAC description. They were two
+    copies, and a fix to one left the other wrong. None when the layer is not there,
+    its series ends before 2019, or nothing was added in 2000-2007.
+    """
+    islands = {name: entry["properties"] for name, entry in (stats or {}).get(layer, {}).items()}
+    if (series_last_year(islands) or 0) < 2019:
+        return None
+    series = [props.get("extent_by_year", {}) for props in islands.values()]
+
+    def added(y: int) -> float:
+        return sum(built_by(s, y) - built_by(s, y - 1) for s in series)
+    pre = sum(added(y) for y in range(2000, 2008)) / 8
+    post = sum(added(y) for y in range(2012, 2020)) / 8
+    return 100 * post / pre if pre else None
+
+
 def temporal_end(spec: LayerSpec, per_island: dict[str, dict] | None) -> str:
     """Where the layer's time span ends, as an ISO date.
 

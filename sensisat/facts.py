@@ -72,20 +72,6 @@ def area(layer: str, island: str | None = None) -> float:
     return d[island]["headline_km2"] if island else sum(v["headline_km2"] for v in d.values())
 
 
-def _built_by(entry: dict, year: int) -> float:
-    """One island's cumulative km² at `year`, from its `extent_by_year` series.
-
-    The series is a running total that stops at the island's last recorded
-    construction: Fuerteventura's ends in 2025, La Graciosa's in 2023. After that
-    year the total stays what it was, because the buildings are still standing.
-    Before the first year it is 0. The same rule as `_sum_cumulative` in
-    scripts/publish.py, which makes the archipelago series the viewer reads.
-    """
-    series = entry["properties"]["extent_by_year"]
-    reached = [y for y in map(int, series) if y <= year]
-    return series[str(max(reached))] if reached else 0.0
-
-
 def area_by(layer: str, year: int, island: str | None = None) -> float:
     """Cumulative km² built by `year` — the series the viewer's slider reads.
 
@@ -93,8 +79,10 @@ def area_by(layer: str, year: int, island: str | None = None) -> float:
     the archipelago read 93.87 km² built by 2026 instead of 103.12 (issue #44).
     A layer with no yearly series is a KeyError, not 0 km².
     """
+    from .layers import built_by
     d = stats()[layer]
-    return _built_by(d[island], year) if island else sum(_built_by(v, year) for v in d.values())
+    rows = [d[island]] if island else list(d.values())
+    return sum(built_by(v["properties"]["extent_by_year"], year) for v in rows)
 
 
 def prop_sum(layer: str, key: str, island: str | None = None) -> float:
@@ -263,13 +251,13 @@ def crash_pct(layer: str = "buildings-dated") -> float:
     Spain's construction collapse, read from the register's own annual series: it
     falls monotonically from 2008 to 2013 and stays flat (analysis 21). GHSL cannot
     see this event, which is the caveat the density-trend description carries.
+    That description gets the figure from the same function, through the catalogue.
     """
-    d = stats()[layer]
-    def added(y):
-        return sum(_built_by(v, y) - _built_by(v, y - 1) for v in d.values())
-    pre = sum(added(y) for y in range(2000, 2008)) / 8
-    post = sum(added(y) for y in range(2012, 2020)) / 8
-    return 100 * post / pre
+    from .layers import crash_pct as from_statistics
+    pct = from_statistics(stats(), layer)
+    if pct is None:
+        raise ValueError(f"{layer} has no yearly series covering 2000 to 2019")
+    return pct
 
 
 # --- the seam --------------------------------------------------------------

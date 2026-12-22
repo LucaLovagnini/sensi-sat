@@ -49,7 +49,7 @@ from pystac.extensions.raster import DataType, RasterBand, RasterExtension
 from shapely.geometry import box, mapping
 
 from . import encoding as enc
-from .layers import series_last_year, temporal_end
+from .layers import crash_pct, series_last_year, temporal_end
 
 PROCESSING_EXT = "https://stac-extensions.github.io/processing/v1.1.0/schema.json"
 
@@ -308,23 +308,6 @@ def _share(props: dict, part: str, whole: str = "footprint_km2") -> float | None
     return 100 * props[part] / props[whole]
 
 
-def _crash_pct(stats: dict | None) -> float | None:
-    """Cadastral footprint added per year 2012-19 as % of 2000-07 — see facts.crash_pct.
-
-    Computed here from the statistics dict rather than by calling facts, so that
-    cataloguing never depends on a cached module state; the dict passed in IS this
-    run's output.
-    """
-    if not stats or "buildings-dated" not in stats:
-        return None
-    series = [v["properties"].get("extent_by_year", {}) for v in stats["buildings-dated"].values()]
-    def added(y: int) -> float:
-        return sum(by.get(str(y), 0.0) - by.get(str(y - 1), 0.0) for by in series)
-    pre = sum(added(y) for y in range(2000, 2008)) / 8
-    post = sum(added(y) for y in range(2012, 2020)) / 8
-    return 100 * post / pre if pre else None
-
-
 def _layer_islands(spec, fallback: dict[str, dict], stats: dict | None) -> dict[str, dict]:
     """{island: properties} for the WHOLE layer when this run's statistics are at hand.
 
@@ -348,7 +331,9 @@ def _description_values(spec, props: dict, stats: dict | None,
     und = _share(props, "pre-2016, undated")
     if und is not None:
         out["undated_pct"] = f"{und:.0f}"
-    crash = _crash_pct(stats)
+    # From the dict passed in, which IS this run's output, not through `facts`, whose
+    # cached statistics can be the previous build's.
+    crash = crash_pct(stats)
     if crash is not None:
         out["crash_pct"] = f"{crash:.0f}"
     last = series_last_year(_layer_islands(spec, per_island or {"": props}, stats))
