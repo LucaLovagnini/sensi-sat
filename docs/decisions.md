@@ -39,8 +39,10 @@ Terms used below, defined once (`docs/concepts.md` has the longer versions):
   raster.
 - **Pixel**: one cell of that grid, covering a fixed patch of ground. What the
   stored value means depends on the layer: a year, a percentage, a yes or no.
-- **Epoch**: one of the dates at which a product made an observation. GHSL and WSF
-  Tracker report change epoch by epoch, not year by year.
+- **Epoch**: one of the dates a product gives a value for. GHSL and WSF Tracker
+  report change epoch by epoch, not year by year. An epoch is not always an
+  observation: GHSL fills most of its epochs by interpolating between the few it
+  observed, so it cannot date recent growth (CLAUDE.md #19).
 - **Cadastre** (Spanish: *Catastro*): Spain's official property register. It
   records each building's footprint and the year it was built or comprehensively
   rebuilt (`docs/data-evaluation.md` §11).
@@ -92,8 +94,8 @@ The three timeline layers store, per pixel, when it was first seen built:
 comprehensively rebuilt** (`docs/data-evaluation.md` §11), so a renovation can move
 a building later. The other layers store something else: `covered-agriculture` a
 greenhouse mask, `density-current` the percentage of ground sealed, `density-trend`
-GHSL's built surface per epoch, and `loss-events` the period in which cover was
-lost. For the timelines the time slider is a colour threshold and fetches nothing.
+GHSL's built surface per epoch, and `loss-events` a change class for each
+period (new cover, lost cover, unchanged), one band per period. For the timelines the time slider is a colour threshold and fetches nothing.
 Demolition is not drawn on them. Losses go to a
 separate `loss-events` collection, fed from the Copernicus change layers rather
 than drawn by hand. The parked alternative was a two-image "first built / last
@@ -234,7 +236,7 @@ These never had plan numbers. They are listed so that this file is the one index
 | 2026-09-24 | rasters on R2, the page on Workers Assets, no Worker script | `docs/design/scaling.md` §6 |
 | 2026-09-27 | every change reaches `main` through a pull request reviewed by CodeRabbit | CLAUDE.md "Review lifecycle" |
 | 2026-12-01 | the map opens on the newest year in the register, with its newest years marked as still filling in | issue #31, `sensisat/facts.py` |
-| 2026-12-02 | tests run on every pull request as a required check; coverage is gated per language, over all code | issue #42 and its plan comment |
+| 2026-12-02 | tests run on every pull request as a required check; coverage of all code is measured now, and a minimum per language is decided but not switched on yet | issue #42 and its plan comment |
 | 2026-12-22 | the layers stay under CC BY 4.0 although they are cut to OpenStreetMap outlines | `LICENSE-DATA.md`, issue #40 |
 
 ## 5. The plan's other sections, and where their content survives

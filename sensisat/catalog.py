@@ -69,8 +69,8 @@ CATALOG_DESCRIPTION = (
 #: non-commercial), so a derivative may carry CC BY 4.0 and may not drop attribution
 #: (no CC0). The exception is OpenStreetMap: every layer is clipped to its island
 #: outlines, and its ODbL asks for credit AND has a share-alike clause for derived
-#: databases. Whether a raster cut to an OSM coastline is a derived database is not
-#: yet decided (LICENSE-DATA.md); until it is, every collection carries OSM's terms.
+#: databases. A raster cut to an OSM coastline is judged not to be one (decided
+#: 2026-12-22, LICENSE-DATA.md); every collection carries OSM's terms all the same.
 #: Decided 2026-09-21, the OSM exception added 2026-12-01; the reasoning and the full
 #: attribution block are in LICENSE-DATA.md at the repository root.
 LICENSE = "CC-BY-4.0"
