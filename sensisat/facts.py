@@ -73,11 +73,26 @@ def area(layer: str, island: str | None = None) -> float:
 
 
 def area_by(layer: str, year: int, island: str | None = None) -> float:
-    """Cumulative km² built by `year` — the series the viewer's slider reads."""
-    def one(v):
-        return v["properties"].get("extent_by_year", {}).get(str(year), 0.0)
+    """Cumulative km² built by `year` — the series the viewer's slider reads.
+
+    A year past the end of an island's series used to count that island as 0, so
+    the archipelago read 93.87 km² built by 2026 instead of 103.12 (issue #44).
+
+    Only an island that stops before its LAYER does is carried forward: the register
+    was read later and holds nothing newer there. After the layer's own last year
+    nobody looked, so there is no answer, and a year there is an error. The years of
+    `settlement-era-a` end in 2015 because the satellite product does, not because
+    building stopped. A layer with no yearly series is an error too, not 0 km².
+    """
+    from .layers import built_by
     d = stats()[layer]
-    return one(d[island]) if island else sum(one(v) for v in d.values())
+    last = last_year(layer)
+    if last is None:
+        raise ValueError(f"{layer} has no yearly series (extent_by_year)")
+    if year > last:
+        raise ValueError(f"{layer} ends in {last}: it cannot say what was built by {year}")
+    rows = [d[island]] if island else list(d.values())
+    return sum(built_by(v["properties"]["extent_by_year"], year) for v in rows)
 
 
 def prop_sum(layer: str, key: str, island: str | None = None) -> float:
@@ -246,14 +261,13 @@ def crash_pct(layer: str = "buildings-dated") -> float:
     Spain's construction collapse, read from the register's own annual series: it
     falls monotonically from 2008 to 2013 and stays flat (analysis 21). GHSL cannot
     see this event, which is the caveat the density-trend description carries.
+    That description gets the figure from the same function, through the catalogue.
     """
-    d = stats()[layer]
-    def added(y):
-        return sum(v["properties"]["extent_by_year"].get(str(y), 0.0)
-                   - v["properties"]["extent_by_year"].get(str(y - 1), 0.0) for v in d.values())
-    pre = sum(added(y) for y in range(2000, 2008)) / 8
-    post = sum(added(y) for y in range(2012, 2020)) / 8
-    return 100 * post / pre
+    from .layers import crash_pct as from_statistics
+    pct = from_statistics(stats(), layer)
+    if pct is None:
+        raise ValueError(f"{layer} has no yearly series covering 2000 to 2019")
+    return pct
 
 
 # --- the seam --------------------------------------------------------------
@@ -275,6 +289,10 @@ def seam_drop_range(min_km2: float = SEAM_MAIN_ISLAND_KM2) -> tuple[float, float
     Tracker baseline to the 30 m WSF Evolution extent. A ratio of 0.60 is a 40 %
     apparent drop with nothing demolished — resolution and definition, not change.
     """
+    if len(seam()) != ISLANDS:
+        # A missing main island would quietly narrow the published range.
+        raise ValueError(f"{SEAM} has {len(seam())} records for {ISLANDS} islands, so no seam drop can "
+                         f"be stated: restore the tracked file, or run scripts/build.py --seam-only")
     rows = [r for r in seam() if r["trk_e1_nogh"] >= min_km2]
     drops = [100 * (1 - r["net_evo_to_tracker_masked"]) for r in rows]
     return min(drops), max(drops), len(rows)

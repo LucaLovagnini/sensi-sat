@@ -215,6 +215,7 @@ implementation, that test fails.
 python scripts/build.py --all                              # everything
 python scripts/build.py --layer buildings-dated --island "Gran Canaria"
 python scripts/build.py --all --skip-existing               # resume
+python scripts/build.py --seam-only                         # measure only the seam again
 pytest                                                      # the unit tests
 ```
 
@@ -421,8 +422,9 @@ does not repair it either, for the same reason — it re-runs exactly this walk.
 repair is a full build of the layer (`--layer <name>` with no `--island`), which
 regenerates all eight intermediates and so all eight items — but only if all eight
 succeed: `build.py` prints a failure and *continues* to the next island, so a layer
-build that fails on one island leaves that island's item stale and still exits having
-rebuilt the catalogue. Read the per-island FAILED lines, not just the exit code.
+build that fails on one island leaves that island's item stale and still rebuilds the
+catalogue. Such a run ends with an INCOMPLETE message naming the layer and island, and a
+non-zero exit code (issue #58: it used to depend on some later gate noticing).
 
 **`facts.size_published()` is measured from a tree `build.py` has just made
 incomplete.** It sums everything under `data/processed/` that is not a build
