@@ -41,8 +41,9 @@ Terms used below, defined once (`docs/concepts.md` has the longer versions):
   stored value means depends on the layer: a year, a percentage, a yes or no.
 - **Epoch**: one of the dates a product gives a value for. GHSL and WSF Tracker
   report change epoch by epoch, not year by year. An epoch is not always an
-  observation: GHSL fills most of its epochs by interpolating between the few it
-  observed, so it cannot date recent growth (CLAUDE.md #19).
+  observation: GHSL fills most of its epochs by *interpolating*, which means
+  estimating the values between the few dates it observed, so it cannot date
+  recent growth (CLAUDE.md #19).
 - **Cadastre** (Spanish: *Catastro*): Spain's official property register. It
   records each building's footprint and the year it was built or comprehensively
   rebuilt (`docs/data-evaluation.md` §11).
@@ -95,7 +96,8 @@ comprehensively rebuilt** (`docs/data-evaluation.md` §11), so a renovation can 
 a building later. The other layers store something else: `covered-agriculture` a
 greenhouse mask, `density-current` the percentage of ground sealed, `density-trend`
 GHSL's built surface per epoch, and `loss-events` a change class for each
-period (new cover, lost cover, unchanged), one band per period. For the timelines the time slider is a colour threshold and fetches nothing.
+period (new cover, lost cover, denser, less dense, or unchanged), one band per
+period. For the timelines the time slider is a colour threshold and fetches nothing.
 Demolition is not drawn on them. Losses go to a
 separate `loss-events` collection, fed from the Copernicus change layers rather
 than drawn by hand. The parked alternative was a two-image "first built / last
