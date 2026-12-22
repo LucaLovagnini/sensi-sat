@@ -57,7 +57,7 @@ def main():
 
     fig, axs = plt.subplots(2, 2, figsize=(15, 15))
     axs[0, 0].imshow(np.asarray(sat), extent=ext); axs[0, 0].set_xticks([]); axs[0, 0].set_yticks([])
-    axs[0, 0].set_title("A. Third-party basemap (satellite photo).\nNOT our data — streamed from the provider, like any web map.", fontsize=11)
+    axs[0, 0].set_title("A. Third-party basemap (satellite photo).\nNOT our data — Esri's imagery: the map streams it, this image keeps a copy (credit below).", fontsize=11)
     show(axs[0, 1], light, ov, 1995, "B. SensiSat layer, slider at 1995\n(only pixels first built ≤ 1995 are drawn)", ext)
     im = show(axs[1, 0], light, ov, 2015, "C. SensiSat layer, slider at 2015 — SAME FILE as B,\ncoloured by year first built (dark blue = already built by 1985)", ext)
     show(axs[1, 1], satc, ovc, 2015, "D. Close-up, Las Palmas: our data are 30 m PIXELS on top of the photo,\nnot building outlines. Colour = year first built.", extc)
@@ -65,7 +65,7 @@ def main():
     cb.set_label("Year first built (WSF Evolution, DLR, 30 m). 1985 = built by 1985, the first year observed")
     fig.suptitle(f"What a SensiSat frame is: someone else's basemap + our thin overlay.\n"
                  f"The overlay for Gran Canaria, ALL years 1985–2015, is one file of {kib} KiB.", fontsize=13)
-    fig.text(0.5, 0.005, ATTRIBUTION, ha="center", fontsize=8)
+    fig.text(0.5, 0.005, ATTRIBUTION, ha="center", va="bottom", fontsize=8)
     out = FIG / "sensisat_preview.png"
     plt.savefig(out, dpi=110, bbox_inches="tight")
     print("saved", out, f"overlay = {kib} KiB")

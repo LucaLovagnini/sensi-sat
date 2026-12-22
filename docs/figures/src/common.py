@@ -36,13 +36,23 @@ GRAN_CANARIA_TILES = [(-16, 26), (-16, 28)]
 # ~26.4 m east-west at 28 N, so ~790 m2 rather than the nominal 900 m2.
 PX_AREA_M2 = pixel_area_m2(0.00026949458523585647, 27.95)
 
+# The basemap credits are the providers' own strings (each service's copyrightText,
+# read 2026-12-01; the same ones viewer/app.js shows). The map streams these tiles, but
+# a saved figure keeps a copy of them, so the caption says whose pixels they are and
+# that SensiSat's CC BY 4.0 does not cover them (LICENSE-DATA.md, issue #25). It used
+# to say "streamed, not stored", which is true of the map and not of the image.
+ESRI_CREDIT_GRAY = "World Light Gray: Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community"
+ESRI_CREDIT_SAT = "World Imagery: Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
+ESRI_NOTE = "Basemap pixels in this image are Esri's and its licensors', not covered by SensiSat's CC BY 4.0."
+
 ATTRIBUTION = (
-    "Basemaps: Esri World Light Gray / Esri World Imagery (streamed, not stored). "
-    "Overlay: WSF Evolution © DLR, CC-BY-4.0."
+    f"Basemaps — {ESRI_CREDIT_GRAY}; {ESRI_CREDIT_SAT}.\n"
+    f"{ESRI_NOTE} Overlay: WSF Evolution © DLR, CC-BY-4.0."
 )
 
 __all__ = [
     "ROOT", "DATA", "FIG", "UA", "GC_BBOX", "GRAN_CANARIA_TILES", "PX_AREA_M2", "ATTRIBUTION",
+    "ESRI_CREDIT_GRAY", "ESRI_CREDIT_SAT", "ESRI_NOTE",
     "ESRI_SAT", "ESRI_GRAY", "CANARIES_BBOX",
     "fetch_wsf_evo", "load_wsf_evo", "built_by", "km2",
     "tile_xy", "tile_bounds_3857", "mosaic", "basemap_window", "overlay_on",

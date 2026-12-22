@@ -233,6 +233,9 @@ These never had plan numbers. They are listed so that this file is the one index
 | 2026-09-21 | the repository is public | CLAUDE.md, `CONTRIBUTING.md` |
 | 2026-09-24 | rasters on R2, the page on Workers Assets, no Worker script | `docs/design/scaling.md` §6 |
 | 2026-09-27 | every change reaches `main` through a pull request reviewed by CodeRabbit | CLAUDE.md "Review lifecycle" |
+| 2026-12-01 | the map opens on the newest year in the register, with its newest years marked as still filling in | issue #31, `sensisat/facts.py` |
+| 2026-12-02 | tests run on every pull request as a required check; coverage is gated per language, over all code | issue #42 and its plan comment |
+| 2026-12-22 | the layers stay under CC BY 4.0 although they are cut to OpenStreetMap outlines | `LICENSE-DATA.md`, issue #40 |
 
 ## 5. The plan's other sections, and where their content survives
 

@@ -53,15 +53,32 @@ from sensisat.figures import (  # noqa: E402
     viewer_js_surfaces,
 )
 
-needs_build = pytest.mark.skipif(
-    not STATS.exists(), reason="run scripts/build.py --all first")
+# The tests that read the local build carry `needs_rasters`, a marker defined in
+# tests/conftest.py: the one that reads STAC items, and the one that checks the
+# tracked sizes against the files. Everything else here reads tracked files only, so
+# it runs on a fresh clone and in CI; the size figures come from the tracked
+# statistics/sizes.json, which the build writes. Wherever this file runs as a gate
+# (build.py, publish.py, the pre-push hook) SENSISAT_NO_SKIPS=1 makes a skip fail.
 
 
 # ---------------------------------------------------------------------------
 # The generated figures match the build
 # ---------------------------------------------------------------------------
 
-@needs_build
+def test_no_generated_region_publishes_an_unfilled_placeholder() -> None:
+    """A cog line that loses its f-prefix prints `{lo}–{hi}` instead of the years, and
+    every digit-based gate passes it, because the broken text has no digits to check.
+    It reached docs/pipeline.md on 2026-12-02 and only CodeRabbit saw it. Reads the
+    committed text, so it needs no build."""
+    from sensisat.figures import generated_regions
+
+    unfilled = [f"{rel}: {out[:80]!r}"
+                for rel in DOCUMENTS
+                for _code, out in generated_regions((ROOT / rel).read_text())
+                if re.search(r"\{\w+\}", out)]
+    assert not unfilled, "generated text with an unfilled placeholder:\n" + "\n".join(unfilled)
+
+
 def test_documents_match_the_build() -> None:
     assert run(check=True) == 0, (
         "a generated figure no longer matches the build — run `python "
@@ -69,7 +86,6 @@ def test_documents_match_the_build() -> None:
         "still says something true.")
 
 
-@needs_build
 def test_the_statistics_file_is_not_git_ignored() -> None:
     """The whole arrangement rests on this file being in the repo (CLAUDE.md #11)."""
     out = subprocess.run(["git", "check-ignore", str(STATS)], cwd=ROOT, capture_output=True)
@@ -231,7 +247,29 @@ def test_generated_facts_module_is_current() -> None:
 # The catalogue: descriptions filled at write time, from that run's own numbers
 # ---------------------------------------------------------------------------
 
-@needs_build
+@pytest.mark.needs_rasters      # measures the published files under data/processed
+def test_the_tracked_sizes_still_describe_the_build() -> None:
+    """The size figures are read from statistics/sizes.json, so that a clone without
+    the rasters can check the documents. The price is that the record can go stale
+    while the files move: an M3 script rewriting its folder under data/processed, or
+    a mosaic rewritten by hand, changes what is published and not the record. Where
+    the files exist, they are measured again here, exactly as `build.py` measures
+    them, so a stale record fails the gate in build.py, publish.py and the pre-push
+    hook before a figure built on it is published."""
+    from publish import index_json, runtime_index
+
+    from sensisat.catalog import published_sizes
+    from sensisat.config import PROCESSED
+    from sensisat.facts import SIZES
+
+    measured = published_sizes(PROCESSED, len(index_json(runtime_index()).encode()))
+    assert json.loads(SIZES.read_text()) == measured, (
+        f"{SIZES.relative_to(ROOT)} no longer describes the files under data/processed. "
+        "Rewrite it with `python scripts/build.py --catalog-only`, then run "
+        "`python scripts/sync_docs.py` and review the diff.")
+
+
+@pytest.mark.needs_rasters      # reads the STAC items under data/processed
 def test_stac_descriptions_are_filled_from_the_same_run() -> None:
     """The item states ITS island's figure; the collection the archipelago's.
 
@@ -314,7 +352,6 @@ def test_markdown_cog_regions_stand_alone() -> None:
 # The collision check: a live value typed by hand anywhere in prose
 # ---------------------------------------------------------------------------
 
-@needs_build
 def test_no_live_figure_is_typed_by_hand() -> None:
     """The check that closes the docs/ drift hole without 1,700 registry entries.
     A figure the build computes, found typed in prose, is a copy that the next build

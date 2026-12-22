@@ -113,9 +113,10 @@ def coarsen(year: np.ndarray, land: np.ndarray, k: int) -> tuple[np.ndarray, np.
 
     Oldest-wins mirrors the paint order the layer itself was built with, and it
     makes each class a question a photograph can answer without ambiguity. In
-    particular a `new_2015_2024` cell now means nothing at all stood within 30 m
-    before 2015 — which removes the infill confound that made every indirect check
-    of the dating finding unreadable.
+    particular a `new_2015_2024` cell now means no pixel inside its own 30 m square
+    is dated before 2015 — which removes the infill confound that made every
+    indirect check of the dating finding unreadable. It says nothing about the
+    pixels just outside the square.
     """
     h, w = year.shape
     ph, pw = (-h) % k, (-w) % k

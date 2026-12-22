@@ -2,14 +2,19 @@
 
 This is the only source in SensiSat that is not derived from satellite imagery. It
 is the official building register: every building the state knows about, as a
-polygon, with the year it was built. That makes it categorically different from
-everything else here, with a different set of strengths and blind spots.
+polygon, with the year it was built or comprehensively rebuilt (see
+`year_first_built` — a *reforma integral* resets the year). That makes it
+categorically different from everything else here, with a different set of
+strengths and blind spots.
 
 **What it is good at.** It sees individual buildings, including the dispersed
 rural ones a 30 m satellite pixel cannot resolve — WSF Evolution misses about half
 the 100 m cells that contain a pre-1985 building, and 89 % of them on La Gomera.
-It carries a construction year for 98.5 % of Canary buildings, from 1900 to 2020,
-produced by one method throughout, so there is no seam anywhere in that range.
+It carries a construction year for 98.5 % of Canary buildings, from 1900 to the
+year the register was read (`facts.last_year`; it said "2020" here while the layer
+held 2026, issue #31), produced by one method throughout, so there is no seam
+anywhere in that range. The newest years are still filling in, because a building
+is registered some time after it is finished (`facts.unsettled_years`).
 
 **What it cannot see.**
 

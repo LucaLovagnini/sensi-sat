@@ -7,6 +7,7 @@ tests here exist because it was wrong in a way nothing else could see.
 
 from __future__ import annotations
 
+import itertools
 import json
 import shutil
 import subprocess
@@ -18,11 +19,35 @@ import pytest
 from sensisat.config import PROCESSED, ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from publish import CUMULATIVE_SERIES, _sum_cumulative, archipelago_stats  # noqa: E402
+from publish import (  # noqa: E402
+    CLASS_AREA_KEYS,
+    CUMULATIVE_SERIES,
+    _sum_cumulative,
+    archipelago_stats,
+    is_extensive,
+)
 
-needs_build = pytest.mark.skipif(
-    not (PROCESSED / "index.json").exists(),
-    reason="run scripts/build.py --all and scripts/publish.py first")
+#: The per-island statistics the build published. Tracked in git (see .gitignore),
+#: so the tests that read it run in every checkout, built or not.
+STATISTICS = PROCESSED / "statistics" / "layers.json"
+
+
+def _node() -> str:
+    node = shutil.which("node")
+    if node is None:
+        pytest.fail("node is not on PATH; this FAILS rather than skips (CLAUDE.md #11)")
+    return node
+
+
+def _real_per_island() -> dict[str, dict[str, dict]]:
+    """{layer: {island: properties}} exactly as the build wrote them."""
+    stats = json.loads(STATISTICS.read_text())
+    return {layer: {island: entry.get("properties", {}) for island, entry in islands.items()}
+            for layer, islands in stats.items()}
+
+# Tests that read what the local build wrote under data/processed (rasters, STAC
+# items, catalog.json, index.json), none of it in git, carry @pytest.mark.needs_rasters
+# or @pytest.mark.needs_index from tests/conftest.py.
 
 #: Three islands with series of different lengths — the shape that broke it.
 UNEVEN = [
@@ -94,7 +119,162 @@ def test_the_javascript_and_python_sums_agree():
     assert from_js == from_py, f"js {from_js} != python {from_py}"
 
 
-@needs_build
+def test_islands_that_share_a_period_add_up_rather_than_the_first_one_winning():
+    """The defect of issue #29, at fixture size.
+
+    `change_km2` is nested two deep — `{period: {new_cover_km2, loss_of_cover_km2}}`
+    — and the sum went one level deep only. For a dict at the second level
+    `setdefault` kept whichever island came first, so index.json published El
+    Hierro's 2018-2021 row (+0.05 km² new, 0 lost) as the archipelago's, where the
+    eight islands add to +1.95 and 0.26. The old test above gave its two islands
+    DISJOINT periods, which is the one arrangement where first-wins looks right.
+    """
+    out = archipelago_stats({
+        "a": {"stats": {"change_km2": {"2018-2021": {"new_cover_km2": 1.0, "loss_of_cover_km2": 0.5}}}},
+        "b": {"stats": {"change_km2": {"2018-2021": {"new_cover_km2": 2.0, "loss_of_cover_km2": 0.25}}}},
+    })
+    assert out["change_km2"] == {"2018-2021": {"new_cover_km2": 3.0, "loss_of_cover_km2": 0.75}}
+
+
+def test_a_label_is_never_added():
+    """Only amounts are summed. A calendar year is a number, and that is all it has
+    in common with one: eight greenhouse surveys (2021 to 2025) added up to
+    "surveyed 16187" on the map and in index.json (issue #29).
+
+    Identical labels pass through; differing years become the span they cover;
+    anything else that differs is left out rather than one island speaking for all.
+    """
+    out = archipelago_stats({
+        "a": {"stats": {"area_km2": 1.0, "survey_year": 2021, "epochs": 20,
+                        "municipalities": 3, "caveat": "one survey"}},
+        "b": {"stats": {"area_km2": 2.0, "survey_year": 2025, "epochs": 20,
+                        "municipalities": 31, "caveat": "one survey"}},
+    })
+    assert out == {"area_km2": 3.0, "survey_year": "2021–2025", "epochs": 20,
+                   "caveat": "one survey"}
+    same = archipelago_stats({i: {"stats": {"survey_year": 2022}} for i in "ab"})
+    assert same == {"survey_year": 2022}, "an agreed year must stay a year, not become 2022–2022"
+
+
+#: Numbers in the real statistics that are deliberately NOT added across islands,
+#: each with the reason. A statistic that is neither an amount (`is_extensive`), a
+#: share, a year, nor listed here fails the test below — so the next new key forces
+#: the choice, the way a new figure does at the figure gate, instead of being summed
+#: or dropped by default.
+NOT_AN_AMOUNT = {
+    "municipalities": "municipalities whose extent overlaps the island's box "
+                      "(cadastre.codes_for), so one spanning two islands is counted on "
+                      "both: the eight add to 90 against the 88 the cadastre lists",
+    "epochs": "how many epochs a series has, the same on every island",
+}
+
+
+def test_every_number_in_the_real_statistics_is_classified():
+    """Fail closed: no statistic is summed, or left out, because nobody looked at it."""
+    unclassified = set()
+    for layer, islands in _real_per_island().items():
+        for props in islands.values():
+            for key, value in props.items():
+                if not (isinstance(value, (int, float)) and not isinstance(value, bool)):
+                    continue
+                if is_extensive(key) or key.endswith("_pct") or "share" in key:
+                    continue
+                if key.endswith("_year") or key in NOT_AN_AMOUNT:
+                    continue
+                unclassified.add(f"  {layer}.{key}")
+    assert not unclassified, (
+        "statistics that are neither an amount, a share, a year nor a declared "
+        "non-amount:\n" + "\n".join(sorted(unclassified))
+        + "\n\nDecide which it is: an area belongs in publish.is_extensive (and "
+          "count.js isExtensive); anything else in NOT_AN_AMOUNT, with the reason.")
+
+
+def test_the_archipelago_figures_are_the_sums_of_the_real_islands():
+    """Every amount equals the plain sum of the islands, recomputed here by hand —
+    including the nested gains and losses that were El Hierro's — and no label is
+    ever a sum."""
+    for layer, islands in _real_per_island().items():
+        out = archipelago_stats({i: {"stats": p} for i, p in islands.items()})
+        rows = list(islands.values())
+        # The loop below checks only keys the function returned, so an amount both
+        # aggregators dropped would pass it. Every amount any island carries must be there.
+        amounts = {k for p in rows for k in p if is_extensive(k) or k in CUMULATIVE_SERIES}
+        assert not amounts - out.keys(), f"{layer}: amounts left out: {sorted(amounts - out.keys())}"
+        # The same one level down: a period, or a gain or loss inside it, that both
+        # aggregators dropped would pass the sum checks below, which walk `out`.
+        for key in amounts - set(CUMULATIVE_SERIES):
+            def pairs(d):
+                return {(period, field) for period, inner in d.items()
+                        for field in (inner if isinstance(inner, dict) else (None,))}
+            want = set().union(*(pairs(p[key]) for p in rows if isinstance(p.get(key), dict)))
+            got = pairs(out[key]) if isinstance(out[key], dict) else set()
+            assert not want - got, f"{layer}.{key}: left out: {sorted(map(str, want - got))}"
+        for key, value in out.items():
+            values = [p[key] for p in rows if key in p]
+            if key in CUMULATIVE_SERIES:
+                continue                    # carry-forward, pinned by the tests above
+            if is_extensive(key) and isinstance(value, dict):
+                for period, inner in value.items():
+                    for k, v in inner.items():
+                        expected = sum(p[key][period][k] for p in rows if period in p[key])
+                        assert v == pytest.approx(expected, abs=1e-9), f"{layer}.{key}.{period}.{k}"
+            elif is_extensive(key):
+                assert value == pytest.approx(sum(values), abs=1e-9), f"{layer}.{key}"
+            elif all(v == values[0] for v in values):
+                assert value == values[0], f"{layer}.{key}: an agreed label changed"
+            else:
+                assert value == f"{min(values)}–{max(values)}", f"{layer}.{key}: {value!r}"
+        for key in NOT_AN_AMOUNT:
+            values = [p[key] for p in rows if key in p]
+            if values and len({json.dumps(v) for v in values}) > 1:
+                assert key not in out, f"{layer}.{key}: differing counts were published as one"
+
+
+def test_the_two_sums_agree_on_the_real_statistics_of_every_layer(tmp_path):
+    """The parity that would have caught issue #29 the day either twin drifted.
+
+    The test above uses fixtures, and fixtures hold the shapes their author thought
+    of: the change-layer test gave its islands disjoint periods, so neither the
+    first-island-wins bug nor the summed survey years could show. This runs
+    `sumStats` (viewer/count.js) and `archipelago_stats` (publish.py) over the REAL
+    per-island statistics of all seven layers — every island together, every pair
+    (what the far regime sums when a view straddles two islands) and every island
+    alone — and requires them to agree exactly.
+    """
+    per_island = _real_per_island()
+    combos = {}
+    for layer, islands in per_island.items():
+        names = sorted(islands)
+        groups = [names, *itertools.combinations(names, 2), *([n] for n in names)]
+        for group in groups:
+            combos[f"{layer}|{'+'.join(group)}"] = [islands[n] for n in group]
+    data = tmp_path / "combos.json"
+    data.write_text(json.dumps(combos))
+    script = (
+        "import {readFileSync} from 'node:fs';"
+        "import {sumStats, CLASS_AREA_KEYS} from './count.js';"
+        "const combos = JSON.parse(readFileSync(process.argv[1], 'utf8'));"
+        "const out = {};"
+        "for (const [k, entries] of Object.entries(combos)) out[k] = sumStats(entries);"
+        "console.log(JSON.stringify({sums: out, classAreas: [...CLASS_AREA_KEYS].sort()}));"
+    )
+    result = subprocess.run([_node(), "--input-type=module", "-e", script, str(data)],
+                            cwd=ROOT / "viewer", capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    from_js = json.loads(result.stdout)
+
+    assert from_js["classAreas"] == sorted(CLASS_AREA_KEYS), (
+        "count.js CLASS_AREA_KEYS no longer matches encoding.PROVENANCE")
+    differ = []
+    for key, entries in combos.items():
+        from_py = archipelago_stats({str(i): {"stats": e} for i, e in enumerate(entries)})
+        if from_py != from_js["sums"][key]:
+            differ.append(f"  {key}")
+    assert not differ, (f"{len(differ)} of {len(combos)} sums differ between count.js and "
+                        "publish.py:\n" + "\n".join(differ[:12]))
+
+
+@pytest.mark.needs_index
 def test_every_published_running_total_rises():
     """The same invariant, over what is actually published.
 
@@ -115,6 +295,7 @@ def test_every_published_running_total_rises():
     assert not problems, "a published running total decreases:\n" + "\n".join(problems)
 
 
+@pytest.mark.needs_rasters      # runtime_index() lists only the layers whose raster is built
 def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
     """The CONTRACT of expand-migrate-contract, done 2026-10-06.
 
@@ -128,7 +309,8 @@ def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
     byte-identical to the build, `allIslands` present in it and absent from the
     previous one), which left the per-island asset with no reader.
 
-    The DANGEROUS half of this test is the second assertion, not the first. The
+    The DANGEROUS half of this test is the check that the statistics stayed, not
+    that the asset went (the shape check is split out below, to run in CI). The
     per-island `bbox` and `stats` are not compatibility shims: the far regime sums
     the published figures of the islands a view touches, so deleting the islands
     dict along with the asset would silently empty every zoomed-out readout — the
@@ -138,7 +320,6 @@ def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
 
     from sensisat.layers import LAYERS
     index = runtime_index()
-    assert index["shape"] == "archipelago", "the shape field still advertises the shim"
 
     stray, missing = [], []
     for name in LAYERS:
@@ -155,6 +336,16 @@ def test_the_per_island_asset_is_gone_and_the_per_island_statistics_are_not():
     assert not stray, "\n".join(stray)
     assert not missing, "\n".join(missing)
 
+
+def test_the_index_no_longer_advertises_the_per_island_shape():
+    """The first half of the contract above. It needs no build, so it runs in CI:
+    `runtime_index()` sets the shape whether or not any layer is built."""
+    from publish import runtime_index
+
+    assert runtime_index()["shape"] == "archipelago", "the shape field still advertises the shim"
+
+
+@pytest.mark.needs_rasters      # reads the STAC item folders of buildings-dated
 def test_one_rule_decides_the_island_slug():
     """"Gran Canaria" is stored as gran-canaria.tif, and ONE rule must decide that.
 
@@ -171,8 +362,6 @@ def test_one_rule_decides_the_island_slug():
     from sensisat.config import ISLAND_BBOX
 
     layer_dir = PROCESSED / "buildings-dated"
-    if not layer_dir.exists():
-        pytest.skip("buildings-dated is not built in this checkout")
 
     slugs = {_slug(i) for i in ISLAND_BBOX}
     found = {d.name.removeprefix("buildings-dated-")
@@ -180,11 +369,16 @@ def test_one_rule_decides_the_island_slug():
     assert found, "no per-island item directories on disk"
     assert found <= slugs, f"item directories no island slug explains: {sorted(found - slugs)}"
 
-    # publish.py must not grow its own copy of the rule again.
+
+def test_publish_has_no_island_slug_rule_of_its_own():
+    """The other half of the test above. It needs no build, so it runs in CI.
+
+    publish.py must not grow its own copy of the island naming rule again."""
     assert "_slug" not in (ROOT / "scripts" / "publish.py").read_text(), (
-        "publish.py imports _slug again — it has no per-island paths left to build")
+        "publish.py imports _slug again: it has no per-island paths left to build")
 
 
+@pytest.mark.needs_rasters      # reads catalog.json and the STAC items
 def test_every_item_links_only_to_files_that_are_published():
     """The published catalogue must not link to a build intermediate.
 
@@ -210,8 +404,6 @@ def test_every_item_links_only_to_files_that_are_published():
     from sensisat.catalog import is_build_intermediate
 
     root = PROCESSED / "catalog.json"
-    if not root.exists():
-        pytest.skip("no catalogue in this checkout")
 
     unpublished = []
     checked = 0
@@ -256,8 +448,9 @@ def test_publish_refuses_links_a_reader_cannot_follow(tmp_path):
     island = write_cog(layer_dir / "gran-canaria.tif", arr, t, "EPSG:4326")
     mosaic = write_cog(layer_dir / "archipelago.tif", arr, t, "EPSG:4326")
 
-    item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria", {},
-                            island, base_dir=data)
+    # A year series, because the cadastre's time span ends where it does.
+    item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria",
+                            {"extent_by_year": {"2026": 0.0}}, island, base_dir=data)
     catalog.save(catalog.build_catalog(
         [catalog.collection_for(layers.LAYERS["buildings-dated"], [item])]), data)
     (data / "index.json").write_text(json.dumps(
@@ -377,3 +570,75 @@ def test_prune_does_not_read_a_failed_check_as_absence(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", timeout)
     with pytest.raises(SystemExit, match="refusing to guess"):
         prune_r2._exists("k")
+
+
+# ---------------------------------------------------------------------------
+# Third-party notices: the licences of the bundled JavaScript travel with the site
+# ---------------------------------------------------------------------------
+
+def test_runtime_packages_leave_out_build_tools(tmp_path):
+    """The notices list what the bundle can contain: the lockfile's runtime packages,
+    nested ones included, never a dev-only build tool. Each is named by where it is
+    installed, so a nested copy is not mistaken for a top-level one."""
+    from publish import runtime_packages
+
+    lock = tmp_path / "package-lock.json"
+    lock.write_text(json.dumps({"packages": {
+        "": {"name": "sensisat-viewer"},
+        "node_modules/ol": {"version": "10.0.0"},
+        "node_modules/geotiff/node_modules/pako": {"version": "2.0.0"},
+        "node_modules/esbuild": {"version": "0.24.0", "dev": True},
+    }}))
+    assert runtime_packages(lock) == ["geotiff/node_modules/pako", "ol"]
+
+
+def test_notices_read_each_installation_where_it_is(tmp_path):
+    """npm nests a second copy of a package when two dependants need different
+    versions. The notice must come from the copy that is actually installed there:
+    reading node_modules/<name> instead crashes when there is no top-level copy, and
+    when there is one it reports that copy's version and licence for both."""
+    from publish import third_party_notices
+
+    def install(path: str, version: str, licence_text: str) -> None:
+        root = tmp_path / "node_modules" / path
+        root.mkdir(parents=True)
+        (root / "package.json").write_text(json.dumps({"version": version, "license": "MIT"}))
+        (root / "LICENSE").write_text(licence_text)
+
+    lock = tmp_path / "package-lock.json"
+    packages = {"": {"name": "sensisat-viewer"},
+                "node_modules/geotiff": {"version": "2.1.0"},
+                "node_modules/geotiff/node_modules/pako": {"version": "2.1.0"}}
+    install("geotiff", "2.1.0", "geotiff licence")
+    install("geotiff/node_modules/pako", "2.1.0", "nested pako licence")
+
+    # Only a nested copy: the old lookup read node_modules/pako and crashed.
+    lock.write_text(json.dumps({"packages": packages}))
+    text = third_party_notices(tmp_path / "node_modules", lock)
+    assert "\npako 2.1.0 " in text and "nested pako licence" in text
+
+    # A different top-level copy as well: both are listed, each with its own notice.
+    packages["node_modules/pako"] = {"version": "1.0.11"}
+    install("pako", "1.0.11", "top-level pako licence")
+    lock.write_text(json.dumps({"packages": packages}))
+    text = third_party_notices(tmp_path / "node_modules", lock)
+    assert "\npako 1.0.11 " in text and "top-level pako licence" in text
+    assert "\npako 2.1.0 " in text and "nested pako licence" in text
+    assert "node_modules/geotiff/node_modules/pako" in text
+
+
+def test_every_runtime_package_has_its_notice_in_the_shipped_file():
+    """OpenLayers (BSD-2-Clause) and geotiff.js (MIT) require their notice to travel
+    with every copy of their code; the bundle is minified with legal comments dropped,
+    so this file is where the notices live. Every runtime package must appear in it,
+    and OpenLayers' own copyright line with it."""
+    from publish import VIEWER, runtime_packages, third_party_notices
+
+    if not (VIEWER / "node_modules").exists():
+        pytest.skip("viewer/node_modules not installed")
+    text = third_party_notices()
+    for path in runtime_packages():
+        name = path.split("node_modules/")[-1]
+        assert f"\n{name} " in text, f"{path} is bundled but has no entry in the notices"
+    assert "OpenLayers Contributors" in text, "the OpenLayers BSD notice is missing"
+    assert "Permission is hereby granted" in text, "no MIT notice text was included"

@@ -38,7 +38,7 @@ year needs its own pre-rendered tiles, which is exactly the tile server this des
 exists to avoid. OpenLayers' `WebGLTile` does it natively.
 
 ## 3. Things that had to be got right, and were not obvious
-<!-- figures: sensisat/raster.py; measured:M4 experiments on a synthetic island and Tenerife's building layer on 2026-09-20 @ 2026-09-20 -->
+<!-- figures: sensisat/raster.py; measured:M4 experiments on a synthetic island and Tenerife's building layer on 2026-09-20; tests/test_coverage.py; measured:the published loss-events mosaic read back against statistics/layers.json on 2026-12-01 @ 2026-12-01 -->
 
 Each of these cost real time, and each is a property of the published data rather
 than of the viewer code — which is why they are written down here.
@@ -61,6 +61,36 @@ nodata is 0 and GDAL excludes it from the aggregation, so "not built" cannot
 outvote a real value; and mode always returns a value that was actually observed,
 so unlike *average* — which scores identically on visibility — it can never invent
 a year in which nothing was built.
+
+**The averaged layers must not declare nodata at all.** The two density layers build
+their overviews with *average*, and GDAL leaves nodata out of an average exactly as
+it leaves it out of a mode. But their 0 is a measurement: ground with nothing sealed
+or built on it. Declared as nodata, every empty pixel dropped out of the average,
+each zoomed-out pixel showed the mean of only its non-empty children, and the map
+drew Gran Canaria at 2.15× its real sealing (9.60 % against 4.46 %). Exclusion is
+right for *mode*, where it keeps a lone building visible, and wrong for *average*,
+where it inflates the quantity averaged. So `density-current` and `density-trend`
+are written with no nodata (issue #18); the viewer never needed one, because it
+draws 0 as transparent on its own. `Built` in `sensisat/layers.py` records the check
+that their 0 does not stand for "not measured" on land.
+
+**Nodata goes on the output file, never on the source of the copy.** The COG writer
+copies each layer through GDAL's warper (its reprojection engine, which copies pixels
+from one raster onto another grid; nothing is reprojected here, but every pixel still
+passes through it), and a warper given a source nodata of 0 treats a pixel as
+measured when *any* band is non-zero, then bumps a measured 0 to 1
+so that it cannot read back as nodata. In a multi-band file every 0 beside a
+non-zero band became 1. On `loss-events`, where 1 is "new built-up cover", the
+published map held 92.90 km² of new cover for 2018–21, 47.8× what its own
+statistics report (issue #32), and every gate passed, because every gate measured
+the array in memory. The build now reopens every file it writes, island and mosaic,
+and compares it value by value with what it meant to write (`qa.readback`). That
+proves only what the run itself wrote: an island file left on disk by an older build
+passes into the mosaic unchanged. So each mosaic is also measured against the
+statistics the readout prints (`qa.mosaic_statistics`), in the build and again in
+`publish.py`, which refuses to assemble `dist/` while any map disagrees with its own
+numbers. The rasters are not in git, so after a merge that changes them, rebuild
+before publishing.
 
 **The map view must be in the data's projection.** `WebGLTileLayer` does not
 reproject. A GeoTIFF source whose projection differs from the view simply never
@@ -100,6 +130,14 @@ description of each layer), which is slower but never stale (CLAUDE.md #20).
   cent between 1995 and 2015 (the exact figure is in the viewer's note, generated
   from the layer) and the two maps look identical to the eye.
 
+That sentence is shown on `settlement-era-a` only, the layer it was measured on.
+It used to appear on every timed layer, including the cadastre, where it is not
+true: there the same island and years give two maps that do not look alike
+(issue #30). The cadastre's own "added since" note says instead that some of what
+it colours is renovation: its year means "built or comprehensively rebuilt". The
+mode is not offered on the GHSL trend layer, whose map does not draw it, and every
+layer opens in "State at year".
+
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented
 date. In the "added since" view it is **hidden**, with the legend saying so,
@@ -117,7 +155,7 @@ cog.outl(f"{km2(area('buildings-dated', 'Gran Canaria'))} km² of buildings on G
          f"{km2(area('covered-agriculture', 'Gran Canaria'))} km² of greenhouses, "
          f"{km2(area('density-current', 'Gran Canaria'))} km² sealed.")
 ]]]-->
-35.65 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 109.68 km² sealed.
+35.65 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 110.62 km² sealed.
 <!--[[[end]]]-->
 
 ## 5. The readout follows the map

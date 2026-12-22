@@ -109,35 +109,73 @@ def resampling_of(path: Path) -> Resampling:
     return Resampling[name.lower()]
 
 
-def mosaic(paths: list[Path], out: Path, *, blocksize: int,
-           resampling: Resampling | None = None, compress: str = "deflate",
-           predictor: int = 2) -> Path:
-    """Write one archipelago COG from a layer's per-island COGs.
-
-    Islands are disjoint apart from overlapping bounding boxes (La Graciosa sits
-    inside Lanzarote's box), so writing is nodata-aware: a source pixel equal to
-    nodata never overwrites something already placed. Without that, whichever file
-    was written last would blank its neighbour's data with its own ocean.
-    """
-    from rio_cogeo.cogeo import cog_translate
-
-    paths = [Path(p) for p in paths]
-    if resampling is None:
-        resampling = resampling_of(paths[0])
+def _islands(paths: list[Path]) -> dict:
+    """What the islands of one layer share, checked rather than assumed."""
     metas, transforms, shapes = [], [], []
     for p in paths:
         with rasterio.open(p) as src:
             metas.append(src.meta.copy())
             transforms.append(src.transform)
             shapes.append((src.height, src.width))
-
     first = metas[0]
-    for m in metas[1:]:
+    for p, m in zip(paths[1:], metas[1:], strict=True):
         if m["count"] != first["count"] or m["dtype"] != first["dtype"]:
             raise ValueError("islands disagree on band count or dtype")
-
+        # Happens after a partial rebuild that changed what a layer declares (the
+        # density layers went from nodata 0 to none, issue #18): the rebuilt island
+        # files and the ones left on disk come from two versions of the layer.
+        if m["nodata"] != first["nodata"]:
+            raise ValueError(
+                f"islands disagree on nodata: {p.name} declares {m['nodata']}, "
+                f"{paths[0].name} declares {first['nodata']}. The files come from two "
+                "versions of the layer: rebuild every island of it (--layer without --island)")
+    # Ocean that no island covers is never written, and an unwritten block of a
+    # GeoTIFF with no nodata reads as 0. That is right only while every layer's
+    # "nothing here" is 0 (nodata 0, or no nodata at all, as on the density layers).
+    # Anything else would leave the sea holding a value, so it is refused.
+    if first["nodata"] not in (None, 0):
+        raise ValueError(f"mosaic assumes nodata 0 or none; islands declare {first['nodata']}")
     transform, (height, width), offsets = archipelago_grid(transforms, shapes)
-    nodata = first["nodata"] if first["nodata"] is not None else 0
+    return {"meta": first, "shapes": shapes, "transform": transform,
+            "height": height, "width": width, "offsets": offsets}
+
+
+def place(existing: np.ndarray, data: np.ndarray) -> np.ndarray:
+    """One island's pixels laid over what is already placed.
+
+    A 0 in an island file never overwrites anything: inside the island's own
+    outline it is ground with nothing on it, which another island cannot have
+    claimed (the island outlines are disjoint, `derive.island_mask`), and outside
+    it is sea that must not blank a neighbour. Shared by `mosaic` and by
+    `differences`, so the check and the writer apply one rule.
+    """
+    return np.where(data != 0, data, existing)
+
+
+def mosaic(paths: list[Path], out: Path, *, blocksize: int,
+           resampling: Resampling | None = None, compress: str = "deflate",
+           predictor: int = 2) -> Path:
+    """Write one archipelago COG from a layer's per-island COGs.
+
+    Islands are disjoint apart from overlapping bounding boxes (La Graciosa sits
+    inside Lanzarote's box), so a 0 in one island's file never overwrites
+    something already placed (`place`). Without that, whichever file was written
+    last would blank its neighbour's data with its own ocean.
+
+    The staged file declares no nodata, and the islands' nodata reaches the COG
+    step on the destination profile only, for the reason given in
+    `raster.write_cog`: a nodata on the source of `cog_translate` makes GDAL's
+    warper turn every 0 beside a non-zero band into 1 (issue #32). A layer whose
+    islands declare no nodata (the density layers, where 0 is a real measurement,
+    issue #18) gets a mosaic that declares none either.
+    """
+    from rio_cogeo.cogeo import cog_translate
+
+    paths = [Path(p) for p in paths]
+    if resampling is None:
+        resampling = resampling_of(paths[0])
+    grid = _islands(paths)
+    first, nodata = grid["meta"], grid["meta"]["nodata"]
 
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -147,9 +185,9 @@ def mosaic(paths: list[Path], out: Path, *, blocksize: int,
         tags = src.tags()
 
     profile = {
-        "driver": "GTiff", "height": height, "width": width, "count": first["count"],
-        "dtype": first["dtype"], "crs": first["crs"], "transform": transform,
-        "nodata": nodata, "tiled": True, "blockxsize": 512, "blockysize": 512,
+        "driver": "GTiff", "height": grid["height"], "width": grid["width"],
+        "count": first["count"], "dtype": first["dtype"], "crs": first["crs"],
+        "transform": grid["transform"], "tiled": True, "blockxsize": 512, "blockysize": 512,
         "compress": compress, "predictor": predictor, "BIGTIFF": "IF_SAFER",
     }
 
@@ -164,21 +202,101 @@ def mosaic(paths: list[Path], out: Path, *, blocksize: int,
                     dst.set_band_description(i, description)
             if tags:
                 dst.update_tags(**{k: str(v) for k, v in tags.items()})
-            for p, (col, row), (h, w) in zip(paths, offsets, shapes, strict=True):
+            for p, (col, row), (h, w) in zip(paths, grid["offsets"], grid["shapes"], strict=True):
                 with rasterio.open(p) as src:
                     data = src.read()
                 window = rasterio.windows.Window(col, row, w, h)
-                existing = dst.read(window=window)
-                keep = data != nodata
-                dst.write(np.where(keep, data, existing), window=window)
+                dst.write(place(dst.read(window=window), data), window=window)
 
         dst_profile = {
             "driver": "GTiff", "tiled": True,
             "blockxsize": blocksize, "blockysize": blocksize,
             "compress": compress, "predictor": predictor,
         }
+        if nodata is not None:
+            dst_profile["nodata"] = nodata
         with rasterio.open(staged) as src:
             cog_translate(src, out, dst_profile,
                           overview_resampling=resampling.name,
                           forward_band_tags=True, use_cog_driver=True, quiet=True)
     return out
+
+
+def differences(out: Path, paths: list[Path], *, rows: int = 1024) -> int:
+    """How many values in a written mosaic differ from its island files. 0 is right.
+
+    The read-back check for the file the viewer actually downloads. It rebuilds
+    what the mosaic should hold, one strip of `rows` rows at a time (a whole 10 m
+    layer would be over 2 GB in memory), from the island files, and compares it
+    with what is on disk. Every other gate measures the arrays in memory, so a
+    writer that changes values on the way to disk passes all of them; that is how
+    issue #32 shipped. A mismatch of grid, band count, type or nodata raises.
+    """
+    paths = [Path(p) for p in paths]
+    grid = _islands(paths)
+    meta = grid["meta"]
+    height, width, count = grid["height"], grid["width"], meta["count"]
+    n = 0
+    with rasterio.open(out) as got:
+        if (got.height, got.width, got.count, got.dtypes[0]) != (height, width, count, meta["dtype"]):
+            raise ValueError(f"mosaic is {got.count}x{got.height}x{got.width} {got.dtypes[0]}, "
+                             f"islands make {count}x{height}x{width} {meta['dtype']}")
+        if not got.transform.almost_equals(grid["transform"]):
+            raise ValueError("mosaic is not on the islands' grid")
+        if got.nodata != meta["nodata"]:
+            raise ValueError(f"mosaic declares nodata {got.nodata}, islands {meta['nodata']}")
+        srcs = [rasterio.open(p) for p in paths]
+        try:
+            for top in range(0, height, rows):
+                h = min(rows, height - top)
+                expected = np.zeros((count, h, width), dtype=meta["dtype"])
+                for src, (col, row), (ih, iw) in zip(srcs, grid["offsets"], grid["shapes"], strict=True):
+                    r0, r1 = max(top, row), min(top + h, row + ih)
+                    if r0 >= r1:
+                        continue
+                    data = src.read(window=rasterio.windows.Window(0, r0 - row, iw, r1 - r0))
+                    target = expected[:, r0 - top:r1 - top, col:col + iw]
+                    expected[:, r0 - top:r1 - top, col:col + iw] = place(target, data)
+                actual = got.read(window=rasterio.windows.Window(0, top, width, h))
+                n += int((actual != expected).sum())
+        finally:
+            for s in srcs:
+                s.close()
+    return n
+
+
+def band_totals(path: Path, *, classes: tuple[int, ...] = (), rows: int = 1024) -> list[dict]:
+    """Per band of a written raster, the totals its statistics are made of.
+
+    For each band: `nonzero_km2`, the ground area of the pixels holding anything;
+    `percent_km2`, each pixel's area weighted by its value / 100 (a sealing
+    percentage turned into km2 sealed); `sum`, the plain sum of the values (square
+    metres, on a layer whose cells hold m2 built); and `class_km2[c]`, the area of
+    the pixels holding class code `c`, for each code asked for.
+
+    Areas integrate row by row with each row's own pixel area, as `raster.area_km2`
+    and `raster.weighted_km2` do (CLAUDE.md #2: a pixel is a fixed size in degrees,
+    so its ground area shrinks with latitude). Read one strip of `rows` rows at a
+    time, for the same reason as `differences`: a whole 10 m mosaic does not fit in
+    memory comfortably.
+    """
+    from .raster import row_areas_m2
+
+    with rasterio.open(path) as src:
+        totals = [{"nonzero_km2": 0.0, "percent_km2": 0.0, "sum": 0.0,
+                   "class_km2": {c: 0.0 for c in classes}} for _ in range(src.count)]
+        for top in range(0, src.height, rows):
+            window = rasterio.windows.Window(0, top, src.width, min(rows, src.height - top))
+            data = src.read(window=window)
+            # One area per row, in km2. A row's (mask * area) summed is the row's
+            # count times its area, which avoids a strip-sized float product.
+            cell = row_areas_m2((data.shape[1], 1),
+                                rasterio.windows.transform(window, src.transform)).ravel() / 1e6
+            for band, t in zip(data, totals, strict=True):
+                t["nonzero_km2"] += float((band != 0).sum(axis=1) @ cell)
+                per_row = band.sum(axis=1, dtype=np.float64)
+                t["percent_km2"] += float(per_row @ cell) / 100
+                t["sum"] += float(per_row.sum())
+                for c in classes:
+                    t["class_km2"][c] += float((band == c).sum(axis=1) @ cell)
+    return totals

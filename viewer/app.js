@@ -19,6 +19,7 @@
 // way while wiring the readout's file cache.
 import OLMap from 'ol/Map.js';
 import View from 'ol/View.js';
+import { defaults as defaultControls } from 'ol/control/defaults.js';
 import TileLayer from 'ol/layer/Tile.js';
 import WebGLTileLayer from 'ol/layer/WebGLTile.js';
 import XYZ from 'ol/source/XYZ.js';
@@ -87,22 +88,53 @@ const C = {
 };
 
 /**
+ * The newest year in the cadastre layer, from the build (facts.last_year) rather
+ * than typed: the note said "1900 to 2020" for a layer that runs to 2026, and the
+ * map opened on 2020 with nothing to say why (issue #31).
+ */
+const CADASTRE_LAST_YEAR = Number(FACTS.cadastre_last_year);
+
+/**
  * How each published layer is read and drawn. Mirrors sensisat/layers.py — the
  * encodings are the contract between the build and this file.
+ *
+ * Optional wording, for a layer whose year does not mean "first built":
+ *   yearMeans  what the year records, said wherever the map names it (legend,
+ *              readout). The cadastre resets a building's year when it is
+ *              comprehensively rebuilt (a "reforma integral"), so its year means
+ *              "built OR comprehensively rebuilt" — docs/data-evaluation.md §11, and
+ *              the page's accuracy section, which measured how much of the
+ *              "new construction" it colours was already standing.
+ *   subject    what the readout's number is an area of, when not the title.
+ *   sinceNote  a sentence for "Added since" that holds on THIS layer only.
  */
 const LAYERS = {
   'buildings-dated': {
     title: 'Buildings, dated (cadastre)',
-    note: 'Every registered building and the year it was built. One method from 1900 to 2020, so there is no seam anywhere in it.',
-    kind: 'year', min: 1900, max: 2026, start: 2020,
+    // Opens on the newest year, so the first frame shows every building the note
+    // promises. It opened on 2020 by accident (the same commit set max to 2026).
+    // Parked alternative: open on the last COMPLETE year, which would hide the
+    // still-filling years entirely at the cost of hiding real buildings too.
+    note: `Every registered building, derived from the Spanish cadastre, and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a flatter end to the curve does not mean building slowed.`,
+    kind: 'year', min: 1900, max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR,
+    yearMeans: 'built or comprehensively rebuilt', subject: 'buildings',
+    sinceNote: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).',
   },
   'settlement-era-a': {
     title: 'Settlement extent to 2015',
     // Live figures come from facts.generated.js — one definition shared with the
     // prose page and the STAC descriptions. Never type a number into these strings.
-    note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour.`,
+    note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are most likely the satellite product changing, not a building boom: the register shows none.`,
     kind: 'year', min: 1985, max: 2015, start: 2015,
-    seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition — on the ${FACTS.seam_main_islands} main islands extent drops ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % at the join with nothing demolished.`,
+    // Said as what is compared. The drop is between the two SOURCE products; both
+    // layers here stand on the same 2016 footprint, so on screen nothing falls at
+    // the join — the method change shows as the undated colour instead.
+    seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition: on the ${FACTS.seam_main_islands} main islands it sees ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % less settlement than this layer’s 30 m source, with nothing demolished. Both layers share one 2016 footprint, so here that difference shows as the undated colour, not as a drop.`,
+    // Measured on THIS layer (facts.growth_pct('settlement-era-a', ...)), and only
+    // here does its point hold: a few per cent of growth is invisible between two
+    // maps. It used to be printed on every timed layer, beside the cadastre's own
+    // +44 % for the same island and years (issue #30).
+    sinceNote: `Two states side by side hide change: on this layer Gran Canaria's settlement extent grew ${FACTS.gc_growth_1995_2015_pct} % between 1995 and 2015, and the two maps look identical.`,
   },
   'settlement-era-b': {
     title: 'Settlement extent 2016 →',
@@ -112,7 +144,7 @@ const LAYERS = {
   },
   'covered-agriculture': {
     title: 'Covered agriculture (greenhouses)',
-    note: 'Removed from the urban layers and published separately: radar reads plastic as structure, so WSF Tracker calls 72 % of these parcels built-up.',
+    note: `Removed from the urban layers and published separately: radar reads plastic as structure, so WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
     kind: 'binary',
   },
   'density-current': {
@@ -351,8 +383,11 @@ function variables() {
  * Measured (analysis 19), and the buckets are NOT all alike:
  *
  *   10 major buckets  1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1975, 1980
- *                     158,658 buildings — 33.8 % of every dated building. 1900
- *                     alone holds 25,971, the largest single year in the register.
+ *                     158,658 buildings — 33.8 % of every dated building in our
+ *                     layer. 1900 holds 25,971 in the layer, but only 20,136 of
+ *                     them are dated 1900 in the register: the other 5,835 are
+ *                     earlier dates that cadastre.py clamps to 1900 (YEAR_MIN). In
+ *                     the register 1960, 1970 and 1980 are each larger than 1900.
  *    5 minor buckets  1905, 1915, 1925, 1935, 1945
  *                     4,471 buildings between them — 0.95 %. Statistically visible
  *                     (3–5x their neighbours) but practically invisible: 1915 adds
@@ -361,8 +396,10 @@ function variables() {
  * Only the major ones are called out. Warning about a year that moves 0.07 % of the
  * data would train the reader to ignore the warning that matters.
  *
- * After 1980 there is not one spike in 46 years, so dates from 1981 on are good to
- * the year. Before it they are good to about a decade — but 37 % of pre-1981
+ * After 1980 the rounding weakens rather than stops: no year passes the 3x spike
+ * threshold, but 1990 and 2000 still sit at about twice their neighbours (analysis
+ * 19), and any year can be a rebuild year. Before 1980 dates are good to about a
+ * decade — but 37 % of pre-1981
  * buildings do carry a genuine year, which is why the slider still moves a year at
  * a time rather than snapping to five.
  */
@@ -379,11 +416,19 @@ const PNOA_YEARS = [2005, 2009, 2012, 2015, 2018, 2021, 2024];
 const PNOA_FIRST_YEAR = PNOA_YEARS[0];
 const PNOA_LAST_YEAR = PNOA_YEARS[PNOA_YEARS.length - 1];
 
+/*
+ * Each basemap's credit is the provider's OWN string, not our paraphrase: Esri's
+ * from the service's `copyrightText` (MapServer?f=json), IGN's from the WMS
+ * capabilities' <AccessConstraints>, all read 2026-12-01. Esri's Light Gray carries
+ * OpenStreetMap data, so it names OSM too. Plain text, no links: a URL inside an
+ * attribution would also swallow the "CC" of the licence next to it for the figure
+ * gate's reader, which only exempts "CC BY 4.0" written whole.
+ */
 const BASEMAPS = {
   light: {
     title: 'Map', kind: 'xyz',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    attributions: 'Tiles © Esri',
+    attributions: 'Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community',
     // Light Gray Canvas is a GENERALISED basemap and stops at z16. Past that it
     // answers 200 with a 2,521-byte "Map data not yet available" image — the same
     // bytes at z17, z18 and z19 — so nothing errors and the map simply fills with
@@ -396,17 +441,17 @@ const BASEMAPS = {
     title: 'Aerial', kind: 'wms',
     url: 'https://www.ign.es/wms-inspire/pnoa-ma',
     layers: 'OI.OrthoimageCoverage',
-    attributions: 'PNOA © Instituto Geográfico Nacional de España',
+    attributions: 'PNOA © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
   },
   pnoaYear: {
     title: 'Aerial by year', kind: 'wms-year',
     url: 'https://www.ign.es/wms/pnoa-historico',
-    attributions: 'PNOA histórico © Instituto Geográfico Nacional de España',
+    attributions: 'PNOA histórico © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
   },
   satellite: {
     title: 'Satellite', kind: 'xyz',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attributions: 'Imagery © Esri, Maxar, Earthstar Geographics',
+    attributions: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
     maxZoom: 19,     // verified: real imagery at z19 over Las Palmas, 14.8 KiB
   },
 };
@@ -520,9 +565,16 @@ const base = new TileLayer({source: basemapSource('light')});
  * reproject, so a GeoTIFF source whose projection differs from the view simply
  * never renders, with no error to say why. The basemap is the piece that gets
  * reprojected instead, which an ordinary raster TileLayer does support.
+ *
+ * The attribution control is made NON-collapsible. OpenLayers' default starts
+ * collapsed behind a small "i" button, so no basemap credit was visible until a
+ * visitor clicked — and the providers ask for the credit to be shown, not findable.
+ * The footer no longer names a basemap at all: it said "Esri" even over IGN's
+ * photographs, so the credit now lives only here, where it follows the basemap.
  */
 const map = new OLMap({
   target: 'map', layers: [base],
+  controls: defaultControls({attributionOptions: {collapsible: false}}),
   view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19}),
 });
 let dataLayer = null;
@@ -600,11 +652,28 @@ function precisionNote() {
        + `not round are genuine.`;
 }
 
+/** The year or epoch "Added since" counts from, as the reader should see it named. */
+function sinceLabel() {
+  const def = LAYERS[state.layer];
+  return def.kind === 'epoch' ? epochLabel(toEpoch(state.sinceYear)) : state.sinceYear;
+}
+
+/**
+ * What "Added since" is showing, plus whatever is true of it on THIS layer only.
+ *
+ * HTML, because the cadastre's caveat links to the page. Everything spliced in is
+ * this file's own text, a generated figure or a label from the published index.
+ */
 function modeNote() {
   if (state.mode !== 'since') return '';
-  return `Showing only what appeared after ${state.sinceYear}. Two states side by side hide `
-       + `change: Gran Canaria grew ${FACTS.gc_growth_1995_2015_pct} % between 1995 and 2015 and the two maps look identical.`;
+  const def = LAYERS[state.layer];
+  const what = def.yearMeans ? `was ${def.yearMeans}` : 'appeared';
+  return [`Showing only what ${what} after ${sinceLabel()}.`, def.sinceNote]
+    .filter(Boolean).join(' ');
 }
+
+/** "Built or comprehensively rebuilt", or plain "Built" where the year means that. */
+const capitalised = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function renderLegend() {
   const def = LAYERS[state.layer];
@@ -616,12 +685,13 @@ function renderLegend() {
   let html = '';
   if (def.kind === 'year' || def.kind === 'epoch') {
     if (state.mode === 'since') {
-      html += key(C.added, `Appeared after ${state.sinceYear}`);
+      html += key(C.added, def.yearMeans
+        ? `${capitalised(def.yearMeans)} after ${sinceLabel()}` : `Appeared after ${sinceLabel()}`);
       // The undated class is deliberately absent here: a pixel with no year cannot
       // be placed in a period, so the change view must not imply that it can.
       if (def.kind === 'year') html += `<div class="cap">Undated pixels are hidden — they cannot be assigned to a period.</div>`;
     } else {
-      html += key(C.built, `Built by ${state.year}`);
+      html += key(C.built, `${capitalised(def.yearMeans ?? 'built')} by ${state.year}`);
       if (def.kind === 'year') html += key(C.undated, 'Built, year unknown');
     }
   } else if (def.kind === 'binary') {
@@ -738,6 +808,12 @@ function seriesKeys(entry, def) {
   const nums = (o) => Object.keys(o || {}).map(Number).sort((a, b) => a - b);
   if (def.kind === 'year') return {years: nums(s.extent_by_year)};
   if (def.kind === 'epoch') return {epochs: nums(s.extent_by_epoch)};
+  // The two far-only kinds, so open sea can read 0 km² in their own shape too.
+  if (def.kind === 'trend') return {epochs: def.epochs};
+  if (def.kind === 'change') {
+    const anyIsland = Object.values(entry.islands || {})[0]?.stats || {};
+    return {periods: s.periods ?? anyIsland.periods ?? []};
+  }
   return {};
 }
 
@@ -769,11 +845,11 @@ async function updateScope() {
     state.scope = scope;
     renderReadout(scope);
   };
-  const zero = () => (FAR_ONLY_KINDS.has(def.kind) ? {} : emptyStats(def.kind, seriesKeys(entry, def)));
+  const zero = () => emptyStats(def.kind, seriesKeys(entry, def));
   const far = () => ({
     regime: 'far',
     label: describe('far', names, total),
-    stats: names.length ? sumStats(names.map((n) => entry.islands[n].stats)) : zero(),
+    stats: names.length ? islandSum(entry, names) : zero(),
   });
 
   // No table means no honest way to turn pixels into square kilometres, so the
@@ -831,6 +907,18 @@ function scheduleScope(delay = 150) {
 }
 
 /**
+ * The published figures of these islands of ONE layer, added up (count.js).
+ *
+ * One call site for the sum, used by the far regime AND by the first paint. The
+ * first paint used to show the layer's archipelago figures from index.json, which
+ * publish.py summed separately — and wrongly for nested statistics, so the change
+ * layer opened on El Hierro's gains and losses labelled "all eight islands" and then
+ * changed (issue #29). Summing here means first paint and settled answer are the
+ * same function over the same numbers, whatever index.json's own total says.
+ */
+const islandSum = (entry, names) => sumStats(names.map((n) => entry.islands[n].stats));
+
+/**
  * What the readout is describing, right now and synchronously.
  *
  * Until a view has been measured this is the whole archipelago, which is both true
@@ -841,7 +929,9 @@ function scheduleScope(delay = 150) {
 function scope() {
   if (state.scope) return state.scope;
   const layer = state.catalog?.[state.layer];
-  return {regime: 'far', label: allIslands(Object.keys(layer?.islands || {}).length), stats: layer?.stats || {}};
+  const names = Object.keys(layer?.islands || {});
+  return {regime: 'far', label: allIslands(names.length),
+          stats: layer ? islandSum(layer, names) : {}};
 }
 
 
@@ -851,13 +941,17 @@ function renderReadout(entry) {
 
   // The trend layer's number is per epoch, and the loss layer's is per period —
   // neither has a single "how much is there" figure, so each says what it has.
+  // Both are far-only (count.js FAR_ONLY_KINDS): the number is always WHOLE islands,
+  // even in a view of one town, so the caption names them like every other layer's
+  // — without it a city view showed all of Gran Canaria as if it were the view.
   if (def.kind === 'trend' && s.surface_km2) {
     const now = s.surface_km2[state.year], first = s.surface_km2[def.epochs[0]];
     const growth = first ? Math.round(100 * (now / first - 1)) : null;
+    const observed = s.observed?.[state.year];
     el('readout').innerHTML = `<div class="big">${area(now)} km²</div>`
-      + `<div class="cap">built surface in ${state.year}`
+      + `<div class="cap">built surface in ${state.year}, ${entry.label}`
       + (growth == null ? '' : ` · ${growth >= 0 ? '+' : ''}${growth} % since ${def.epochs[0]}`)
-      + ` · ${s.observed?.[state.year] ?? ''}</div>`;
+      + (observed ? ` · ${observed}` : '') + '</div>';
     return;
   }
   if (def.kind === 'change' && s.change_km2) {
@@ -875,6 +969,9 @@ function renderReadout(entry) {
   if (def.kind === 'year' && s.extent_by_year) {
     const yrs = Object.keys(s.extent_by_year).map(Number);
     const clamp = (v) => Math.min(Math.max(v, Math.min(...yrs)), Math.max(...yrs));
+    // What the number is an area of, and what its year means: "buildings built or
+    // comprehensively rebuilt by 2026" on the cadastre, the layer's title elsewhere.
+    const subject = def.subject ?? def.title.toLowerCase();
     // "Added since" is a SUBTRACTION of two cumulative totals, and the readout has to
     // do it too. The map in this mode draws only what appeared after the slider year;
     // a readout still showing the running total describes a different picture from
@@ -883,7 +980,7 @@ function renderReadout(entry) {
     if (state.mode === 'since') {
       const added = addedSince(s.extent_by_year, state.sinceYear);
       el('readout').innerHTML = `<div class="big">${area(added)} km²</div>`
-        + `<div class="cap">${def.title.toLowerCase()} appearing after ${state.sinceYear}, `
+        + `<div class="cap">${subject} ${def.yearMeans ?? 'appearing'} after ${state.sinceYear}, `
         + `${entry.label} · undated ground is excluded, it cannot be placed in a period</div>`;
       return;
     }
@@ -896,7 +993,7 @@ function renderReadout(entry) {
     // smallest value that prints as anything other than zero.
     const showUndated = undated != null && undated >= 0.005;
     el('readout').innerHTML = `<div class="big">${area(now)} km²</div>`
-      + `<div class="cap">${def.title.toLowerCase()} by ${state.year}, ${entry.label}`
+      + `<div class="cap">${subject} ${def.yearMeans ? def.yearMeans + ' ' : ''}by ${state.year}, ${entry.label}`
       + (showUndated ? ` · plus ${area(undated)} km² built but undated` : '') + '</div>';
     return;
   }
@@ -934,8 +1031,15 @@ function syncTimeControls() {
   const def = LAYERS[state.layer];
   const timed = ['year', 'epoch', 'trend'].includes(def.kind);
   el('time-controls').style.display = timed ? '' : 'none';
+  // "Added since" is drawn for the year and epoch layers only. The trend layer's
+  // shader ignores the mode, so offering it there printed "Showing only what
+  // appeared after 1960" over a map, legend and readout that did not change.
+  el('viewmodes').parentElement.style.display = def.kind === 'trend' ? 'none' : '';
   el('layer-note').textContent = def.note || '';
   el('seam-note').textContent = def.seam || '';
+  // Before the early return, so a layer without a slider does not keep the previous
+  // layer's "Added since" note in the (hidden) controls.
+  el('mode-note').innerHTML = modeNote();
   if (!timed) { renderLegend(); return; }
 
   const slider = el('year');
@@ -962,7 +1066,6 @@ function syncTimeControls() {
   // labels published with the layer are for.
   el('year-out').textContent = def.kind === 'epoch'
     ? epochLabel(toEpoch(sliderYear())) : sliderYear();
-  el('mode-note').textContent = modeNote();
   el('precision-note').textContent = precisionNote();
 }
 
@@ -970,7 +1073,7 @@ function syncTimeControls() {
 function setLayer(name) {
   state.layer = name;
   // The previous layer's measurement describes the previous layer. Clearing it makes
-  // scope() fall back to this layer's published archipelago total — true, instant,
+  // scope() fall back to the sum of this layer's published island figures — true, instant,
   // and replaced as soon as the view is measured. Keeping it would put one layer's
   // number under another layer's name, which is the defect commit 8631160 fixed in
   // its other form.
@@ -983,6 +1086,12 @@ function setLayer(name) {
   if (def.kind === 'trend') state.year = def.start;
   else if (def.kind === 'year' || def.kind === 'epoch') state.year = Math.floor(def.start ?? def.max);
   state.sinceYear = def.kind ? Math.floor(((def.min ?? 1900) + (def.max ?? 2020)) / 2) : 2000;
+  // Every layer opens in "State at year". The "since" year is re-derived per layer
+  // just above, so a mode carried over would show a year nobody chose — and on the
+  // trend layer, which does not draw the mode, a note about a view that is not there.
+  state.mode = 'state';
+  el('viewmodes').querySelectorAll('button')
+    .forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
   syncTimeControls();
   showLayer();
 }
@@ -1043,7 +1152,7 @@ function init(catalog) {
     // syncTimeControls names epochs; the live handler has to do the same or the
     // label reverts to a bare "2016.5" as soon as the slider moves.
     el('year-out').textContent = def.kind === 'epoch' ? epochLabel(toEpoch(value)) : value;
-    el('mode-note').textContent = modeNote();
+    el('mode-note').innerHTML = modeNote();
     el('precision-note').textContent = precisionNote();
     syncBasemapYear();
     restyle(); renderLegend();

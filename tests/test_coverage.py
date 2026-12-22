@@ -155,10 +155,11 @@ def test_nodata_must_be_unset_or_average_overviews_overstate(tmp_path):
 
     Written for the retired coverage grid; it governs `density-current` (% sealed)
     and `density-trend` (m2 built), the two layers built with `average` overviews.
-    Both are published with nodata=0 as of 2026-10-08, and measured over Gran Canaria
-    they overstate when zoomed out — 4.46 % sealed drawn as 9.60 % at 32x, 65.96 m2
+    Both were published with nodata=0 until issue #18, and measured over Gran Canaria
+    they overstated when zoomed out — 4.46 % sealed drawn as 9.60 % at 32x, 65.96 m2
     drawn as 85.57 at 16x. Display only: no published figure counts overview pixels.
-    Recorded in the project plan; the fix changes how empty ground is drawn.
+    Both are now written with nodata=None (`layers.Built`, and
+    `tests/test_layers.py::test_the_density_layers_declare_no_nodata`).
     """
     t = grid_transform()
     data = _coverage_like()

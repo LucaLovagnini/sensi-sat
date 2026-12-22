@@ -39,6 +39,8 @@ from .config import PROCESSED
 #: single most important property of the design, testable without a rebuild.
 STATS = Path(os.environ.get("SENSISAT_STATS", PROCESSED / "statistics" / "layers.json"))
 SEAM = PROCESSED / "statistics" / "seam.json"
+#: What the published files weigh (`catalog.SIZES`, written by `scripts/build.py`).
+SIZES = PROCESSED / "statistics" / "sizes.json"
 
 ISLANDS = 8
 #: Every layer except the sealing map, which is an order of magnitude larger and is
@@ -87,6 +89,18 @@ def prop_sum(layer: str, key: str, island: str | None = None) -> float:
 
 
 # --- sizes, which is what went stale the first time ------------------------
+#
+# Read from statistics/sizes.json, which the build writes (`catalog.published_sizes`)
+# and git tracks. They used to be measured from the rasters here, which only a local
+# build has, so a fresh clone or CI could not check any document that quotes them.
+
+@cache
+def sizes() -> dict:
+    if not SIZES.exists():
+        raise FileNotFoundError(
+            f"{SIZES} missing: run `python scripts/build.py --catalog-only`, which writes it")
+    return json.loads(SIZES.read_text())
+
 
 def size_mib(layer: str) -> float:
     """What a layer costs to publish: its one archipelago COG.
@@ -96,9 +110,7 @@ def size_mib(layer: str) -> float:
     and a size table that mixed the two would not add up — which is how this was
     noticed.
     """
-    from sensisat.catalog import MOSAIC
-    path = PROCESSED / layer / f"{MOSAIC}.tif"
-    return path.stat().st_size / 2**20
+    return sizes()["mosaic_bytes"][layer] / 2**20
 
 
 def size_six_layers() -> float:
@@ -108,7 +120,7 @@ def size_six_layers() -> float:
 def size_confidence() -> float:
     """The per-pixel confidence companion, the largest object in the project. It is
     a separate STAC asset, so it is not in any layer's file_MiB."""
-    return sum(f.stat().st_size for f in (PROCESSED / "density-current").glob("*.confidence.tif")) / 2**20
+    return sizes()["confidence_bytes"] / 2**20
 
 
 def size_published() -> float:
@@ -117,20 +129,27 @@ def size_published() -> float:
     Not simply everything under data/processed: since the archipelago mosaics
     arrived, that folder also holds the per-island COGs they are built from, which
     are no longer published. Counting them would overstate the published total by
-    roughly the size of the whole site.
+    roughly the size of the whole site. `index.json` counts at the size `publish.py`
+    writes, whether or not a copy is on disk; files a machine leaves behind
+    (`.DS_Store`, editor backups) are neither published nor counted; and the size
+    record itself ships but is not counted, because its size depends on the numbers
+    it holds and counting it would move the attested figure in its third decimal.
+    The definition, in code, is `catalog.published_sizes`.
     """
-    from sensisat.catalog import is_build_intermediate
-    return sum(f.stat().st_size for f in PROCESSED.rglob("*")
-               if f.is_file() and not is_build_intermediate(f.name)) / 2**20
+    return sizes()["published_bytes"] / 2**20
 
 
 # --- shares, which drift faster than totals and are quoted as percentages ---
 
-def dated_share() -> float:
-    """% of the cadastral footprint carrying a construction year."""
-    d = stats()["buildings-dated"]
-    dated = sum(v["properties"]["dated by the source"] for v in d.values())
-    return 100 * dated / sum(v["headline_km2"] for v in d.values())
+def dated_share(layer: str = "buildings-dated", island: str | None = None) -> float:
+    """% of a layer's footprint carrying a year from its source — the cadastral
+    footprint by default. For `settlement-era-a` it is the share of the 2016
+    footprint that WSF Evolution can date, which the page's per-island table quotes
+    beside the cadastre's bucket shares (the two pre-2016 sources, side by side)."""
+    d = stats()[layer]
+    rows = [d[island]] if island else list(d.values())
+    dated = sum(v["properties"]["dated by the source"] for v in rows)
+    return 100 * dated / sum(v["headline_km2"] for v in rows)
 
 
 def undated_share(layer: str = "settlement-era-a", island: str | None = None) -> float:
@@ -158,6 +177,57 @@ def growth_pct(layer: str, island: str, y0: int, y1: int) -> float:
     """
     by = stats()[layer][island]["properties"]["extent_by_year"]
     return 100 * (by[str(y1)] / by[str(y0)] - 1)
+
+
+def greenhouse_flagged_share(island: str | None = None) -> float:
+    """% of the greenhouse parcels that WSF Tracker calls built-up — the area the
+    urban layers give up to `covered-agriculture`.
+
+    From the published layers, not M0. The page and the viewer's note both said
+    72 %, which is Gran Canaria's share in the raw product (analysis 16), and the
+    viewer printed it on an archipelago-wide layer, where the share is lower.
+    `greenhouse_removed_km2` is Tracker-built land inside a greenhouse parcel at any
+    epoch — exactly what the mask takes out — and the parcels are the
+    covered-agriculture layer itself, so numerator and denominator are one build.
+    """
+    return (100 * prop_sum("settlement-era-b", "greenhouse_removed_km2", island)
+            / area("covered-agriculture", island))
+
+
+def last_year(layer: str = "buildings-dated") -> int:
+    """The newest year any island's series holds — where the layer's range ends.
+
+    Read from the build, never typed. The cadastre has no fixed end: its last year
+    is whatever the register held when it was read. The viewer's note said "1900 to
+    2020", the STAC collection ended on 2020-12-31 and docs/pipeline.md agreed, for
+    a layer whose series runs to 2026 (issue #31). The same function decides the
+    STAC collection's end date (`layers.temporal_end`), so the two cannot disagree.
+    """
+    from .layers import series_last_year
+    return series_last_year({island: v["properties"] for island, v in stats()[layer].items()})
+
+
+#: How many of the cadastre's newest years are still filling in. The register
+#: records a building some time after it is finished, so its last years hold fewer
+#: buildings than were built. Measured on the copy read in September 2026: ground
+#: added was 0.22-0.30 km² a year over 2015-2023 (0.24 on average over 2021-2024),
+#: then 0.18 in 2024, 0.11 in 2025 and 0.06 in 2026 (issue #31). Two is a judgement
+#: from that tail, not a published fact about the register: 2024 is already a little
+#: low. 2026 is also a part year, since the copy was read in September.
+CADASTRE_UNSETTLED_YEARS = 2
+
+
+def cadastre_read_date() -> str:
+    """The day the cadastre copy behind the layer was read (YYYY-MM-DD): why its
+    newest year is a part year. Declared on the layer (`LayerSpec.read`)."""
+    from .layers import LAYERS
+    return LAYERS["buildings-dated"].read
+
+
+def unsettled_years(layer: str = "buildings-dated") -> tuple[int, int]:
+    """(first, last) of the newest years that are still filling in — see above."""
+    last = last_year(layer)
+    return last - CADASTRE_UNSETTLED_YEARS + 1, last
 
 
 def sealed_vs_built_ratio() -> float:
@@ -256,6 +326,7 @@ def reload() -> None:
     """Forget cached statistics — for a process that writes them and then reads them."""
     stats.cache_clear()
     seam.cache_clear()
+    sizes.cache_clear()
 
 
 # --- the version a citation names --------------------------------------------
