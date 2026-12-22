@@ -19,8 +19,12 @@ WSF Evolution's is the epoch a satellite first saw settlement there, which no
 renovation touches. Only the first is "or comprehensively rebuilt".
 
 **Why two settlement layers rather than one merged timeline.** The 2015/2016 join
-is a change of instrument, resolution and definition all at once: crossing it, the
-measured extent *drops* by 26-52 % although nothing was demolished. Publishing one
+is a change of instrument, resolution and definition all at once: measured on the
+two SOURCE products, the masked 10 m Tracker baseline reads 26-52 % less than WSF
+Evolution's 30 m map, although nothing was demolished. (On the published layers it
+does not show as a drop: era-a stands on the same Tracker footprint as era-b's
+baseline and takes only its years from Evolution, so the method change appears as
+era-a's undated class instead.) Publishing one
 seamless raster would bake that artefact into the data and there would be no way
 for a reader to tell it from a real event. So the eras stay separate, the viewer
 declares the transition, and `derive.seam_record` ships the measured factors
@@ -73,6 +77,10 @@ class Companion:
     title: str
     roles: list[str] = field(default_factory=lambda: ["metadata"])
     resampling: Resampling = Resampling.nearest
+    # Its own, not the layer's: the confidence grid's 0 means "no confidence value
+    # here" (sea, or a pixel IMD does not cover), so it keeps nodata 0 while the
+    # sealing layer it annotates has none.
+    nodata: float | None = 0
 
 
 @dataclass(frozen=True)
@@ -95,7 +103,20 @@ class Built:
     therefore shows a representative year for that cell, never a computed one.
 
     The percentage and surface layers use AVERAGE, because averaging a quantity is
-    what averaging a quantity means.
+    what averaging a quantity means. **And they declare no nodata** (`nodata=None`),
+    because their 0 is a measurement: 0 % sealed, 0 m2 built. GDAL leaves nodata
+    out of the average, so with nodata 0 every empty pixel dropped out, each
+    zoomed-out pixel became the mean of only its non-empty children, and the map
+    drew Gran Canaria at about twice its real sealing (2.15x: 9.60 % against
+    4.46 % measured in the browser, issue #18). Exclusion is right for MODE, where
+    it keeps a lone building visible, and wrong for AVERAGE, where it inflates the
+    quantity being averaged. Checked before the change, on
+    every island's land: GHSL has no gap at all, so its 0 always means 0 m2 built;
+    IMD leaves 1,494 of 84.8 million land pixels "not measured" (0.13 km2 of
+    coastline slivers, and the 2021 Tajogaite lava delta that Copernicus's
+    coastline still calls sea). Those become 0 % sealed, exactly as every published
+    statistic already counted them; even at 100 % sealed they could move the
+    archipelago total by 0.13 km2 in about 321.
     """
 
     data: np.ndarray                 # (height, width) or (bands, height, width)
@@ -103,7 +124,7 @@ class Built:
     crs: str
     band_descriptions: list[str]
     properties: dict = field(default_factory=dict)
-    nodata: float = 0
+    nodata: float | None = 0
     resampling: Resampling = Resampling.mode
     companions: list[Companion] = field(default_factory=list)
 
@@ -119,9 +140,20 @@ class LayerSpec:
     build: Callable[[str], Built]
     description: str = ""
     # The span of time the layer actually describes, which is what a catalogue
-    # search needs — not the day we happened to build the file.
+    # search needs — not the day we happened to build the file. `end=None` means
+    # "where the layer's own data ends" (see `temporal_end`): the cadastre runs to
+    # whatever the register held when it was read, and a typed date went stale —
+    # it said 2020-12-31 for a layer holding 2026, so a catalogue search for
+    # anything after 2020 did not find it (issue #31).
     start: str = "1975-01-01"
-    end: str = "2026-01-01"
+    end: str | None = "2026-01-01"
+    # The day the source was read, for a layer whose end is its source's own. The
+    # newest year's data cannot reach past it: the cadastre copy was read in
+    # September 2026, so a span ending 2026-12-31 claimed three months no data could
+    # cover (CodeRabbit on #35). Declared here, not read from the download manifest,
+    # so the catalogue, the page and CI agree in a clone that never downloaded
+    # anything; tests/test_catalog.py pins it to the manifest wherever one exists.
+    read: str | None = None
     # Block size for the archipelago mosaic. 1024 keeps the tile-offset table small
     # -- a reader fetches it IN FULL before drawing anything, and at 256 the
     # archipelago grid costs 334 KiB of header against 23 KiB at 1024. The exception
@@ -136,6 +168,38 @@ class LayerSpec:
     # are real. Testing it against a no-settlement control measured 0.333 % on La
     # Palma and read as a failure when it was the gate being misapplied.
     commission_risk: bool = True
+
+
+def series_last_year(per_island: dict[str, dict] | None) -> int | None:
+    """The newest year in any island's `extent_by_year`, or None if there is none.
+
+    `per_island` is {island: properties}, the shape `layers.json` stores under each
+    layer. The LAYER's last year, not one island's: La Graciosa's series stops at
+    2023 because nothing newer was registered there, not because the register was
+    read earlier.
+    """
+    years = [int(y) for props in (per_island or {}).values()
+             for y in (props or {}).get("extent_by_year", {})]
+    return max(years) if years else None
+
+
+def temporal_end(spec: LayerSpec, per_island: dict[str, dict] | None) -> str:
+    """Where the layer's time span ends, as an ISO date.
+
+    `spec.end` when the layer declares one. Otherwise 31 December of the newest
+    year its own statistics hold — the cadastre's case, whose end is the register's
+    and so is only known once the build has read it — or the day the source was
+    read (`spec.read`), if that came first. Refuses rather than guessing when there
+    are no statistics to read it from.
+    """
+    if spec.end is not None:
+        return spec.end
+    last = series_last_year(per_island)
+    if last is None:
+        raise ValueError(f"{spec.name}: its time span ends where its data does, "
+                         "and no statistics were given to read that from")
+    year_end = f"{last}-12-31"
+    return min(year_end, spec.read) if spec.read else year_end   # ISO dates sort as text
 
 
 # ---------------------------------------------------------------------------
@@ -315,8 +379,15 @@ def _density_current(island: str) -> Built:
     gh, _, _ = crops.greenhouse_mask(island, transform=transform, shape=shape)
 
     sealed = np.where(imd > 100, 0, imd)        # 255 means "not measured", not "very sealed"
-    sealed_all = np.where(land, sealed, 0).astype("uint8")
-    sealed_urban = np.where(land & ~gh.astype(bool), sealed, 0).astype("uint8")
+    # Bilinear resampling (each 10 m pixel takes a distance-weighted blend of the
+    # four nearest source pixels) leaves fractional percentages such as 37.9. The
+    # layer stores whole percentages, so each is ROUNDED to the nearest one. A bare
+    # astype("uint8") truncates instead: 37.9 became 37, every pixel lost half a
+    # percent (0.5 %) on average, every 0.x % became 0, and the published sealed surface
+    # came out about 1 % low (issue #33).
+    sealed_all = np.rint(np.where(land, sealed, 0)).astype("uint8")
+    sealed_urban = np.rint(np.where(land & ~gh.astype(bool), sealed, 0)).astype("uint8")
+    # Nearest-neighbour keeps the confidence product's own whole numbers; nothing to round.
     conf = np.where(land & (conf <= 100), conf, 0).astype("uint8")
 
     return Built(
@@ -328,6 +399,13 @@ def _density_current(island: str) -> Built:
             band_descriptions=["confidence %, Copernicus Imperviousness Density 2024"],
             title="Imperviousness confidence",
         )],
+        # The sealed areas are measured on the rounded layer, the bytes a reader
+        # downloads, and not on the unrounded blend. The two differ by 0.009 km2 in
+        # about 321 for the archipelago (rounding, unlike truncation, errs both
+        # ways and cancels). Measured on the layer, the island figures, the zone
+        # statistics, the viewer's pixel count and a reader's own sum over the file
+        # all give one number; measured on the blend, the viewer's readout (the sum
+        # of these properties) would print 320.96 beside the page's 320.95.
         properties={
             "sealed_km2": round(weighted_km2(sealed_urban / 100.0, transform), 3),
             "sealed_km2_including_greenhouses": round(weighted_km2(sealed_all / 100.0, transform), 3),
@@ -338,6 +416,7 @@ def _density_current(island: str) -> Built:
             "note": "sealing = buildings + roads + paving; ~2.2x GHSL built surface",
         },
         resampling=Resampling.average,          # a percentage may be averaged
+        nodata=None,                            # ...including its zeros (issue #18; see Built)
     )
 
 
@@ -377,6 +456,7 @@ def _density_trend(island: str) -> Built:
             "caveat": "growth-only by construction: JRC's process can never show a decrease",
         },
         resampling=Resampling.average,
+        nodata=None,                            # 0 m2 built is a measurement (issue #18; see Built)
     )
 
 
@@ -428,9 +508,11 @@ LAYERS: dict[str, LayerSpec] = {
         "Every building the Spanish register knows about, carrying the year it was built "
         "OR COMPREHENSIVELY REBUILT — the Catastro resets the year on a reforma "
         "integral, so a 1970 house rebuilt in 2019 reads as 2019. "
-        "1900-2020. Sees dispersed rural buildings satellites miss; blind to roads, ports "
-        "and anything demolished before today.",
-        start="1900-01-01", end="2020-12-31",
+        "1900-{last_year}; the newest years are still filling in, because the register "
+        "records a building some time after it is finished. Sees dispersed rural "
+        "buildings satellites miss; blind to roads, ports and anything demolished "
+        "before today.",
+        start="1900-01-01", end=None, read="2026-09-19",
     ),
     "settlement-era-a": LayerSpec(
         "settlement-era-a", "Settlement extent to 2015", "extent", "year first built", 10,

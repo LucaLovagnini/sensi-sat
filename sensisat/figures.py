@@ -428,6 +428,7 @@ def live_values() -> list[tuple[str, float, str]]:
             ("size_published()", f.size_published(), "mib"), ("dated_share()", f.dated_share(), "pct"),
             ("undated_share()", f.undated_share(), "pct"), ("sealed_vs_built_ratio()", f.sealed_vs_built_ratio(), "x"),
             ("crash_pct()", f.crash_pct(), "pct"),
+            ("greenhouse_flagged_share()", f.greenhouse_flagged_share(), "pct"),
             ("growth_pct(era-a, Gran Canaria, 1995, 2015)", f.growth_pct("settlement-era-a", "Gran Canaria", 1995, 2015), "pct")]
     return out
 
@@ -495,6 +496,14 @@ def code_referring_to(basename: str) -> list[str]:
 # ---------------------------------------------------------------------------
 # The fingerprint: the set of figures, for the human attestation
 # ---------------------------------------------------------------------------
+
+def stac_placeholders() -> set[str]:
+    """The distinct `{placeholder}` names in the layers' STAC description templates,
+    which `catalog._fill` replaces with live values at write time. Counted here so the
+    cog block in `docs/design/figure-provenance.md` keeps importing only this module."""
+    from .layers import LAYERS  # deferred: the rest of this module needs no rasterio
+    return {p for s in LAYERS.values() for p in re.findall(r"\{(\w+)\}", s.description)}
+
 
 def figure_set(texts: dict[str, str] | None = None) -> dict:
     """Everything a review judged, as data — so rewording prose leaves the attestation

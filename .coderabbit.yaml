@@ -56,13 +56,19 @@ reviews:
         on one. Flag any subtraction of two maps made at different times by different
         methods — only a purpose-built change layer measures change. A QA check that
         can be skipped must be reported as skipped, never counted as passed.
+        Coverage: flag any `# pragma: no cover` (or other comment that hides a line
+        from coverage.py) unless the line opens a network connection or spawns
+        wrangler or git push, and the comment beside it says so.
     - path: "viewer/**/*.js"
       instructions: |
         The page loads `app.bundle.js`: a change to `app.js` without a rebuilt bundle
         does nothing in production. Flag any import bound to the name of a JavaScript
         built-in (Map, Set, Image, ...). Every string that shows a number to a reader
         must come from `viewer/facts.generated.js` or be declared in
-        `sensisat/provenance.py`.
+        `sensisat/provenance.py`. Coverage: flag any comment that hides code from
+        coverage (`v8 ignore`, `c8 ignore`, `node:coverage disable`, `istanbul
+        ignore`) unless the code opens a network connection, and the comment beside it
+        says so.
     - path: "{docs/**/*.md,CLAUDE.md,README.md,CONTRIBUTING.md}"
       instructions: |
         Most numbers in these documents are historical measurements kept on purpose:
@@ -80,6 +86,27 @@ reviews:
         SECURITY: a `[[[cog` block is Python that runs on the reviewer's machine under
         pytest. Flag any cog block that does anything except call into
         `sensisat.facts` — imports, filesystem, subprocess or network.
+    - path: "{tests/**,viewer/*.test.js}"
+      instructions: |
+        Coverage (the share of lines a test run executed, measured in CI with
+        pytest-cov and monocart-coverage-reports) counts only when a test would FAIL
+        if the behaviour it names broke. For every new test ask which assertion fails
+        when the code under test returns a wrong answer; flag a test that only calls
+        a function, asserts `is not None`, or compares the code's output with the same
+        code's output. Flag a fixture that copies a published number instead of a
+        small case worked out by hand. Flag a test that writes into the repository
+        tree instead of a temporary folder, and any call of build.main() or
+        publish.main() without sync_docs patched out: both rewrite the real documents.
+    - path: "{pyproject.toml,viewer/package.json,viewer/mcr.config.mjs}"
+      instructions: |
+        Coverage scope: what the coverage figures count. In pyproject.toml that is
+        `[tool.coverage]` (`source`, `omit`, `exclude_also`, `exclude_lines`,
+        `partial_branches`); in viewer/mcr.config.mjs the `counted` rule and the
+        `entryFilter`, `all` and `outputFilter` settings; in viewer/package.json the
+        `coverage` script. Every change that leaves code out of a figure must carry
+        its reason beside it and name the decision that allows it (D1 or D5 of issue
+        #42, or a newer one). Flag one that does not, and flag any that leaves code
+        out because it is hard to test rather than because it cannot run in CI.
     - path: "{.githooks/**,.github/**,.claude/**,wrangler*.jsonc,pyproject.toml}"
       instructions: |
         Security surface. The repository is public and its documents execute code, so

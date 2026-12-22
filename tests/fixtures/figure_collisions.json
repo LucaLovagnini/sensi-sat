@@ -28,5 +28,10 @@
     "file": "docs/design/figure-provenance.md",
     "figure": "42.8 km²",
     "why": "the greenhouse gap as generated on 2026-09-21, recorded against the 42.7 that had been typed from a rounded subtraction; coincides with Tenerife's building footprint"
+  },
+  {
+    "file": "docs/design/seam-harmonization.md",
+    "figure": "67.6 %",
+    "why": "share of Tenerife's undated Tracker footprint lying outside every agricultural parcel (analysis 12, M0); coincides with the archipelago's greenhouse_flagged_share(), added 2026-12-01 — a different quantity on a different denominator"
   }
 ]

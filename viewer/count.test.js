@@ -19,6 +19,7 @@ import {
   YEAR_OFFSET, UNDATED, NEAR_MAX_BLOCKS, FAR_ONLY_KINDS,
   regimeFor, blockSpan, pixelAreaM2, rowAreas, areaHistogram, statsFromHistogram,
   intersects, islandsInView, sumStats, describe, allIslands, emptyStats, addedSince,
+  isExtensive, CLASS_AREA_KEYS,
 } from './count.js';
 
 const close = (a, b, eps = 1e-9) =>
@@ -218,6 +219,17 @@ test('open sea reads 0 km², which is an answer and not a missing value', () => 
   for (const v of Object.values(s.extent_by_year)) assert.ok(Number.isFinite(v));
 });
 
+test('open sea reads 0 km² on the two far-only layers too, in their own shape', () => {
+  // They used to get {} and the readout went blank, while every other layer said
+  // 0 km². The trend has a surface per epoch; the change layer gain and loss per
+  // period — the same keys the readout looks up in a real answer.
+  const trend = emptyStats('trend', {epochs: [1975, 2020]});
+  assert.deepEqual(trend, {surface_km2: {1975: 0, 2020: 0}});
+  const change = emptyStats('change', {periods: ['2018-2021', '2021-2024']});
+  assert.deepEqual(change.change_km2['2021-2024'], {new_cover_km2: 0, loss_of_cover_km2: 0});
+  assert.deepEqual(Object.keys(change.change_km2), ['2018-2021', '2021-2024']);
+});
+
 test('a view over open water names no island, and says so', () => {
   const islands = {Tenerife: {bbox: [-16.95, 27.95, -16.05, 28.65]}};
   assert.deepEqual(islandsInView([-20, 30, -19, 31], islands), []);
@@ -297,6 +309,54 @@ test('an island missing a key does not drag the sum to nothing', () => {
   // covered-agriculture has no figure on an island with no greenhouses; the sum is
   // over the islands that have one.
   close(sumStats([{area_km2: 5}, {survey_year: 2022}]).area_km2, 5);
+});
+
+test('a calendar year is never added: eight surveys read as the span they cover', () => {
+  // Issue #29. Every number used to be summed, and a year is a number, so the
+  // greenhouse layer at archipelago zoom said "surveyed 16187" — 2022 + 2025 + 2024
+  // + 2023 + 2025 + 2022 + 2025 + 2021 — and two islands said "surveyed 4044".
+  const years = [2022, 2025, 2024, 2023, 2025, 2022, 2025, 2021];
+  const out = sumStats(years.map((y, i) => ({area_km2: i + 1, survey_year: y})));
+  assert.equal(out.survey_year, '2021–2025');
+  close(out.area_km2, 36);
+  assert.equal(sumStats([{survey_year: 2023}, {survey_year: 2022}]).survey_year, '2022–2023');
+  assert.equal(sumStats([{survey_year: 2022}, {survey_year: 2022}]).survey_year, 2022,
+               'an agreed year must stay a year, not become 2022–2022');
+});
+
+test('a count that differs by island is left out, not added and not taken from one island', () => {
+  // Per-island municipality counts overlap (a municipality spanning two islands is
+  // counted on both), so their sum, 90, was more than the 88 the cadastre lists.
+  // No single value describes the islands together, so none is published.
+  const out = sumStats([{municipalities: 3, epochs: 20}, {municipalities: 31, epochs: 20}]);
+  assert.ok(!('municipalities' in out), `municipalities = ${out.municipalities}`);
+  assert.equal(out.epochs, 20, 'a count every island agrees on passes through');
+});
+
+test('islands that share a period add up, rather than the first island winning', () => {
+  // The Python twin summed one level deep and kept the first island's period dicts,
+  // so index.json published El Hierro's change as the archipelago's. The rule is the
+  // same here and is pinned at the depth the real data has.
+  const out = sumStats([
+    {change_km2: {'2018-2021': {new_cover_km2: 0.0526, loss_of_cover_km2: 0}}},
+    {change_km2: {'2018-2021': {new_cover_km2: 0.5283, loss_of_cover_km2: 0.0967}}},
+  ]);
+  close(out.change_km2['2018-2021'].new_cover_km2, 0.5809);
+  close(out.change_km2['2018-2021'].loss_of_cover_km2, 0.0967);
+});
+
+test('the class areas are summed although their names carry no unit', () => {
+  // "pre-2016, undated" and "dated by the source" are km² of a provenance class,
+  // named after the class (sensisat/encoding.py PROVENANCE). The readout reads the
+  // first as era-a's undated ground.
+  for (const key of CLASS_AREA_KEYS) assert.ok(isExtensive(key), key);
+  const out = sumStats([{'pre-2016, undated': 1.5, 'dated by the source': 2},
+                        {'pre-2016, undated': 0.5, 'dated by the source': 1}]);
+  close(out['pre-2016, undated'], 2);
+  close(out['dated by the source'], 3);
+  for (const key of ['survey_year', 'municipalities', 'epochs', 'caveat']) {
+    assert.ok(!isExtensive(key), `${key} is not an amount`);
+  }
 });
 
 /* --------------------------------------------------------------- captions */

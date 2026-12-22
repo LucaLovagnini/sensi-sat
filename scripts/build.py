@@ -11,7 +11,8 @@ deployment step later has nothing left to decide.
 What one build does, per layer per island:
   1. builds the array from the adapters (sensisat/layers.py)
   2. writes it as a Cloud-Optimized GeoTIFF (dense, not sparse: see raster.write_cog)
-  3. runs the Level-1 QA gates and prints their measured values
+  3. runs the Level-1 QA gates and prints their measured values, including a
+     read-back that reopens the written file and compares it with the array
   4. computes per-zone statistics through the same stats.zonal() a web API
      would call (decision 7 — there must never be a second implementation)
   5. writes a STAC item, so the caveats travel with the data
@@ -82,7 +83,7 @@ def build_one(layer: str, island: str, *, skip_existing: bool = False) -> dict |
     for companion in built.companions:
         companion_path = out_path.with_name(f"{out_path.stem}.{companion.key}.tif")
         write_cog(companion_path, companion.data, built.transform, built.crs,
-                  nodata=built.nodata, band_descriptions=companion.band_descriptions,
+                  nodata=companion.nodata, band_descriptions=companion.band_descriptions,
                   resampling=companion.resampling,
                   tags={"sensisat_layer": layer, "sensisat_island": island,
                         "sensisat_asset": companion.key})
@@ -92,7 +93,7 @@ def build_one(layer: str, island: str, *, skip_existing: bool = False) -> dict |
     total = headline_km2(spec, built)
     print(f"  {layer:20s} {island:14s} {size_mib:6.2f} MiB  {total:8.2f} km2  {time.time()-t0:5.1f}s")
 
-    gates = run_gates(spec, island, built, out_path, total)
+    gates = run_gates(spec, island, built, out_path, total, companion_paths)
     stats = per_zone(spec, island, built)
     return {"layer": layer, "island": island, "path": out_path, "built": built,
             "companions": companion_paths,
@@ -100,8 +101,18 @@ def build_one(layer: str, island: str, *, skip_existing: bool = False) -> dict |
             "headline_km2": round(total, 3)}
 
 
-def run_gates(spec, island, built, path, total) -> list[qa.Gate]:
-    gates = [qa.totals_in_band(spec.name, island, total), qa.cog_valid(path, spec.name, island)]
+def run_gates(spec, island, built, path, total, companion_paths=None) -> list[qa.Gate]:
+    gates = [qa.totals_in_band(spec.name, island, total), qa.cog_valid(path, spec.name, island),
+             # Every statistic and every other gate here measures the array in memory.
+             # This one reopens the file the array was written to and compares every
+             # value, because a writer once changed them on the way out (issue #32).
+             qa.readback(path, built.data, spec.name, island, nodata=built.nodata)]
+    for companion in built.companions:
+        companion_path = (companion_paths or {}).get(companion.key)
+        name = f"{spec.name}.{companion.key}"
+        gates += [qa.cog_valid(companion_path, name, island),
+                  qa.readback(companion_path, companion.data, name, island,
+                              nodata=companion.nodata)]
     data = built.data if built.data.ndim == 2 else built.data[0]
 
     if spec.measure == "extent" and spec.commission_risk:
@@ -193,8 +204,8 @@ def write_seam(islands: list[str]) -> None:
     print(f"wrote {SEAM_PATH}")
 
 
-def write_mosaics(records: list[dict]) -> list[Path]:
-    """One archipelago-wide COG per layer touched in this run.
+def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa.Gate]]:
+    """One archipelago-wide COG per layer touched in this run, and its gates.
 
     **Assembled from every island COG on disk, not from this run's records** — the
     same reason `write_catalog` is, and M2 learned it the hard way: build an artefact
@@ -206,13 +217,25 @@ def write_mosaics(records: list[dict]) -> list[Path]:
     re-encode the other six; with no records (a catalogue-only run) every layer is
     rebuilt. The overview resampling is read back out of the island COGs rather than
     restated here — see `mosaic.resampling_of`.
+
+    A mosaic is the file the viewer actually downloads, so each one is validated as
+    a COG, read back against its island files (`qa.mosaic_readback`), and measured
+    against the statistics the readout prints (`qa.mosaic_statistics`), which also
+    catches island files left on disk by an older build. Before issue #32 none of
+    this happened: the only file check ran on the island files.
+
+    A mosaic that cannot be written is a failed gate, not a crash. The statistics
+    are already rewritten by then, so a traceback here would skip the catalogue,
+    the documents and the removal of the now-stale `index.json` (CLAUDE.md #20).
+    It happens after a partial rebuild that changed what a layer declares: the
+    islands then disagree on nodata, and the fix is to rebuild every island.
     """
     from sensisat.catalog import MOSAIC
     from sensisat.mosaic import mosaic
 
     names = sorted({r["layer"] for r in records}) if records else sorted(layers.LAYERS)
 
-    written = []
+    written, gates = [], []
     for name in names:
         folder = PROCESSED / name
         paths = sorted(p for p in folder.glob("*.tif")
@@ -220,12 +243,21 @@ def write_mosaics(records: list[dict]) -> list[Path]:
         if not paths:
             continue
         t0 = time.time()
-        out = mosaic(paths, folder / f"{MOSAIC}.tif",
-                     blocksize=layers.LAYERS[name].mosaic_blocksize)
+        try:
+            out = mosaic(paths, folder / f"{MOSAIC}.tif",
+                         blocksize=layers.LAYERS[name].mosaic_blocksize)
+        except Exception as exc:
+            print(f"  {name:22s} FAILED {type(exc).__name__}: {exc}")
+            gates.append(qa.Gate("read-back", name, "archipelago", False, None,
+                                 "mosaic written", f"{type(exc).__name__}: {exc}"))
+            continue
         written.append(out)
         print(f"  {name:22s} {len(paths)} islands -> {out.name} "
               f"{out.stat().st_size / 1048576:6.2f} MiB  ({time.time() - t0:.0f}s)")
-    return written
+        gates += [qa.cog_valid(out, name, "archipelago"), qa.mosaic_readback(out, paths, name),
+                  qa.mosaic_statistics(out, name, layers.LAYERS[name].encoding,
+                                       stats.get(name, {}))]
+    return written, gates
 
 
 def write_catalog(stats: dict) -> Path:
@@ -257,10 +289,32 @@ def write_catalog(stats: dict) -> Path:
     return path
 
 
-def published_mib(records: list[dict]) -> float:
-    """Total size of everything written — the number that decides if this can be
-    hosted as static files rather than served."""
-    return sum(f.stat().st_size for f in PROCESSED.rglob("*") if f.is_file()) / 1048576
+def write_sizes(processed: Path = PROCESSED, index_bytes: int | None = None) -> Path:
+    """Record what the published files weigh, beside the statistics (`catalog.SIZES`).
+
+    The documents quote these sizes and the rasters are not in git, so without this
+    record no fresh clone, and no CI run, could check a document that quotes them.
+    Called last, once everything that ships is on disk: the mosaics, the catalogue,
+    the statistics and the seam. The runtime index counts at the size `publish.py`
+    will write, computed here from the same files (`catalog.published_sizes`).
+    """
+    if index_bytes is None:
+        # runtime_index() reads data/processed, so it can only size that tree's index.
+        if Path(processed) != PROCESSED:
+            raise ValueError(f"give index_bytes to measure {processed}: the index is built from {PROCESSED}")
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from publish import index_json, runtime_index
+        index_bytes = len(index_json(runtime_index()).encode())
+    record = catalog.published_sizes(processed, index_bytes)
+    path = Path(processed) / "statistics" / catalog.SIZES
+    before = path.read_text() if path.exists() else None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    print(f"wrote {path}: {record['published_bytes'] / 1048576:.1f} MiB published")
+    if before is not None and before != path.read_text():
+        print("  the published sizes moved: the documents quoting them are synced by a full "
+              "build, or by `python scripts/sync_docs.py`")
+    return path
 
 
 def main() -> int:
@@ -272,7 +326,8 @@ def main() -> int:
     ap.add_argument("--no-seam", action="store_true")
     ap.add_argument("--catalog-only", action="store_true",
                     help="rewrite the STAC catalogue from what is on disk (metadata changes such "
-                         "as the licence); builds nothing, runs the catalogue gates only")
+                         "as the licence); builds no layer, runs the catalogue gates and the "
+                         "gates on the mosaics it rewrites")
     args = ap.parse_args()
 
     if not (args.all or args.layer or args.catalog_only):
@@ -285,11 +340,14 @@ def main() -> int:
         # fail against a file that does not exist yet. Rebuilt from the island COGs
         # on disk, which is exactly what a catalogue-only run has to work from.
         print("Archipelago mosaics:")
-        write_mosaics([])
+        _, gates = write_mosaics([], stats)
         catalog_path = write_catalog(stats)
-        gates = [qa.stac_valid(catalog_path), qa.assets_resolve(catalog_path)]
+        # The mosaics and the catalogue were just rewritten, so what they weigh may
+        # have moved. This is also how to refresh the tracked sizes without a rebuild.
+        write_sizes()
+        gates += [qa.stac_valid(catalog_path), qa.assets_resolve(catalog_path)]
         passed, measured, skipped = qa.summarise(gates)
-        print(f"\n  {passed}/{measured} catalogue gates passed")
+        print(f"\n  {passed}/{measured} catalogue and mosaic gates passed")
         return 0 if passed == measured else 2
 
     chosen_layers = sorted(layers.LAYERS) if args.all else args.layer
@@ -316,10 +374,29 @@ def main() -> int:
     # run against what was actually written, and a gate that runs before the file
     # exists is a gate that never fails.
     stats = write_statistics(records)
+
+    # The viewer does not read the STAC items. It reads data/processed/index.json,
+    # a flattened runtime index written by scripts/publish.py so a cold page load
+    # costs one request instead of a 64-file STAC walk. That index is a COPY of the
+    # statistics, so a rebuild leaves it stale — and stale is worse than absent
+    # here, because every gate still passes, every STAC item is correct, and the
+    # only symptom is a viewer quietly showing yesterday's numbers. Deleting it is
+    # self-healing: loadCatalog() falls back to the STAC walk, which is slower and
+    # right, until publish.py regenerates the index.
+    # Removed here, the moment the statistics change, rather than at the end of the
+    # run: anything that fails between here and the end must not leave the stale
+    # copy behind. The documents synced below do count an index, but at the size
+    # publish.py will write it, which write_sizes() computes; never this stale copy.
+    index = PROCESSED / "index.json"
+    if index.exists():
+        index.unlink()
+        print("  removed index.json (now stale) — run scripts/publish.py to rebuild it")
+
     # Before the catalogue: every item's asset href points at the mosaic, so the
     # assets-resolve gate would fail against a file that does not exist yet.
     print("\nArchipelago mosaics:")
-    write_mosaics(records)
+    _, mosaic_gates = write_mosaics(records, stats)
+    all_gates.extend(mosaic_gates)
     catalog_path = write_catalog(stats)
 
     grids: dict[str, dict] = {}
@@ -343,6 +420,9 @@ def main() -> int:
 
     if not args.no_seam:
         write_seam([i for i in chosen_islands if i in ISLAND_BBOX])
+    # Last of the published files, so it measures all of them, and before the
+    # documents are synced, because their size figures are read from it.
+    sizes_path = write_sizes()
 
     by_gate: dict[str, list[int]] = {}
     for g in all_gates:
@@ -351,14 +431,6 @@ def main() -> int:
     print("\n  by gate:  " + " | ".join(
         f"{name} {m}" + (f" (+{s} n/a)" if s else "") for name, (m, s) in sorted(by_gate.items())))
 
-    # The viewer does not read the STAC items. It reads data/processed/index.json,
-    # a flattened runtime index written by scripts/publish.py so a cold page load
-    # costs one request instead of a 64-file STAC walk. That index is a COPY of the
-    # statistics, so a rebuild leaves it stale — and stale is worse than absent
-    # here, because every gate still passes, every STAC item is correct, and the
-    # only symptom is a viewer quietly showing yesterday's numbers. Deleting it is
-    # self-healing: loadCatalog() falls back to the STAC walk, which is slower and
-    # right, until publish.py regenerates the index.
     # A rebuild is what makes the documents stale, so it is what fixes them. The
     # change then arrives as a reviewable git diff rather than as silent drift.
     gate_ok = True
@@ -376,12 +448,10 @@ def main() -> int:
         print(f"  (could not sync documents or run the figure gate: {exc})")
         gate_ok = False
 
-    index = PROCESSED / "index.json"
-    if index.exists():
-        index.unlink()
-        print("  removed index.json (now stale) — run scripts/publish.py to rebuild it")
-
-    print(f"\nPublished {published_mib(records):.1f} MiB to {PROCESSED}")
+    # The published total, as the documents state it: not everything under PROCESSED,
+    # which also holds the per-island intermediates publish.py does not ship.
+    published = json.loads(sizes_path.read_text())["published_bytes"] / 1048576
+    print(f"\nBuilt into {PROCESSED}: {published:.1f} MiB of it is published (statistics/{catalog.SIZES})")
     if passed != measured:
         return 2
     if not gate_ok:

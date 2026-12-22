@@ -36,6 +36,7 @@ grid is the tile-offset table, which block size controls (sensisat/mosaic.py).
 
 from __future__ import annotations
 
+import fnmatch
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -48,6 +49,7 @@ from pystac.extensions.raster import DataType, RasterBand, RasterExtension
 from shapely.geometry import box, mapping
 
 from . import encoding as enc
+from .layers import series_last_year, temporal_end
 
 PROCESSING_EXT = "https://stac-extensions.github.io/processing/v1.1.0/schema.json"
 
@@ -59,29 +61,82 @@ CATALOG_DESCRIPTION = (
     "because the sources do not agree and none of them is wrong: measured across "
     "the archipelago, CORINE's artificial surfaces come to 469.5 km2, WSF "
     "Evolution's settlement extent 376.9, Copernicus sealed surface 341.5, "
-    "GHSL's built surface 152.9 and the cadastre's building footprints 100.3."
+    "GHSL's built surface 152.9 and the cadastre's building footprints, as "
+    "summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0), 100.3."
 )
 
-#: The licence of what WE publish. Every source is attribution-only (none is
-#: share-alike or non-commercial), so a derivative may carry CC BY 4.0 and may not
-#: drop attribution (no CC0). Decided 2026-09-21; the reasoning and the full
+#: The licence of what WE publish. Every source but one is attribution-only (none is
+#: non-commercial), so a derivative may carry CC BY 4.0 and may not drop attribution
+#: (no CC0). The exception is OpenStreetMap: every layer is clipped to its island
+#: outlines, and its ODbL asks for credit AND has a share-alike clause for derived
+#: databases. Whether a raster cut to an OSM coastline is a derived database is not
+#: yet decided (LICENSE-DATA.md); until it is, every collection carries OSM's terms.
+#: Decided 2026-09-21, the OSM exception added 2026-12-01; the reasoning and the full
 #: attribution block are in LICENSE-DATA.md at the repository root.
 LICENSE = "CC-BY-4.0"
 LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
 
+#: The island outlines every layer is clipped to (`derive.island_mask`). No LayerSpec
+#: lists them as a source, because no layer's VALUES come from them — but every
+#: layer's edge does, so their terms are published on every collection.
+ISLAND_BOUNDARIES = "OpenStreetMap island boundaries"
+
 #: The sources' own terms, as read at source on 2026-09-21 — published beside our
 #: licence so a reuser sees what attribution they inherit. Not SPDX identifiers where
-#: the source has none.
+#: the source has none. A `{placeholder}` is filled from the download manifest when
+#: the catalogue is written (see `access_dates`).
 SOURCE_TERMS = {
-    "Catastro INSPIRE Buildings": "Catastro INSPIRE licence v1.0 (2016): transformed reuse incl. commercial, "
-                                  "attribution with access date, never presented as cadastral cartography",
+    "Catastro INSPIRE Buildings": "Catastro INSPIRE licence v1.0 (2016): transformed reuse incl. commercial; "
+                                  "source: Dirección General del Catastro, accessed {catastro_accessed}; "
+                                  "derived from the cadastre, never presented as cadastral cartography or "
+                                  "cadastral information",
     "WSF Evolution": "CC-BY-4.0 (DLR)",
     "WSF Tracker": "CC-BY-4.0 (DLR + MindEarth; acknowledge MindEarth)",
     "Mapa de Cultivos": "CC-BY-4.0 (Gobierno de Canarias)",
     "Copernicus Imperviousness Density 2024": "Regulation (EU) 1159/2013: attribution, state modifications, no implied endorsement",
     "Copernicus Impervious Built-Up Change": "Regulation (EU) 1159/2013: attribution, state modifications, no implied endorsement",
     "GHS-BUILT-S R2023A": "CC-BY-4.0 (European Commission reuse notice; cite Pesaresi & Politis 2023)",
+    ISLAND_BOUNDARIES: "ODbL (© OpenStreetMap contributors): attribution required; share-alike for "
+                       "derived databases. Every layer is clipped to these coastlines.",
 }
+
+#: Which downloads date each placeholder above: the folder under the repository root
+#: whose files the manifest records.
+ACCESS_DATE_SOURCES = {"catastro_accessed": "data/raw/catastro/"}
+
+
+def access_dates(manifest: Path | None = None) -> dict[str, str]:
+    """{placeholder: YYYY-MM-DD} — the day each source's files were downloaded.
+
+    The Catastro's licence requires anything made from its data to name it as the
+    source AND state the date the data was accessed. That date was recorded in
+    LICENSE-DATA.md but published nowhere a reuser of the catalogue would see it.
+    Read from the download manifest (`sensisat.download`), so a re-fetch moves the
+    date with the data instead of leaving a typed one behind. The LATEST day when
+    the files span several: the data is as recent as its newest file. Without a
+    manifest (a clone that never downloaded anything) the text says where to look,
+    rather than inventing a date.
+    """
+    import json
+
+    from .download import MANIFEST
+    path = Path(manifest) if manifest else MANIFEST
+    records = list(json.loads(path.read_text()).values()) if path.exists() else []
+    out = {}
+    for key, prefix in ACCESS_DATE_SOURCES.items():
+        days = sorted(r["downloaded_at"][:10] for r in records
+                      if str(r.get("path", "")).startswith(prefix) and r.get("downloaded_at"))
+        out[key] = days[-1] if days else "on the date recorded in LICENSE-DATA.md"
+    return out
+
+
+def source_terms(sources: list[str], manifest: Path | None = None) -> dict[str, str]:
+    """The terms a collection publishes: those of the sources its values come from,
+    plus the island outlines that every layer is clipped to."""
+    dates = access_dates(manifest)
+    out = {s: SOURCE_TERMS.get(s, "see the producer").format(**dates) for s in sources}
+    out[ISLAND_BOUNDARIES] = SOURCE_TERMS[ISLAND_BOUNDARIES]
+    return out
 
 # What the class codes in each band mean, published so a reader never has to guess.
 def _class_name(label: str) -> str:
@@ -131,12 +186,84 @@ def is_build_intermediate(name: str) -> bool:
     pixels twice and put `dist/` over its size budget.
 
     One definition, because two would drift: `publish.py` uses it to decide what to
-    copy and `facts.size_published()` uses it to decide what to count, and a figure
+    copy and `published_sizes()` uses it to decide what to count, and a figure
     describing "what a host would serve" must be measured over exactly what is
     served.
     """
     return (name.endswith(".tif") and name != f"{MOSAIC}.tif"
             and not name.endswith(".confidence.tif"))
+
+
+#: Names a machine leaves behind in a folder, which no build writes. A list rather than
+#: "every hidden name", see `is_local_clutter`.
+LOCAL_CLUTTER = (
+    ".DS_Store",            # macOS Finder's folder settings
+    "._*",                  # macOS's companion files, on disks that are not APFS or HFS+
+    "Thumbs.db",            # Windows Explorer's thumbnail cache
+    "*.swp", "*.swo",       # vim's swap files, kept while a file is open
+    "*~",                   # editor backups: layers.json~
+    "#*#",                  # Emacs autosaves: #layers.json#
+    ".ipynb_checkpoints",   # Jupyter's checkpoint folder (Jupyter is in the dev extra)
+)
+
+
+def is_local_clutter(name: str) -> bool:
+    """Is this a file or folder a machine leaves behind, which no build wrote?
+
+    Never published and never counted: `publish.py` leaves these out of dist/ and
+    `published_sizes()` out of the published total, through this one rule, so a
+    stray `.DS_Store` can neither ship nor move a committed figure.
+
+    An explicit list, not "every name starting with a dot": a Zarr v2 store keeps its
+    metadata in `.zarray`, `.zattrs` and `.zgroup`, and a dot rule would publish such
+    a store without them, and count it without them, consistently and in silence.
+    """
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in LOCAL_CLUTTER)
+
+
+#: The tracked record of what the published files weigh, in data/processed/statistics/
+#: beside layers.json. `build.py` writes it; `facts.size_*` read it.
+SIZES = "sizes.json"
+#: The viewer's runtime index, which `publish.py` writes into data/processed/.
+RUNTIME_INDEX = "index.json"
+
+
+def published_sizes(processed: Path, index_bytes: int) -> dict:
+    """What the published files weigh, in bytes: the content of statistics/sizes.json.
+
+    The rasters are not in git, so the documents' size figures cannot be measured
+    where only the tracked files exist (a fresh clone, CI). The build measures them
+    here, once, and records them beside the statistics, which are tracked.
+
+    - `mosaic_bytes`: per layer, its archipelago COG, the one file the viewer reads.
+    - `confidence_bytes`: the per-island confidence companions of density-current,
+      published as STAC assets of their own, so inside no layer's mosaic.
+    - `published_bytes`: every file `publish.py` copies into dist/data/, which is
+      every file under `processed` that is neither a build intermediate nor local
+      clutter (`is_local_clutter`), measured as it will be served. Two files are
+      counted differently from what is on disk:
+      - `index.json` counts as `index_bytes`, the size `publish.py` will write. The
+        copy on disk is stale or gone, because `build.py` deletes it as soon as the
+        statistics change (CLAUDE.md #20), and measuring the disk once published a
+        total short by the whole index (docs/pipeline.md, "Two ways a partial build
+        leaves the published folder inconsistent").
+      - this record itself is left out, although it ships: its size depends on the
+        numbers it holds, and it is under a kilobyte. Counting it would move the
+        attested published size in its third decimal (see `facts.size_published`).
+    """
+    processed = Path(processed)
+
+    def wanted(path: Path) -> bool:
+        return not any(is_local_clutter(part) for part in path.relative_to(processed).parts)
+
+    mosaics = {p.parent.name: p.stat().st_size for p in sorted(processed.glob(f"*/{MOSAIC}.tif")) if wanted(p)}
+    confidence = sum(p.stat().st_size for p in (processed / "density-current").glob("*.confidence.tif")
+                     if wanted(p))
+    counted_apart = {processed / RUNTIME_INDEX, processed / "statistics" / SIZES}
+    on_disk = sum(f.stat().st_size for f in processed.rglob("*")
+                  if f.is_file() and wanted(f) and f not in counted_apart and not is_build_intermediate(f.name))
+    return {"mosaic_bytes": mosaics, "confidence_bytes": confidence,
+            "published_bytes": on_disk + index_bytes}
 
 
 def mosaic_path(base_dir: Path, layer: str) -> Path:
@@ -198,8 +325,25 @@ def _crash_pct(stats: dict | None) -> float | None:
     return 100 * post / pre if pre else None
 
 
-def _description_values(spec, props: dict, stats: dict | None) -> dict:
-    """Every value a layer description may reference, computed from this run."""
+def _layer_islands(spec, fallback: dict[str, dict], stats: dict | None) -> dict[str, dict]:
+    """{island: properties} for the WHOLE layer when this run's statistics are at hand.
+
+    An item states its layer's time span, not its island's: La Graciosa's series
+    stops at 2023 because nothing newer was registered there, while the register
+    itself was read in 2026. `fallback` serves a caller with no statistics dict.
+    """
+    if stats and spec.name in stats:
+        return {island: entry.get("properties", {}) for island, entry in stats[spec.name].items()}
+    return fallback
+
+
+def _description_values(spec, props: dict, stats: dict | None,
+                        per_island: dict[str, dict] | None = None) -> dict:
+    """Every value a layer description may reference, computed from this run.
+
+    `per_island` is what the caller knows of the layer's islands when there is no
+    statistics dict — a collection passes its items' own statistics.
+    """
     out = {}
     und = _share(props, "pre-2016, undated")
     if und is not None:
@@ -207,6 +351,9 @@ def _description_values(spec, props: dict, stats: dict | None) -> dict:
     crash = _crash_pct(stats)
     if crash is not None:
         out["crash_pct"] = f"{crash:.0f}"
+    last = series_last_year(_layer_islands(spec, per_island or {"": props}, stats))
+    if last is not None:
+        out["last_year"] = str(last)
     return out
 
 
@@ -265,7 +412,7 @@ def item_for(spec, island: str, properties: dict, path: Path, *, base_dir: Path,
         bbox=list(bounds),
         datetime=None,
         start_datetime=_dt(spec.start),
-        end_datetime=_dt(spec.end),
+        end_datetime=_dt(temporal_end(spec, _layer_islands(spec, {island: properties}, stats))),
         properties={
             "title": f"{spec.title} — {island}",
             # Filled from THIS island's numbers, so Gran Canaria's item states Gran
@@ -387,11 +534,16 @@ def collection_for(spec, items: list[pystac.Item],
         min(b[0] for b in bboxes), min(b[1] for b in bboxes),
         max(b[2] for b in bboxes), max(b[3] for b in bboxes),
     ]])
-    temporal = pystac.TemporalExtent([[_dt(spec.start), _dt(spec.end)]])
+    # The islands' own statistics, for a layer whose time span ends where its data
+    # does (layers.temporal_end) when no statistics dict was passed in.
+    own = {item.properties.get("island", item.id): item.properties.get("sensisat:statistics") or {}
+           for item in items}
+    temporal = pystac.TemporalExtent([[_dt(spec.start),
+                                       _dt(temporal_end(spec, _layer_islands(spec, own, stats)))]])
     collection = pystac.Collection(
         id=spec.name,
         title=spec.title,
-        description=_fill(spec.description, **_description_values(spec, totals, stats)),
+        description=_fill(spec.description, **_description_values(spec, totals, stats, own)),
         extent=pystac.Extent(spatial, temporal),
         license=LICENSE,
         extra_fields={
@@ -399,7 +551,7 @@ def collection_for(spec, items: list[pystac.Item],
             "sensisat:encoding": spec.encoding,
             "sensisat:resolution_m": spec.resolution_m,
             "sensisat:sources": spec.sources,
-            "sensisat:source_terms": {s: SOURCE_TERMS.get(s, "see the producer") for s in spec.sources},
+            "sensisat:source_terms": source_terms(spec.sources),
         },
     )
     collection.add_link(pystac.Link("license", LICENSE_URL, media_type="text/html",

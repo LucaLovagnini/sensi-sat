@@ -1,0 +1,13 @@
+{
+  "confidence_bytes": 26778809,
+  "mosaic_bytes": {
+    "buildings-dated": 7895884,
+    "covered-agriculture": 1895546,
+    "density-current": 13127118,
+    "density-trend": 6400491,
+    "loss-events": 1957682,
+    "settlement-era-a": 6921481,
+    "settlement-era-b": 4936388
+  },
+  "published_bytes": 70761409
+}

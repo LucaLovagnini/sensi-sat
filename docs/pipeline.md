@@ -56,7 +56,7 @@ here, deliberately, and the fact is recorded in their catalogue entry.
 
 | layer | what it shows | resolution | source |
 |---|---|---|---|
-| `buildings-dated` | every registered building and the year it was built or comprehensively rebuilt (the cadastre's own definition, `data-evaluation.md` §11), 1900–2020 | 10 m | Spanish cadastre |
+| `buildings-dated` | every registered building and the year it was built or comprehensively rebuilt (the cadastre's own definition, `data-evaluation.md` §11), 1900 to the register's newest year (below) | 10 m | Spanish cadastre |
 | `settlement-era-a` | settlement extent including roads, dated 1985–2015 | 10 m | WSF Evolution + WSF Tracker |
 | `settlement-era-b` | settlement extent twice a year, 2016 → 2026 | 10 m | WSF Tracker |
 | `covered-agriculture` | greenhouse parcels | 10 m | Mapa de Cultivos |
@@ -64,16 +64,41 @@ here, deliberately, and the fact is recorded in their catalogue entry.
 | `density-trend` | m² of built surface per cell, ten epochs 1975–2020 | ~92 m | GHSL |
 | `loss-events` | built-up gained **and lost**, 2018–21 and 2021–24 | 20 m | Copernicus change layers |
 
+<!--[[[cog
+# The cadastre has no fixed end year: it ends wherever the register did when it was
+# read. A typed "1900–2020" sat in this table, the STAC collection and the viewer
+# while the layer held 2026 (issue #31), so the range is generated here and the
+# catalogue reads it through the same function (layers.temporal_end).
+lo, hi = f.unsettled_years()
+cog.outl(f"The cadastre's years run from 1900 to {f.last_year()}, the newest year in the "
+         f"register as it was read on {f.cadastre_read_date()} (`LayerSpec.read`; the "
+         "catalogue's time span ends that day, not on 31 December). "
+         f"The newest years are still filling in, {lo}–{hi} most "
+         "of all: the register records a building some time after it is finished, so a "
+         "flatter end to the series is not evidence that building slowed "
+         "(`facts.unsettled_years` holds the measured tail).")
+]]]-->
+The cadastre's years run from 1900 to 2026, the newest year in the register as it was read on 2026-09-19 (`LayerSpec.read`; the catalogue's time span ends that day, not on 31 December). The newest years are still filling in, 2025–2026 most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail).
+<!--[[[end]]]-->
+
 ### Why two settlement layers instead of one timeline
 
 The obvious thing to build is a single raster running 1985 to today. We
 deliberately did not, and this is the most important design decision in M2.
 
 At 2016 the source changes: instrument, resolution and definition all at once.
-Crossing that join the measured extent **drops by 26–52 %** — not because anything
-was demolished, but because the map started being made a different way. Splicing
-the eras into one raster would bake that artefact into the data, and no reader
-could then tell it apart from a real event.
+Measured on the two **source products**, the masked 10 m Tracker baseline reads
+**26–52 % less** settled land than WSF Evolution's own 30 m map on the five main
+islands — not because anything was demolished, but because the map started being
+made a different way. Splicing the eras into one raster would bake that artefact
+into the data, and no reader could then tell it apart from a real event.
+
+On the **published layers** the drop is not visible as a fall: era-a is built on the
+same masked Tracker footprint as era-b's baseline and only takes its *years* from WSF
+Evolution, so the two layers' 2016 footprints are equal by construction, and the
+method change shows up as era-a's undated class instead (§3). *Wording corrected
+2026-12-01 (issue #27): this said "the measured extent drops by 26–52 %", which a
+reader checking the published layers would not find.*
 
 So the eras stay separate, the viewer announces the transition, and the measured
 size of the discontinuity ships alongside the data in `statistics/seam.json`. This
@@ -331,7 +356,7 @@ for name, ours, m0 in rows:
 |---|---|---|
 | `buildings-dated` | **101.98 km²** (by 2020) | 100.3 km² — agrees to **1.017×** |
 | `density-trend` | **152.87 km²** (2020) | 152.9 km² — differs by 0.03 km² |
-| `density-current` | 317.9 km² masked / 338.8 incl. greenhouses | 341.5 km² sealed |
+| `density-current` | 320.9 km² masked / 342.1 incl. greenhouses | 341.5 km² sealed |
 | `settlement-era-a` | 239.1 km² (2016 baseline, masked) | per-island extents reproduce M0 **exactly** |
 | `settlement-era-b` | 262.5 km² masked / 305.2 unmasked — the 42.8 km² gap is the greenhouses | — |
 | `covered-agriculture` | 63.3 km² (27.1 on Gran Canaria alone) | — |
@@ -442,6 +467,22 @@ from sensisat.config import PROCESSED
 
 then `python scripts/sync_docs.py`, and re-attest if the figure moved.
 
+**Closed by the tracked size record (issue #46).** The size figures are no longer
+measured from this tree when the documents are synced. `build.py` measures them once,
+after every published file is written, into `data/processed/statistics/sizes.json`,
+and counts `index.json` at the size `publish.py` will write, computed from the same
+files, whatever copy is or is not on disk (`catalog.published_sizes`). A missing or
+stale index therefore no longer moves the figure, and the restore above is no longer
+needed for it. What can still go stale is the record itself, if a published file
+changes without a build (an M3 script rewriting its folder, say). Wherever the files
+exist the figure gate measures them again
+(`test_the_tracked_sizes_still_describe_the_build`) and fails until
+`python scripts/build.py --catalog-only` rewrites the record. CI cannot do that
+measurement, so a pull request that edits the record by hand, or changes how it is
+measured, passes CI as long as its documents agree with it, and is caught at the
+owner's next pre-push or `publish.py`: the same trust CI already places in
+`layers.json`.
+
 ### The catalogue linked to files the publisher does not ship — fixed 2026-10-07
 <!-- figures: sensisat/catalog.py; scripts/publish.py; sensisat/qa.py; tests/test_publish.py; measured:HEAD requests against data.sensisat.org, 2026-10-06 @ 2026-10-07 -->
 
@@ -489,7 +530,7 @@ assembled, and moves automatically if that predicate ever changes.
 M2's plan asked for the published output to stay in **single-digit MiB**. The total is
 
 <!--[[[cog cog.out("**" + km2(f.size_published(), 1) + " MiB**") ]]]-->
-**67.9 MiB**
+**67.5 MiB**
 <!--[[[end]]]-->
 
 That target was set before the sealing layer had been measured, and it is worth
@@ -506,10 +547,10 @@ cog.outl(f"| **total published** | **{km2(f.size_published(), 1)}** |")
 ]]]-->
 | | MiB |
 |---|---|
-| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **28.8** |
-| `density-current` — the sealing map itself | 12.7 |
+| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **28.6** |
+| `density-current` — the sealing map itself | 12.5 |
 | `density-current` — the per-pixel confidence companion | 25.5 |
-| **total published** | **67.9** |
+| **total published** | **67.5** |
 <!--[[[end]]]-->
 
 **It was 54.1 MiB when M2 closed and 60.2 MiB when the figure gate shipped.** Two
