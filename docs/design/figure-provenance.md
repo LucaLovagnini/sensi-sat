@@ -183,6 +183,14 @@ paragraph passes); three ordinals that share a spelling ("a third party",
 "as a third", "a third surface") are listed by name.
 CLAUDE.md #23 is the writing rule; this is its enforcement.
 
+**Spanish pages** (`viewer/es/`, found and not listed) and `viewer/text.es.js` go through
+the same rules and the same registry: `figures.as_english` first rewrites their numbers the
+English way, and `figures.spanish_notation` does the opposite for generated figures. A
+point inside a Spanish number is never read as a decimal, so it matches no registry entry.
+The lint has its own list of Spanish quantity words. The English in a Spanish page's
+comments is not read as a claim, because no reader sees it, and it is compared with the
+English page, which is read.
+
 **Section numbers on the page are CSS counters** (`about.css`), so the source
 holds no typed heading number and the list-marker exception is Markdown-only.
 
@@ -262,6 +270,21 @@ defends against the author: the hook covers *you forgot*, never *you decided*.
     argument that ends up in a sentence. The gate reads JavaScript strings, and inside
     the `${…}` of a string only a number that is printed as it stands. A file it cannot
     follow is an error with the line, never a file read halfway.
+12. **The Spanish** (`sensisat/translation.py`; how to use it is in `docs/viewer.md` §8) is
+    compared with the English text by text, not understood. These still pass:
+    - a Spanish sentence that says something else with the same numbers, or loses a "not";
+      numbers written as words, in either language, are not compared;
+    - an English phrase left inside a Spanish text, when it holds none of the common words
+      the check looks for ("the", "of", "and") and the rest was translated;
+    - an update that nobody made: someone improves the Spanish on GitHub, nobody records
+      it, the English then changes, and `accept` is told the text is up to date. It sees
+      Spanish that differs from what it recorded and cannot tell which change came first;
+    - a false statement to the tool: `--no-change-needed`, `--same` and `--order` are believed.
+      They show in the diff, which is where a reviewer can doubt them;
+    - in `viewer/text.es.js`, a mistake in the code around the words, such as a condition
+      turned round. Which values and helpers an entry uses, and their order, is compared;
+    - the Spanish deleted as a whole, pages and map texts. That is the state before the
+      first translation, and every run of the tests says so.
 
 ## 8. What building it found
 <!-- figures: measured:the runs of this mechanism on 2026-09-21, recorded in the M4c commits @ 2026-09-21 -->
@@ -315,6 +338,8 @@ Each of these was invisible before the corresponding piece existed.
 - **Writing a fraction in words.** Put the digits beside it: "a quarter (28 %)".
 - **After a rebuild.** `build.py` regenerates the documents; review the diff; if
   the exit code is 4, a document has an unaccounted figure.
+- **Changing an English text on the site.** Its Spanish becomes outdated and the check
+  says which one. The steps are in `docs/viewer.md` §8.
 - **Editing an exception pattern.** The baseline fails; rewrite it with
   `python tests/test_documented_numbers.py --write-baseline` and review its diff —
   if you did not touch the fixture and it changed, the pattern widened.
