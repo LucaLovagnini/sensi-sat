@@ -193,6 +193,14 @@ export default {
     },
   },
 
+  /** The tooltips of the map's own buttons, which a screen reader says too. */
+  controls: {
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    resetRotation: 'Reset rotation',
+    attributions: 'Attributions',
+  },
+
   /** The line at the foot of the panel. `reason` is the browser's own message. */
   status: {
     loading: 'loading raster…',

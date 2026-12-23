@@ -182,8 +182,9 @@ numbers are written (`viewer/number.js`). The numbers used to follow the browser
 settings, so a Spanish browser put decimal commas in the middle of English sentences. A
 sentence with a value in it is a function that returns the whole sentence, because word
 order and plurals differ between languages. To add a language, write its file, import it
-in `viewer/text.js` and add it to the list there. `viewer/text.test.js` checks that
-nothing the map asks for is missing, and the figure gate reads the file (issue #80).
+in `viewer/text.js` and add it to the list there. `viewer/text.test.js` checks every
+language in that list: nothing the map asks for is missing, and the entries are the same
+as in English. The figure gate reads the file too (issue #80).
 
 Per-island figures come from the published statistics, so the number on screen is
 the same number the build measured:

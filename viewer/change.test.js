@@ -82,6 +82,10 @@ test('every class of the producer is drawn and named, except 0', () => {
   assert.deepEqual(Object.keys(T.changeClasses).map(Number).sort((a, b) => a - b),
                    CHANGE_CLASSES.map((c) => c.code).sort((a, b) => a - b));
   assert.equal(new Set(Object.values(T.changeClasses)).size, CHANGE_CLASSES.length);
+  // Words and colours are in two files, so nothing but this keeps "new" off the red.
+  const says = {1: /^New\b/, 2: /^Lost\b/, 11: /, denser$/, 12: /, less dense$/, 10: /, unchanged$/};
+  assert.deepEqual(Object.keys(says), Object.keys(T.changeClasses));
+  for (const [code, words] of Object.entries(says)) assert.match(T.changeClasses[code], words);
   assert.ok(/T\.changeClasses\[c\.code\]/.test(body('renderLegend')), 'the legend does not name them');
 });
 

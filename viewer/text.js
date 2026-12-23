@@ -6,7 +6,8 @@
  */
 import en from './text.en.js';
 
-const LANGUAGES = {en};
+/** Every language we have, by its code. text.test.js checks each one against English. */
+export const LANGUAGES = {en};
 
 /** The language to use for a page's `lang` ("en", "en-GB"): English when we lack it. */
 export function languageOf(lang) {

@@ -532,7 +532,12 @@ const base = new TileLayer({source: basemapSource('light')});
  */
 const map = new OLMap({
   target: 'map', layers: [base],
-  controls: defaultControls({attributionOptions: {collapsible: false}}),
+  // OpenLayers has English words of its own for these buttons, so ours are passed in.
+  controls: defaultControls({
+    zoomOptions: {zoomInTipLabel: T.controls.zoomIn, zoomOutTipLabel: T.controls.zoomOut},
+    rotateOptions: {tipLabel: T.controls.resetRotation},
+    attributionOptions: {collapsible: false, tipLabel: T.controls.attributions},
+  }),
   view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19}),
 });
 let dataLayer = null;
