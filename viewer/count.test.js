@@ -18,9 +18,12 @@ import {readFileSync} from 'node:fs';
 import {
   YEAR_OFFSET, UNDATED, NEAR_MAX_BLOCKS, FAR_ONLY_KINDS,
   regimeFor, blockSpan, pixelAreaM2, rowAreas, areaHistogram, statsFromHistogram,
-  intersects, islandsInView, sumStats, describe, allIslands, emptyStats, addedSince,
+  intersects, islandsInView, sumStats, describe, emptyStats, addedSince,
   isExtensive, CLASS_AREA_KEYS,
 } from './count.js';
+import {textsOf} from './text.js';
+
+const WORDS = textsOf('en').where;
 
 const close = (a, b, eps = 1e-9) =>
   assert.ok(Math.abs(a - b) <= eps, `${a} !== ${b} (within ${eps})`);
@@ -233,7 +236,7 @@ test('open sea reads 0 km² on the two far-only layers too, in their own shape',
 test('a view over open water names no island, and says so', () => {
   const islands = {Tenerife: {bbox: [-16.95, 27.95, -16.05, 28.65]}};
   assert.deepEqual(islandsInView([-20, 30, -19, 31], islands), []);
-  assert.equal(describe('far', [], 8), 'no island in view');
+  assert.equal(describe('far', [], 8, WORDS), 'no island in view');
 });
 
 /* --------------------------------------------------- which islands are in view */
@@ -362,12 +365,12 @@ test('the class areas are summed although their names carry no unit', () => {
 /* --------------------------------------------------------------- captions */
 
 test('the caption says what was counted, and the two regimes say different things', () => {
-  assert.equal(describe('near', ['Tenerife'], 8), 'in view');
-  assert.equal(describe('far', ['Tenerife'], 8), 'Tenerife');
-  assert.equal(describe('far', ['Tenerife', 'Gran Canaria'], 8), 'Tenerife and Gran Canaria');
-  assert.equal(describe('far', ['A', 'B', 'C'], 8), 'A, B and C');
-  assert.equal(describe('far', ['A', 'B', 'C', 'D'], 8), '4 islands');
-  assert.equal(describe('far', Array(8).fill('x'), 8), 'all eight islands');
+  assert.equal(describe('near', ['Tenerife'], 8, WORDS), 'in view');
+  assert.equal(describe('far', ['Tenerife'], 8, WORDS), 'Tenerife');
+  assert.equal(describe('far', ['Tenerife', 'Gran Canaria'], 8, WORDS), 'Tenerife and Gran Canaria');
+  assert.equal(describe('far', ['A', 'B', 'C'], 8, WORDS), 'A, B and C');
+  assert.equal(describe('far', ['A', 'B', 'C', 'D'], 8, WORDS), '4 islands');
+  assert.equal(describe('far', Array(8).fill('x'), 8, WORDS), 'all eight islands');
 });
 
 /* ------------------------------------------------------- added since a year */
@@ -392,8 +395,8 @@ test('a year the series does not list carries the last total forward', () => {
 });
 
 test('"all islands" takes its count from the catalogue', () => {
-  assert.equal(describe('far', ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 8), 'all eight islands');
-  assert.equal(allIslands(7), 'all seven islands');
+  assert.equal(describe('far', ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], 8, WORDS), 'all eight islands');
+  assert.equal(describe('far', Array(7).fill('x'), 7, WORDS), 'all seven islands');
 });
 
 test('a year outside the published range clamps rather than returning nothing', () => {

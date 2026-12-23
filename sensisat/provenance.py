@@ -4,6 +4,7 @@ Cog generates the LIVE figures — anything derived from the current build — a
 those cannot go stale. It is a generator, though, not a scanner: it is blind to a
 number nobody marked. So a figure could be added to the published page tomorrow
 with no marking at all, and nothing would notice. That is the hole this closes.
+The map's own texts (`viewer/text.en.js`) are held to the same rule.
 
 `tests/test_documented_numbers.py` extracts every figure carrying a unit from
 `viewer/about-the-data.html`, removes the regions cog owns, and requires each
@@ -144,7 +145,7 @@ HISTORICAL: dict[str, str] = {
     "92 m": "GHSL's 3 arc-second cell measured at 28°N (sensisat/datasets/ghsl.py)",
     "100 m": "HISDAC-ES grid cell (Uhl et al. 2023; analysis 08 reads its 100 m rasters)",
 
-    # --- viewer/app.js: structural constants, not measurements ----------------
+    # --- viewer/text.en.js: structural constants, not measurements ------------
     # The colour ramp for the sealed-surface layer runs over a percentage, so its
     # legend ends are the range of a percentage. Declared so the gate can see they
     # were looked at, and so nobody later "corrects" them.

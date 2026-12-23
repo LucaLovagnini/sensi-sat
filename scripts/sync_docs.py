@@ -39,7 +39,7 @@ DOCUMENTS = [
     # published, token-level
     "viewer/about-the-data.html",
     "README.md",
-    # NOT viewer/app.js: cog cannot parse JavaScript whose nested array literals end
+    # NOT the viewer's modules: cog cannot parse JavaScript whose nested array literals end
     # in "]]]" (its own end-of-code token), and a marker can never sit inside a
     # string. The viewer instead imports viewer/facts.generated.js, written below.
     # section-level

@@ -794,10 +794,10 @@ def test_the_map_says_so_when_its_script_never_runs():
 
 
 def test_the_map_the_page_and_the_form_name_the_layers_alike():
-    """The menu in app.js is the source. The page's download table and the form's list
+    """The menu's titles, in text.en.js, are the source. The page's download table and the form's list
     are read by someone who has just looked at that menu."""
-    js = (VIEWER / "app.js").read_text()
-    menu = dict(re.findall(r"^  '([a-z0-9-]+)': \{\n    title: '([^']+)'", js, re.M))
+    js = (VIEWER / "text.en.js").read_text()
+    menu = dict(re.findall(r"^    '([a-z0-9-]+)': \{\n(?:      \.\.\.\w+,\n)?      title: '([^']+)'", js, re.M))
     assert set(menu) == set(LAYERS)
 
     page = (VIEWER / "about-the-data.html").read_text()

@@ -9,12 +9,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {textsOf} from './text.js';
 
 const SRC = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
 /** The file with comments and template/quoted strings removed. */
-const CODE = SRC
+const code = (source) => source
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/^\s*\/\/.*$/gm, '');
+const CODE = code(SRC);
+/** The texts: as a visitor gets them, and as they are written. */
+const T = textsOf('en');
+const TEXTS = code(readFileSync(new URL('./text.en.js', import.meta.url), 'utf8'));
 
 test('no import shadows a JavaScript built-in', () => {
   // This one cost real time. `import Map from 'ol/Map.js'` shadows the built-in Map
@@ -174,12 +179,12 @@ test('the first paint sums the islands the same way the far regime does', () => 
   assert.ok(!/layer\?\.stats/.test(body), 'the first paint reads the published total again');
 });
 
-/** The text of one entry of the LAYERS table, from its key to the next entry. */
-function layerEntry(id) {
-  const start = CODE.indexOf(`'${id}': {`);
-  assert.ok(start >= 0, `no LAYERS entry for ${id}`);
-  const next = CODE.slice(start + 1).search(/\n  '[a-z-]+': \{/);
-  return next < 0 ? CODE.slice(start) : CODE.slice(start, start + 1 + next);
+/** The source of one layer's entry in text.en.js, from its key to the next entry. */
+function layerTexts(id) {
+  const start = TEXTS.indexOf(`    '${id}': {`);
+  assert.ok(start >= 0, `text.en.js has no entry for ${id}`);
+  const next = TEXTS.slice(start + 1).search(/\n    '[a-z-]+': \{|\n  \},/);
+  return TEXTS.slice(start, start + 1 + next);
 }
 
 test('the "Added since" growth figure is shown only on the layer it was measured on', () => {
@@ -187,12 +192,13 @@ test('the "Added since" growth figure is shown only on the layer it was measured
   // Canaria, 1995 to 2015), and the sentence's point — two maps that look the same —
   // holds there only. Printed on every timed layer, it sat beside the cadastre's own
   // +44 % for the same island and years.
-  assert.equal(CODE.split('gc_growth_1995_2015_pct').length - 1, 1,
+  assert.equal((CODE + TEXTS).split('gc_growth_1995_2015_pct').length - 1, 1,
                'the growth figure is used in more than one place');
-  assert.ok(layerEntry('settlement-era-a').includes('gc_growth_1995_2015_pct'),
+  assert.ok(layerTexts('settlement-era-a').includes('gc_growth_1995_2015_pct'),
             'the growth figure has left the layer it was measured on');
+  assert.ok(/maps look identical/.test(T.layers['settlement-era-a'].sinceNote));
   const note = CODE.slice(CODE.indexOf('function modeNote()'));
-  assert.ok(/def\.sinceNote/.test(note.slice(0, note.indexOf('\n}'))),
+  assert.ok(/sinceNote\} = T\.layers\[state\.layer\]/.test(note.slice(0, note.indexOf('\n}'))),
             'modeNote no longer takes its layer-specific sentence from the layer');
 });
 
@@ -213,37 +219,48 @@ test('the trend readout names the islands its number covers', () => {
   // A far-only layer: the number is whole islands at every zoom, so a city view
   // showed all of Gran Canaria with no word saying so (issue #30).
   const branch = CODE.slice(CODE.indexOf("if (def.kind === 'trend' && s.surface_km2)"));
-  assert.ok(/built surface in \$\{state\.year\}, \$\{entry\.label\}/.test(
-    branch.slice(0, branch.indexOf('return;'))), 'the trend caption has no scope');
+  assert.ok(/words\.areaBy\(\{\s*year: state\.year, where,/.test(
+    branch.slice(0, branch.indexOf('return;'))), 'the trend caption is not given its scope');
+  assert.equal(T.layers['density-trend'].areaBy({
+    year: 1990, where: 'Gran Canaria', growth: '+7', since: 1975, observed: 'observed',
+  }), 'built surface in 1990, Gran Canaria · +7 % since 1975 · observed');
 });
 
 test('the cadastre layer says its year means "built or comprehensively rebuilt"', () => {
   // Issue #31. The Catastro resets a building's year when it is comprehensively
   // rebuilt, and the page measured what that does to "new construction". The map
   // still said "the year it was built" / "Built by" / "appearing after".
-  const entry = layerEntry('buildings-dated');
-  assert.ok(entry.includes("yearMeans: 'built or comprehensively rebuilt'"));
-  assert.ok(/note: `[^`]*built or comprehensively rebuilt/.test(entry), 'the note lost it');
-  assert.ok(!/the year it was built\./.test(SRC), 'the retracted wording is back');
-  // The legend and both readout captions read it from the layer rather than
-  // hard-coding "Built by" / "appearing".
-  assert.ok(/capitalised\(def\.yearMeans \?\? 'built'\)/.test(CODE), 'legend');
-  assert.ok(/def\.yearMeans \?\? 'appearing'/.test(CODE), '"Added since" readout');
-  assert.ok(/def\.yearMeans \? def\.yearMeans/.test(CODE), '"State at year" readout');
-  // ...and the "Added since" sentence above the legend, which said "appeared" on
-  // every layer, renovations included.
-  const note = CODE.slice(CODE.indexOf('function modeNote()'));
-  assert.ok(/def\.yearMeans/.test(note.slice(0, note.indexOf('\n}'))), '"Added since" note');
+  const words = T.layers['buildings-dated'];
+  const said = {
+    note: words.note, legendBy: words.legendBy(1999), legendAfter: words.legendAfter(1999),
+    onlyAfter: words.onlyAfter(1999), areaBy: words.areaBy({year: 1999, where: 'in view'}),
+    areaAfter: words.areaAfter({year: 1999, where: 'in view'}),
+  };
+  for (const [name, text] of Object.entries(said)) {
+    assert.ok(/built or comprehensively rebuilt/i.test(text), `${name} lost it: ${text}`);
+  }
+  assert.ok(!/the year it was built\./.test(TEXTS), 'the retracted wording is back');
+  // The settlement layers' year does mean "first built", so they must not say it.
+  for (const id of ['settlement-era-a', 'settlement-era-b']) {
+    assert.ok(!/rebuilt/.test(layerTexts(id)), id);
+    assert.equal(T.layers[id].legendBy(1999), 'Built by 1999');
+  }
+  // ...and the legend, both readout captions and the "Added since" sentence take
+  // their words from the layer on the map, not from this file.
+  for (const use of ['words.legendBy(', 'words.legendAfter(', 'words.areaBy(', 'words.areaAfter(',
+                     '[onlyAfter(sinceLabel())']) {
+    assert.ok(CODE.includes(use), `app.js no longer calls ${use}`);
+  }
 });
 
 test('the cadastre\'s end year comes from the build, not from this file', () => {
   // The note said "1900 to 2020" and the map opened on 2020 for a layer whose
   // series runs to 2026. Both now come from facts.last_year, via the generated module.
-  const entry = layerEntry('buildings-dated');
-  assert.ok(!/20[12]\d/.test(entry.replace(/\/\/.*$/gm, '')),
-            'a 21st-century year is typed into the cadastre entry');
-  assert.ok(/FACTS\.cadastre_last_year/.test(entry), 'the note does not name the build\'s year');
-  assert.ok(/max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR/.test(entry));
+  const texts = layerTexts('buildings-dated');
+  assert.ok(!/20[12]\d/.test(texts), 'a 21st-century year is typed into the cadastre\'s texts');
+  assert.ok(/note: `[^`]*FACTS\.cadastre_last_year/.test(texts), 'the note does not name the build\'s year');
+  assert.ok(/'buildings-dated': \{\s*kind: 'year', min: 1900, max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR,/
+              .test(CODE), 'the slider does not end, or open, on the build\'s year');
   assert.ok(/const CADASTRE_LAST_YEAR = Number\(FACTS\.cadastre_last_year\)/.test(CODE));
 });
 

@@ -133,8 +133,8 @@ def main() -> int:
         rc = run(sys.executable, "-m", "cogapp", "-p", PRELUDE, "--check", "--diff", str(copy)).returncode
     report("8", rc == 5, f"a doctored generated figure fails `cogapp --check` (exit {rc}, 5 = stale)")
 
-    markers = [p.name for p in (ROOT / "viewer" / "app.js", ROOT / "sensisat" / "layers.py") if "[[[cog" in p.read_text()]
-    report("9", not markers, "no cog marker inside app.js or layers.py (a marker in a string renders; cog cannot parse ']]]')")
+    markers = [p.name for p in (*g.viewer_js_sources(), ROOT / "sensisat" / "layers.py") if "[[[cog" in p.read_text()]
+    report("9", not markers, "no cog marker inside the viewer's modules or layers.py (a marker in a string renders; cog cannot parse ']]]')")
 
     items = sorted((ROOT / "data/processed/settlement-era-a").glob("*/settlement-era-a-*.json"))
     per_island = []

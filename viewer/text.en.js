@@ -1,0 +1,220 @@
+/**
+ * Everything the map says to a visitor, in English.
+ *
+ * Only texts: how a layer is read, drawn and counted stays in app.js, count.js and
+ * change.js. The texts that are in the page from the start are in index.html.
+ *
+ * Rules for this file, and for the same file in another language:
+ *   - A sentence that carries a value is a function returning the WHOLE sentence. Word
+ *     order, gender and plurals differ between languages, so app.js never joins pieces.
+ *   - Values arrive ready to print: numbers already formatted, years and periods as
+ *     they are shown.
+ *   - Never type a number that comes from the data. Live figures come from
+ *     facts.generated.js, one definition shared with the page about the data and the
+ *     STAC descriptions. The figure gate (sensisat/figures.py) reads this file.
+ *   - Links are relative, so each language reaches its own page.
+ *   - Some texts are inserted as HTML, so a tag works there and a bare "<" or "&" does
+ *     not: everything in `legend`, `changeClasses`, `where` and `observed`; `under`; the
+ *     names in `basemaps`; and in `layers`, all but `note` and `seam`. The titles of the
+ *     layers and the names of the basemaps are also shown as plain text, in the status
+ *     line and the basemap note, so they can hold neither. All the rest is plain text:
+ *     `note`, `seam`, `precision`, `basemapNotes`, `controls` and `status`.
+ */
+import { FACTS } from './facts.generated.js';
+
+/** Clauses that stand on their own, one after the other. Missing ones are left out. */
+const clauses = (...parts) => parts.filter(Boolean).join(' · ');
+
+/** The caption of an area that belongs to no year. At most one of the extras is given. */
+const areaOf = (subject) => ({where, datedShare, greenhouses, survey}) => clauses(
+  `${subject}, ${where}`,
+  datedShare && `${datedShare} % of it carries a year`,
+  greenhouses && `${greenhouses} km² of greenhouses removed`,
+  survey && `surveyed ${survey}`);
+
+const undatedToo = (undated) => undated && `plus ${undated} km² built but undated`;
+const UNDATED_EXCLUDED = 'undated ground is excluded, it cannot be placed in a period';
+
+/** What the two settlement layers share: their year means "first built". */
+const SETTLEMENT = {
+  legendBy: (year) => `Built by ${year}`,
+  legendAfter: (year) => `Appeared after ${year}`,
+  onlyAfter: (year) => `Showing only what appeared after ${year}.`,
+};
+
+const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight',
+                     'nine', 'ten'];
+
+export default {
+  /**
+   * One entry per layer of LAYERS in app.js, under the same name.
+   *   title       the menu, the status line
+   *   note, seam  under the menu; under the slider
+   *   legendBy, legendAfter   the legend, in "State at year" and in "Added since"
+   *   onlyAfter   what "Added since" is showing
+   *   sinceNote   a sentence for "Added since" that holds on THIS layer only
+   *   areaBy, areaAfter, area   the readout's caption: what its number is an area of
+   */
+  layers: {
+    'buildings-dated': {
+      title: 'Buildings, dated (cadastre)',
+      note: `Every registered building, derived from the Spanish cadastre, and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a flatter end to the curve does not mean building slowed.`,
+      // The cadastre resets a building's year when it is comprehensively rebuilt (a
+      // "reforma integral"), so wherever the map names this layer's year it says "built
+      // OR comprehensively rebuilt": docs/data-evaluation.md §11, and the page's accuracy
+      // section, which measured how much of the "new construction" was already standing.
+      legendBy: (year) => `Built or comprehensively rebuilt by ${year}`,
+      legendAfter: (year) => `Built or comprehensively rebuilt after ${year}`,
+      onlyAfter: (year) => `Showing only what was built or comprehensively rebuilt after ${year}.`,
+      sinceNote: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).',
+      areaBy: ({year, where, undated}) => clauses(
+        `buildings built or comprehensively rebuilt by ${year}, ${where}`, undatedToo(undated)),
+      areaAfter: ({year, where}) => clauses(
+        `buildings built or comprehensively rebuilt after ${year}, ${where}`, UNDATED_EXCLUDED),
+      area: areaOf('buildings, dated (cadastre)'),
+    },
+    'settlement-era-a': {
+      ...SETTLEMENT,
+      title: 'Settlement extent to 2015',
+      note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are most likely the satellite product changing, not a building boom: the register shows none.`,
+      // Said as what is compared. The drop is between the two SOURCE products; both
+      // layers here stand on the same 2016 footprint, so on screen nothing falls at
+      // the join — the method change shows as the undated colour instead.
+      seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition: on the ${FACTS.seam_main_islands} main islands it sees ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % less settlement than this layer’s 30 m source, with nothing demolished. Both layers share one 2016 footprint, so here that difference shows as the undated colour, not as a drop.`,
+      // Measured on THIS layer (facts.growth_pct('settlement-era-a', ...)), and only
+      // here does its point hold: a few per cent of growth is invisible between two
+      // maps. It used to be printed on every timed layer, beside the cadastre's own
+      // +44 % for the same island and years (issue #30).
+      sinceNote: `Two states side by side hide change: on this layer Gran Canaria's settlement extent grew ${FACTS.gc_growth_1995_2015_pct} % between 1995 and 2015, and the two maps look identical.`,
+      areaBy: ({year, where, undated}) => clauses(
+        `settlement extent to 2015 by ${year}, ${where}`, undatedToo(undated)),
+      areaAfter: ({year, where}) => clauses(
+        `settlement extent to 2015 appearing after ${year}, ${where}`, UNDATED_EXCLUDED),
+      area: areaOf('settlement extent to 2015'),
+    },
+    'settlement-era-b': {
+      ...SETTLEMENT,
+      title: 'Settlement extent 2016 →',
+      note: 'WSF Tracker, twice a year, greenhouses removed. Epoch 1 is a baseline: everything standing by July 2016, not what was built that year.',
+      seam: 'Starts at 2016 and is NOT continuous with the layer above. Do not add the two together — they share the 2016 baseline.',
+      areaBy: ({year, where, greenhouses}) => clauses(
+        `settlement extent 2016 → by ${year}, ${where}`,
+        greenhouses && `${greenhouses} km² of greenhouses removed`),
+      areaAfter: ({year, where}) => `settlement extent 2016 → appearing after ${year}, ${where}`,
+      area: areaOf('settlement extent 2016 →'),
+    },
+    'covered-agriculture': {
+      title: 'Covered agriculture (greenhouses)',
+      note: `Removed from the urban layers and published separately: radar reads plastic as structure, so WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
+      area: areaOf('covered agriculture (greenhouses)'),
+    },
+    'density-current': {
+      title: 'Sealed surface, 2024',
+      note: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. About ${FACTS.sealed_vs_built}× GHSL’s built surface; the gap is the roads.`,
+      area: areaOf('sealed surface, 2024'),
+    },
+    'density-trend': {
+      title: 'Built surface trend (GHSL)',
+      note: 'Square metres of built surface per ~92 m cell. The only source measuring density consistently across the 2015/2016 seam.',
+      // `growth` has its sign; `observed` is one of the words below.
+      areaBy: ({year, where, growth, since, observed}) => clauses(
+        `built surface in ${year}, ${where}`, growth && `${growth} % since ${since}`, observed),
+      area: areaOf('built surface trend (ghsl)'),
+    },
+    'loss-events': {
+      title: 'Built-up gained and lost',
+      note: 'The only layer that can show something disappear. Everything else here is growth-only by construction. To see it, choose the later period and look at the red cluster on the west side of La Palma, where the lava of the Tajogaite eruption buried the village of Todoque and the land around it. The Aerial basemap shows the lava.',
+      changeIn: ({period, where}) => `Built-up change ${period}, ${where}`,
+      amounts: ({gained, lost}) => `<b>${gained}</b> km² new, <b>${lost}</b> km² lost`,
+      area: areaOf('built-up gained and lost'),
+    },
+  },
+
+  /** How GHSL knows an epoch, by the word the build publishes for it. */
+  observed: {
+    observed: 'observed', 'near-observed': 'near-observed', interpolated: 'interpolated',
+  },
+
+  legend: {
+    undated: 'Built, year unknown',
+    undatedHidden: 'Undated pixels are hidden — they cannot be assigned to a period.',
+    greenhouse: 'Greenhouse parcel',
+    sealed: '1 % → 100 % of the pixel sealed',
+    surface: (year) => `m² built per cell, ${year}`,
+    changeIn: (period) => `Change in ${period}`,
+    changeNote: 'The number below counts new and lost cover only. Zoom in: '
+      + 'single losses inside towns can disappear when zoomed out. Do not read a '
+      + 'difference in the grey between the periods as growth: each was mapped separately, '
+      + 'and the two disagree about what was already built in the year they share.',
+  },
+
+  /** The classes of the change layer, by their code in CHANGE_CLASSES (change.js). */
+  changeClasses: {
+    1: 'New built-up cover',
+    2: 'Lost built-up cover',
+    11: 'Built-up at both dates, denser',
+    12: 'Built-up at both dates, less dense',
+    10: 'Built-up at both dates, unchanged',
+  },
+
+  /** An amount too small to print, against the smallest one that would (change.js). */
+  under: (amount) => `under ${amount}`,
+
+  /** What the number covers. `describe` in count.js chooses between them. */
+  where: {
+    inView: 'in view',
+    nowhere: 'no island in view',
+    all: (total) => `all ${COUNT_WORDS[total] ?? total} islands`,
+    these: (names) => (names.length > 1
+      ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]),
+    count: (count) => `${count} islands`,
+  },
+
+  /** How far to trust the cadastre's older years. */
+  precision: {
+    roundYear: (year) => `⚠ ${year} is one of the ten years the cadastre used for "old, date unknown". `
+      + 'Together they hold a third (33.8 %) of all dated buildings, so read this frame as '
+      + `"by about ${year}" rather than as ${year} exactly.`,
+    decade: (until) => `Before ${until} the cadastre rounded many unknown dates onto `
+      + 'whole decades, so this frame is reliable to roughly a decade. Years that are '
+      + 'not round are genuine.',
+  },
+
+  /** The basemap buttons, by their name in BASEMAPS (app.js). */
+  basemaps: {
+    light: 'Map', pnoa: 'Aerial', pnoaYear: 'Aerial by year', satellite: 'Satellite',
+  },
+  basemapNotes: {
+    unavailable: 'Aerial imagery unavailable here — PNOA covers Spain only.',
+    photograph: (year) => `Aerial photograph from ${year}.`,
+    nearestPhotograph: ({year, flights}) => `Aerial photograph from ${year} — the nearest PNOA flight. The Canaries are `
+      + `photographed about every three years (${flights.join(', ')}), not annually.`,
+    // `deeper` names the basemaps with more detail, and can be empty.
+    stretched: ({title, deeper}) => {
+      const others = deeper.length > 1
+        ? `${deeper.slice(0, -1).join(', ')} and ${deeper.at(-1)}` : deeper[0];
+      return `The ${title} basemap has no more detail at this zoom and is being stretched.`
+        + (others ? ` ${others} go deeper.` : '');
+    },
+  },
+
+  /** The tooltips of the map's own buttons, which a screen reader says too. */
+  controls: {
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    resetRotation: 'Reset rotation',
+    attributions: 'Attributions',
+  },
+
+  /** The line at the foot of the panel. `reason` is the browser's own message. */
+  status: {
+    loading: 'loading raster…',
+    ready: ({title, period}) => (period
+      ? `${title}, ${period} — Canary Islands` : `${title} — Canary Islands`),
+    notPublished: (layer) => `no data published for ${layer}`,
+    rasterError: (reason) => `raster error: ${reason}`,
+    rasterUnreadable: (reason) => `could not read the raster: ${reason}`,
+    catalogueUnreadable: (reason) => `could not load the catalogue: ${reason}`,
+    catalogueNotFound: (places) => `no catalogue found in ${places.join(' or ')}`,
+  },
+};

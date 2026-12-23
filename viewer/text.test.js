@@ -1,0 +1,372 @@
+/**
+ * The map's texts: one language is chosen, nothing it needs is missing in any of them, and
+ * numbers are written the way that language writes them.
+ *
+ * English is checked against what app.js asks for, and every other language against
+ * English: a language added to LANGUAGES is checked with nothing to change here.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {LANGUAGES, languageOf, textsOf} from './text.js';
+import {numberFormat} from './number.js';
+import {signedChange, CHANGE_CLASSES, periodLabel} from './change.js';
+import {addedSince} from './count.js';
+
+const T = textsOf('en');
+const CODE = readFileSync(new URL('./app.js', import.meta.url), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/^\s*\/\/.*$/gm, '');
+
+/** A top-level `const name = {…}` of app.js, as a value. */
+function table(name) {
+  const m = CODE.match(new RegExp(`^const ${name} = (\\{[\\s\\S]*?\\n\\});`, 'm'));
+  assert.ok(m, `app.js has no table ${name}`);
+  return new Function('CADASTRE_LAST_YEAR', `return ${m[1]}`)(2026);
+}
+const LAYERS = table('LAYERS');
+
+/* ------------------------------------------------------- choosing a language */
+
+test('the page\'s own language is used, and English when we do not have it', () => {
+  assert.equal(languageOf('en'), 'en');
+  assert.equal(languageOf('en-GB'), 'en');
+  assert.equal(languageOf('EN'), 'en');
+  for (const unknown of ['fr', '', undefined, null, 'constructor', '__proto__']) {
+    assert.equal(languageOf(unknown), 'en', String(unknown));
+  }
+  // The words and the numbers both follow the page, never the browser's settings.
+  assert.ok(/const LANGUAGE = languageOf\(document\.documentElement\.lang\)/.test(CODE));
+  assert.ok(/const T = textsOf\(LANGUAGE\)/.test(CODE));
+  assert.ok(/const number = numberFormat\(LANGUAGE\)/.test(CODE));
+  assert.ok(!/navigator\.|toLocale|Intl\./.test(CODE), 'app.js formats something by itself');
+});
+
+/* ---------------------------------------------------------------- numbers */
+
+test('English numbers', () => {
+  const number = numberFormat('en');
+  assert.equal(number(2.343), '2.34');
+  assert.equal(number(7344.65), '7,344.65');
+  assert.equal(number(1234567.891), '1,234,567.89');
+  assert.equal(number(0), '0');
+  assert.equal(number(-5), '-5');
+});
+
+test('Spanish numbers: a decimal comma, a narrow space for thousands, never a point', () => {
+  const number = numberFormat('es');
+  assert.equal(number(2.343), '2,34');
+  assert.equal(number(32.6), '32,6');
+  assert.equal(number(12345.6), '12\u202f345,6');
+  assert.equal(number(1234567.891), '1\u202f234\u202f567,89');
+  assert.equal(number(7344.65), '7344,65', 'four digits take no separator in Spanish');
+  assert.equal(number(-12345), '-12\u202f345');
+  for (const n of [0.5, 1000, 9999.99, 10000, 1e9]) assert.ok(!number(n).includes('.'), number(n));
+});
+
+test('a number that rounds to nothing is 0, without a sign', () => {
+  for (const language of ['en', 'es']) {
+    const number = numberFormat(language);
+    for (const nothing of [0, -0, -0.001, 0.001, -0.0049]) assert.equal(number(nothing), '0', `${nothing}`);
+    assert.notEqual(number(-0.005), '0', 'the smallest loss that prints is still printed');
+  }
+  assert.equal(numberFormat('en')(-0.005), '-0.01');
+  // An amount the map draws still does not read as nothing (change.js).
+  assert.equal(signedChange('−', 0.001, numberFormat('en'), T.under), 'under 0.01');
+  assert.equal(signedChange('+', 0, numberFormat('en'), T.under), '0');
+});
+
+test('a number we do not have is a dash in every language', () => {
+  for (const language of ['en', 'es']) {
+    for (const none of [null, undefined, NaN, Infinity]) assert.equal(numberFormat(language)(none), '—');
+  }
+});
+
+/* ------------------------------------------------------ nothing is missing */
+
+test('every layer of the map has the words its kind needs', () => {
+  const dated = ['legendBy', 'legendAfter', 'onlyAfter', 'areaBy', 'areaAfter'];
+  const needs = {year: dated, epoch: dated, trend: ['areaBy'], change: ['changeIn', 'amounts'],
+                 binary: [], percent: []};
+  for (const [language, {layers}] of Object.entries(LANGUAGES)) {
+    assert.deepEqual(Object.keys(layers).sort(), Object.keys(LAYERS).sort(), language);
+    for (const [id, {kind}] of Object.entries(LAYERS)) {
+      for (const name of ['title', 'note']) {
+        assert.equal(typeof layers[id][name], 'string', `${language}: ${id}.${name}`);
+      }
+      for (const name of ['area', ...needs[kind]]) {
+        assert.equal(typeof layers[id][name], 'function', `${language}: ${id}.${name}`);
+      }
+    }
+  }
+});
+
+test('the readout calls a layer what the menu calls it', () => {
+  // The titles are written out again inside the captions, so one could change alone.
+  for (const [id, {title, area}] of Object.entries(T.layers)) {
+    assert.equal(area({where: 'in view'}), `${title.toLowerCase()}, in view`, id);
+  }
+  for (const id of ['settlement-era-a', 'settlement-era-b']) {
+    const {title, areaBy, areaAfter} = T.layers[id];
+    assert.equal(areaBy({year: 2016, where: 'in view'}), `${title.toLowerCase()} by 2016, in view`);
+    assert.ok(areaAfter({year: 2016, where: 'in view'})
+      .startsWith(`${title.toLowerCase()} appearing after 2016, in view`));
+  }
+});
+
+test('every basemap has a name on its button', () => {
+  for (const [language, {basemaps}] of Object.entries(LANGUAGES)) {
+    assert.deepEqual(Object.keys(basemaps).sort(), Object.keys(table('BASEMAPS')).sort(), language);
+  }
+});
+
+test('every text app.js asks for exists', () => {
+  // A missing one is not an error in JavaScript: the visitor reads "undefined".
+  const asked = [...CODE.matchAll(/\bT\.([a-zA-Z]+(?:\.[a-zA-Z]+)*)/g)].map((m) => m[1]);
+  assert.ok(asked.length > 20);
+  for (const [language, texts] of Object.entries(LANGUAGES)) {
+    for (const path of asked) {
+      // The layer texts are asked for by name through `T.layers[…]`, checked above.
+      const found = path.split('.').reduce((at, key) => at?.[key], texts);
+      assert.notEqual(found, undefined, `${language}: T.${path}`);
+    }
+  }
+});
+
+test('every word the build publishes for a GHSL epoch has its translation', () => {
+  const published = JSON.parse(readFileSync(
+    new URL('../data/processed/statistics/layers.json', import.meta.url), 'utf8'));
+  const words = new Set();
+  JSON.stringify(published, (key, value) => {
+    if (key === 'observed') Object.values(value).forEach((w) => words.add(w));
+    return value;
+  });
+  assert.ok(words.size > 0, 'the statistics no longer say how an epoch is known');
+  for (const [language, {observed}] of Object.entries(LANGUAGES)) {
+    assert.deepEqual(Object.keys(observed).sort(), [...words].sort(), language);
+  }
+});
+
+test('OpenLayers\' own English words never reach the page', () => {
+  // Its buttons have tooltips it writes itself, in English, unless it is given others.
+  const controls = CODE.slice(CODE.indexOf('defaultControls({'));
+  const given = controls.slice(0, controls.indexOf('}),'));
+  for (const [option, text] of Object.entries({
+    zoomInTipLabel: 'zoomIn', zoomOutTipLabel: 'zoomOut',
+    'rotateOptions: {tipLabel': 'resetRotation', 'collapsible: false, tipLabel': 'attributions',
+  })) {
+    assert.ok(given.includes(`${option}: T.controls.${text}`), option);
+  }
+});
+
+/** The names a function takes its values by, `({year, where}) => …`; null if it has none. */
+function namesOf(f) {
+  if (!/^\(\{/.test(f.toString())) return null;
+  const names = new Set();
+  try { f(new Proxy({}, {get: (_, name) => { names.add(name); }})); } catch { /* it had no values */ }
+  return [...names].sort().join(', ');
+}
+
+/**
+ * How a language's texts differ in shape from English's: an entry missing or left over, a
+ * sentence where English has a function, values taken under other names, an empty text.
+ *
+ * Needed because a missing entry can be silent. A layer without a `seam` shows no note,
+ * which is right for five layers and hides a lost warning on the other two (2). A clause
+ * that waits for a value under the wrong name is never said, with nothing to show for it.
+ */
+function differences(texts, english, path = '') {
+  const kind = (v) => (Array.isArray(v) ? 'array' : typeof v);
+  if (kind(texts) !== kind(english)) return [`${path}: ${kind(texts)}, not ${kind(english)}`];
+  if (kind(english) === 'function') {
+    if (texts.length !== english.length) return [`${path}: takes ${texts.length} values, not ${english.length}`];
+    const [has, wants] = [namesOf(texts), namesOf(english)];
+    return has === wants ? [] : [`${path}: takes (${has}), not (${wants})`];
+  }
+  if (kind(english) !== 'object') return texts === '' ? [`${path}: empty`] : [];
+  const keys = [...new Set([...Object.keys(english), ...Object.keys(texts)])];
+  return keys.flatMap((key) => {
+    const at = path ? `${path}.${key}` : key;
+    if (!Object.hasOwn(texts, key)) return [`${at}: missing`];
+    if (!Object.hasOwn(english, key)) return [`${at}: not in English`];
+    return differences(texts[key], english[key], at);
+  });
+}
+
+test('every language has the same entries as English', () => {
+  for (const [language, texts] of Object.entries(LANGUAGES)) {
+    assert.deepEqual(differences(texts, T), [], language);
+  }
+});
+
+/* ----------------------------------------------------------- the sentences */
+
+test('a list of basemaps reads as a list, whatever its length', () => {
+  const say = (deeper) => T.basemapNotes.stretched({title: 'Map', deeper});
+  const first = 'The Map basemap has no more detail at this zoom and is being stretched.';
+  assert.equal(say([]), first);
+  assert.equal(say(['Aerial']), `${first} Aerial go deeper.`);
+  assert.equal(say(['A', 'B', 'C']), `${first} A, B and C go deeper.`);
+});
+
+/**
+ * What the panel says in one state: functions of app.js, run for real with everything
+ * around them replaced.
+ */
+function render(state, scope, texts = T, language = 'en') {
+  const names = ['renderReadout', 'renderLegend', 'modeNote', 'readyText', 'precisionNote'];
+  const source = names.map((name) => {
+    const start = CODE.indexOf(`function ${name}(`);
+    return CODE.slice(start, start + CODE.slice(start).indexOf('\n}') + 2);
+  }).join('\n');
+  const seen = {readout: {}, legend: {}};
+  const deps = {
+    LAYERS, T: texts, state, number: numberFormat(language), el: (id) => seen[id], signedChange,
+    addedSince, CHANGE_CLASSES, periodLabel, C: {built: [], added: [], undated: [], green: []},
+    toEpoch: (y) => y - 2015, epochLabel: (e) => `epoch ${e}`, sinceLabel: () => state.sinceYear,
+    sliderYear: () => state.year, CADASTRE_BUCKETED_UNTIL: 1980,
+    CADASTRE_MAJOR_BUCKETS: new Set([1900]), scope,
+  };
+  const notes = new Function(...Object.keys(deps), `${source}\nrenderReadout(scope); renderLegend();
+    return [modeNote(), readyText(), precisionNote()];`)(...Object.values(deps));
+  const plain = (html) => html.replace(/<\/div>/g, '\n').replace(/<[^>]+>/g, '').trim();
+  return {readout: plain(seen.readout.innerHTML), legend: plain(seen.legend.innerHTML), notes};
+}
+
+test('the readout says the whole sentence, on every kind of layer', () => {
+  const on = (layer, mode, stats, more = {}) =>
+    render({layer, mode, year: 2020, sinceYear: 2000, period: '2018-2021', ...more},
+           {label: 'La Palma', stats}).readout;
+  const series = {1990: 4, 2000: 1000, 2020: 2500.5};
+
+  assert.equal(on('buildings-dated', 'state', {extent_by_year: series, undated_km2: 1.25}),
+    '2,500.5 km²\nbuildings built or comprehensively rebuilt by 2020, La Palma · plus 1.25 km² built but undated');
+  assert.equal(on('buildings-dated', 'state', {extent_by_year: series, undated_km2: 0.004}),
+    '2,500.5 km²\nbuildings built or comprehensively rebuilt by 2020, La Palma');
+  assert.equal(on('settlement-era-a', 'since', {extent_by_year: series}),
+    '1,500.5 km²\nsettlement extent to 2015 appearing after 2000, La Palma'
+    + ' · undated ground is excluded, it cannot be placed in a period');
+  assert.equal(on('settlement-era-b', 'state', {extent_by_epoch: {5: 7}, greenhouse_removed_km2: 3}),
+    '7 km²\nsettlement extent 2016 → by epoch 5, La Palma · 3 km² of greenhouses removed');
+  assert.equal(on('settlement-era-b', 'state', {extent_by_epoch: {5: 7}, greenhouse_removed_km2: 0}),
+    '7 km²\nsettlement extent 2016 → by epoch 5, La Palma');
+  assert.equal(on('density-trend', 'state', {surface_km2: {1975: 2, 2020: 1}, observed: {2020: 'interpolated'}}),
+    '1 km²\nbuilt surface in 2020, La Palma · -50 % since 1975 · interpolated');
+  assert.equal(on('density-trend', 'state', {surface_km2: {1975: 1000, 2020: 999}}),
+    '999 km²\nbuilt surface in 2020, La Palma · +0 % since 1975', 'a fall that rounds to zero');
+  assert.equal(on('density-trend', 'state', {surface_km2: {1975: 0, 2020: 0}}),
+    '0 km²\nbuilt surface in 2020, La Palma');
+  assert.equal(on('covered-agriculture', 'state', {area_km2: 6, survey_year: '2021–2025'}),
+    '6 km²\ncovered agriculture (greenhouses), La Palma · surveyed 2021–2025');
+  assert.equal(on('density-current', 'state', {}), '', 'no figure is no line, not a dash');
+  assert.equal(on('loss-events', 'state', {change_km2: {'2018-2021': {new_cover_km2: 1.5, loss_of_cover_km2: 0.001}}}),
+    'Built-up change 2018–2021, La Palma\n+1.5 km² new, under 0.01 km² lost');
+});
+
+/**
+ * Every sentence of a language, said once with all its values, that has a hole in it.
+ * The entries can all be there and still be wrong: a function that reads `period` under
+ * another name has the right shape and says "undefined".
+ */
+function holes(language, original) {
+  // Each function is watched while it is used, because an empty or missing sentence
+  // leaves no trace in the text around it.
+  const silent = new Set();
+  const watch = (v, path) => {
+    if (typeof v === 'function') {
+      return (...args) => {
+        const sentence = v(...args);
+        if (typeof sentence !== 'string' || !sentence.trim()) silent.add(`${path}: says nothing`);
+        return sentence;
+      };
+    }
+    return typeof v === 'object'
+      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, watch(x, path ? `${path}.${k}` : k)])) : v;
+  };
+  const texts = watch(original, '');
+  const series = {1990: 4, 2000: 1000, 2020: 2500.5};
+  const stats = {
+    year: {extent_by_year: series, undated_km2: 1.25},
+    epoch: {extent_by_epoch: {5: 7}, greenhouse_removed_km2: 3},
+    trend: {surface_km2: {1975: 2, 2020: 3}, observed: {2020: 'interpolated'}},
+    change: {change_km2: {'2018-2021': {new_cover_km2: 1.5, loss_of_cover_km2: 0.001}}},
+  };
+  const said = {};
+  for (const [layer, {kind}] of Object.entries(LAYERS)) {
+    for (const mode of ['state', 'since']) {
+      if (mode === 'since' && !['year', 'epoch'].includes(kind)) continue;
+      for (const year of [1900, 1950, 2020]) {
+        const state = {layer, mode, year, sinceYear: 2000, period: '2018-2021'};
+        // `area` is the caption of a layer without a series, with each of its extras.
+        for (const s of [stats[kind] ?? {}, {area_km2: 6, survey_year: 2022},
+                         {area_km2: 6, greenhouse_removed_km2: 3},
+                         {area_km2: 6, 'pre-2016, undated': 1, dated_share_pct: 24.5}]) {
+          const {readout, legend, notes} = render(state, {label: 'La Palma', stats: s}, texts, language);
+          said[`${layer}, ${mode}, ${year}, ${Object.keys(s)}`] = [readout, legend, ...notes].join('\n');
+        }
+      }
+    }
+  }
+  const {where, basemapNotes: b, status} = texts;
+  Object.assign(said, {
+    where: [where.inView, where.nowhere, where.all(8), where.all(12), where.count(5),
+            ...[1, 2, 3].map((n) => where.these(['A', 'B', 'C'].slice(0, n)))].join('\n'),
+    basemaps: [b.unavailable, b.photograph(2015), b.nearestPhotograph({year: 2015, flights: [2015, 2018]}),
+               ...[0, 1, 3].map((n) => b.stretched({title: 'Map', deeper: ['A', 'B', 'C'].slice(0, n)}))].join('\n'),
+    status: [status.loading, status.catalogueNotFound(['here', 'there']),
+             ...['notPublished', 'rasterError', 'rasterUnreadable', 'catalogueUnreadable']
+               .map((name) => status[name]('a reason'))].join('\n'),
+  });
+  return [...silent, ...Object.entries(said)
+    .filter(([, text]) => /undefined|null|NaN|\[object|=>/.test(text)).map(([name]) => name)];
+}
+
+test('no sentence has a hole in it, in any language', () => {
+  for (const [language, texts] of Object.entries(LANGUAGES)) {
+    assert.deepEqual(holes(language, texts), [], language);
+  }
+});
+
+test('a language with something missing is caught', () => {
+  // A made-up second language: English with one thing wrong at a time.
+  const copy = (v) => (typeof v === 'object'
+    ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v);
+  const with_ = (change) => { const texts = copy(T); change(texts); return texts; };
+  assert.deepEqual(differences(copy(T), T), []);
+  assert.deepEqual(holes('xx', copy(T)), []);
+
+  const shape = (change) => differences(with_(change), T);
+  assert.deepEqual(shape((t) => { delete t.layers['settlement-era-a'].seam; }),
+                   ['layers.settlement-era-a.seam: missing']);
+  assert.deepEqual(shape((t) => { delete t.layers['buildings-dated'].sinceNote; }),
+                   ['layers.buildings-dated.sinceNote: missing']);
+  for (const group of ['legend', 'precision', 'where', 'controls']) {
+    assert.deepEqual(shape((t) => { t[group] = {}; }).sort(),
+                     Object.keys(T[group]).map((k) => `${group}.${k}: missing`).sort());
+  }
+  assert.deepEqual(shape((t) => { t.legend.extra = 'x'; }), ['legend.extra: not in English']);
+  assert.deepEqual(shape((t) => { t.legend.sealed = ''; }), ['legend.sealed: empty']);
+  assert.deepEqual(shape((t) => { t.under = 'under'; }), ['under: string, not function']);
+  assert.deepEqual(shape((t) => { t.legend.surface = () => 'x'; }),
+                   ['legend.surface: takes 0 values, not 1']);
+
+  // A value taken under a name app.js does not use: said as "undefined", or not at all.
+  assert.deepEqual(shape((t) => { t.layers['loss-events'].changeIn = ({periodo, where}) => `${periodo} ${where}`; }),
+                   ['layers.loss-events.changeIn: takes (periodo, where), not (period, where)']);
+  assert.deepEqual(shape((t) => {
+    t.layers['density-current'].area = ({where, invernaderos}) => where + (invernaderos ? ` ${invernaderos}` : '');
+  }), ['layers.density-current.area: takes (invernaderos, where), not (datedShare, greenhouses, survey, where)']);
+  // The right shape, and a sentence that is never said.
+  for (const nothing of [undefined, null, '', ' ']) {
+    assert.deepEqual(holes('xx', with_((t) => { t.status.rasterError = (reason) => nothing; })),
+                     ['status.rasterError: says nothing']);
+    assert.ok(holes('xx', with_((t) => { t.where.all = (total) => nothing; }))
+      .includes('where.all: says nothing'));
+    assert.ok(holes('xx', with_((t) => { t.precision.decade = (until) => nothing; }))
+      .includes('precision.decade: says nothing'));
+  }
+  // The right shape, and a sentence that still comes out wrong.
+  const wrong = with_((t) => { t.legend.surface = (year) => `m² ${year.anyo}`; });
+  assert.deepEqual(differences(wrong, T), []);
+  assert.ok(holes('xx', wrong).some((name) => name.startsWith('density-trend')));
+});

@@ -24,7 +24,6 @@ from sync_docs import DOCUMENTS, FACTS_JS, run  # noqa: E402
 
 from sensisat.facts import STATS  # noqa: E402
 from sensisat.figures import (  # noqa: E402
-    APP_JS,
     COLLISIONS_ALLOWED,
     DATA_DIR,
     EXEMPTIONS_BASELINE,
@@ -50,6 +49,7 @@ from sensisat.figures import (  # noqa: E402
     quantity_words_without_digits,
     read,
     token_level_figures,
+    viewer_js_sources,
     viewer_js_surfaces,
 )
 
@@ -174,13 +174,110 @@ def test_quantity_words_carry_their_digits() -> None:
     # Every hand-written viewer module. It was app.js alone until C4 moved the
     # readout's captions into count.js, where nothing was looking at them.
     for rel, js in viewer_js_surfaces().items():
-        for s in js_user_facing_strings(js):
+        for s in js_user_facing_strings(js, rel):
             problems += [f"  {rel} {h}" for h in quantity_words_without_digits(s, html=False)]
     assert not problems, (
         "a quantity word with no figure beside it:\n" + "\n".join(problems)
         + "\n\nWrite the digits next to the word — \"a quarter to a third (24–33 %)\" — or "
           "replace the word with the figure. If it is an ordinal or an idiom "
           "(\"a third party\"), add it to NOT_A_QUANTITY in this file.")
+
+
+@pytest.mark.parametrize("js", [
+    "{note: '41.7 % of it'}",
+    '{note: "41.7 % of it"}',
+    "{legend: {deep: {er: '41.7 % of it'}}}",
+    "{note: `41.7 % of ${FACTS.area}`}",
+    "{by: (year) => `41.7 % by ${year}`}",
+    "{by: ({year}) => { const x = {a: year}; return `41.7 % by ${x.a}`; }}",
+    "{note: 'of the footprint, '\n + '41.7 % has no year'}",
+    "{area: ({n}) => `built${n ? ` and 41.7 % of ${n}` : ''}`}",       # a clause in a clause
+    "{area: ({n}) => `built${n ? '41.7 %' : ''}`}",
+    "{area: ({n}) => `built${f({n, s: `${n ? '41.7 %' : ''}`})}`}",
+    "{note: `${41.7} % of it`}",                                       # printed as it stands
+    "{a: 1, // the reader's word\n note: '41.7 % of it'}",              # an apostrophe in a comment
+    "{a: /['\"`]/.test(x), note: '41.7 % of it'}",                      # quotes that open nothing
+    "{a: 'it\\'s', note: '41.7 % of it'}",
+    "{a: n / 2, b: m / 3, note: '41.7 % of it'}",                      # division, not a pattern
+    "{a: i++ / 2, c: x['a'] / 4, note: '41.7 % of it'}",
+    "{b: (m) / 3, note: '41.7 % of it'}",
+    "const a = obj . return / 2, note = '41.7 % of it', b = 4 / 2;",   # a name after a dot
+    "if (a) f(); else /'/.test(b); switch (a) { case /'/.test(b): g('41.7 % of it'); }",
+    "f(typeof /'/, '41.7 % of it')",
+    "const of = 8, x = of / 2, note = '41.7 % of it', y = 4 / 2;",     # `of` is a name here
+    "{a: b\n                              / 2, note: '41.7 % of it / b'}",   # a line that starts with "/"
+    "{note: (a) => `${a ? 41.7 : b} % of it`}",                        # one side of a choice
+    "{note: (a) => `${a ? b : 41.7} % of it`}",
+    "{note: (a) => `${a ?? 41.7} % of it`}",
+])
+def test_a_figure_is_seen_wherever_a_text_can_hold_it(js: str) -> None:
+    """The map's texts are plain strings, templates and functions, nested in objects.
+    The first extractor lost a string inside the `${…}` of another one."""
+    found = {t for s in js_user_facing_strings(js) for t in figures_in(s, html=False)}
+    assert found == {"41.7 %"}
+
+
+@pytest.mark.parametrize("js,line,what", [
+    ("f('a');\n}\ng('41.7 %')", 2, "closes nothing"),
+    ("f('a');\nconst x = {a: {b: 1};\ng('41.7 %')", 1, "never closed"),
+    ("f('a');\ng('it's 41.7 %')\nh('b')", 2, "not closed on its line"),
+    ("f('a');\n\ng(`41.7 %)", 3, "template literal"),
+    ("f(`a ${b`);", 1, "never closed"),
+    ("f('a'); /* 41.7 %\ng('b')", 1, "comment"),
+    ("f('a');\nconst x = /a;\ng('41.7 %')", 2, "regular expression"),
+    ("if (a) /'/.test(b);\ng('41.7 %')", 1, "could be a division or a pattern"),
+    ("if (a) /[//]/.test(b); g('41.7 %')", 1, "could be a division or a pattern"),
+    ("if (a) /'x'/.test(b);\ng('41.7 %')", 1, "could be a division or a pattern"),
+    ("f('a');\n`${", 2, "never closed"),
+    ("if (a) /}/.test(b);\ng('41.7 %')", 1, "closes nothing"),             # not understood
+    ("for (const m of /'/.exec(b)) f();\ng('41.7 %')", 1, "not closed on its line"),
+])
+def test_a_file_the_reader_cannot_follow_is_an_error(js: str, line: int, what: str) -> None:
+    """It used to stop at a "}" it could not place and return what it had, so every text
+    after that point left the gate with no sign of it."""
+    with pytest.raises(ValueError, match=rf"^viewer/x\.js, line {line}: .*{what}"):
+        js_user_facing_strings(js, "viewer/x.js")
+
+
+@pytest.mark.parametrize("js", [
+    "// 41.7 % of it", "/* 41.7 % of it */ f('x')", "f('x') // the reader's 41.7 %",
+    "`${n * 41.7} km`",         # code: a computed value, not a printed one
+    "`${names.slice(0, -1).join()} ${names.at(-1)} ${n === 1 ? a : b} ${x[41]} ${f(41)}`",
+])
+def test_code_and_comments_are_not_texts(js: str) -> None:
+    assert not {t for s in js_user_facing_strings(js) for t in figures_in(s, html=False)}
+
+
+def test_the_file_with_the_map_s_texts_is_read() -> None:
+    """It is reached by following imports from app.js. A table built some other way
+    would take every text of the map out of the gate at once."""
+    surfaces = viewer_js_surfaces()
+    texts = {p.relative_to(ROOT).as_posix() for p in (ROOT / "viewer").glob("text.*.js")
+             if not p.name.endswith(".test.js")}
+    assert "viewer/text.en.js" in texts
+    assert texts <= set(surfaces), f"never read by the figure gate: {texts - set(surfaces)}"
+    strings = js_user_facing_strings(surfaces["viewer/text.en.js"])
+    assert any("33.8 %" in s for s in strings), "the note on the cadastre's round years is not read"
+
+
+def test_no_text_for_a_visitor_is_written_outside_the_text_file() -> None:
+    """A sentence typed into app.js would stay English on the Spanish page. Two words in
+    a row are taken for a sentence. What is left is not translated: the credits, in each
+    provider's own words, one CSS selector, and messages only a developer sees."""
+    allowed = {"viewer/app.js": ("Esri, HERE", "PNOA ©", "PNOA histórico ©", "Source: Esri",
+                                 "#basemaps button.on", "no decode pool"),
+               "viewer/count.js": ("pixelAreaM2: ", "areaHistogram: ", "statsFromHistogram: ",
+                                   "dated by the source")}
+    found = []
+    for rel, js in viewer_js_surfaces().items():
+        if re.fullmatch(r"viewer/text\.\w+\.js", rel):
+            continue
+        for s in js_user_facing_strings(js, rel):
+            shown = re.sub(r"<[^>]*>|\$\{[^}]*\}", " ", s[1:-1])
+            if (re.search(r"[^\W\d_]{2,}[,;:.]? [^\W\d_]{2,}", shown)
+                    and not shown.startswith(allowed.get(rel, ()))):
+                found.append(f"  {rel}: {s}")
+    assert not found, "text outside viewer/text.en.js:\n" + "\n".join(found)
 
 
 @pytest.mark.parametrize("text,ok", [
@@ -258,7 +355,7 @@ def test_no_cog_marker_inside_a_string_literal() -> None:
     when a nested array literal ends in its own "]]]" token. Hence the generated
     module. This keeps anyone from reintroducing either.
     """
-    for path in (APP_JS, ROOT / "sensisat" / "layers.py"):
+    for path in (*viewer_js_sources(), ROOT / "sensisat" / "layers.py"):
         text = path.read_text()
         assert "[[[cog" not in text, f"{path.name} carries a cog marker; use facts.generated.js / catalog._fill"
 

@@ -14,9 +14,10 @@
 const NONE = [0, 0, 0, 0];
 
 /**
- * The classes the map draws, with the colour and the words for each. The codes mirror
- * CHANGE_CLASSES in sensisat/datasets/copernicus.py; the shader and the legend both
- * read this one list, so a colour cannot be drawn without being named.
+ * The classes the map draws, with the colour of each. The codes mirror CHANGE_CLASSES in
+ * sensisat/datasets/copernicus.py; the shader and the legend both read this one list,
+ * and a test checks that each code has its words (`changeClasses` in text.en.js), so a
+ * colour cannot be drawn without being named.
  *
  * The two density classes had almost the colours of new and lost cover (denser and
  * new could not be told apart at all with red-weak sight), so they have their own:
@@ -27,14 +28,14 @@ const NONE = [0, 0, 0, 0];
  * the map has no single word for it and draws nothing.
  */
 export const CHANGE_CLASSES = [
-  {code: 1, label: 'New built-up cover', colour: [90, 200, 255, 1]},
-  {code: 2, label: 'Lost built-up cover', colour: [255, 70, 70, 1]},
-  {code: 11, label: 'Built-up at both dates, denser', colour: [45, 75, 190, 1]},
-  {code: 12, label: 'Built-up at both dates, less dense', colour: [255, 185, 40, 1]},
+  {code: 1, colour: [90, 200, 255, 1]},
+  {code: 2, colour: [255, 70, 70, 1]},
+  {code: 11, colour: [45, 75, 190, 1]},
+  {code: 12, colour: [255, 185, 40, 1]},
   // Half-transparent, so an aerial photograph shows through it. `swatch` is the same
   // colour as it comes out over the light basemap: on the dark panel the transparent
   // one would look like nothing the map draws.
-  {code: 10, label: 'Built-up at both dates, unchanged', colour: [110, 130, 150, 0.35],
+  {code: 10, colour: [110, 130, 150, 0.35],
    swatch: [195, 201, 206, 1]},
 ];
 
@@ -80,9 +81,9 @@ export function changeColour(bandCount) {
  * `format` rounds to hundredths of a square kilometre. An amount too small to survive
  * that must not print as nothing, because the map does draw it (La Palma gained a
  * dozen pixels in the first period, and read "+0"), so it reads "under" the smallest
- * amount that would print.
+ * amount that would print. `under` says that in the page's language.
  */
-export function signedChange(sign, km2, format) {
+export function signedChange(sign, km2, format, under) {
   if (!(km2 > 0)) return format(km2);
-  return km2 < 0.005 ? `under ${format(0.01)}` : sign + format(km2);
+  return km2 < 0.005 ? under(format(0.01)) : sign + format(km2);
 }
