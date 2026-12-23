@@ -34,10 +34,8 @@ body:
     id: place
     attributes:
       label: Where is it?
-      description: Island, town and a street, landmark or map coordinates nearby. If it is your own home, a nearby street or landmark is enough.
+      description: Needed for a mistake on the map; leave it empty if it is about the page. Island, town and a street, landmark or map coordinates nearby. If it is your own home, a nearby street or landmark is enough.
       placeholder: "La Palma, Los Llanos de Aridane, beside the football ground"
-    validations:
-      required: true
   - type: input
     id: year
     attributes:
@@ -54,6 +52,4 @@ body:
     id: evidence
     attributes:
       label: How do you know?
-      description: For example, you live nearby, you remember it being built, or you have a photograph or a document. You can drag a picture into this box; it will be public too.
-    validations:
-      required: true
+      description: If you can say, it helps us check. For example, you live nearby, you remember it being built, or you have a photograph or a document. You can drag a picture into this box; it will be public too.

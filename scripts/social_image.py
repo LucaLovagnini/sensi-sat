@@ -182,7 +182,7 @@ def main() -> int:
     layer = PROCESSED / "buildings-dated" / "archipelago.tif"
     if not layer.exists():
         print(f"{layer} is missing — this picture is drawn from the published layer; "
-              "run scripts/build.py first, or copy the file from the data host")
+              "run scripts/build.py first, or copy the file this release publishes, not an older one")
         return 1
     meta = PngInfo()
     meta.add_itxt("Copyright", "SensiSat, CC BY 4.0, https://sensisat.org")
