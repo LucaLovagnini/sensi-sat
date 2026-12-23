@@ -147,6 +147,34 @@ because a pixel with no year cannot honestly be placed in a period.
 note saying what it is and that it does not join continuously to the other, and
 that the two must not be added together because they share the 2016 baseline.
 
+**The change layer shows one period at a time.** `loss-events` holds one band (one of
+the images stacked in a raster file) per period, and two buttons choose which is
+drawn. It opens on the newest, because that is the one holding the loss of Todoque;
+until issue #64 the map always drew the first band and that loss could not be seen.
+The buttons, and the band each one draws, come from `stats.periods` in the index, so
+no period is typed into the viewer. All the bands are read together and a style
+variable picks one, as the year slider does: a switch fetches nothing, and the
+picture, legend, readout and status line change in the same step. With a new read per
+period the words would be ahead of the picture until the file answered, and a number
+for one period beside the map of the other is the worst this layer could do. The rules
+are in `viewer/change.js`, tested in `viewer/change.test.js`.
+
+Two things about its colours. "Denser" and "less dense" (built-up at both dates, with
+more or less building in it) are drawn and named in the legend, in colours of their
+own; they are not in the readout, which counts new and lost cover only. And the grey,
+unchanged built-up land covers much more ground in the second period than in the
+first. That is not growth: the two change products do not start from the same map of
+the year they share (`docs/data-evaluation.md` §6e), so the legend warns against the
+comparison.
+
+Zoomed out, the loss at Todoque stays visible and an isolated loss in a town may not.
+The overviews (the coarse copies a zoomed-out map reads) are built with *mode*: each
+coarse pixel takes the commonest value beneath it, empty ground left out. At Todoque
+the red pixels stand in empty ground, so the cluster stays red, and is drawn larger
+than it is (§5). A lost pixel among unchanged buildings is outvoted and
+turns grey until one zooms in, and the legend says so. The readout is not affected: it
+never counts an overview.
+
 Per-island figures come from the published statistics, so the number on screen is
 the same number the build measured:
 
@@ -290,7 +318,8 @@ and compares it against the Python function at eight latitudes.
 guessing. The first is on GHSL's native 3-arcsecond grid with values in square
 metres per cell, so summing it needs that grid's own cell accounting; the second
 reports gain and loss per period across separate bands, which is four numbers
-rather than one.
+rather than one. The readout shows the two of the period on the map, summed over whole
+islands. A counted path for it would have to read that same band.
 
 ### A defect only a browser could find
 

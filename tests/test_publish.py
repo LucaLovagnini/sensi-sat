@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import posixpath
 import re
 import shutil
 import subprocess
@@ -688,6 +689,29 @@ def test_every_local_file_a_page_names_is_shipped(page):
     assert {"icon.svg", "social-preview.png"} <= local
     assert local <= shipped, f"{page} names files that are not shipped: {sorted(local - shipped)}"
     assert "favicon.ico" in shipped         # asked for by address, never named in a page
+
+
+def test_every_file_a_stylesheet_names_is_shipped():
+    """The same for pictures and fonts named inside the stylesheets. None is today, so
+    this is here for the first one. Not ol.css: OpenLayers' own, it exists only after a
+    build, and names no file."""
+    for sheet in ("style.css", "about.css"):
+        assert _missing_from_stylesheet((VIEWER / sheet).read_text()) == set(), sheet
+    # Names are compared as the browser reads them: URL() is url(), ./a is a.
+    for css, missing in {"a { background: url('new.png') }": {"new.png"},
+                         "a { background: URL(New.png) }": {"New.png"},
+                         '@IMPORT "new.css";': {"new.css"},
+                         "a { mask: url(icon.svg ) } b { mask: url('./icon.svg') }": set(),
+                         "a { mask: url(data:image/png;base64,AA) } /* url(old.png) */": set()}.items():
+        assert _missing_from_stylesheet(css) == missing, css
+
+
+def _missing_from_stylesheet(css: str) -> set[str]:
+    css = re.sub(r"(?s)/\*.*?\*/", "", css)
+    named = re.findall(r"""(?i)url\(\s*["']?([^"')]+)|@import\s+["']([^"']+)""", css)
+    names = {(a or b).strip() for a, b in named}
+    return {posixpath.normpath(n) for n in names
+            if not n.lower().startswith(("data:", "#"))} - set(VIEWER_FILES)
 
 
 def test_the_check_above_would_see_a_missing_file(tmp_path, monkeypatch):

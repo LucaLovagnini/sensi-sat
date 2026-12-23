@@ -187,6 +187,7 @@ def test_the_stated_codes_are_the_ones_in_the_files():
 
     import numpy as np
     import rasterio
+    from rasterio.windows import Window
 
     from sensisat.config import PROCESSED
     stated = {
@@ -198,14 +199,20 @@ def test_the_stated_codes_are_the_ones_in_the_files():
         "loss-events": {0, 1, 2, 10, 11, 12},
     }
     for layer, expected in stated.items():
-        # A billion pixels a layer: decoded on every core, then counted, not sorted.
+        # The change layer holds the same codes in each band, one band a period. A second
+        # band elsewhere says something else, and is checked at the end.
         with rasterio.open(PROCESSED / layer / "archipelago.tif", NUM_THREADS="ALL_CPUS") as src:
-            stored = src.read(1)
-        found = set(np.flatnonzero(np.bincount(stored[stored > 0], minlength=256)).tolist())
-        if np.count_nonzero(stored) < stored.size:      # 0 counts only if the file holds one
-            found.add(0)
-        assert found <= expected, f"{layer}: the page does not explain {sorted(found - expected)}"
-        assert {min(expected), max(expected)} <= found, layer
+            for band in src.indexes if layer == "loss-events" else (1,):
+                # A billion pixels a band: read in strips, so that memory stays small.
+                counts = np.zeros(256, dtype=np.int64)
+                for top in range(0, src.height, 1024):
+                    strip = src.read(band, window=Window(0, top, src.width, min(1024, src.height - top)))
+                    built = strip[strip > 0]        # most of the file is sea: only count it
+                    counts += np.bincount(built, minlength=256)
+                    counts[0] += strip.size - built.size
+                found, where = set(np.flatnonzero(counts).tolist()), f"{layer} band {band}"
+                assert found <= expected, f"{where}: the page does not explain {sorted(found - expected)}"
+                assert {min(expected), max(expected)} <= found, where
     # What the bands hold is written in each file, by the build.
     said = {}
     for layer in stated.keys() | {"density-trend"}:
