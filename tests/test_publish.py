@@ -749,7 +749,8 @@ def test_the_report_form_is_one_github_accepts():
     assert len(ids) == len(set(ids)) and all(b["attributes"]["label"] for b in fields)
     assert {b["type"] for b in fields} <= {"input", "textarea", "dropdown", "checkboxes"}
     required = {b["id"] for b in fields if b.get("validations", {}).get("required")}
-    assert required == {"layer", "place", "expected", "evidence"} and "year" in ids
+    # A typo on the page has no place, year or proof, so none of those may block the report.
+    assert required == {"layer", "expected"} and {"place", "year", "evidence"} <= set(ids)
     options = next(b for b in fields if b["id"] == "layer")["attributes"]["options"]
     assert len(options) == len(set(options)) and all(isinstance(o, str) for o in options)
 
