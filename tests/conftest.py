@@ -443,6 +443,10 @@ def pytest_terminal_summary(terminalreporter, exitstatus: int, config: pytest.Co
         write("every allowed reason accounts for its recorded number of tests, or none")
     elif _Run.ci and not _Run.no_skips and not _Run.counts_checked:
         write("counts per reason not checked: this run selected part of the suite")
+    # Said on every run: with no Spanish page the translation check passes having checked
+    # nothing, which must not look like a check that passed (CLAUDE.md #11).
+    from sensisat.translation import check
+    write(f"translation check: {check().summary}")
     for problem in _session_problems():
         write(f"FAIL: {problem}", red=True)
 

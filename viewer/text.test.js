@@ -7,7 +7,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {LANGUAGES, languageOf, textsOf} from './text.js';
 import {numberFormat} from './number.js';
 import {signedChange, CHANGE_CLASSES, periodLabel} from './change.js';
@@ -157,6 +157,13 @@ test('OpenLayers\' own English words never reach the page', () => {
   })) {
     assert.ok(given.includes(`${option}: T.controls.${text}`), option);
   }
+});
+
+test('every language that has a file is in the list', () => {
+  // Written and imported but not listed, it would leave its page in English, silently.
+  const files = readdirSync(new URL('.', import.meta.url))
+    .map((name) => /^text\.(\w+)\.js$/.exec(name)?.[1]).filter((code) => code && code !== 'test');
+  assert.deepEqual(files.sort(), Object.keys(LANGUAGES).sort());
 });
 
 /** The names a function takes its values by, `({year, where}) => …`; null if it has none. */

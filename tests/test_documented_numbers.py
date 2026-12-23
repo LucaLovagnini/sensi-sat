@@ -45,9 +45,11 @@ from sensisat.figures import (  # noqa: E402
     figures_in,
     fingerprint,
     hand_typed_live_figures,
+    is_spanish,
     js_user_facing_strings,
     quantity_words_without_digits,
     read,
+    spanish_pages,
     token_level_figures,
     viewer_js_sources,
     viewer_js_surfaces,
@@ -84,6 +86,18 @@ def test_documents_match_the_build() -> None:
         "a generated figure no longer matches the build — run `python "
         "scripts/sync_docs.py`, then check the prose around each changed number "
         "still says something true.")
+
+
+def test_the_spanish_says_what_the_english_says() -> None:
+    """Here, and not only in tests/test_translation.py, so that build.py, publish.py and
+    the pre-push hook run it with the rest of the gate. With no Spanish yet it checks
+    nothing, and tests/conftest.py says so at the end of the run."""
+    from sensisat.translation import check
+    report = check()
+    assert not report.problems, (
+        f"{report.summary}:\n" + "\n".join(f"  {p}" for p in report.problems)
+        + "\n\nUpdate the Spanish, then run `python scripts/translation.py accept <file> <text>` "
+          "(docs/viewer.md, \"The Spanish texts\").")
 
 
 def test_the_statistics_file_is_not_git_ignored() -> None:
@@ -169,13 +183,14 @@ def test_quantity_words_carry_their_digits() -> None:
     """
     problems = []
     for rel in PROSE_SURFACES:
-        hits = quantity_words_without_digits((ROOT / rel).read_text(), html=rel.endswith(".html"))
+        hits = quantity_words_without_digits(read(rel), html=rel.endswith(".html"), spanish=is_spanish(rel))
         problems += [f"  {rel} {h}" for h in hits]
     # Every hand-written viewer module. It was app.js alone until C4 moved the
     # readout's captions into count.js, where nothing was looking at them.
     for rel, js in viewer_js_surfaces().items():
         for s in js_user_facing_strings(js, rel):
-            problems += [f"  {rel} {h}" for h in quantity_words_without_digits(s, html=False)]
+            problems += [f"  {rel} {h}" for h in
+                         quantity_words_without_digits(s, html=False, spanish=is_spanish(rel))]
     assert not problems, (
         "a quantity word with no figure beside it:\n" + "\n".join(problems)
         + "\n\nWrite the digits next to the word — \"a quarter to a third (24–33 %)\" — or "
@@ -307,7 +322,8 @@ def test_quantity_word_rule_fixtures(text: str, ok: bool) -> None:
     assert (quantity_words_without_digits(text, html=False) == []) is ok, text
 
 
-@pytest.mark.parametrize("name", ["index.html", "about-the-data.html"])
+@pytest.mark.parametrize("name", ["index.html", "about-the-data.html",
+                                  *(p.removeprefix("viewer/") for p in spanish_pages())])
 def test_the_link_preview_states_no_figure(name: str) -> None:
     """What a shared link shows is written in `<meta content="…">`. The gate removes
     tags before it reads a page, so a number typed there would reach readers with
@@ -319,7 +335,8 @@ def test_the_link_preview_states_no_figure(name: str) -> None:
     assert len(texts) >= 8, "the page has lost its description or its link preview"
     for text in texts:
         assert not figures_in(text, html=False), f"{name}: a figure in the page head: {text!r}"
-        assert not quantity_words_without_digits(text, html=False), f"{name}: {text!r}"
+        assert not quantity_words_without_digits(text, html=False, spanish=name.startswith("es/")), (
+            f"{name}: {text!r}")
 
 
 def test_the_preview_picture_draws_one_figure_the_access_date() -> None:
