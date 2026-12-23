@@ -141,3 +141,62 @@ test('other layers still read the one band they always did', () => {
   // A file that opens late must not name its layer over the one chosen since.
   assert.ok(/getView\(\);\s*if \(dataLayer !== layer\) return;/.test(show));
 });
+
+/**
+ * Functions of app.js, run for real with everything around them replaced by `deps`.
+ * app.js as a whole needs a browser; these few need only their neighbours.
+ */
+function runnable(names, deps) {
+  const source = names.map((n) => `${body(n)}\n}`).join('\n');
+  return new Function(...Object.keys(deps), `${source}\nreturn {${names.join(', ')}};`)(...Object.values(deps));
+}
+
+const LAYERS = {'loss-events': {kind: 'change'}, 'buildings-dated': {kind: 'year', min: 1900, max: 2026}};
+
+test('the map is told the new band, and before the readout prints the new number', () => {
+  // Without that call every word on the page changes and the picture does not.
+  const calls = [];
+  const state = {layer: 'loss-events', period: '2021-2024'};
+  const {setPeriod} = runnable(['setPeriod', 'restyle', 'variables'], {
+    state, LAYERS, bandOf, changePeriods: () => PERIODS,
+    dataLayer: {updateStyleVariables: (v) => calls.push(['map', v.band]), get: () => true},
+    renderReadout: () => calls.push(['readout', state.period]),
+    renderLegend: () => {}, markPeriod: () => {}, scope: () => ({}),
+    status: () => {}, readyText: () => '',
+  });
+  setPeriod('2018-2021');
+  setPeriod('2021-2024');
+  assert.deepEqual(calls, [['map', 1], ['readout', '2018-2021'], ['map', 2], ['readout', '2021-2024']]);
+});
+
+test('a layer has its period before anything draws or describes it', () => {
+  // showLayer hands the period to the map and the words to the panel at once, so a
+  // period chosen after it would open the layer on the first band, with no name.
+  const seen = [];
+  const state = {layer: 'buildings-dated', period: null};
+  const {setLayer} = runnable(['setLayer'], {
+    state, LAYERS, scopeToken: 0, moveTimer: null,
+    el: () => ({querySelectorAll: () => []}),
+    buildPeriodControl: () => { state.period = state.layer === 'loss-events' ? '2021-2024' : null; },
+    syncTimeControls: () => seen.push(['panel', state.period]),
+    showLayer: () => seen.push(['map', state.period]),
+  });
+  setLayer('loss-events');
+  setLayer('buildings-dated');
+  assert.deepEqual(seen, [['panel', '2021-2024'], ['map', '2021-2024'], ['panel', null], ['map', null]]);
+});
+
+test('the map\'s colours cover every published period, however many there are', () => {
+  // A colour expression built for fewer bands than the file has draws the missing
+  // periods as nothing at all.
+  for (const periods of [PERIODS, [...PERIODS, 'a third']]) {
+    const {colourFor} = runnable(['colourFor'], {
+      LAYERS, C: {}, NONE: [0, 0, 0, 0], UNDATED: 255, changeColour, changePeriods: () => periods,
+    });
+    const colour = colourFor('loss-events');
+    periods.forEach((p, i) => {
+      const pixel = periods.map((_, k) => (k === i ? 2 : 0));
+      assert.deepEqual(evaluate(colour, pixel, {band: bandOf(periods, p)}), colourOf(2), p);
+    });
+  }
+});

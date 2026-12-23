@@ -167,9 +167,13 @@ first. That is not growth: the two change products do not start from the same ma
 the year they share (`docs/data-evaluation.md` §6e), so the legend warns against the
 comparison.
 
-The loss stays visible when zoomed out, because the overviews (the coarse copies a
-zoomed-out map reads) keep any value found beneath them rather than the empty ground
-around it. It is drawn larger than it is, as everything is at that scale (§5).
+Zoomed out, the loss at Todoque stays visible and an isolated loss in a town may not.
+The overviews (the coarse copies a zoomed-out map reads) are built with *mode*: each
+coarse pixel takes the commonest value beneath it, empty ground left out. At Todoque
+the red pixels stand in empty ground, so the cluster stays red, and is drawn larger
+than it is (§5). A lost pixel among unchanged buildings is outvoted and
+turns grey until one zooms in, and the legend says so. The readout is not affected: it
+never counts an overview.
 
 Per-island figures come from the published statistics, so the number on screen is
 the same number the build measured:

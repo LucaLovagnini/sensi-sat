@@ -158,7 +158,7 @@ const LAYERS = {
   },
   'loss-events': {
     title: 'Built-up gained and lost',
-    note: 'The only layer that can show something disappear. Everything else here is growth-only by construction. To see it, look at the west side of La Palma with the later period chosen: the cluster of red dots there is mostly built-up land buried by the lava of the Tajogaite eruption, the village of Todoque included. The Aerial basemap shows the lava itself.',
+    note: 'The only layer that can show something disappear. Everything else here is growth-only by construction. To see it, choose the later period and look at the red cluster on the west side of La Palma, where the lava of the Tajogaite eruption buried the village of Todoque and the land around it. The Aerial basemap shows the lava.',
     kind: 'change',
   },
 };
@@ -715,9 +715,10 @@ function renderLegend() {
   } else if (def.kind === 'change') {
     html += `<div>Change in ${periodLabel(state.period)}</div>`
          + CHANGE_CLASSES.map((c) => key(c.swatch ?? c.colour, c.label)).join('')
-         + '<div class="note">The number below counts new and lost cover only. Do not compare '
-         + 'the grey between the two periods: they were not mapped from the same starting '
-         + 'picture, so the difference is not growth.</div>';
+         + '<div class="note">The number below counts new and lost cover only. Zoom in: '
+         + 'single losses inside towns can disappear when zoomed out. Do not read a '
+         + 'difference in the grey between the periods as growth: each was mapped separately, '
+         + 'and the two disagree about what was already built in the year they share.</div>';
   }
   el('legend').innerHTML = html;
 }
@@ -1081,7 +1082,9 @@ function setPeriod(period) {
   state.period = period;
   markPeriod();
   restyle(); renderLegend();
-  // While the raster is loading, or if it failed, the status line says that instead.
+  // Not before the raster has opened once: until then the status line says it is
+  // loading, or that it could not be opened. A read that fails LATER is not seen here.
+  // OpenLayers records it in the source's state and `ready` stays true (issue #65).
   if (dataLayer?.get('ready')) status(readyText());
 }
 
