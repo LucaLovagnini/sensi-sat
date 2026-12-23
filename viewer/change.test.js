@@ -9,6 +9,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CHANGE_CLASSES, periodsOf, bandOf, periodLabel, changeColour, signedChange}
   from './change.js';
+import {textsOf} from './text.js';
+
+const T = textsOf('en');
 
 const CODE = readFileSync(new URL('./app.js', import.meta.url), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -75,7 +78,11 @@ test('every class of the producer is drawn and named, except 0', () => {
   const codes = [...table.slice(0, table.indexOf('}')).matchAll(/^\s+(\d+):/gm)].map((m) => +m[1]);
   assert.deepEqual(CHANGE_CLASSES.map((c) => c.code).sort((a, b) => a - b),
                    codes.filter((c) => c !== 0));
-  assert.equal(new Set(CHANGE_CLASSES.map((c) => c.label)).size, CHANGE_CLASSES.length);
+  // The words are in text.en.js, by code: none missing, none left over, no two alike.
+  assert.deepEqual(Object.keys(T.changeClasses).map(Number).sort((a, b) => a - b),
+                   CHANGE_CLASSES.map((c) => c.code).sort((a, b) => a - b));
+  assert.equal(new Set(Object.values(T.changeClasses)).size, CHANGE_CLASSES.length);
+  assert.ok(/T\.changeClasses\[c\.code\]/.test(body('renderLegend')), 'the legend does not name them');
 });
 
 test('no two classes are drawn in nearly the same colour', () => {
@@ -92,11 +99,12 @@ test('a period is shown with a dash that reads as "to"', () => {
 
 test('a change too small to print is not reported as nothing', () => {
   const format = (n) => (n == null ? '—' : String(Math.round(n * 100) / 100));
-  assert.equal(signedChange('+', 0.0494, format), '+0.05');
-  assert.equal(signedChange('−', 0.0687, format), '−0.07');
-  assert.equal(signedChange('+', 0.0049, format), 'under 0.01');
-  assert.equal(signedChange('−', 0, format), '0');
-  assert.equal(signedChange('−', undefined, format), '—');
+  const print = (sign, km2) => signedChange(sign, km2, format, T.under);
+  assert.equal(print('+', 0.0494), '+0.05');
+  assert.equal(print('−', 0.0687), '−0.07');
+  assert.equal(print('+', 0.0049), 'under 0.01');
+  assert.equal(print('−', 0), '0');
+  assert.equal(print('−', undefined), '—');
 });
 
 test('switching period changes the picture, the readout, the legend and the status line together', () => {

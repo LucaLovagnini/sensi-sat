@@ -238,8 +238,11 @@ def test_the_layers_named_as_marking_no_data_are_the_ones_that_do():
 
     import rasterio
 
-    js, page = ((ROOT / "viewer" / n).read_text() for n in ("app.js", "about-the-data.html"))
-    menu = dict(re.findall(r"^  '([a-z0-9-]+)': \{\n    title: '([^']+)'", js, re.M))
+    from sensisat.layers import LAYERS
+
+    js, page = ((ROOT / "viewer" / n).read_text() for n in ("text.en.js", "about-the-data.html"))
+    menu = dict(re.findall(r"^    '([a-z0-9-]+)': \{\n(?:      \.\.\.\w+,\n)?      title: '([^']+)'", js, re.M))
+    assert set(menu) == set(LAYERS), "the titles are no longer found in viewer/text.en.js"
     named = re.search(r'id="nodata-layers">(.*?)</span>', page, re.S).group(1)
     named = [" ".join(n.split()) for n in named.split(";")]
     marked = []

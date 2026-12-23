@@ -100,9 +100,12 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 | surface | unit of accounting | today |
 |---|---|---|
 | `viewer/about-the-data.html` — the public page | every token | 64 declared tokens, plus generated regions |
-| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |
+| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
+| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
+| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |
+| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `README.md` | every token | 9 declared tokens |
 | `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |
 | `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |
@@ -130,12 +133,13 @@ Three consumers read it — the DITA `keyref` idea, one definition many referenc
    `publish.py` run). In Markdown a region **generates whole lines and stands
    alone** between blank lines: a comment line ends the paragraph it interrupts, so
    a region set mid-sentence renders as three paragraphs. A test enforces it.
-2. **The viewer**: `viewer/facts.generated.js`, an ES module `app.js` imports and
-   splices into its notes as `${FACTS.undated_pct}`. Not cog: cog cannot parse
+2. **The viewer**: `viewer/facts.generated.js`, an ES module that `text.en.js`, the
+   file with the map's texts, imports and splices into them as
+   `${FACTS.undated_pct}`. Not cog: cog cannot parse
    JavaScript whose nested array literals end in three closing brackets, its own
    end-of-code token,
    and a marker inside a string literal would be rendered to the reader. A test
-   asserts no cog marker exists in `app.js` or `layers.py`.
+   asserts no cog marker exists in the viewer's modules or `layers.py`.
 3. **The catalogue**: `LayerSpec.description` is a template (`{undated_pct}`)
    filled by `catalog._fill` when each item is written, from that run's own
    statistics — so Gran Canaria's item states Gran Canaria's share and the

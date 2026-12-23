@@ -460,28 +460,20 @@ export function addedSince(series, from) {
 
 /* ---------------------------------------------------------------- captions */
 /**
- * What the number covers, in words a reader can check against the screen.
+ * What the number covers, in words a reader can check against the screen. `words` are
+ * the texts of the page's language (`where` in text.en.js); the choice is made here.
  *
  * The near regime genuinely measures the rectangle on screen, so it says so. The
  * far regime measures WHOLE islands, which is more ground than the screen shows
  * whenever an island runs off the edge — so it names them instead of claiming
- * "in view", because that claim would be false and unfalsifiable at a glance.
+ * "in view", because that claim would be false and unfalsifiable at a glance. Four or
+ * more would make a list too long to read, so they are counted.
  */
-export function describe(regime, names, total) {
-  if (regime === 'near') return 'in view';
-  if (names.length === 0) return 'no island in view';
-  if (names.length === total) return allIslands(total);
-  if (names.length === 1) return names[0];
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]}`;
-  return `${names.length} islands`;
-}
-
-/** "all eight islands", with the count taken from the catalogue rather than assumed. */
-export function allIslands(total) {
-  const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight',
-                 'nine', 'ten'];
-  return `all ${words[total] ?? total} islands`;
+export function describe(regime, names, total, words) {
+  if (regime === 'near') return words.inView;
+  if (names.length === 0) return words.nowhere;
+  if (names.length === total) return words.all(total);
+  return names.length <= 3 ? words.these(names) : words.count(names.length);
 }
 
 /**

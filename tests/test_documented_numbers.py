@@ -215,6 +215,38 @@ def test_code_and_comments_are_not_texts(js: str) -> None:
     assert not {t for s in js_user_facing_strings(js) for t in figures_in(s, html=False)}
 
 
+def test_the_file_with_the_map_s_texts_is_read() -> None:
+    """It is reached by following imports from app.js. A table built some other way
+    would take every text of the map out of the gate at once."""
+    surfaces = viewer_js_surfaces()
+    texts = {p.relative_to(ROOT).as_posix() for p in (ROOT / "viewer").glob("text.*.js")
+             if not p.name.endswith(".test.js")}
+    assert "viewer/text.en.js" in texts
+    assert texts <= set(surfaces), f"never read by the figure gate: {texts - set(surfaces)}"
+    strings = js_user_facing_strings(surfaces["viewer/text.en.js"])
+    assert any("33.8 %" in s for s in strings), "the note on the cadastre's round years is not read"
+
+
+def test_no_text_for_a_visitor_is_written_outside_the_text_file() -> None:
+    """A sentence typed into app.js would stay English on the Spanish page. Two words in
+    a row are taken for a sentence. What is left is not translated: the credits, in each
+    provider's own words, one CSS selector, and messages only a developer sees."""
+    allowed = {"viewer/app.js": ("Esri, HERE", "PNOA ©", "PNOA histórico ©", "Source: Esri",
+                                 "#basemaps button.on", "no decode pool"),
+               "viewer/count.js": ("pixelAreaM2: ", "areaHistogram: ", "statsFromHistogram: ",
+                                   "dated by the source")}
+    found = []
+    for rel, js in viewer_js_surfaces().items():
+        if re.fullmatch(r"viewer/text\.\w+\.js", rel):
+            continue
+        for s in js_user_facing_strings(js):
+            shown = re.sub(r"<[^>]*>|\$\{[^}]*\}", " ", s[1:-1])
+            if (re.search(r"[^\W\d_]{2,}[,;:.]? [^\W\d_]{2,}", shown)
+                    and not shown.startswith(allowed.get(rel, ()))):
+                found.append(f"  {rel}: {s}")
+    assert not found, "text outside viewer/text.en.js:\n" + "\n".join(found)
+
+
 @pytest.mark.parametrize("text,ok", [
     ("the undated class is about a quarter empty.", False),
     ("about a quarter (28 %) empty.", True),
