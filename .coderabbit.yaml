@@ -61,9 +61,9 @@ reviews:
         wrangler or git push, and the comment beside it says so.
     - path: "viewer/**/*.js"
       instructions: |
-        The page loads `app.bundle.js`: a change to `app.js` without a rebuilt bundle
-        does nothing in production. Flag any import bound to the name of a JavaScript
-        built-in (Map, Set, Image, ...). Every string that shows a number to a reader
+        The page loads `app.bundle.js`: a change to `app.js`, `text.en.js` or any other
+        module of the map without a rebuilt bundle does nothing in production. Flag any
+        import bound to the name of a JavaScript built-in (Map, Set, Image, ...). Every string that shows a number to a reader
         must come from `viewer/facts.generated.js` or be declared in
         `sensisat/provenance.py`. Coverage: flag any comment that hides code from
         coverage (`v8 ignore`, `c8 ignore`, `node:coverage disable`, `istanbul

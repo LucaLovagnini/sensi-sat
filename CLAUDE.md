@@ -91,7 +91,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | `scripts/plan_review.py` | list the plan's forward-looking sentences and the build figures typed into it — the plan is outside the repo, so nothing else checks it |
 | `sensisat/facts.py` | the published figures as functions — the single source for prose. The size figures are read from `data/processed/statistics/sizes.json`, which `build.py` writes, so they need no rasters |
 | `sensisat/provenance.py` | where every hand-written figure on the public page came from |
-| `viewer/` | M4: the map. `python viewer/serve.py` then open `/viewer/`. **The page loads `app.bundle.js`** — after editing `app.js`, run `cd viewer && npm run build` |
+| `viewer/` | M4: the map. `python viewer/serve.py` then open `/viewer/`. The words on the map are in `viewer/text.en.js`. **The page loads `app.bundle.js`** — after editing `app.js`, `text.en.js` or any other module of the map, run `cd viewer && npm run build` |
 | `scripts/social_image.py` | draws `viewer/social-preview.png`, the picture a shared link shows, and `favicon.ico`; full-resolution pixels only, no basemap, and one figure, the cadastre's access date, because the figure gate cannot read a picture. Redraw after reading the cadastre again |
 | `tests/` | the pytest suite over small fixture rasters — `pytest` counts them |
 | `sensisat/figures.py`, `tests/test_documented_numbers.py` | the figure gate: what a figure is, and the tests that every one is accounted for |
@@ -244,8 +244,8 @@ These each cost real time to find. Read before touching the data code.
     `dist/` while any disagrees. **Never hand-type a live figure** — mark it, or it
     will go stale in silence, which has already happened twice.
 22. **No figure may reach a reader unaccounted for.** Every run of digits on the
-    page, in `app.js` strings and in `README.md` must be generated, in
-    `sensisat/provenance.HISTORICAL`, or excepted by a positional rule; every
+    page, in the map's strings (`viewer/text.en.js`) and in `README.md` must be
+    generated, in `sensisat/provenance.HISTORICAL`, or excepted by a positional rule; every
     section of `docs/` and this file that states a figure carries
     `<!-- figures: <source>; … @ <date> -->` under its heading; every headline
     value `facts.py` computes is searched for typed by hand (the collision check).
