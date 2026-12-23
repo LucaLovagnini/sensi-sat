@@ -1,0 +1,57 @@
+# The form behind "Found an error? Tell us" on the map and on the data page. Both link
+# to it by file name, so renaming this file breaks them (tests/test_publish.py checks).
+# The layer names are the map's own menu, word for word; the same test compares them.
+name: Report an error on the map
+description: A wrong year, a missing building, or something drawn where nothing stands.
+title: "Map error: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. You do not need any technical knowledge: say what you saw and what you know about the place.
+
+        **This report is public.** Anyone can read it, and it shows your GitHub user name. Please leave out personal details: your home address, phone number, or other people's names.
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Which layer were you looking at?
+      description: The name shown in the "Layer" menu, beside the map.
+      options:
+        - Buildings, dated (cadastre)
+        - Settlement extent to 2015
+        - Settlement extent 2016 →
+        - Covered agriculture (greenhouses)
+        - Sealed surface, 2024
+        - Built surface trend (GHSL)
+        - Built-up gained and lost
+        - Not the map, but the page "About the data"
+        - I am not sure
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Where is it?
+      description: Island, town and a street, landmark or map coordinates nearby. If it is your own home, a nearby street or landmark is enough.
+      placeholder: "La Palma, Los Llanos de Aridane, beside the football ground"
+    validations:
+      required: true
+  - type: input
+    id: year
+    attributes:
+      label: What year did the map show?
+      description: The large year above the slider, or the year you think is wrong. Leave it empty if the layer has no year.
+  - type: textarea
+    id: expected
+    attributes:
+      label: What does the map show, and what should it show?
+      placeholder: "The map says these houses were built in 2015. They were already there in the 1990s."
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How do you know?
+      description: For example, you live nearby, you remember it being built, or you have a photograph or a document. You can drag a picture into this box; it will be public too.
+    validations:
+      required: true
