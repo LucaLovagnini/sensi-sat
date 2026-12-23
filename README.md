@@ -35,6 +35,16 @@ A seventh product, Google Dynamic World, reported 308 km² for **Gran Canaria
 alone** — more than double every artificial thing CORINE can find on that island.
 It was disqualified, along with five other global candidates, in `docs/data-evaluation.md`.
 
+## The data
+
+Every layer is a file you can download, free and without an account, from
+`data.sensisat.org`.
+[**Get the data**](https://sensisat.org/about-the-data#data) links each one and says what
+its pixel values mean and how to open it. Programs can start from the
+[STAC catalogue](https://data.sensisat.org/catalog.json) (a standard way of listing map
+files). [Found an error?](https://github.com/LucaLovagnini/sensi-sat/issues/new?template=report-an-error.yml)
+Tell us.
+
 ## Where things are
 
 | | |

@@ -56,6 +56,9 @@ TOPICS: dict[str, tuple[str, ...]] = {
     "licences and attribution": ("licence", "CC BY 4.0", "attribution"),
     "how to cite": ("How to cite", "accessed [date]", "Lovagnini"),
     "link to the scripts": ("github.com/LucaLovagnini/sensi-sat",),
+    "get the data": ("Get the data", "GeoTIFF", "STAC catalogue", "QGIS"),
+    "who maintains it": ("maintained by Luca Lovagnini",),
+    "how to report an error": ("Found an error? Tell us", "The report is public"),
 }
 PLACEHOLDERS = ("not yet measured", "TODO", "TBD", "lorem")
 

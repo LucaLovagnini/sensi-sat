@@ -4,8 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SensiSat — urban expansion in the Canary Islands</title>
+<meta name="description" content="A free map of how built-up land in the Canary Islands has grown since 1900, from Spain's building register and open satellite data, with the conditions behind every number.">
+<link rel="canonical" href="https://sensisat.org/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- What a shared link shows. Read by other sites' servers, never by a visitor's
+     browser, so the addresses must be absolute. The picture is drawn by
+     scripts/social_image.py. No figure may be typed here: the figure gate does not
+     read attributes. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SensiSat">
+<meta property="og:title" content="SensiSat — urban expansion in the Canary Islands">
+<meta property="og:description" content="A free map of how built-up land in the Canary Islands has grown since 1900, from Spain's building register and open satellite data, with the conditions behind every number.">
+<meta property="og:url" content="https://sensisat.org/">
+<meta property="og:image" content="https://sensisat.org/social-preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Map of Las Palmas de Gran Canaria on a dark background, each building coloured by the year it was built or rebuilt, from dark red for the oldest to pale yellow for the newest.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="ol.css">
 <link rel="stylesheet" href="style.css">
+<!-- Without scripts every control is empty and the status says "Loading…" for ever. -->
+<noscript><style>.field, #time-controls, #stalled, #status { display: none; }</style></noscript>
 </head>
 <body>
 <div id="map"></div>
@@ -15,6 +35,9 @@
     <h1>SensiSat</h1>
     <p class="sub">Built-up land in the Canary Islands, 1900&ndash;2026</p>
   </header>
+
+  <noscript><p class="note">This map needs JavaScript, which is switched off or blocked in
+    your browser. The page about the data, linked below, works without it.</p></noscript>
 
   <div class="field">
     <span>Basemap</span>
@@ -57,9 +80,17 @@
   <div id="readout"></div>
 
   <footer>
+    <!-- Shown by style.css after a wait, and removed by app.js as soon as it runs: the
+         only sign a reader gets when that script is blocked or never arrives. -->
+    <p id="stalled" class="note">The map has not started. Its script may be blocked by your
+      browser or an extension, or the connection may be slow. Try reloading the page.</p>
     <p id="status">Loading…</p>
     <p class="attrib"><a href="about-the-data.html">About the data &rarr;</a>
       &mdash; what these numbers mean, and what they cannot be used for.</p>
+    <!-- A new tab: the form asks which layer, place and year, and the map is what
+         the reader copies them from. -->
+    <p class="attrib"><a href="https://github.com/LucaLovagnini/sensi-sat/issues/new?template=report-an-error.yml"
+      target="_blank" rel="noopener">Found an error? Tell us &rarr;</a></p>
     <p class="attrib">Data derived from: Dirección General del Catastro (INSPIRE
       Buildings, accessed 2026-09-19), DLR (WSF), DLR + MindEarth (WSF Tracker),
       EU JRC (GHSL), Copernicus/EEA (modified), Gobierno de Canarias. Island

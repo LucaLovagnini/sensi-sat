@@ -1,7 +1,7 @@
 {
  "counts": {
   "declarations": 87,
-  "generated_regions": 40,
+  "generated_regions": 49,
   "registry_entries": 67,
   "sections_with_figures": 82,
   "token_level_figures": 78
@@ -139,7 +139,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\ncog.outl(f\"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 64 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 40 |\n| `sensisat/provenance.HISTORICAL` | the registry | 67 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 64 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 49 |\n| `sensisat/provenance.HISTORICAL` | the registry | 67 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -284,6 +284,42 @@
     [
      "cog.out(f\"{100 * area_by('buildings-dated', 2004) / f.prop_sum('buildings-dated', 'dated by the source'):.0f} %\")",
      "85 %"
+    ],
+    [
+     "cog.outl(f.pixel_meaning(\"buildings-dated\"))",
+     "0 = no building. 1 to 127 = the year it was built or comprehensively rebuilt: add 1899, so 1 is 1900 or earlier and 127 is 2026. 255 = a building whose year is unknown. A second band only says whether the year is known: 1 = yes, 2 = no, 0 = no building. Pixel size: about 10 m."
+    ],
+    [
+     "cog.outl(f.pixel_meaning(\"settlement-era-a\"))",
+     "0 = no settlement. 86 to 116 = the year the satellite record first shows settlement there: add 1899, so 86 is 1985 or earlier and 116 is 2015. 255 = settled by 2016-07, year unknown. A second band only says whether the year is known: 1 = yes, 2 = no, 0 = no settlement. Pixel size: about 10 m."
+    ],
+    [
+     "cog.outl(f.pixel_meaning(\"settlement-era-b\"))",
+     "0 = no settlement. 1 to 20 = the half-yearly satellite map in which settlement first appears: 1 is 2016-07 and holds everything standing by then, 2 is 2017-01, and so on to 20, which is 2026-01. Pixel size: about 10 m."
+    ],
+    [
+     "cog.outl(f.pixel_meaning(\"covered-agriculture\"))",
+     "1 = greenhouse parcel. 0 = anything else. Pixel size: about 10 m."
+    ],
+    [
+     "cog.outl(f.pixel_meaning(\"density-current\"))",
+     "0 to 100 = the percentage of the pixel that is sealed, meaning covered by something water cannot pass through. Greenhouses are set to 0. Pixel size: about 10 m."
+    ],
+    [
+     "cog.outl(f.pixel_meaning(\"density-trend\"))",
+     "Square metres of built surface in the cell. 10 bands, one per date: band 1 is 1975, then every 5 years to band 10, 2020. Only 1975, 1990 and 2000 were observed; the other dates are interpolated, meaning estimated from images of other years, so never use this layer to date recent growth. Cell size: about 92 m."
+    ],
+    [
+     "cog.outl(f.pixel_meaning(\"loss-events\"))",
+     "One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In both, with “cover” meaning built-up land: 0 = unchanged non-built-up, 1 = new cover, 2 = loss of cover, 10 = unchanged built-up, 11 = increased built-up density, 12 = decreased built-up density. The sea, and ground the producer could not map, are also 0. Pixel size: about 20 m."
+    ],
+    [
+     "lo, hi = f.pixel_area_range(); cog.out(f\"{lo:.0f}–{hi:.0f} m²\")",
+     "87–89 m²"
+    ],
+    [
+     "lo, hi = f.pixel_area_overstatement(); cog.out(f\"{lo:.0f}–{hi:.0f} %.\")",
+     "13–15 %."
     ],
     [
      "cog.out(f.data_version())",
@@ -2644,12 +2680,12 @@
    "viewer/count.js": []
   }
  },
- "fingerprint": "d4096aa02aa0fc74faab9f8d6373818181ae78d7a6a5508a54c7040fc702c145",
+ "fingerprint": "b37225012b0727bea1fe7fa452a11a456b89d1deffafbb251f3797e34ba5871d",
  "judgements": {
-  "declarations_plausible": "docs/decisions.md is new and declares nothing, because it states no figures: its entries point to the documents that hold the evidence, and the three rows added today carry dates and issue numbers only. No existing declaration changed. The licence paragraph in LICENSE-DATA.md states no measured figure.",
-  "generated_from_right_fact": "Unchanged by this branch: no generated region added or edited.",
-  "registry_holds_no_live_claim": "Unchanged: no registry entry added, removed or edited."
+  "declarations_plausible": "No section declaration was added or changed; the nine regions sit in the page's existing section on sources and reuse.",
+  "generated_from_right_fact": "Read all nine new regions on the page. The seven pixel_meaning sentences were compared with the values and band names read out of the seven published GeoTIFFs: codes, first and last years, epochs, both bands of the year layers, both periods and all six classes of loss-events, the GHSL observed dates and the pixel sizes all match. pixel_area_range (87-89 m2) and pixel_area_overstatement (13-15 %) are the 10 m pixel between the southern and northern edge of the islands, and the sentence is limited to the 10 m layers. The region count in figure-provenance.md moves from 40 to 49 for the same nine.",
+  "registry_holds_no_live_claim": "No entry was added or changed; the new text quotes only codes, dates and sizes of the layers published today, and all of them are generated."
  },
- "reviewed": "2026-12-22",
- "reviewer": "Claude Opus 5.6 (main session, merge of main into PR #16, read the delta)"
+ "reviewed": "2026-12-23",
+ "reviewer": "Claude Opus 5.6 (main session, page changes for #61 and #62, read the delta)"
 }

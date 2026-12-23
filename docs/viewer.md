@@ -360,7 +360,7 @@ npx wrangler deploy               # dist/site/ -> Workers Assets
 ```
 
 **Two trees, because they go to two hosts.** `dist/site/` is the shell — 7 files,
-0.88 MiB — on Workers Assets, where requests to static assets are free and
+0.88 MiB when measured on 2026-09-24 — on Workers Assets, where requests to static assets are free and
 unlimited. `dist/data/` is the published layers, served from R2 (§5 carries the current total). They are
 split because the rasters need a host that implements `Range` and the assets platform
 does not, and because Workers Assets offers no way to exclude a directory from upload
@@ -372,6 +372,28 @@ notebooks reach neither.
 three hardening headers, applied to every response at no cost. **Its `connect-src`
 must name the R2 origin.** Without it the browser blocks every raster fetch and the
 map stays empty — with no network error any test would catch.
+
+### What a shared link shows
+
+Social networks and chat programs read a page's `<head>` and draw a card from it: a
+title, a sentence and a picture. Three things about ours are easy to undo by accident.
+
+- **The canonical address of the data page has no `.html`.** (Canonical: the one
+  address a page asks to be known by, when several lead to it.) The host redirects
+  `/about-the-data.html` to `/about-the-data` and `/index.html` to `/`, and
+  `www.sensisat.org` answers with the same pages, so both pages name the short
+  `sensisat.org` form.
+- **The picture is drawn from full-resolution pixels, never from the zoomed-out copies
+  inside the file** (`scripts/social_image.py`). Those keep a lone building visible by
+  colouring the whole coarse cell, which is right on a map and an exaggeration in a
+  still picture.
+- **Neither the picture nor the head may state a figure**, except the cadastre's access
+  date in the picture's credit, which its licence asks for. The figure gate reads text
+  between tags; it sees neither pixels nor attributes. The date is generated, and
+  `tests/test_publish.py` fails when the picture was drawn with an older one.
+
+A new file for either page must also be added to `VIEWER_FILES` in `scripts/publish.py`,
+or it works here and is missing on the site; `tests/test_publish.py` compares the two.
 
 ### The thing that nearly stopped this working
 

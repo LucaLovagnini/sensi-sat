@@ -71,6 +71,12 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; }
 #status { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
 #status.error { color: #ff8f7a; }
+/* No script can report that the script did not load, so a timer in CSS does: after the
+   wait the message replaces "Loading…". app.js removes #stalled, which ends both rules. */
+#stalled { height: 0; overflow: hidden; visibility: hidden; animation: stalled 0s 12s forwards; }
+#stalled + #status { animation: started-never 0s 12s forwards; }
+@keyframes stalled { to { height: auto; margin-bottom: 6px; visibility: visible; } }
+@keyframes started-never { to { height: 0; margin: 0; visibility: hidden; } }
 .attrib { margin: 0 0 6px; font-size: 10.5px; color: #66768a; line-height: 1.45; }
 .attrib a { color: var(--accent); text-decoration: none; font-size: 11.5px; }
 .attrib a:hover { text-decoration: underline; }

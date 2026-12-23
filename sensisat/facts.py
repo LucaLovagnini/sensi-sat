@@ -340,6 +340,90 @@ def pixel_area_overstatement() -> tuple[float, float]:
     return (nominal / hi_area - 1) * 100, (nominal / lo_area - 1) * 100
 
 
+# --- what a pixel's value means, for a reader who downloads the file ----------
+
+def pixel_meaning(layer: str) -> str:
+    """What the numbers inside a layer's GeoTIFF stand for, in one short paragraph.
+
+    For "Get the data" on the public page. The codes are not measurements, but they
+    are figures a reader will act on: someone who adds the wrong offset gets every
+    year wrong and nothing tells them. So each comes from what defines it: the offset
+    and the undated code from `encoding.py`, the pixel size from `layers.py`, the
+    years, dates, bands and class names from the published statistics.
+    tests/test_facts.py reads each sentence back and compares it with those
+    definitions, and with the published rasters wherever they exist.
+    """
+    from .layers import LAYERS
+
+    size = LAYERS[layer].resolution_m
+    unit = "Cell" if layer == "density-trend" else "Pixel"
+    return f"{_codes(layer)} {unit} size: about {size} m."
+
+
+def _codes(layer: str) -> str:
+    from . import encoding as enc
+
+    props = [entry["properties"] for entry in stats()[layer].values()]
+    p = props[0]                     # the labels below are the same on every island
+
+    if layer in ("buildings-dated", "settlement-era-a"):
+        years = [int(y) for q in props for y in q["extent_by_year"]]
+        first, last = min(years), max(years)
+        nothing, year, undated = {
+            "buildings-dated": (
+                "no building", "the year it was built or comprehensively rebuilt",
+                "a building whose year is unknown"),
+            "settlement-era-a": (
+                "no settlement", "the year the satellite record first shows settlement there",
+                f"settled by {_epoch_labels()[1]}, year unknown"),
+        }[layer]
+        # Both sources fold everything older into their first year: the cadastre
+        # adapter clamps to YEAR_MIN, and WSF Evolution's first year is a baseline.
+        return (f"{enc.NOT_BUILT} = {nothing}. "
+                f"{first - enc.YEAR_OFFSET} to {last - enc.YEAR_OFFSET} = {year}: add "
+                f"{enc.YEAR_OFFSET}, so {first - enc.YEAR_OFFSET} is {first} or earlier and "
+                f"{last - enc.YEAR_OFFSET} is {last}. {enc.UNDATED} = {undated}. "
+                f"A second band only says whether the year is known: {enc.P_DATED} = yes, "
+                f"{enc.P_UNDATED} = no, {enc.P_NOT_BUILT} = {nothing}.")
+    if layer == "settlement-era-b":
+        labels = _epoch_labels()
+        n = max(labels)
+        return (f"{enc.NOT_BUILT} = no settlement. 1 to {n} = the half-yearly satellite map in "
+                f"which settlement first appears: 1 is {labels[1]} and holds everything standing "
+                f"by then, 2 is {labels[2]}, and so on to {n}, which is {labels[n]}.")
+    if layer == "covered-agriculture":
+        return "1 = greenhouse parcel. 0 = anything else."
+    if layer == "density-current":
+        return ("0 to 100 = the percentage of the pixel that is sealed, meaning covered by "
+                "something water cannot pass through. Greenhouses are set to 0.")
+    if layer == "density-trend":
+        epochs = p["epochs"]
+        steps = {b - a for a, b in zip(epochs, epochs[1:], strict=False)}
+        if len(steps) != 1:
+            raise ValueError(f"{layer}: the epochs are not evenly spaced, so the sentence is wrong")
+        observed = [str(e) for e in epochs if p["observed"][str(e)] == "observed"]
+        return ("Square metres of built surface in the cell. "
+                f"{len(epochs)} bands, one per date: band 1 is {epochs[0]}, then every "
+                f"{steps.pop()} years to band {len(epochs)}, {epochs[-1]}. Only "
+                f"{', '.join(observed[:-1])} and {observed[-1]} were observed; the other dates "
+                "are interpolated, meaning estimated from images of other years, so never use "
+                "this layer to date recent growth.")
+    if layer == "loss-events":
+        bands = " and ".join(f"band {i} covers {label}" for i, label in enumerate(p["periods"], 1))
+        classes = ", ".join(f"{code} = {name}" for code, name in
+                            sorted(p["classes"].items(), key=lambda kv: int(kv[0])))
+        return (f"One band per period: {bands}. In both, with “cover” meaning built-up land: "
+                f"{classes}. The sea, and ground the producer could not map, are also "
+                f"{enc.NOT_BUILT}.")
+    raise ValueError(f"no pixel meaning written for layer {layer!r}")
+
+
+def _epoch_labels() -> dict[int, str]:
+    """WSF Tracker's half-yearly dates by epoch number: 1 -> "2016-07"."""
+    entry = next(iter(stats()["settlement-era-b"].values()))
+    return {int(k): v for k, v in entry["properties"]["epoch_labels"].items()}
+
+
 def reload() -> None:
     """Forget cached statistics — for a process that writes them and then reads them."""
     stats.cache_clear()

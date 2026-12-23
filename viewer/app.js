@@ -1242,6 +1242,10 @@ function init(catalog) {
                      get layer() { return dataLayer; }};
 }
 
+// The script is running, so the "map has not started" message (index.html, style.css)
+// must not appear: from here on status() says what is wrong.
+el('stalled')?.remove();
+
 (async () => {
   try {
     // One request. statistics/layers.json used to be fetched here and assigned to
