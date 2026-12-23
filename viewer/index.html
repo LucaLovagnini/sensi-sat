@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="ol.css">
 <link rel="stylesheet" href="style.css">
 <!-- Without scripts every control is empty and the status says "Loading…" for ever. -->
-<noscript><style>.field, #time-controls, #status { display: none; }</style></noscript>
+<noscript><style>.field, #time-controls, #stalled, #status { display: none; }</style></noscript>
 </head>
 <body>
 <div id="map"></div>
@@ -75,6 +75,10 @@
   <div id="readout"></div>
 
   <footer>
+    <!-- Shown by style.css after a wait, and removed by app.js as soon as it runs: the
+         only sign a reader gets when that script is blocked or never arrives. -->
+    <p id="stalled" class="note">The map has not started. Its script may be blocked by your
+      browser or an extension, or the connection may be slow. Try reloading the page.</p>
     <p id="status">Loading…</p>
     <p class="attrib"><a href="about-the-data.html">About the data &rarr;</a>
       &mdash; what these numbers mean, and what they cannot be used for.</p>
