@@ -710,12 +710,23 @@ def test_a_shared_link_has_a_title_a_sentence_and_a_picture(page):
     assert meta["og:image"] == "https://sensisat.org/social-preview.png"
     with Image.open(VIEWER / "social-preview.png") as im:
         assert im.size == (int(meta["og:image:width"]), int(meta["og:image:height"]))
-        # Some chat programs give up on a large picture; the layer's date and credit
-        # travel in the file because the picture may show no digits.
+        # Some chat programs give up on a large picture.
         assert (VIEWER / "social-preview.png").stat().st_size < 300 * 1024
-        assert "Dirección General del Catastro" in im.text["Source"]
-        assert f"accessed {cadastre_read_date()};" in im.text["Source"], (
-            "the cadastre was read again: redraw with python scripts/social_image.py")
+
+
+def test_the_picture_was_drawn_from_the_current_reading_of_the_cadastre():
+    """The picture shows the building layer and prints the date the register was read.
+    Both are pixels, so the check is on the copy of the date that the same run of
+    scripts/social_image.py writes into the file."""
+    from PIL import Image
+    with Image.open(VIEWER / "social-preview.png") as im:
+        source = im.text["Source"]
+    drawn = re.search(r"Dirección General del Catastro \(Spain\), accessed (\S+);", source)
+    assert drawn, f"no access date in the picture's metadata: {source!r}"
+    assert drawn.group(1) == cadastre_read_date(), (
+        f"viewer/social-preview.png was drawn from the cadastre as read on {drawn.group(1)}, "
+        f"and the layer now holds the reading of {cadastre_read_date()}. "
+        "Redraw it: python scripts/social_image.py")
 
 
 @pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "README.md"])

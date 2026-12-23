@@ -82,8 +82,8 @@ The cadastre's years run from 1900 to 2026, the newest year in the register as i
 <!--[[[end]]]-->
 
 After reading the cadastre again, redraw the link-preview picture too
-(`python scripts/social_image.py`): it is drawn from this layer and carries the read
-date in its metadata, which `tests/test_publish.py` compares with this one.
+(`python scripts/social_image.py`): it is drawn from this layer and prints the read
+date. `tests/test_publish.py` fails until that is done.
 
 ### Why two settlement layers instead of one timeline
 

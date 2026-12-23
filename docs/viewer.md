@@ -358,8 +358,10 @@ title, a sentence and a picture. Three things about ours are easy to undo by acc
   inside the file** (`scripts/social_image.py`). Those keep a lone building visible by
   colouring the whole coarse cell, which is right on a map and an exaggeration in a
   still picture.
-- **Neither the picture nor the head may state a figure.** The figure gate reads text
-  between tags; it sees neither pixels nor attributes.
+- **Neither the picture nor the head may state a figure**, except the cadastre's access
+  date in the picture's credit, which its licence asks for. The figure gate reads text
+  between tags; it sees neither pixels nor attributes. The date is generated, and
+  `tests/test_publish.py` fails when the picture was drawn with an older one.
 
 A new file for either page must also be added to `VIEWER_FILES` in `scripts/publish.py`,
 or it works here and is missing on the site; `tests/test_publish.py` compares the two.

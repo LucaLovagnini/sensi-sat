@@ -24,14 +24,14 @@ What it shows, and the choices that keep it honest:
     scaled to metres, or the city would look stretched sideways.
   * **No basemap.** The usual backgrounds belong to Esri and may not be copied into
     a file we hand out (LICENSE-DATA.md). Everything here is our layer.
-  * **No digits.** The figure gate reads text, not pictures (CLAUDE.md #22), so a
-    number drawn here would go stale with nothing to notice. That is also why the
-    legend says "earlier" and "later". The date the cadastre was read, which its
-    licence asks for, travels in the file's own metadata, from `facts`.
+  * **One figure only: the date the cadastre was read**, which its licence asks to be
+    cited beside the source. The figure gate reads text, not pictures (CLAUDE.md #22),
+    so any other number drawn here would go stale with nothing to notice; that is why
+    the legend says "earlier" and "later". This one comes from `facts`, and the same
+    run writes it into the file's metadata, where a test can read it.
 
 **Run this again whenever the cadastre is read again** (`LayerSpec.read` in layers.py).
-The picture shows that layer and its metadata carries that date; tests/test_publish.py
-fails while the two dates differ.
+tests/test_publish.py fails until then, because the date in the metadata is the old one.
 
 The icon is drawn from the rectangles of viewer/icon.svg, so there is one design. The
 .ico is there for what does not read the page's `<link rel="icon">` or cannot draw an
@@ -121,14 +121,16 @@ def font(size: int, bold: bool = False):
     return ImageFont.truetype(str(Path(matplotlib.get_data_path()) / "fonts" / "ttf" / name), size)
 
 
-#: Every word in the picture. In one place so a test can check there is no digit.
+#: Every word in the picture, in one place so a test can check that the access date is
+#: the only figure among them.
 WORDS = {
     "name": "SensiSat",
     "what": ["Urban growth in the", "Canary Islands"],
     "legend": "Buildings, by year built or rebuilt",
     "earlier": "earlier", "later": "later", "undated": "year unknown",
     "place": "Las Palmas de Gran Canaria",
-    "credit": ["Derived from the Spanish cadastre", "(Dirección General del Catastro)",
+    "credit": ["Derived from the Spanish cadastre (Dirección General",
+               f"del Catastro), accessed {facts.cadastre_read_date()}",
                "Cut to island outlines © OpenStreetMap contributors"],
 }
 
