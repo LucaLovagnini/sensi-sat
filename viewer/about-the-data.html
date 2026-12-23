@@ -618,7 +618,9 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
       First convert the layer to an equal-area projection, a way of flattening the globe
       that keeps areas true, such as EPSG:3035. For <em>resampling</em> (how the new pixels
       get their values) choose “nearest neighbour”, which copies values and never averages
-      two years. Then multiply the count by the new pixel’s area.</li>
+      two years. Then multiply the count by the new pixel’s area. For Sealed
+      surface, 2024, add up the percentages instead of counting pixels, and divide by a
+      hundred.</li>
       <li><strong>Built surface trend (GHSL) is the exception.</strong> Its cells already
       hold square metres: add them up as downloaded, and do not convert it.</li>
       <li><strong>Empty pixels may be skipped.</strong> <span id="nodata-layers">Buildings,
