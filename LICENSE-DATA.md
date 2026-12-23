@@ -2,8 +2,9 @@
 
 The **published layers** (`data/processed/*.tif` and their STAC catalogue), the
 **statistics** (`data/processed/statistics/`), the **evidence tables**
-(`docs/figures/data/`), the **documentation** (`docs/`) and the **public page**
-(`viewer/about-the-data.html`) are licensed under the
+(`docs/figures/data/`), the **documentation** (`docs/`), the **public page**
+(`viewer/about-the-data.html`) and the **link-preview picture**
+(`viewer/social-preview.png`, drawn from the building layer alone) are licensed under the
 
 **Creative Commons Attribution 4.0 International (CC BY 4.0)**
 https://creativecommons.org/licenses/by/4.0/
