@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import posixpath
 import re
 import shutil
 import subprocess
@@ -696,13 +697,21 @@ def test_every_file_a_stylesheet_names_is_shipped():
     build, and names no file."""
     for sheet in ("style.css", "about.css"):
         assert _missing_from_stylesheet((VIEWER / sheet).read_text()) == set(), sheet
-    assert _missing_from_stylesheet("a { background: url('new.png') } b { mask: url(icon.svg) }") == {"new.png"}
+    # Names are compared as the browser reads them: URL() is url(), ./a is a.
+    for css, missing in {"a { background: url('new.png') }": {"new.png"},
+                         "a { background: URL(New.png) }": {"New.png"},
+                         '@IMPORT "new.css";': {"new.css"},
+                         "a { mask: url(icon.svg ) } b { mask: url('./icon.svg') }": set(),
+                         "a { mask: url(data:image/png;base64,AA) } /* url(old.png) */": set()}.items():
+        assert _missing_from_stylesheet(css) == missing, css
 
 
 def _missing_from_stylesheet(css: str) -> set[str]:
     css = re.sub(r"(?s)/\*.*?\*/", "", css)
-    named = re.findall(r"""url\(\s*["']?([^"')]+)|@import\s+["']([^"']+)""", css)
-    return {n for pair in named for n in pair if n and not n.startswith(("data:", "#"))} - set(VIEWER_FILES)
+    named = re.findall(r"""(?i)url\(\s*["']?([^"')]+)|@import\s+["']([^"']+)""", css)
+    names = {(a or b).strip() for a, b in named}
+    return {posixpath.normpath(n) for n in names
+            if not n.lower().startswith(("data:", "#"))} - set(VIEWER_FILES)
 
 
 def test_the_check_above_would_see_a_missing_file(tmp_path, monkeypatch):
