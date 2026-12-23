@@ -201,7 +201,9 @@ def test_the_stated_codes_are_the_ones_in_the_files():
         # A billion pixels a layer: decoded on every core, then counted, not sorted.
         with rasterio.open(PROCESSED / layer / "archipelago.tif", NUM_THREADS="ALL_CPUS") as src:
             stored = src.read(1)
-        found = {0, *np.flatnonzero(np.bincount(stored[stored > 0], minlength=256)).tolist()}
+        found = set(np.flatnonzero(np.bincount(stored[stored > 0], minlength=256)).tolist())
+        if np.count_nonzero(stored) < stored.size:      # 0 counts only if the file holds one
+            found.add(0)
         assert found <= expected, f"{layer}: the page does not explain {sorted(found - expected)}"
         assert {min(expected), max(expected)} <= found, layer
     # What the bands hold is written in each file, by the build.
