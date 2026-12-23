@@ -175,6 +175,16 @@ than it is (§5). A lost pixel among unchanged buildings is outvoted and
 turns grey until one zooms in, and the legend says so. The readout is not affected: it
 never counts an overview.
 
+**The map's words are in one file per language.** Everything the map says is in
+`viewer/text.en.js`; what the page holds from the start is in `viewer/index.html`. The
+page's `<html lang>` decides which language is used, for the words and for the way
+numbers are written (`viewer/number.js`). The numbers used to follow the browser's
+settings, so a Spanish browser put decimal commas in the middle of English sentences. A
+sentence with a value in it is a function that returns the whole sentence, because word
+order and plurals differ between languages. To add a language, write its file, import it
+in `viewer/text.js` and add it to the list there. `viewer/text.test.js` checks that
+nothing the map asks for is missing, and the figure gate reads the file (issue #80).
+
 Per-island figures come from the published statistics, so the number on screen is
 the same number the build measured:
 
