@@ -219,10 +219,12 @@ def quantity_words_without_digits(text: str, *, html: bool) -> list[str]:
 
 
 #: A "/" after one of these opens a regular expression, not a division: `/['"]/`
-#: must not be read as the start of a string. `i++ / 2` is a division.
+#: must not be read as the start of a string. `i++ / 2` is a division. `of` is not in the
+#: list because it can also be a name: `of / 2` read as a pattern would swallow the
+#: strings up to the next "/", while a pattern read as a division ends in an error.
 _BEFORE_REGEX = re.compile(
     r"(?:^|[(,=:\[!&|?{;<>*%~^]|(?<!\+)\+|(?<!-)-"
-    r"|(?<![.\w$])(?:return|typeof|case|else|do|in|of|void|delete|throw|new|await|yield))$")
+    r"|(?<![.\w$])(?:return|typeof|case|else|do|in|void|delete|throw|new|await|yield))$")
 #: A quoted string cannot run over the end of a line, so a stray quote is an error here
 #: rather than the start of a string that ends at the next quote, wherever that is.
 _JS_QUOTED = re.compile(r"'(?:[^'\\\n]|\\[\s\S])*'|\"(?:[^\"\\\n]|\\[\s\S])*\"")
@@ -261,7 +263,7 @@ def _js_strings(js: str, i: int, out: list[str], *, inside: bool = False) -> tup
             text, i = _js_template(js, i, out)
             out.append(text)
             code += "''"
-        elif c == "/" and _BEFORE_REGEX.search(code.rstrip()):
+        elif c == "/" and _BEFORE_REGEX.search(code.rstrip()[-12:]):    # the longest word fits
             if not (m := _JS_REGEX.match(js, i)):
                 raise _unread(js, i, "a regular expression that is not closed on its line")
             code, i = code + "''", m.end()
@@ -323,7 +325,9 @@ def js_user_facing_strings(js: str, name: str = "JavaScript") -> list[str]:
         the error, but two quotes in one pattern can pass for a string;
       * a number that reaches the reader through code: a constant, a sum, an argument
         (`const share = 41.7`, `${n * 41.7}`, `${number(41.7)}`). Only a number that an
-        interpolation prints as it stands is seen, alone or as one side of a choice.
+        interpolation prints as it stands is seen, alone or as one side of a choice. A
+        choice inside an argument (`${number(a ? 41.7 : b)}`) is seen too, although the
+        function may change it: a figure typed there should be stopped, not let through.
     """
     out: list[str] = []
     try:

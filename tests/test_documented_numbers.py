@@ -202,6 +202,7 @@ def test_quantity_words_carry_their_digits() -> None:
     "{a: i++ / 2, b: (m) / 3, c: x['a'] / 4, note: '41.7 % of it'}",
     "if (a) f(); else /'/.test(b); switch (a) { case /'/.test(b): g('41.7 % of it'); }",
     "f(typeof /'/, '41.7 % of it')",
+    "const of = 8, x = of / 2, note = '41.7 % of it', y = 4 / 2;",     # `of` is a name here
     "{a: b\n                              / 2, note: '41.7 % of it / b'}",   # a line that starts with "/"
     "{note: (a) => `${a ? 41.7 : b} % of it`}",                        # one side of a choice
     "{note: (a) => `${a ? b : 41.7} % of it`}",
@@ -224,6 +225,7 @@ def test_a_figure_is_seen_wherever_a_text_can_hold_it(js: str) -> None:
     ("f('a');\nconst x = /a;\ng('41.7 %')", 2, "regular expression"),
     ("if (a) /'/.test(b);\ng('41.7 %')", 1, "not closed on its line"),     # not understood
     ("if (a) /}/.test(b);\ng('41.7 %')", 1, "closes nothing"),             # not understood
+    ("for (const m of /'/.exec(b)) f();\ng('41.7 %')", 1, "not closed on its line"),
 ])
 def test_a_file_the_reader_cannot_follow_is_an_error(js: str, line: int, what: str) -> None:
     """It used to stop at a "}" it could not place and return what it had, so every text

@@ -268,7 +268,22 @@ test('the readout says the whole sentence, on every kind of layer', () => {
  * The entries can all be there and still be wrong: a function that reads `period` under
  * another name has the right shape and says "undefined".
  */
-function holes(language, texts) {
+function holes(language, original) {
+  // Each function is watched while it is used, because an empty or missing sentence
+  // leaves no trace in the text around it.
+  const silent = new Set();
+  const watch = (v, path) => {
+    if (typeof v === 'function') {
+      return (...args) => {
+        const sentence = v(...args);
+        if (typeof sentence !== 'string' || !sentence.trim()) silent.add(`${path}: says nothing`);
+        return sentence;
+      };
+    }
+    return typeof v === 'object'
+      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, watch(x, path ? `${path}.${k}` : k)])) : v;
+  };
+  const texts = watch(original, '');
   const series = {1990: 4, 2000: 1000, 2020: 2500.5};
   const stats = {
     year: {extent_by_year: series, undated_km2: 1.25},
@@ -302,8 +317,8 @@ function holes(language, texts) {
              ...['notPublished', 'rasterError', 'rasterUnreadable', 'catalogueUnreadable']
                .map((name) => status[name]('a reason'))].join('\n'),
   });
-  return Object.entries(said)
-    .filter(([, text]) => /undefined|null|NaN|\[object|=>/.test(text)).map(([name]) => name);
+  return [...silent, ...Object.entries(said)
+    .filter(([, text]) => /undefined|null|NaN|\[object|=>/.test(text)).map(([name]) => name)];
 }
 
 test('no sentence has a hole in it, in any language', () => {
@@ -341,6 +356,15 @@ test('a language with something missing is caught', () => {
   assert.deepEqual(shape((t) => {
     t.layers['density-current'].area = ({where, invernaderos}) => where + (invernaderos ? ` ${invernaderos}` : '');
   }), ['layers.density-current.area: takes (invernaderos, where), not (datedShare, greenhouses, survey, where)']);
+  // The right shape, and a sentence that is never said.
+  for (const nothing of [undefined, null, '', ' ']) {
+    assert.deepEqual(holes('xx', with_((t) => { t.status.rasterError = (reason) => nothing; })),
+                     ['status.rasterError: says nothing']);
+    assert.ok(holes('xx', with_((t) => { t.where.all = (total) => nothing; }))
+      .includes('where.all: says nothing'));
+    assert.ok(holes('xx', with_((t) => { t.precision.decade = (until) => nothing; }))
+      .includes('precision.decade: says nothing'));
+  }
   // The right shape, and a sentence that still comes out wrong.
   const wrong = with_((t) => { t.legend.surface = (year) => `m² ${year.anyo}`; });
   assert.deepEqual(differences(wrong, T), []);
