@@ -683,6 +683,15 @@ def test_the_review_covers_the_spanish(repository, monkeypatch):
     assert figures.fingerprint({f"viewer/{PAGE}": page.replace("El mapa tiene", "El mapa contiene")}) == base
     assert figures.fingerprint({f"viewer/{PAGE}": page.replace("469,5", "469,6")}) != base
 
+    # What a fact prints is shown as the Spanish reader sees it: "2,1" for "2.1" today.
+    def ratio(rel: str) -> str:
+        js = (repository / rel).read_text().replace("FACTS.greenhouse_flagged_pct", "FACTS.sealed_vs_built")
+        [[fact, value]] = figures.fact_bindings(rel, {rel: js})["layers.loss-events.note"]
+        assert fact == "FACTS.sealed_vs_built"
+        return value
+    assert "." in ratio("viewer/text.en.js")
+    assert ratio("viewer/text.es.js") == ratio("viewer/text.en.js").replace(".", ",")
+
 
 def test_generated_figures_are_printed_the_spanish_way(repository, monkeypatch):
     """The same call in both pages, a comma in one of them. Through sync_docs.run, with

@@ -575,6 +575,42 @@ def test_the_review_notices_a_sentence_of_the_map_that_uses_another_fact() -> No
     assert fingerprint({rel: js.replace("radar reads plastic", "radar sees plastic")}) == base
 
 
+def _facts_out_of_sight(js: str) -> list[str]:
+    """Uses of the generated figures that the review would record under another name than
+    the sentence they end up in: through a constant, or under a renamed table."""
+    from sensisat.translation import _without_js_comments, read_js
+
+    code = re.sub(r"(?m)^import \{ (?:FACTS|FACTS_ES as FACTS) \} from '\./facts\.generated\.js';$", "",
+                  _without_js_comments(js))
+    found = re.findall(r"\bFACTS\w*[^\n]{0,20}", re.sub(r"\$\{\s*FACTS(?:\.\w+|\[[^\]]*\])\s*\}", "", code))
+    constants = set(re.findall(r"(?m)^const (\w+)", code))
+    return found + [path for path, entry in read_js(js)[0].items()
+                    if "FACTS" in entry.body and path.split(".")[0] in constants]
+
+
+def test_every_generated_figure_of_the_map_stands_in_its_sentence() -> None:
+    """With `const N = FACTS.undated_pct` and `${N}` in a note, the review records the fact
+    under N, so a note changed from `${N}` to `${M}` would leave it current."""
+    for path in (ROOT / "viewer").glob("text.*.js"):
+        if not path.name.endswith(".test.js"):
+            assert not _facts_out_of_sight(path.read_text()), (
+                f"{path.name}: write ${{FACTS.name}} inside the sentence that shows it")
+
+
+@pytest.mark.parametrize("old,new", [
+    ("export default {", "const N = FACTS.undated_pct;\nexport default {"),
+    ("export default {", "const N = FACTS['undated_pct'];\nexport default {"),
+    ("export default {", "const N = `${FACTS.undated_pct}`;\nexport default {"),
+    ("export default {", "const G = FACTS;\nexport default {"),
+    ("import { FACTS } from", "import { FACTS as G } from"),
+    ("${FACTS.undated_pct}", "${number(FACTS.undated_pct)}"),
+])
+def test_a_generated_figure_taken_elsewhere_first_is_found(old: str, new: str) -> None:
+    js = read("viewer/text.en.js")
+    assert js.count(old) == 1
+    assert _facts_out_of_sight(js.replace(old, new))
+
+
 # ---------------------------------------------------------------------------
 # The exceptions stay narrow
 # ---------------------------------------------------------------------------
