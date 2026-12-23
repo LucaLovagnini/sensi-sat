@@ -84,11 +84,11 @@ class Allowed:
 #: recorded one (or none at all, where the cause is absent), so a new allowed skip
 #: needs an edit here, beside its justification. Matching is exact.
 ALLOWED_IN_CI = {
-    LOCAL_BUILD: Allowed(14, (
+    LOCAL_BUILD: Allowed(15, (
         "build.py and publish.py write these files from about 13 GiB of downloads, and "
         "they are not committed. These tests check the published data itself (the "
-        "rasters, the STAC items, index.json, and that the tracked sizes.json still "
-        "describes them), which only changes when someone rebuilds, on a machine that "
+        "rasters and the pixel codes the page explains, the STAC items, index.json, and "
+        "that the tracked sizes.json still describes them), which only changes when someone rebuilds, on a machine that "
         "holds the build, where they run.")),
     NO_MANIFEST: Allowed(1, (
         "data/raw/manifest.json is the local record of every file ever downloaded, and "

@@ -5,6 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SensiSat — about the data</title>
 <meta name="description" content="What SensiSat's numbers mean, where they come from, and what they cannot be used for.">
+<link rel="canonical" href="https://sensisat.org/about-the-data">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- What a shared link shows. Read by other sites' servers, never by a visitor's
+     browser, so the addresses must be absolute. The picture is drawn by
+     scripts/social_image.py. No figure may be typed here: the figure gate does not
+     read attributes. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SensiSat">
+<meta property="og:title" content="SensiSat — about the data">
+<meta property="og:description" content="What SensiSat's numbers mean, where they come from, and what they cannot be used for.">
+<meta property="og:url" content="https://sensisat.org/about-the-data">
+<meta property="og:image" content="https://sensisat.org/social-preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Map of Las Palmas de Gran Canaria on a dark background, each building coloured by the year it was built or rebuilt, from dark red for the oldest to pale yellow for the newest.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="about.css">
 </head>
 <body>
@@ -530,10 +547,91 @@
   each figure on this page is either generated from the published statistics or
   names the analysis that produced it, and a test fails the build otherwise.</p>
 
+  <h3 id="data">Get the data</h3>
+  <p>Every layer on the map can be downloaded, free and without an account. Each one is a <strong>GeoTIFF</strong>: an image file that also records where on Earth it sits,
+  and whose pixels hold numbers instead of colours. Each covers all eight islands, and
+  opens in any mapping program (a GIS, geographic information system) and in R or
+  Python. The table names the layers as the map’s menu does. Every file is called
+  <code>archipelago.tif</code>, so rename each one as you save it.</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-label="Each layer’s file and what its pixel values mean"><table>
+    <thead><tr><th>layer, linked to its file</th><th>what a pixel’s value means</th></tr></thead>
+    <tbody>
+      <tr><td class="layer"><a href="https://data.sensisat.org/buildings-dated/archipelago.tif">Buildings, dated (cadastre)</a></td><td>
+<!--[[[cog cog.outl(f.pixel_meaning("buildings-dated")) ]]]-->
+0 = no building. 1 to 127 = the year it was built or comprehensively rebuilt: add 1899, so 1 is 1900 or earlier and 127 is 2026. 255 = a building whose year is unknown. A second band only says whether the year is known: 1 = yes, 2 = no.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-a/archipelago.tif">Settlement extent to 2015</a></td><td>
+<!--[[[cog cog.outl(f.pixel_meaning("settlement-era-a")) ]]]-->
+0 = no settlement. 86 to 116 = the year the satellite record first shows settlement there: add 1899, so 86 is 1985 or earlier and 116 is 2015. 255 = settled by 2016-07, year unknown. A second band only says whether the year is known: 1 = yes, 2 = no.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-b/archipelago.tif">Settlement extent 2016 →</a></td><td>
+<!--[[[cog cog.outl(f.pixel_meaning("settlement-era-b")) ]]]-->
+0 = no settlement. 1 to 20 = the half-yearly satellite map in which settlement first appears: 1 is 2016-07 and holds everything standing by then, 2 is 2017-01, and so on to 20, which is 2026-01.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td class="layer"><a href="https://data.sensisat.org/covered-agriculture/archipelago.tif">Covered agriculture (greenhouses)</a></td><td>
+<!--[[[cog cog.outl(f.pixel_meaning("covered-agriculture")) ]]]-->
+1 = greenhouse parcel. 0 = anything else.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td class="layer"><a href="https://data.sensisat.org/density-current/archipelago.tif">Sealed surface, 2024</a></td><td>
+<!--[[[cog cog.outl(f.pixel_meaning("density-current")) ]]]-->
+0 to 100 = the percentage of the pixel that is sealed, meaning covered by something water cannot pass through. Greenhouses are set to 0.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td class="layer"><a href="https://data.sensisat.org/density-trend/archipelago.tif">Built surface trend (GHSL)</a></td><td>
+<!--[[[cog cog.outl(f.pixel_meaning("density-trend")) ]]]-->
+Square metres of built surface in the cell, so adding cells up gives an area. 10 bands, one per date: band 1 is 1975, then every 5 years to band 10, 2020.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr><td class="layer"><a href="https://data.sensisat.org/loss-events/archipelago.tif">Built-up gained and lost</a></td><td>
+<!--[[[cog cog.outl(f.pixel_meaning("loss-events")) ]]]-->
+One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In both, with “cover” meaning built-up land: 0 = unchanged non-built-up, 1 = new cover, 2 = loss of cover, 10 = unchanged built-up, 11 = increased built-up density, 12 = decreased built-up density.
+<!--[[[end]]]-->
+      </td></tr>
+    </tbody>
+  </table></div>
+
+  <p><strong>To open one in QGIS</strong>, a free mapping program, without downloading it:
+  choose <em>Layer → Add Layer → Add Raster Layer…</em>, set the source type to
+  <em>Protocol: HTTP(S), cloud, etc.</em> and the type to <em>HTTP/HTTPS/FTP</em>, and
+  paste the file’s address as the URI (in the table, right-click a layer and copy its
+  link). QGIS then fetches only the part you look at. In a program that asks for a path
+  instead, put <code>/vsicurl/</code> in front of the address.</p>
+
+  <p class="warn"><strong>Do not turn a count of pixels straight into an area.</strong> A
+  pixel here is a fixed number of degrees, not of metres, so a “10 m” pixel really
+  covers
+  <!--[[[cog lo, hi = f.pixel_area_range(); cog.out(f"{lo:.0f}–{hi:.0f} m²") ]]]-->
+  87–89 m²
+  <!--[[[end]]]-->
+  of ground, and treating it as a full 10 m square overstates every area by
+  <!--[[[cog lo, hi = f.pixel_area_overstatement(); cog.out(f"{lo:.0f}–{hi:.0f} %.") ]]]-->
+  13–15 %.
+  <!--[[[end]]]-->
+  Convert the layer to an equal-area projection first (a way of flattening the globe that
+  keeps areas true), with “nearest neighbour” resampling so that no year is averaged into
+  another. The sea carries the same value as empty land, so cut a layer to a coastline
+  before taking an average.</p>
+
+  <p>Three more files describe all of the above for a program to read:</p>
+  <ul>
+    <li><a href="https://data.sensisat.org/catalog.json">catalog.json</a>, the <strong>STAC catalogue</strong>
+    (SpatioTemporal Asset Catalog, a standard way of listing map files). It leads to a
+    description of each layer, with the dates it covers, its sources and their terms.</li>
+    <li><a href="https://data.sensisat.org/index.json">index.json</a>, the short list the map itself reads:
+    each layer’s file, dates and areas.</li>
+    <li><a href="https://data.sensisat.org/statistics/layers.json">statistics/layers.json</a>, the measured
+    areas per layer, island and year behind the computed figures on this page.</li>
+  </ul>
+
   <h3 id="cite">How to cite</h3>
   <p>The layers, the statistics and this page are published under
   <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>: reuse them
-  for any purpose, credit SensiSat and the sources in the table above, and say if
+  for any purpose, credit SensiSat and the sources in the table that opens this section, and say if
   you changed them. Every source but one asks only for attribution, which is why the
   whole can be CC BY 4.0. The exception is OpenStreetMap: its licence, the ODbL, also
   asks that a derived <em>database</em> be shared under the same terms. Our layers use
@@ -559,6 +657,14 @@
   because the same word means different quantities across layers — see the ladder in
   the first section.</p>
 
+  <h3 id="report">Found an error? Tell us</h3>
+  <p>A wrong year, a missing building, something drawn where nothing stands: a person who
+  knows the place sees what no automatic check can. <a href="https://github.com/LucaLovagnini/sensi-sat/issues/new?template=report-an-error.yml">Fill in the short
+  form</a>, which asks which layer, where, what year the map shows and how you know. It
+  opens on GitHub, the site where this project is developed, and needs a free account
+  there. The report is public, so please leave out personal details, your home address
+  included.</p>
+
   <ol class="notes">
     <li id="n1">Dirección General del Catastro, <cite>Metodología — Mapas
       temáticos, información estadística</cite>, §5 “Fecha de construcción o reforma
@@ -579,7 +685,9 @@
 </section>
 
 <footer>
-  <p>SensiSat · built from open data · <a href="index.html">back to the map</a></p>
+  <p>SensiSat · built from open data · maintained by
+  <a href="https://github.com/LucaLovagnini/sensi-sat">Luca Lovagnini</a> · <a href="#report">Found an error? Tell us</a> ·
+  <a href="index.html">back to the map</a></p>
 </footer>
 
 </article>

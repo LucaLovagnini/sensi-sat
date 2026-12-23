@@ -64,6 +64,9 @@ th.num, td.num { text-align: right; }
 td.num { white-space: nowrap; }
 /* A DOI or URL in a cell is one long word; let it break rather than widen the table. */
 td a { overflow-wrap: anywhere; }
+/* A layer's name is ordinary words: give it room instead of breaking inside one. */
+td.layer { width: 28%; }
+td.layer a { overflow-wrap: normal; }
 
 .takeaway, .warn, .pending {
   margin: 16px 0; padding: 12px 15px; border-radius: 8px;

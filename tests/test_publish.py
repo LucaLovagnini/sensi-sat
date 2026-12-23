@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -17,11 +18,15 @@ from pathlib import Path
 import pytest
 
 from sensisat.config import PROCESSED, ROOT
+from sensisat.layers import LAYERS
 
 sys.path.insert(0, str(ROOT / "scripts"))
 from publish import (  # noqa: E402
     CLASS_AREA_KEYS,
     CUMULATIVE_SERIES,
+    NOTICES,
+    VIEWER,
+    VIEWER_FILES,
     _sum_cumulative,
     archipelago_stats,
     is_extensive,
@@ -642,3 +647,96 @@ def test_every_runtime_package_has_its_notice_in_the_shipped_file():
         assert f"\n{name} " in text, f"{path} is bundled but has no entry in the notices"
     assert "OpenLayers Contributors" in text, "the OpenLayers BSD notice is missing"
     assert "Permission is hereby granted" in text, "no MIT notice text was included"
+
+
+# --- the two pages: what they link to, and what they tell other sites ---------
+
+#: page -> the address it is served at. The host drops ".html" and redirects the long
+#: form (/about-the-data.html answers 307 to /about-the-data), and a canonical address
+#: must be one that answers itself, not one that redirects.
+PAGES = {"index.html": "https://sensisat.org/", "about-the-data.html": "https://sensisat.org/about-the-data"}
+REPORT_FORM = ROOT / ".github" / "ISSUE_TEMPLATE" / "report-an-error.yml"
+
+
+def _attributes(page: str) -> list[str]:
+    html = re.sub(r"(?s)<!--.*?-->", "", (VIEWER / page).read_text())
+    return re.findall(r'(?<![\w-])(?:href|src|content)="([^"]*)"', html)
+
+
+def _meta(page: str) -> dict[str, str]:
+    return dict(re.findall(r'<meta (?:name|property)="([^"]+)"\s+content="([^"]*)"',
+                           (VIEWER / page).read_text()))
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_every_local_file_a_page_names_is_shipped(page):
+    """publish.py copies a fixed list. A picture or icon added to a page and not to the
+    list works in the repository and answers 404 on the site. Covers relative links and
+    the absolute sensisat.org ones, which social networks need."""
+    shipped = {*VIEWER_FILES, NOTICES}
+    routes = {url: name for name, url in PAGES.items()}
+    local = set()
+    for value in _attributes(page):
+        value = value.split("#")[0]
+        if value in routes:
+            local.add(routes[value])
+        elif value.startswith("https://sensisat.org/"):
+            local.add(value.removeprefix("https://sensisat.org/"))
+        elif re.fullmatch(r"[\w./-]+\.\w+", value):
+            local.add(value)
+    assert {"icon.svg", "social-preview.png"} <= local
+    assert local <= shipped, f"{page} names files that are not shipped: {sorted(local - shipped)}"
+    assert "favicon.ico" in shipped         # asked for by address, never named in a page
+
+
+def test_the_check_above_would_see_a_missing_file(tmp_path, monkeypatch):
+    import publish
+    monkeypatch.setattr(sys.modules[__name__], "VIEWER_FILES",
+                        [n for n in publish.VIEWER_FILES if n != "social-preview.png"])
+    with pytest.raises(AssertionError, match="social-preview.png"):
+        test_every_local_file_a_page_names_is_shipped("index.html")
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_a_shared_link_has_a_title_a_sentence_and_a_picture(page):
+    from PIL import Image
+    meta, html = _meta(page), (VIEWER / page).read_text()
+    assert f'<link rel="canonical" href="{PAGES[page]}">' in html
+    assert meta["og:url"] == PAGES[page]
+    assert meta["og:description"] == meta["description"]
+    assert f"<title>{meta['og:title']}</title>" in html
+    assert meta["twitter:card"] == "summary_large_image" and meta["og:image:alt"]
+    assert meta["og:image"] == "https://sensisat.org/social-preview.png"
+    with Image.open(VIEWER / "social-preview.png") as im:
+        assert im.size == (int(meta["og:image:width"]), int(meta["og:image:height"]))
+        # Some chat programs give up on a large picture; the layer's date and credit
+        # travel in the file because the picture may show no digits.
+        assert (VIEWER / "social-preview.png").stat().st_size < 300 * 1024
+        assert "Dirección General del Catastro" in im.text["Source"]
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_the_report_link_opens_a_form_that_exists(page):
+    """GitHub opens the form by its file name, and falls back to an empty issue without
+    a word when no such file is there."""
+    linked = re.findall(r"/issues/new\?template=([\w.-]+)", (VIEWER / page).read_text())
+    assert set(linked) == {REPORT_FORM.name}
+    assert REPORT_FORM.exists()
+    assert "blank_issues_enabled: true" in (REPORT_FORM.parent / "config.yml").read_text()
+
+
+def test_the_map_the_page_and_the_form_name_the_layers_alike():
+    """The menu in app.js is the source. The page's download table and the form's list
+    are read by someone who has just looked at that menu."""
+    js = (VIEWER / "app.js").read_text()
+    menu = dict(re.findall(r"^  '([a-z0-9-]+)': \{\n    title: '([^']+)'", js, re.M))
+    assert set(menu) == set(LAYERS)
+
+    page = (VIEWER / "about-the-data.html").read_text()
+    for layer, title in menu.items():
+        url = f"https://data.sensisat.org/{layer}/archipelago.tif"
+        assert f'<td class="layer"><a href="{url}">{title}</a></td>' in page, layer
+        assert f'pixel_meaning("{layer}")' in page, layer
+
+    options = re.findall(r"^        - (.+)$", REPORT_FORM.read_text(), re.M)
+    assert options[:len(menu)] == list(menu.values())

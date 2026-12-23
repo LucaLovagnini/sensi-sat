@@ -215,6 +215,28 @@ def test_quantity_word_rule_fixtures(text: str, ok: bool) -> None:
     assert (quantity_words_without_digits(text, html=False) == []) is ok, text
 
 
+@pytest.mark.parametrize("name", ["index.html", "about-the-data.html"])
+def test_the_link_preview_states_no_figure(name: str) -> None:
+    """What a shared link shows is written in `<meta content="…">`. The gate removes
+    tags before it reads a page, so a number typed there would reach readers with
+    nothing accounting for it. Years pass, as they do in prose; the picture's size is
+    markup, not a claim, and tests/test_publish.py checks it against the file."""
+    texts = [c for key, c in re.findall(r'<meta (?:name|property)="([^"]+)"\s+content="([^"]*)"',
+                                        (ROOT / "viewer" / name).read_text())
+             if key != "viewport" and not key.endswith((":width", ":height"))]
+    assert len(texts) >= 8, "the page has lost its description or its link preview"
+    for text in texts:
+        assert not figures_in(text, html=False), f"{name}: a figure in the page head: {text!r}"
+        assert not quantity_words_without_digits(text, html=False), f"{name}: {text!r}"
+
+
+def test_the_preview_picture_draws_no_digit() -> None:
+    """Nothing can check a number once it is pixels, so the picture has none."""
+    from social_image import WORDS
+    words = [w for v in WORDS.values() for w in ([v] if isinstance(v, str) else v)]
+    assert words and not [w for w in words if re.search(r"\d", w)]
+
+
 def test_page_headings_are_numbered_by_css_not_by_hand() -> None:
     """A typed "3." in a heading is a digit the gate must either except or account
     for. Rendered by a CSS counter it is neither — it is not in the source at all."""

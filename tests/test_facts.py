@@ -108,3 +108,59 @@ def test_a_series_that_ends_before_the_crash_years_gives_no_crash_figure():
 def test_a_layer_without_a_yearly_series_is_an_error_not_zero():
     with pytest.raises(ValueError, match="extent_by_year"):
         facts.area_by("density-trend", 2020)
+
+
+# --- "Get the data": what a pixel's value means -------------------------------
+
+def test_every_layer_says_what_its_pixels_mean():
+    """A layer added to LAYERS without a sentence would leave its row out of the page."""
+    from sensisat.layers import LAYERS
+    for layer in LAYERS:
+        assert facts.pixel_meaning(layer).endswith("."), layer
+    with pytest.raises(KeyError):
+        facts.pixel_meaning("no-such-layer")
+
+
+def test_the_stated_offset_decodes_to_the_stated_years():
+    """Follow the sentence as a reader would, against the encoder itself."""
+    import re
+
+    from sensisat import encoding as enc
+    for layer in ("buildings-dated", "settlement-era-a"):
+        text = facts.pixel_meaning(layer)
+        lo, hi = map(int, re.search(r"(\d+) to (\d+) =", text).groups())
+        offset = int(re.search(r"add (\d+)", text).group(1))
+        first, last = (int(re.search(rf"\b{v} is (\d{{4}})", text).group(1)) for v in (lo, hi))
+        assert (lo + offset, hi + offset) == (first, last)
+        assert [int(enc.encode_year(y)) for y in (first, last)] == [lo, hi]
+        assert f"{enc.UNDATED} = " in text
+
+
+@pytest.mark.needs_rasters
+def test_the_stated_codes_are_the_ones_in_the_files():
+    """The sentences come from constants and statistics; this reads the files people
+    download. Every value found must be one the page explains, and the ends of each
+    stated range must occur."""
+    import numpy as np
+    import rasterio
+
+    from sensisat.config import PROCESSED
+    stated = {
+        "buildings-dated": {0, *range(1, facts.last_year() - 1899 + 1), 255},
+        "settlement-era-a": {0, *range(86, 117), 255},
+        "settlement-era-b": set(range(21)),
+        "covered-agriculture": {0, 1},
+        "density-current": set(range(101)),
+        "loss-events": {0, 1, 2, 10, 11, 12},
+    }
+    for layer, expected in stated.items():
+        # A billion pixels a layer: decoded on every core, then counted, not sorted.
+        with rasterio.open(PROCESSED / layer / "archipelago.tif", NUM_THREADS="ALL_CPUS") as src:
+            stored = src.read(1)
+        found = {0, *np.flatnonzero(np.bincount(stored[stored > 0], minlength=256)).tolist()}
+        assert found <= expected, f"{layer}: the page does not explain {sorted(found - expected)}"
+        assert {min(expected), max(expected)} <= found, layer
+    with rasterio.open(PROCESSED / "density-trend" / "archipelago.tif") as src:
+        assert src.count == 10 and "1975" in src.descriptions[0] and "2020" in src.descriptions[-1]
+    with rasterio.open(PROCESSED / "loss-events" / "archipelago.tif") as src:
+        assert ["2018-2021" in src.descriptions[0], "2021-2024" in src.descriptions[1]] == [True, True]
