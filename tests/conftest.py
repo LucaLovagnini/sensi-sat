@@ -445,8 +445,12 @@ def pytest_terminal_summary(terminalreporter, exitstatus: int, config: pytest.Co
         write("counts per reason not checked: this run selected part of the suite")
     # Said on every run: with no Spanish page the translation check passes having checked
     # nothing, which must not look like a check that passed (CLAUDE.md #11).
-    from sensisat.translation import check
-    write(f"translation check: {check().summary}")
+    # Whatever is wrong there fails its own test; it must not break this summary.
+    try:
+        from sensisat.translation import check
+        write(f"translation check: {check().summary}")
+    except Exception as err:
+        write(f"translation check: could not run ({type(err).__name__}: {err})", red=True)
     for problem in _session_problems():
         write(f"FAIL: {problem}", red=True)
 

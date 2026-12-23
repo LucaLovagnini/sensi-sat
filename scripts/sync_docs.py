@@ -64,9 +64,9 @@ DOCUMENTS = [
 PRELUDE = ("import sensisat.facts as f; "
            "from sensisat.facts import km2, area, area_by")
 #: A Spanish page holds the same calls as the English one, and what they print is put in
-#: Spanish notation on its way out. cog.out is new for every region, so it is wrapped
+#: Spanish notation on its way out, unless it is a Spanish sentence. cog.out is new for every region, so it is wrapped
 #: once each time.
-SPANISH_PRELUDE = PRELUDE + ("; from sensisat.figures import spanish_notation as _es; "
+SPANISH_PRELUDE = PRELUDE + ("; from sensisat.translation import spanish_output as _es; "
                              "_out, _outl = cog.out, cog.outl; "
                              "cog.out = lambda s='', **kw: _out(_es(s), **kw); "
                              "cog.outl = lambda s='', **kw: _outl(_es(s), **kw)")

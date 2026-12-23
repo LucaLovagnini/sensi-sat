@@ -526,12 +526,15 @@ when it was last recorded.
 - **Generated figures** use the same code as the English page, and `sync_docs.py` writes the
   Spanish notation. Where the code writes a sentence, its function in `sensisat/facts.py`
   needs a Spanish version, asked for with `language="es"`; that is the one difference
-  allowed. In `text.es.js` the figures come from `FACTS_ES`.
+  allowed. That version writes its numbers with `figures.spanish_notation`. In `text.es.js` the figures come from `FACTS_ES`.
 - **Order.** Numbers, generated figures and tags come in the same order as in English. If
-  Spanish needs another one, accept the text with `--order`.
+  Spanish needs another one, accept the text with `--order`. It is kept until the order is
+  the English one again.
 - **The same in both languages**, such as a name: accept the text with `--same`.
-- **English inside a Spanish text**, such as the title of a paper, goes in a tag with
-  `lang="en"`, which also makes a screen reader say it in English.
+- **English inside a Spanish text**, such as the title of a paper, goes in
+  `<span lang="en">`, which also makes a screen reader say it in English. It is the one
+  tag a Spanish text may add. Some of the map's texts are shown as plain text, where no
+  tag works; the check names them.
 - **"Un tercio", "tres de cada diez", "cinco veces"** need their digits beside them, as in
   English.
 - **The structure** is the same, tag by tag. A text beside other elements, or an attribute the

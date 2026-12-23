@@ -107,6 +107,7 @@ class Text:
     body: str                   # its source on one line, generated regions reduced to code
     said: str                   # its words and typed numbers, as a visitor reads them
     own: str = ""               # `said`, without what is marked as English or as code
+    quoted: str = ""            # what an added <span lang="en"> holds
     codes: list[str] = field(default_factory=list)   # what generates its figures
     unasked: list[str] = field(default_factory=list)  # generated words, from a call without language="es"
     tags: list = field(default_factory=list)
@@ -114,8 +115,13 @@ class Text:
 
     @property
     def name(self) -> str:
-        said = " ".join(self.said.split()) or self.body
+        said = " ".join(self.said.split()).replace(VALUE, "…") or self.body
         return f"text {self.id} ({self.what}, line {self.line}) «{said[:60]}{'…' if len(said) > 60 else ''}»"
+
+
+#: Stands in a text for a value that is generated or filled in, so that what is beside it,
+#: "km²" or a minus, is compared as beside any number. A digit, and none that anyone types.
+VALUE = "\U0001d7ce"
 
 
 def _one_line(source: str) -> str:
@@ -140,6 +146,17 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[^\W\d_²³]+", TOKEN.sub(" ", text).lower())
 
 
+def _sentences(text: str) -> int:
+    return len(re.findall(r"[.!?][”\"»)]*\s+[“\"«(¿¡]*[A-ZÁÉÍÓÚÑ]", text)) + 1
+
+
+def spanish_output(text: str) -> str:
+    """What a generated region of a Spanish page prints (scripts/sync_docs.py): numbers are
+    put in Spanish notation, and a sentence is left alone. A fact that writes Spanish
+    words writes its numbers the Spanish way too, with `figures.spanish_notation`."""
+    return text if _words(text) else spanish_notation(text)
+
+
 #: Words that English cannot do without and Spanish does not have. "A", "no", "has" and
 #: "once" are left out: they are Spanish too.
 _ENGLISH = frozenset("""the of and is are was were with this that these those from which not
@@ -152,6 +169,7 @@ def _figures(text: str, *, spanish: bool) -> list[str]:
     Nothing is left out: years, dates, references, versions and the digits of an address
     must also agree. A number keeps its sign, its unit and its interval or range.
     """
+    text = " ".join(text.split())           # a line may end between a number and its unit
     if spanish:
         text = as_english(text)
     else:
@@ -163,9 +181,10 @@ def _figures(text: str, *, spanish: bool) -> list[str]:
     for m in TOKEN.finditer(text):
         tok = re.sub(r"\s?years?$", "", normalise(m.group())).rstrip(".,")
         tok = re.sub(r"\s?[–-]\s?", "–", re.sub(r",(?=\d{3})", "", tok))
-        sign = re.search(r"(?:^|[\s(>])([+−-])$", text[:m.start()][-2:])
-        out.append((sign[1].replace("−", "-") if sign else "") + tok)
-    return out + re.findall(r"\b[A-Za-z_]+\d[\w.]*\b", text)       # v1.0, M3: names, not amounts
+        sign = re.search(r"(?:^|[\s(])([+−-]|[<>~≈]\s?)$", text[:m.start()][-3:])
+        out.append((sign[1].strip().replace("−", "-") if sign else "") + tok)
+    # Then what is no amount: names such as v1.0 and M3, and a unit with no number beside it.
+    return out + re.findall(r"\b[A-Za-z_]+\d[\w.]*\b", text) + re.findall(r"\bk?m[²³]", TOKEN.sub(" ", text))
 
 
 # ---------------------------------------------------------------------------
@@ -185,6 +204,8 @@ MARKUP_ATTRIBUTES = frozenset(
     "colspan rowspan scope content sizes media datetime".split())
 TEXT_METAS = frozenset("description og:title og:description og:image:alt twitter:title "
                        "twitter:description twitter:image:alt".split())
+#: Inputs whose `value` is a setting. On any other one, a button or a field, it is read.
+SILENT_INPUTS = ("range", "number", "hidden", "checkbox", "radio", "color")
 MARKUP_METAS = frozenset("viewport og:type og:site_name og:url og:locale og:locale:alternate og:image "
                          "og:image:type og:image:width og:image:height twitter:card".split())
 
@@ -302,9 +323,15 @@ def _in_spanish(node: _Element, attr: str, value: str, page: str) -> str:
     return "../" + value
 
 
+def _marks_english(node: _Element) -> bool:
+    """`<span lang="en">`: English quoted in a Spanish text, the one tag it may add."""
+    return node.name == "span" and [a[:2] for a in node.attrs] == [("lang", "en")]
+
+
 @dataclass
 class Page:
     skeleton: list                          # the tags around the texts, in order
+    places: list[int]                       # where in the skeleton each text stands
     texts: list[Text]
     problems: list[str]
     expected: dict[tuple[int, int], str]    # English page: span of an attribute -> its Spanish value
@@ -312,7 +339,7 @@ class Page:
 
 def read_page(src: str, page: str, *, spanish: bool) -> Page:
     root, lost = _tree(src)
-    out = Page([], [], [f"line {src.count(chr(10), 0, n.start) + 1}: a note above no text: «{n.text[:60]}»"
+    out = Page([], [], [], [f"line {src.count(chr(10), 0, n.start) + 1}: a note above no text: «{n.text[:60]}»"
                         for n in lost], {})
 
     def attributes(node: _Element) -> tuple:
@@ -321,7 +348,7 @@ def read_page(src: str, page: str, *, spanish: bool) -> Page:
         for name, value, start, end in node.attrs:
             meta = node.value("name") or node.value("property")
             is_text = (name in TEXT_ATTRIBUTES or name == "content" and meta in TEXT_METAS
-                       or name == "value" and node.value("type") in ("button", "submit", "reset"))
+                       or name == "value" and node.name == "input" and node.value("type") not in SILENT_INPUTS)
             if not is_text and (name not in MARKUP_ATTRIBUTES
                                 or name == "content" and node.name == "meta" and meta not in MARKUP_METAS):
                 out.problems.append(f"line {node.line}: the check does not know "
@@ -344,6 +371,7 @@ def read_page(src: str, page: str, *, spanish: bool) -> Page:
     def text(node: _Element, what: str, body: str, said: str, own: str, notes: list[Note], **more) -> None:
         if len(notes) > 1:
             out.problems.append(f"line {node.line}: {len(notes)} notes above one text ({what})")
+        out.places.append(len(out.skeleton))
         out.texts.append(Text(str(len(out.texts) + 1), what, node.line, node.start, body, said, own,
                               note=notes[-1] if notes else None, **more))
 
@@ -355,13 +383,13 @@ def read_page(src: str, page: str, *, spanish: bool) -> Page:
             if isinstance(c, _Element):
                 parts.append(said(c, own=own))
             else:
-                parts.append(src[c[1]:c[2]] if c[0] == "text" else generated(src[c[1]:c[2]])[1])
+                parts.append(src[c[1]:c[2]] if c[0] == "text" else generated(src[c[1]:c[2]])[1] or VALUE)
         return "".join(parts)
 
     def generated(region: str) -> tuple[str, str]:
         """A generated region's code, and what it says if that is more than numbers."""
         [[code, output]] = generated_regions(region)
-        return _one_line(code), f" {output} " if _words(output) else " "
+        return _one_line(code), output if _words(output) else ""
 
     def folded(m: re.Match) -> str:
         code, output = generated(m.group())
@@ -372,7 +400,10 @@ def read_page(src: str, page: str, *, spanish: bool) -> Page:
         tags = []
         for c in node.children:
             if isinstance(c, _Element):
-                tags += [attributes(c), *tags_in(c), ("/" + c.name,)]
+                around = attributes(c), ("/" + c.name, "" if c.name in VOID or said(c, own=False).strip() else "empty")
+                if spanish and _marks_english(c):        # added in Spanish, as the check asks
+                    around = (), ()
+                tags += [t for t in (around[0], *tags_in(c), around[1]) if t]
                 if any(n.attr not in {a for a, *_ in c.attrs} for n in c.notes):
                     out.problems.append(f"line {c.line}: a note inside a text, above no text of its own")
         return tags
@@ -394,7 +425,8 @@ def read_page(src: str, page: str, *, spanish: bool) -> Page:
             text(node, f"<{node.name}>", _one_line(body), html.unescape(said(node, own=False)),
                  html.unescape(said(node, own=True)), [n for n in node.notes if n.attr is None],
                  codes=[_SPANISH_CALL.sub("", code) for code, _ in regions],
-                 unasked=[o.strip() for code, o in regions if o.strip() and not _SPANISH_CALL.search(code)])
+                 unasked=[o for code, o in regions if o and not _SPANISH_CALL.search(code)],
+                 quoted=" ".join(html.unescape(said(n, own=False)) for n in inside if _marks_english(n)))
             out.texts[at].tags = tags_in(node)
             out.skeleton.append((opening, "a text", node.line))
             return
@@ -403,6 +435,9 @@ def read_page(src: str, page: str, *, spanish: bool) -> Page:
             if isinstance(c, _Element):
                 walk(c)
             elif c[0] == "raw":
+                if node.name == "script" and src[c[1]:c[2]].strip():
+                    out.problems.append(f"line {node.line}: a script inside the page, whose words nobody "
+                                        "checks. Put it in a file")
                 out.skeleton.append((("raw", src[c[1]:c[2]].strip()), "", node.line))
             else:
                 out.problems.append(f"line {src.count(chr(10), 0, c[1]) + 1}: text beside other elements in "
@@ -421,6 +456,10 @@ def read_page(src: str, page: str, *, spanish: bool) -> Page:
 # ---------------------------------------------------------------------------
 # Reading the map's texts, a JavaScript file
 # ---------------------------------------------------------------------------
+
+#: The entries that text.en.js says are shown as plain text: there a tag is not a tag.
+PLAIN_ENTRIES = re.compile(r"\.(?:title|note|seam)$|^(?:precision|basemaps|basemapNotes|controls|status)\.")
+
 
 def _js_until(js: str, i: int, stops: str) -> int:
     """Where the first of `stops` stands after `i`, outside strings and brackets."""
@@ -470,15 +509,26 @@ def read_js(js: str) -> tuple[dict[str, Text], list[str]]:
         source = js[start:end]
         strings = [re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), s[1:-1])
                    for s in js_user_facing_strings(source, path)]
-        said = " · ".join(re.sub(r"\$\{[^}]*\}|\\(?=['\"`])|\\n", " ", s) for s in strings)
-        plain = html.unescape(re.sub(r"<[^>]*>", "", said))
+        # In a string's text the reader leaves `${code}`, with the strings of the code
+        # emptied. One that only chooses between words (`${n > 1 ? '' : ''}`) is no value.
+        filled = [m for s in strings for m in re.findall(r"\$\{[^}]*\}", s)]
+        values = [_one_line(m) for m in filled if "''" not in re.sub(r"\([^()]*\)", "", m)]
+        said = " · ".join(re.sub(r"\$\{[^}]*\}", lambda m: VALUE if _one_line(m[0]) in values else " ",
+                                 re.sub(r"\\(?=['\"`])|\\n", " ", s)) for s in strings)
+        quoted = re.findall(r'<span lang="en">(.*?)</span>', said)
+        tags = re.findall(r"<[^>]*>", re.sub(r'<span lang="en">(.*?)</span>', r"\1", said))
+        plain, own = (html.unescape(re.sub(r"<[^>]*>", "", x)) for x in
+                      (said, re.sub(r'<span lang="en">.*?</span>', " ", said)))
+        if "<" in said and PLAIN_ENTRIES.search(path) and re.search(r"<[a-z/]", said):
+            problems.append(f"line {line_of(at)}: {path} is shown as plain text, so a tag would be read out")
         code = _one_line(_without_js_comments(source))
         if path in out:
             problems.append(f"line {line_of(at)}: a second entry {path}")
         if len(notes) > 1:
             problems.append(f"line {line_of(at)}: {len(notes)} notes above one text ({path})")
         out[path] = Text(path, "entry", line_of(at), at, re.sub(r"(['\"])\s*\+\s*\1", "", code),
-                         plain, plain, tags=sorted(re.findall(r"<[^>]*>", said)), note=notes[-1] if notes else None)
+                         plain, own, " ".join(quoted), codes=values, tags=sorted(tags),
+                         note=notes[-1] if notes else None)
 
     def entries(i: int, prefix: str) -> int:
         while True:
@@ -492,9 +542,9 @@ def read_js(js: str) -> tuple[dict[str, Text], list[str]]:
                 raise Unreadable(f"line {line_of(i)}: not an entry of an object: {js[i:i + 50]!r}")
             path = prefix + m.group().strip("'\"")
             i, more = skip(m.end())
-            if js[i] == ":":
+            if js[i:i + 1] == ":":
                 i, more = skip(i + 1)
-            if js[i] == "{":
+            if js[i:i + 1] == "{":
                 i = entries(i + 1, path + ".")
                 lost(notes + more)
             else:
@@ -502,7 +552,7 @@ def read_js(js: str) -> tuple[dict[str, Text], list[str]]:
                 entry(path, at, i, end, notes + more)
                 i = end
             i, notes = skip(i)
-            if js[i] not in ",}":
+            if js[i:i + 1] not in (",", "}"):
                 raise Unreadable(f"line {line_of(i)}: expected the end of the entry {path}")
             if js[i] == ",":
                 i += 1
@@ -513,7 +563,7 @@ def read_js(js: str) -> tuple[dict[str, Text], list[str]]:
         at = i
         if m := re.compile(r"(?:export )?const ([\w$]+)\s*=\s*|export default\s*").match(js, i):
             prefix, i = m[1] or "", m.end()
-            if js[i] == "{":
+            if js[i:i + 1] == "{":
                 i = entries(i + 1, prefix + "." if prefix else "")
                 lost(notes)
             else:
@@ -532,8 +582,8 @@ def read_js(js: str) -> tuple[dict[str, Text], list[str]]:
     helpers = {p.split(".")[0] for p in out if re.search(rf"^const {re.escape(p.split('.')[0])}\b", js, re.M)}
     for t in out.values():
         # In their order, so that "${gained} new, ${lost} lost" cannot be filled in crosswise.
-        t.codes = [w for w in re.findall(rf"\$\{{\s*[\w.]+\s*\}}|{FACT_USE.pattern}|(?<![\w$.])[\w$]+", t.body)
-                   if w in helpers or w.startswith(("${", "FACTS"))]
+        t.codes += [w for w in re.findall(rf"{FACT_USE.pattern}|(?<![\w$.])[\w$]+", t.body)
+                    if w in helpers or w.startswith("FACTS")]
     return out, problems
 
 
@@ -574,7 +624,18 @@ def _differences(en: list[str], es: list[str], order: bool) -> str:
         return f"English has {', '.join(en)} and Spanish {', '.join(es)}, in another order"
     missing, extra = Counter(en) - Counter(es), Counter(es) - Counter(en)
     return "; ".join(filter(None, [missing and "missing in Spanish: " + ", ".join(missing.elements()),
-                                   extra and "only in Spanish: " + ", ".join(extra.elements())]))
+                                   extra and "only in Spanish: " + ", ".join(extra.elements())])).replace(VALUE, "…")
+
+
+def _lists(en: Text, es: Text) -> dict[str, tuple[list[str], list[str]]]:
+    """What must be the same in both languages, and in the same order unless allowed."""
+    return {"the numbers differ": (_figures(en.said, spanish=False), _figures(es.said, spanish=True)),
+            "the generated figures differ": (en.codes, es.codes),
+            "the tags inside it differ": ([str(t) for t in en.tags], [str(t) for t in es.tags])}
+
+
+def _in_another_order(en: Text, es: Text) -> bool:
+    return any(a != b and sorted(a) == sorted(b) for a, b in _lists(en, es).values())
 
 
 def _untranslated(en: Text, es: Text) -> bool:
@@ -585,13 +646,14 @@ def text_problems(en: Text, es: Text) -> list[str]:
     """What is wrong with one Spanish text, given the English one as it is today."""
     out, note = [], es.note
     flags = note.flags if note else frozenset()
+    never = "NEVER TRANSLATED: it still reads as the English. If it is a name, `accept` it with --same"
     if note is None:
         if not _words(en.said):
             symbols = [re.sub(r"[\d.,\s]", "", t.said) for t in (en, es)]
             if symbols[0] != symbols[1]:
                 out.append(f"reads {symbols[1]} where the English reads {symbols[0]}")
         elif _untranslated(en, es):
-            out.append("NEVER TRANSLATED: it still reads as the English, and no comment says that is on purpose")
+            out.append(never)
         else:
             out.append(f"no English is recorded above it. The English is «{en.body[:200]}»")
     elif note.text != en.body:
@@ -600,29 +662,30 @@ def text_problems(en: Text, es: Text) -> list[str]:
         out.append("the comment above it was edited by hand, so nothing says the Spanish was updated "
                    "with it. Read both, then use `accept`")
     elif _untranslated(en, es) and "same" not in flags:
-        out.append("NEVER TRANSLATED: it still reads as the English")
+        out.append(never)
     elif "same" in flags and not _untranslated(en, es):
         out.append("marked as the same in both languages, and it is not")
     elif note.es == "new":
         out.append("translated and not recorded yet: run `accept`")
 
-    if len(_words(es.said)) < len(_words(en.said)) / 2 and len(_words(en.said)) >= 10:
-        out.append("less than half as long as the English: is a sentence missing?")
+    long, short = len(_words(en.said)), len(_words(es.said))
+    if long >= 10 and short < long / 2 or short < 0.9 * long and _sentences(es.said) < _sentences(en.said):
+        out.append(f"has {short} words and {_sentences(es.said)} sentences, and the English {long} and "
+                   f"{_sentences(en.said)}: is something missing?")
+    if len(_words(es.quoted)) > 0.75 * short:
+        out.append('nearly all of it is marked as English with <span lang="en">')
     if "same" not in flags and not _untranslated(en, es) and (left := [w for w in _words(es.own) if w in _ENGLISH]):
         out.append(f"still holds English words ({', '.join(dict.fromkeys(left))}). If it quotes English on "
-                   'purpose, put it in a tag with lang="en"')
+                   'purpose, put it in <span lang="en">')
     if points := re.findall(r"\d+(?:\.\.\d+)+", as_english(es.said)):
         out.append(f"a point inside a number: {', '.join(p.replace('..', '.') for p in points)}. Spanish writes "
                    "a comma for decimals and a space for thousands")
-    elif found := _differences(_figures(en.said, spanish=False), _figures(es.said, spanish=True), "order" in flags):
-        out.append(f"the numbers differ ({found})")
-    if found := _differences(en.codes, es.codes, "order" in flags):
-        out.append(f"the generated figures differ ({found})")
+    for what, (a, b) in _lists(en, es).items():
+        if (found := _differences(a, b, "order" in flags)) and not (points and "numbers" in what):
+            out.append(f"{what} ({found})")
     if es.unasked:
         out.append(f"a generated text in English: «{es.unasked[0][:60]}». Its fact in sensisat/facts.py "
                    'needs a Spanish version, called with language="es"')
-    if found := _differences(*([str(t) for t in x.tags] for x in (en, es)), "order" in flags):
-        out.append(f"the tags inside it differ ({found})")
     return out
 
 
@@ -646,24 +709,50 @@ def _structure_problems(en: Page, es: Page) -> list[str]:
             "The texts are compared once the structure is the same", *out[:12]]
 
 
-def _read_pair(viewer: Path, english: str, spanish: str) -> tuple[list[tuple[Text, Text]], list[str], list[Text]]:
-    """The texts of a file in both languages, what is wrong with the file as a whole, and
-    every Spanish text."""
-    sources = [(viewer / name).read_text() for name in (english, spanish)]
+@dataclass
+class Pairs:
+    """A file in both languages: the texts paired, and what is wrong with it as a whole."""
+    both: list[tuple[Text, Text]]
+    problems: list[str]
+    found: tuple[int, int]                  # how many texts the English and the Spanish hold
+
+
+def _read_pair(viewer: Path, english: str, spanish: str) -> Pairs:
+    try:
+        sources = [(viewer / name).read_text() for name in (english, spanish)]
+    except OSError as err:
+        raise Unreadable(f"cannot be read: {err}") from None
     if english in PAGES:
-        en, es = (read_page(src, english, spanish=i == 1) for i, src in enumerate(sources))
-        problems = [f"in the English page, {p}" for p in en.problems] + es.problems
-        problems += _structure_problems(en, es)
-        same = [t.what for t in en.texts] == [t.what for t in es.texts]
-        return (list(zip(en.texts, es.texts, strict=True)) if same and not _structure_problems(en, es) else [],
-                problems, es.texts)
-    (en, p1), (es, p2) = map(read_js, sources)
-    problems = [f"in the English file, {p}" for p in p1] + p2
-    problems += [f"the entry {path} is missing" for path in en if path not in es]
-    problems += [f"the entry {path} is not in English" for path in es if path not in en]
-    if any(t.codes for t in es.values()) and not re.search(r"\bFACTS_ES as FACTS\b", sources[1]):
-        problems.append("its generated figures are written the English way: import { FACTS_ES as FACTS }")
-    return [(en[p], es[p]) for p in en if p in es], problems, list(es.values())
+        pages = [read_page(src, english, spanish=i == 1) for i, src in enumerate(sources)]
+        wrong = [page.problems for page in pages]
+        found = _structure_problems(*pages)
+        # The nth text of its kind at one place, so that one more or one less, an attribute
+        # say, leaves every other text with its counterpart. No place agrees if the
+        # structure does not.
+        texts = []
+        for page in pages:
+            keyed, seen = {}, Counter()
+            for place, t in zip(page.places, page.texts, strict=True):
+                seen[place, t.what] += 1
+                keyed[place, t.what, seen[place, t.what]] = t
+            texts.append({} if found else keyed)
+        sizes = [len(page.texts) for page in pages]
+    else:
+        texts, wrong = zip(*map(read_js, sources), strict=True)
+        found = []
+        if any(t.codes for t in texts[1].values()) and not re.search(
+                r"^import \{\s*FACTS_ES as FACTS\s*\}", sources[1], re.M):
+            found = ["its generated figures are written the English way: import { FACTS_ES as FACTS }"]
+        sizes = [len(t) for t in texts]
+    en, es = texts
+    problems = [f"in the English file, {p}" for p in wrong[0]] + wrong[1] + found
+    problems += [f"the English {en[k].name} has no counterpart" for k in en if k not in es]
+    problems += [f"{es[k].name} has no counterpart in English" for k in es if k not in en]
+    both = [(en[k], es[k]) for k in en if k in es]
+    # Whatever else goes wrong above, a text left out of the comparison never passes.
+    if sizes != [len(both)] * 2:
+        problems.append(f"only {len(both)} texts could be compared, of {sizes[0]} in English and {sizes[1]} in Spanish")
+    return Pairs(both, problems, (sizes[0], sizes[1]))
 
 
 @dataclass
@@ -674,7 +763,8 @@ class Report:
 
 def check(viewer: Path = VIEWER) -> Report:
     """Every problem of the Spanish, each naming its file and text."""
-    here = {p.relative_to(viewer).as_posix() for p in (viewer / "es").rglob("*") if p.is_file()}
+    here = {p.relative_to(viewer).as_posix() for p in (viewer / "es").rglob("*")
+            if p.is_file() and not p.name.startswith(".")}         # .DS_Store and the like
     here |= {TEXTS_ES} if (viewer / TEXTS_ES).exists() else set()
     if not here:
         return Report("no Spanish page yet, so there was nothing to check", [])
@@ -682,20 +772,22 @@ def check(viewer: Path = VIEWER) -> Report:
     problems = [f"viewer/{f}: the check does not know this file" for f in sorted(here - set(wanted))]
     problems += [f"viewer/{f}: missing. The Spanish is all of {', '.join(wanted)}, or none"
                  for f in wanted if f not in here]
-    n = unrecorded = 0
+    compared = in_english = in_spanish = unrecorded = 0
     for spanish in sorted(here & set(wanted)):
         try:
-            pairs, whole, texts = _read_pair(viewer, wanted[spanish], spanish)
+            pairs = _read_pair(viewer, wanted[spanish], spanish)
         except ValueError as err:                       # Unreadable, or from the reader of figures.py
             problems.append(f"viewer/{spanish} or its English: {err}")
             continue
-        n += len(texts)
-        problems += [f"viewer/{spanish}: {p}" for p in whole]
-        for en, es in pairs:
+        compared += len(pairs.both)
+        in_english, in_spanish = in_english + pairs.found[0], in_spanish + pairs.found[1]
+        problems += [f"viewer/{spanish}: {p}" for p in pairs.problems]
+        for en, es in pairs.both:
             problems += [f"viewer/{spanish}: {es.name}: {p}" for p in text_problems(en, es)]
             unrecorded += bool(es.note and es.note.es not in ("new", stamp(es.body)))
-    return Report(f"{n} Spanish texts in {len(here & set(wanted))} files, {len(problems)} problems"
-                  + (f"; {unrecorded} were edited since they were recorded, which is fine: "
+    return Report(f"{compared} texts compared, of {in_english} in English and {in_spanish} in Spanish, "
+                  f"in {len(here & set(wanted))} files: {len(problems)} problems"
+                  + (f"; {unrecorded} edited since they were recorded, which is fine: "
                      "`accept` without a text records them" if unrecorded else ""), problems)
 
 
@@ -771,10 +863,14 @@ def accept(spanish: str, ids: list[str], *, viewer: Path = VIEWER, no_change_nee
     english = {es: en for en, es in _counterparts()}.get(spanish)
     if not english:
         return [], [f"{spanish}: not one of {', '.join(es for _, es in _counterparts())}"]
-    pairs, whole, _ = _read_pair(viewer, english, spanish)
-    if not pairs:
-        return [], whole
-    refused = [f"there is no text {i}" for i in ids if i not in {es.id for _, es in pairs}]
+    try:
+        read = _read_pair(viewer, english, spanish)
+    except ValueError as err:
+        return [], [f"viewer/{spanish} or its English: {err}"]
+    if not read.both:
+        return [], read.problems
+    pairs = read.both
+    refused = [f"there is no text {i}, or it has no counterpart" for i in ids if i not in {es.id for _, es in pairs}]
     src, edits, done = (viewer / spanish).read_text(), [], []
     for en, es in pairs:
         note, now = es.note, stamp(es.body)
@@ -797,7 +893,9 @@ def accept(spanish: str, ids: list[str], *, viewer: Path = VIEWER, no_change_nee
                            f"{_change(note.text, en.body) or 'the comment was edited by hand'}. Update the "
                            "Spanish, or say --no-change-needed")
         else:
-            flags = frozenset(f for f, on in (("same", same), ("order", order)) if on)
+            # Another order stays allowed for as long as there is one.
+            allowed = (order or note and "order" in note.flags) and _in_another_order(en, es)
+            flags = frozenset(f for f, on in (("same", same), ("order", allowed)) if on)
             edits.append(_note_edit(src, en, es, now, flags, english in PAGES))
             done.append(f"accepted: {es.name}" + (
                 f"\n    the English changed: {_change(note.text, en.body)}\n    the Spanish now says: {es.body}"

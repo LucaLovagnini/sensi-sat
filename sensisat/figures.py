@@ -47,7 +47,7 @@ COG_REGION = re.compile(r"\[\[\[cog.*?\[\[\[end\]\]\]", re.S)
 
 _UNIT = r"(?:km²|km2|m²|MiB|GiB|%|×|ha\b|cm\b|m\b|-?metres?\b|years?\b)"
 _NUM = r"\d[\d.,]*"
-_DATE = r"(?:18|19|20)\d\d-\d\d(?:-\d\d)?"
+_DATE = r"(?:18|19|20)\d\d-\d\d(?!\d)(?:-\d\d)?"        # not "1998-2015", a range
 
 #: Every run of digits a reader could read as a number — as the reader reads it.
 #: Composite claims are ONE token, tried first: "98 times in 100", "463 ± 83 km²",
@@ -168,14 +168,14 @@ THOUSANDS = "\u202f"
 #: Digits that are not amounts and keep their point in every language, and what a number
 #: must not be changed inside of: generated regions, tags, code.
 _KEPT = re.compile(
-    rf"((?:<!--\s*)?{COG_REGION.pattern}|<[^>]+>|\$\{{[^}}]*\}}|(?:doi:|https?://)[^\s<]+"
+    rf"((?:<!--\s*)?{COG_REGION.pattern}|<[^>]+>|\$\{{[^}}]*\}}|(?:doi:|https?://|\b10\.\d{{4,}}/)[^\s<]+"
     rf"|{STRUCTURE['licence'].pattern}|{STRUCTURE['version'].pattern}"
     r"|(?<![\w.,])\d{1,2}(?:\.\d{1,2}){2}(?![\w.,]*\d))", re.S)          # 0.1.0
 _COMMENT = re.compile(r"<!--(?!\s*\[\[\[).*?-->", re.S)      # any but the markers of a cog region
 _CHARACTER = re.compile(r"&(?:nbsp|thinsp|#\d+|#x[0-9a-fA-F]+);|\\u[0-9a-fA-F]{4}")
 MONTHS = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
           "septiembre", "octubre", "noviembre", "diciembre")
-_DATE_IN_WORDS = re.compile(rf"\b(?:(\d{{1,2}})\s+de\s+)?({'|'.join(MONTHS)})\s+del?\s+(\d{{4}})\b", re.I)
+_DATE_IN_WORDS = re.compile(rf"\b(?:(\d{{1,2}})(?:\.?º)?\s+de\s+)?({'|'.join(MONTHS)})\s+del?\s+(\d{{4}})\b", re.I)
 #: The Spanish words that the rules above know in English.
 _WORDS_AROUND_NUMBERS = [(re.compile(rx), en) for rx, en in (
     (r"\bReglamento \(UE\)(?: n\.?\s?[º°o]\.?)?", "Regulation (EU)"),
@@ -188,6 +188,10 @@ _WORDS_AROUND_NUMBERS = [(re.compile(rx), en) for rx, en in (
     (r"(\d{1,3})\s+(?:veces\s+)?de\s+cada\s+(?=\d)", r"\1 times in "),
     (r"(?<=\d)[\s-]?metros?\b", " metres"),
     (r"(?<=\d)\s?años?\b", " years"),
+    # "Desde 2005 ha fotografiado", the verb, against "12 ha", hectares: a year with any
+    # word after it but those that follow an area, or a participle, which has no plural.
+    (r"\b((?:18|19|20)\d\d\s+ha)(?=\s+(?!(?:de|del|en|y|o|a|que|por|con)\b)[^\W\d_])", r"\1s"),
+    (r"(?<=\d)(\s+ha)(?=\s+\w*(?:ado|ido|ído|to|cho|so)\b)", r"\1s"),
 )]
 
 
@@ -210,7 +214,7 @@ def spanish_notation(text: str) -> str:
             digits = f"{int(digits):,}".replace(",", THOUSANDS)
         return digits + ("," if point else "") + decimals
     return _outside_kept(text, lambda t: re.sub(
-        r"(?<![\w.,/:])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![.,]?\d)", number, t))
+        r"(?<![\w.,/:])(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.\d+)?(?![.,]?\d)", number, t))
 
 
 def as_english(text: str) -> str:
@@ -238,6 +242,7 @@ def as_english(text: str) -> str:
         return f"{year}-{MONTHS.index(month.lower()) + 1:02d}" + (f"-{int(day):02d}" if day else "")
 
     text = _COMMENT.sub(lambda m: " " + "\n" * m.group().count("\n"), text)
+    text = re.sub(r"(?<=\d)[ \t]*\n[ \t]*(?=\S)", " ", text)     # "4,7" and "%" on two lines
     text = _DATE_IN_WORDS.sub(date, _CHARACTER.sub(character, text))
     for rx, english in _WORDS_AROUND_NUMBERS:
         text = rx.sub(english, text)

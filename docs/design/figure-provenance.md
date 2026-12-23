@@ -274,7 +274,14 @@ defends against the author: the hook covers *you forgot*, never *you decided*.
 12. **The Spanish** (`sensisat/translation.py`; how to use it is in `docs/viewer.md` §8) is
     compared with the English text by text, not understood. These still pass:
     - a Spanish sentence that says something else with the same numbers, or loses a "not";
-      numbers written as words, in either language, are not compared;
+    - a sentence dropped from a text that stays about as long as the English. Fewer
+      sentences are a problem only when the Spanish is also clearly shorter, because a
+      good translation may join two of them;
+    - what stands beside a number and is not one of the units the gate knows: "mil" for
+      "millones", "millas" for kilometres, "más del" for "less than", "por mes" for "per
+      year", a point of the compass, a currency. A symbol such as "<" is compared, and so
+      are square metres and square kilometres with no number beside them;
+    - numbers written as words, in Roman numerals or as "½", in either language;
     - an English phrase left inside a Spanish text, when it holds none of the common words
       the check looks for ("the", "of", "and") and the rest was translated;
     - an update that nobody made: someone improves the Spanish on GitHub, nobody records
@@ -283,9 +290,18 @@ defends against the author: the hook covers *you forgot*, never *you decided*.
     - a false statement to the tool: `--no-change-needed`, `--same` and `--order` are believed.
       They show in the diff, which is where a reviewer can doubt them;
     - in `viewer/text.es.js`, a mistake in the code around the words, such as a condition
-      turned round. Which values and helpers an entry uses, and their order, is compared;
+      turned round, or a clause left out of a choice between words (`${n > 1 ? … : …}`).
+      The values an entry prints, its facts and the helpers it calls are compared, with
+      their order; the code that chooses words is not, because a plural needs its own;
+    - words marked as English on purpose, with `<span lang="en">`, unless they are nearly
+      the whole text;
     - the Spanish deleted as a whole, pages and map texts. That is the state before the
       first translation, and every run of the tests says so.
+
+    And some good Spanish is refused, and needs another wording: a range written out
+    ("entre el … y el …") where the English has a dash, "veces" for the sign "×", "los
+    ochenta" for the decade in digits, a century in Roman numerals, a percentage with no
+    space before its sign, and a version number of two parts, which looks like a decimal.
 
 ## 8. What building it found
 <!-- figures: measured:the runs of this mechanism on 2026-09-21, recorded in the M4c commits @ 2026-09-21 -->
