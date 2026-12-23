@@ -139,7 +139,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\ncog.outl(f\"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 64 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 49 |\n| `sensisat/provenance.HISTORICAL` | the registry | 67 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 64 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 49 |\n| `sensisat/provenance.HISTORICAL` | the registry | 67 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -2670,23 +2670,26 @@
     "95 %",
     "98 times in 100"
    ],
-   "viewer/app.js": [
+   "viewer/app.js": [],
+   "viewer/change.js": [],
+   "viewer/count.js": [],
+   "viewer/number.js": [],
+   "viewer/text.en.js": [
     "1 %",
     "100 %",
     "30 m",
     "33.8 %",
     "92 m"
    ],
-   "viewer/change.js": [],
-   "viewer/count.js": []
+   "viewer/text.js": []
   }
  },
- "fingerprint": "649973b65b7ebc874e109abb33fdaa4406a9ce0268e975f1f90208a4ccda4113",
+ "fingerprint": "d77ea4a70c821059da8e050df6be26c6856a79a25e0bad12344e6da5c4602d2d",
  "judgements": {
-  "declarations_plausible": "No section declaration was added or changed; docs/viewer.md describes the behaviour of the coarse copies without quoting a measurement.",
-  "generated_from_right_fact": "One generated row was added to the table of surfaces in figure-provenance.md, for the new module viewer/change.js: 0 declared tokens, which is right, because its strings are class names and a sign with an amount the build computed. The nine regions from #61 and #62 were read in the attestation before this one.",
-  "registry_holds_no_live_claim": "No entry was added or changed. The layer's note and legend quote no figure; the periods come from the published index."
+  "declarations_plausible": "No section or declaration changed. The new limit 11 in figure-provenance.md states no measurement.",
+  "generated_from_right_fact": "Compared with the last review: only the table of surfaces in docs/design/figure-provenance.md changed; it now lists text.en.js, text.js and number.js, and its counts match the figure set. Read each live value spliced into viewer/text.en.js in its sentence: undated share and seam drop on the 2015 extent layer, greenhouse share on covered agriculture, sealed against built on sealed surface, the three cadastre dates on the building layer, Gran Canaria's growth on the 2015 extent layer.",
+  "registry_holds_no_live_claim": "No entry changed. The five typed figures of the map (1 %, 100 %, 30 m, 33.8 %, 92 m) moved from viewer/app.js to viewer/text.en.js with their sentences unchanged; each is still a legend end, a source's grid size or the frozen share of round years."
  },
  "reviewed": "2026-12-23",
- "reviewer": "Claude Opus 5.6 (main session, loss-layer periods for #64, read the delta)"
+ "reviewer": "Claude Opus 5.6 (main session, map texts moved for #80, read the delta)"
 }
