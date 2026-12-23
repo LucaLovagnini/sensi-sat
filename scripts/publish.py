@@ -63,6 +63,12 @@ VIEWER_FILES = ["index.html", "about-the-data.html", "style.css", "about.css",
                 "_headers"]          # security headers, read by the assets platform
 
 
+def viewer_files() -> list[str]:
+    """What dist/site/ gets: the list above and the pages in Spanish, found rather than
+    listed. `sensisat/translation.py` refuses any other file in that folder."""
+    return VIEWER_FILES + sorted(p.relative_to(VIEWER).as_posix() for p in (VIEWER / "es").rglob("*.html"))
+
+
 def build_bundle() -> None:
     """Rebuild the JavaScript bundle (guardrail G3) so dist/ is never stale."""
     # Refuse rather than warn: carrying on would ship whatever app.bundle.js is on
@@ -435,10 +441,11 @@ def copy_tree() -> None:
         shutil.rmtree(DIST)
     SITE.mkdir(parents=True)
 
-    for name in VIEWER_FILES:
+    for name in viewer_files():
         src = VIEWER / name
         if not src.exists():
             raise FileNotFoundError(f"{src} is missing — run `npm run build` in viewer/")
+        (SITE / name).parent.mkdir(exist_ok=True)       # es/
         shutil.copy2(src, SITE / name)
     (SITE / NOTICES).write_text(notices)
 
@@ -529,6 +536,13 @@ def main() -> int:
     # every quantity word carrying its digits. dist/ is what the public reads.
     if figure_gate() != 0:
         print("\n  refusing to assemble dist/ while a figure is unaccounted for")
+        return 3
+    # And the Spanish says what the English says. The gate above holds this check too, as
+    # one failure among others; here it is by itself, and says so when there is no Spanish.
+    from translation import check as check_translation
+    if check_translation() != 0:
+        print("\n  refusing to assemble dist/ while a Spanish text is not current "
+              "(docs/viewer.md says how to update one)")
         return 3
     # And the judgement the gate cannot make: a named reviewer has read the generated
     # figures against their facts, the registry against the layers, the declarations
