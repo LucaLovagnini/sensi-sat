@@ -24,7 +24,6 @@ from sync_docs import DOCUMENTS, FACTS_JS, run  # noqa: E402
 
 from sensisat.facts import STATS  # noqa: E402
 from sensisat.figures import (  # noqa: E402
-    APP_JS,
     COLLISIONS_ALLOWED,
     DATA_DIR,
     EXEMPTIONS_BASELINE,
@@ -50,6 +49,7 @@ from sensisat.figures import (  # noqa: E402
     quantity_words_without_digits,
     read,
     token_level_figures,
+    viewer_js_sources,
     viewer_js_surfaces,
 )
 
@@ -183,6 +183,38 @@ def test_quantity_words_carry_their_digits() -> None:
           "(\"a third party\"), add it to NOT_A_QUANTITY in this file.")
 
 
+@pytest.mark.parametrize("js", [
+    "{note: '41.7 % of it'}",
+    '{note: "41.7 % of it"}',
+    "{legend: {deep: {er: '41.7 % of it'}}}",
+    "{note: `41.7 % of ${FACTS.area}`}",
+    "{by: (year) => `41.7 % by ${year}`}",
+    "{by: ({year}) => { const x = {a: year}; return `41.7 % by ${x.a}`; }}",
+    "{note: 'of the footprint, '\n + '41.7 % has no year'}",
+    "{area: ({n}) => `built${n ? ` and 41.7 % of ${n}` : ''}`}",       # a clause in a clause
+    "{area: ({n}) => `built${n ? '41.7 %' : ''}`}",
+    "{area: ({n}) => `built${f({n, s: `${n ? '41.7 %' : ''}`})}`}",
+    "{note: `${41.7} % of it`}",                                       # printed as it stands
+    "{a: 1, // the reader's word\n note: '41.7 % of it'}",              # an apostrophe in a comment
+    "{a: /['\"`]/.test(x), note: '41.7 % of it'}",                      # quotes that open nothing
+    "{a: 'it\\'s', note: '41.7 % of it'}",
+    "{a: n / 2, b: m / 3, note: '41.7 % of it'}",                      # division, not a pattern
+])
+def test_a_figure_is_seen_wherever_a_text_can_hold_it(js: str) -> None:
+    """The map's texts are plain strings, templates and functions, nested in objects.
+    The first extractor lost a string inside the `${…}` of another one."""
+    found = {t for s in js_user_facing_strings(js) for t in figures_in(s, html=False)}
+    assert found == {"41.7 %"}
+
+
+@pytest.mark.parametrize("js", [
+    "// 41.7 % of it", "/* 41.7 % of it */ f('x')", "f('x') // the reader's 41.7 %",
+    "`${n * 41.7} km`",         # code: a computed value, not a printed one
+])
+def test_code_and_comments_are_not_texts(js: str) -> None:
+    assert not {t for s in js_user_facing_strings(js) for t in figures_in(s, html=False)}
+
+
 @pytest.mark.parametrize("text,ok", [
     ("the undated class is about a quarter empty.", False),
     ("about a quarter (28 %) empty.", True),
@@ -258,7 +290,7 @@ def test_no_cog_marker_inside_a_string_literal() -> None:
     when a nested array literal ends in its own "]]]" token. Hence the generated
     module. This keeps anyone from reintroducing either.
     """
-    for path in (APP_JS, ROOT / "sensisat" / "layers.py"):
+    for path in (*viewer_js_sources(), ROOT / "sensisat" / "layers.py"):
         text = path.read_text()
         assert "[[[cog" not in text, f"{path.name} carries a cog marker; use facts.generated.js / catalog._fill"
 
