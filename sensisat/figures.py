@@ -230,6 +230,10 @@ _BEFORE_REGEX = re.compile(
 _JS_QUOTED = re.compile(r"'(?:[^'\\\n]|\\[\s\S])*'|\"(?:[^\"\\\n]|\\[\s\S])*\"")
 _JS_REGEX = re.compile(r"/(?:[^/\\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/")
 _JS_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
+#: After ")" or "}" a "/" can be either, and only a full parser knows. It matters when the
+#: line goes on with a second "/" and a quote: a text could then be taken for part of a
+#: pattern or a comment, so the reader refuses the line.
+_UNCLEAR_SLASH = re.compile(r"/(?=[^\n]*/)(?=[^\n]*['\"`])")
 #: A number that is itself what an interpolation prints: all of it (`${41.7}`), or one
 #: side of a choice (`${a ? 41.7 : 3}`, `${n ?? 0}`). Not `x === 1`, not `slice(0, -1)`.
 _PRINTED_NUMBER = re.compile(rf"(?:(?<=[?:])|(?<=\|\|)|(?<=&&)|^)\s*(-?{_NUM})\s*(?=[:)]|$)")
@@ -237,7 +241,7 @@ _PRINTED_NUMBER = re.compile(rf"(?:(?<=[?:])|(?<=\|\|)|(?<=&&)|^)\s*(-?{_NUM})\s
 
 def _unread(js: str, i: int, what: str) -> ValueError:
     line = js.count("\n", 0, i) + 1
-    return ValueError(f"line {line}: {what}: {js[i:i + 60].splitlines()[0]!r}")
+    return ValueError(f"line {line}: {what}: {js[i:i + 60].partition(chr(10))[0]!r}")
 
 
 def _js_strings(js: str, i: int, out: list[str], *, inside: bool = False) -> tuple[str, int]:
@@ -263,7 +267,9 @@ def _js_strings(js: str, i: int, out: list[str], *, inside: bool = False) -> tup
             text, i = _js_template(js, i, out)
             out.append(text)
             code += "''"
-        elif c == "/" and _BEFORE_REGEX.search(code.rstrip()[-12:]):    # the longest word fits
+        elif c == "/" and code.rstrip().endswith((")", "}")) and _UNCLEAR_SLASH.match(js, i):
+            raise _unread(js, i, 'a "/" that could be a division or a pattern; use two lines')
+        elif c == "/" and _BEFORE_REGEX.search(re.sub(r"\s*\.\s*", ".", code[-40:].rstrip())):
             if not (m := _JS_REGEX.match(js, i)):
                 raise _unread(js, i, "a regular expression that is not closed on its line")
             code, i = code + "''", m.end()
@@ -321,8 +327,7 @@ def js_user_facing_strings(js: str, name: str = "JavaScript") -> list[str]:
     understand:
 
       * a regular expression straight after ")" or "}" (`if (x) /'/.test(y)`): the "/" is
-        taken for a division. A quote or a brace in the pattern then almost always ends in
-        the error, but two quotes in one pattern can pass for a string;
+        taken for a division, and a line where that could hide a text is refused;
       * a number that reaches the reader through code: a constant, a sum, an argument
         (`const share = 41.7`, `${n * 41.7}`, `${number(41.7)}`). Only a number that an
         interpolation prints as it stands is seen, alone or as one side of a choice. A

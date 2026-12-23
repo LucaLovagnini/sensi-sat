@@ -199,7 +199,9 @@ def test_quantity_words_carry_their_digits() -> None:
     "{a: /['\"`]/.test(x), note: '41.7 % of it'}",                      # quotes that open nothing
     "{a: 'it\\'s', note: '41.7 % of it'}",
     "{a: n / 2, b: m / 3, note: '41.7 % of it'}",                      # division, not a pattern
-    "{a: i++ / 2, b: (m) / 3, c: x['a'] / 4, note: '41.7 % of it'}",
+    "{a: i++ / 2, c: x['a'] / 4, note: '41.7 % of it'}",
+    "{b: (m) / 3, note: '41.7 % of it'}",
+    "const a = obj . return / 2, note = '41.7 % of it', b = 4 / 2;",   # a name after a dot
     "if (a) f(); else /'/.test(b); switch (a) { case /'/.test(b): g('41.7 % of it'); }",
     "f(typeof /'/, '41.7 % of it')",
     "const of = 8, x = of / 2, note = '41.7 % of it', y = 4 / 2;",     # `of` is a name here
@@ -223,7 +225,10 @@ def test_a_figure_is_seen_wherever_a_text_can_hold_it(js: str) -> None:
     ("f(`a ${b`);", 1, "never closed"),
     ("f('a'); /* 41.7 %\ng('b')", 1, "comment"),
     ("f('a');\nconst x = /a;\ng('41.7 %')", 2, "regular expression"),
-    ("if (a) /'/.test(b);\ng('41.7 %')", 1, "not closed on its line"),     # not understood
+    ("if (a) /'/.test(b);\ng('41.7 %')", 1, "could be a division or a pattern"),
+    ("if (a) /[//]/.test(b); g('41.7 %')", 1, "could be a division or a pattern"),
+    ("if (a) /'x'/.test(b);\ng('41.7 %')", 1, "could be a division or a pattern"),
+    ("f('a');\n`${", 2, "never closed"),
     ("if (a) /}/.test(b);\ng('41.7 %')", 1, "closes nothing"),             # not understood
     ("for (const m of /'/.exec(b)) f();\ng('41.7 %')", 1, "not closed on its line"),
 ])
