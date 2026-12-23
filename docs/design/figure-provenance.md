@@ -258,6 +258,10 @@ defends against the author: the hook covers *you forgot*, never *you decided*.
    attestation. The failure says what to do, not only what is wrong.
 10. **CLAUDE.md declarations** cost context tokens every session — a few short
     comments, accepted.
+11. **A number the map prints through code** is not seen: a constant, a sum or an
+    argument that ends up in a sentence. The gate reads JavaScript strings, and inside
+    the `${…}` of a string only a number that is printed as it stands. A file it cannot
+    follow is an error with the line, never a file read halfway.
 
 ## 8. What building it found
 <!-- figures: measured:the runs of this mechanism on 2026-09-21, recorded in the M4c commits @ 2026-09-21 -->

@@ -219,39 +219,62 @@ def quantity_words_without_digits(text: str, *, html: bool) -> list[str]:
 
 
 #: A "/" after one of these opens a regular expression, not a division: `/['"]/`
-#: must not be read as the start of a string.
-_BEFORE_REGEX = re.compile(r"(?:^|[(,=:\[!&|?{};+>]|\breturn)\s*$")
-_JS_QUOTED = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"", re.S)
+#: must not be read as the start of a string. `i++ / 2` is a division.
+_BEFORE_REGEX = re.compile(
+    r"(?:^|[(,=:\[!&|?{;<>*%~^]|(?<!\+)\+|(?<!-)-"
+    r"|(?<![.\w$])(?:return|typeof|case|else|do|in|of|void|delete|throw|new|await|yield))$")
+#: A quoted string cannot run over the end of a line, so a stray quote is an error here
+#: rather than the start of a string that ends at the next quote, wherever that is.
+_JS_QUOTED = re.compile(r"'(?:[^'\\\n]|\\[\s\S])*'|\"(?:[^\"\\\n]|\\[\s\S])*\"")
 _JS_REGEX = re.compile(r"/(?:[^/\\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/")
 _JS_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
+#: A number that is itself what an interpolation prints: all of it (`${41.7}`), or one
+#: side of a choice (`${a ? 41.7 : 3}`, `${n ?? 0}`). Not `x === 1`, not `slice(0, -1)`.
+_PRINTED_NUMBER = re.compile(rf"(?:(?<=[?:])|(?<=\|\|)|(?<=&&)|^)\s*(-?{_NUM})\s*(?=[:)]|$)")
 
 
-def _js_strings(js: str, i: int, out: list[str]) -> tuple[str, int]:
-    """Read JavaScript code from `i` to the "}" that closes it, or to the end.
+def _unread(js: str, i: int, what: str) -> ValueError:
+    line = js.count("\n", 0, i) + 1
+    return ValueError(f"line {line}: {what}: {js[i:i + 60].splitlines()[0]!r}")
+
+
+def _js_strings(js: str, i: int, out: list[str], *, inside: bool = False) -> tuple[str, int]:
+    """Read JavaScript code from `i` to its end or, `inside` a `${…}`, to the "}" that
+    closes it.
 
     Every string found goes into `out`. Returns the code, with its strings emptied and
     its comments taken out, and where it stopped.
     """
-    code, depth = "", 0
+    code, depth, start = "", 0, i
     while i < len(js):
         c = js[i]
         if m := _JS_COMMENT.match(js, i):
             i = m.end()
-        elif c in "'\"" and (m := _JS_QUOTED.match(js, i)):
+        elif js.startswith("/*", i):
+            raise _unread(js, i, "a comment that is never closed")
+        elif c in "'\"":
+            if not (m := _JS_QUOTED.match(js, i)):
+                raise _unread(js, i, "a string that is not closed on its line")
             out.append(m.group())
             code, i = code + "''", m.end()
         elif c == "`":
             text, i = _js_template(js, i, out)
             out.append(text)
             code += "''"
-        elif c == "/" and _BEFORE_REGEX.search(code[-20:]) and (m := _JS_REGEX.match(js, i)):
-            i = m.end()
+        elif c == "/" and _BEFORE_REGEX.search(code.rstrip()):
+            if not (m := _JS_REGEX.match(js, i)):
+                raise _unread(js, i, "a regular expression that is not closed on its line")
+            code, i = code + "''", m.end()
         elif c == "}" and depth == 0:
-            return code, i + 1
+            if inside:
+                return code, i + 1
+            raise _unread(js, i, 'a "}" that closes nothing')
         else:
             depth += (c == "{") - (c == "}")
             code += c
             i += 1
+    if inside or depth:
+        raise _unread(js, start, 'a "{" that is never closed, in the code that starts here')
     return code, i
 
 
@@ -259,24 +282,27 @@ def _js_template(js: str, i: int, out: list[str]) -> tuple[str, int]:
     """Read a template literal that starts at `i`: its text, and where it ends.
 
     What stands inside `${…}` is code, so its own strings are read as strings, however
-    deep they sit. A bare number there (`${41.7} %`) is printed as it stands, so it is
-    kept as text; any other code stays marked as an interpolation.
+    deep they sit. A number that it prints as it stands (`_PRINTED_NUMBER`) is kept as
+    text; any other code stays marked as an interpolation.
     """
-    text = "`"
+    text, start = "`", i
     i += 1
     while i < len(js) and js[i] != "`":
         if js.startswith("${", i):
-            code, i = _js_strings(js, i + 2, out)
-            bare = code.strip()
-            text += bare if re.fullmatch(_NUM, bare) else "${" + re.sub(r"[{}]", " ", code) + "}"
+            code, i = _js_strings(js, i + 2, out, inside=True)
+            printed = [m.group(1) for m in _PRINTED_NUMBER.finditer(code)]
+            code = re.sub(r"[{}]", " ", _PRINTED_NUMBER.sub(" ", code))
+            text += ("${" + code + "}" if code.strip() else "") + " / ".join(printed)
         else:
             step = 2 if js[i] == "\\" else 1
             text += js[i:i + step]
             i += step
+    if i >= len(js):
+        raise _unread(js, start, "a template literal that is never closed")
     return text + "`", i + 1
 
 
-def js_user_facing_strings(js: str) -> list[str]:
+def js_user_facing_strings(js: str, name: str = "JavaScript") -> list[str]:
     """Every string literal in JavaScript, wherever it sits: in a nested object, in a
     function, or inside the `${…}` of another string.
 
@@ -287,9 +313,24 @@ def js_user_facing_strings(js: str) -> list[str]:
     `${…}` of a template, and an apostrophe in a comment at the end of a line shifted
     every string after it. Both matter in `viewer/text.en.js`, where a sentence with an
     optional clause is written exactly like that.
+
+    It is a small reader and not a JavaScript parser, so it refuses what it cannot
+    follow: a ValueError with `name` and the line, never a file read halfway. It does not
+    understand:
+
+      * a regular expression straight after ")" or "}" (`if (x) /'/.test(y)`): the "/" is
+        taken for a division. A quote or a brace in the pattern then almost always ends in
+        the error, but two quotes in one pattern can pass for a string;
+      * a number that reaches the reader through code: a constant, a sum, an argument
+        (`const share = 41.7`, `${n * 41.7}`, `${number(41.7)}`). Only a number that an
+        interpolation prints as it stands is seen, alone or as one side of a choice.
     """
     out: list[str] = []
-    _js_strings(strip_generated(js), 0, out)
+    try:
+        _js_strings(strip_generated(js), 0, out)
+    except ValueError as err:
+        raise ValueError(f"{name}, {err}. The figure gate cannot read the file past this "
+                         "point; see js_user_facing_strings in sensisat/figures.py.") from None
     return out
 
 
@@ -364,7 +405,7 @@ def token_level_figures() -> dict[str, set[str]]:
         "README.md": figures_in(README.read_text(), html=False),
     }
     for rel, js in viewer_js_surfaces().items():
-        out[rel] = {t for s in js_user_facing_strings(js) for t in figures_in(s, html=False)}
+        out[rel] = {t for s in js_user_facing_strings(js, rel) for t in figures_in(s, html=False)}
     return out
 
 
@@ -374,7 +415,7 @@ def current_exemptions() -> dict[str, dict[str, int]]:
         "README.md": exemption_counts(README.read_text(), html=False),
     }
     for rel, js in viewer_js_surfaces().items():
-        out[rel] = exemption_counts("\n".join(js_user_facing_strings(js)), html=False)
+        out[rel] = exemption_counts("\n".join(js_user_facing_strings(js, rel)), html=False)
     return out
 
 
@@ -586,7 +627,7 @@ def figure_set(texts: dict[str, str] | None = None) -> dict:
     # Every hand-written viewer module, not just app.js — see viewer_js_sources().
     for rel in viewer_js_surfaces():
         js = read(rel, texts)
-        tokens[rel] = sorted({t for s in js_user_facing_strings(js) for t in figures_in(s, html=False)})
+        tokens[rel] = sorted({t for s in js_user_facing_strings(js, rel) for t in figures_in(s, html=False)})
     out: dict = {
         "tokens": dict(sorted(tokens.items())),
         "sections": {}, "generated": {}, "declarations": {},

@@ -174,7 +174,7 @@ def test_quantity_words_carry_their_digits() -> None:
     # Every hand-written viewer module. It was app.js alone until C4 moved the
     # readout's captions into count.js, where nothing was looking at them.
     for rel, js in viewer_js_surfaces().items():
-        for s in js_user_facing_strings(js):
+        for s in js_user_facing_strings(js, rel):
             problems += [f"  {rel} {h}" for h in quantity_words_without_digits(s, html=False)]
     assert not problems, (
         "a quantity word with no figure beside it:\n" + "\n".join(problems)
@@ -199,6 +199,13 @@ def test_quantity_words_carry_their_digits() -> None:
     "{a: /['\"`]/.test(x), note: '41.7 % of it'}",                      # quotes that open nothing
     "{a: 'it\\'s', note: '41.7 % of it'}",
     "{a: n / 2, b: m / 3, note: '41.7 % of it'}",                      # division, not a pattern
+    "{a: i++ / 2, b: (m) / 3, c: x['a'] / 4, note: '41.7 % of it'}",
+    "if (a) f(); else /'/.test(b); switch (a) { case /'/.test(b): g('41.7 % of it'); }",
+    "f(typeof /'/, '41.7 % of it')",
+    "{a: b\n                              / 2, note: '41.7 % of it / b'}",   # a line that starts with "/"
+    "{note: (a) => `${a ? 41.7 : b} % of it`}",                        # one side of a choice
+    "{note: (a) => `${a ? b : 41.7} % of it`}",
+    "{note: (a) => `${a ?? 41.7} % of it`}",
 ])
 def test_a_figure_is_seen_wherever_a_text_can_hold_it(js: str) -> None:
     """The map's texts are plain strings, templates and functions, nested in objects.
@@ -207,9 +214,28 @@ def test_a_figure_is_seen_wherever_a_text_can_hold_it(js: str) -> None:
     assert found == {"41.7 %"}
 
 
+@pytest.mark.parametrize("js,line,what", [
+    ("f('a');\n}\ng('41.7 %')", 2, "closes nothing"),
+    ("f('a');\nconst x = {a: {b: 1};\ng('41.7 %')", 1, "never closed"),
+    ("f('a');\ng('it's 41.7 %')\nh('b')", 2, "not closed on its line"),
+    ("f('a');\n\ng(`41.7 %)", 3, "template literal"),
+    ("f(`a ${b`);", 1, "never closed"),
+    ("f('a'); /* 41.7 %\ng('b')", 1, "comment"),
+    ("f('a');\nconst x = /a;\ng('41.7 %')", 2, "regular expression"),
+    ("if (a) /'/.test(b);\ng('41.7 %')", 1, "not closed on its line"),     # not understood
+    ("if (a) /}/.test(b);\ng('41.7 %')", 1, "closes nothing"),             # not understood
+])
+def test_a_file_the_reader_cannot_follow_is_an_error(js: str, line: int, what: str) -> None:
+    """It used to stop at a "}" it could not place and return what it had, so every text
+    after that point left the gate with no sign of it."""
+    with pytest.raises(ValueError, match=rf"^viewer/x\.js, line {line}: .*{what}"):
+        js_user_facing_strings(js, "viewer/x.js")
+
+
 @pytest.mark.parametrize("js", [
     "// 41.7 % of it", "/* 41.7 % of it */ f('x')", "f('x') // the reader's 41.7 %",
     "`${n * 41.7} km`",         # code: a computed value, not a printed one
+    "`${names.slice(0, -1).join()} ${names.at(-1)} ${n === 1 ? a : b} ${x[41]} ${f(41)}`",
 ])
 def test_code_and_comments_are_not_texts(js: str) -> None:
     assert not {t for s in js_user_facing_strings(js) for t in figures_in(s, html=False)}
@@ -239,7 +265,7 @@ def test_no_text_for_a_visitor_is_written_outside_the_text_file() -> None:
     for rel, js in viewer_js_surfaces().items():
         if re.fullmatch(r"viewer/text\.\w+\.js", rel):
             continue
-        for s in js_user_facing_strings(js):
+        for s in js_user_facing_strings(js, rel):
             shown = re.sub(r"<[^>]*>|\$\{[^}]*\}", " ", s[1:-1])
             if (re.search(r"[^\W\d_]{2,}[,;:.]? [^\W\d_]{2,}", shown)
                     and not shown.startswith(allowed.get(rel, ()))):
