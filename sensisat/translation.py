@@ -53,6 +53,7 @@ from .figures import (
     _JS_QUOTED,
     _JS_REGEX,
     COG_REGION,
+    FACT_USE,
     TOKEN,
     _js_template,
     as_english,
@@ -531,8 +532,8 @@ def read_js(js: str) -> tuple[dict[str, Text], list[str]]:
     helpers = {p.split(".")[0] for p in out if re.search(rf"^const {re.escape(p.split('.')[0])}\b", js, re.M)}
     for t in out.values():
         # In their order, so that "${gained} new, ${lost} lost" cannot be filled in crosswise.
-        t.codes = [w for w in re.findall(r"\$\{\s*[\w.]+\s*\}|\bFACTS\.\w+|(?<![\w$.])[\w$]+", t.body)
-                   if w in helpers or w.startswith(("${", "FACTS."))]
+        t.codes = [w for w in re.findall(rf"\$\{{\s*[\w.]+\s*\}}|{FACT_USE.pattern}|(?<![\w$.])[\w$]+", t.body)
+                   if w in helpers or w.startswith(("${", "FACTS"))]
     return out, problems
 
 

@@ -452,6 +452,11 @@ def js_user_facing_strings(js: str, name: str = "JavaScript") -> list[str]:
     return out
 
 
+#: A use of a generated figure in the map's texts: `FACTS.undated_pct`, or any other way
+#: to reach the table.
+FACT_USE = re.compile(r"\bFACTS\b(?:\.\w+|\[[^\]]*\])?")
+
+
 def generated_regions(text: str) -> list[list[str]]:
     """(code, output) for every cog region — what a reviewer must read side by side:
     the fact each figure was generated FROM, and the sentence it landed in."""
@@ -758,13 +763,34 @@ def stac_placeholders() -> set[str]:
     return {p for s in LAYERS.values() for p in re.findall(r"\{(\w+)\}", s.description)}
 
 
+def fact_bindings(rel: str, texts: dict[str, str] | None = None) -> dict[str, list[list[str]]]:
+    """{entry: [[fact, what it prints today], …]} for a file of the map's texts.
+
+    The same evidence as `generated_regions` gives for a page. No token shows it: the
+    gate skips `${FACTS.undated_pct}`, so a sentence that took another fact's figure
+    changed nothing the review recorded. A use that names no fact (`FACTS[key]`) is kept
+    as it is written, so it is seen too.
+    """
+    from .translation import read_js  # deferred: that module imports this one
+    generated = ROOT / "viewer" / "facts.generated.js"
+    table = "FACTS_ES" if is_spanish(rel) else "FACTS"
+    m = re.search(rf"export const {table} = \{{(.*?)\n\}};", generated.read_text(), re.S)
+    prints = dict(re.findall(r'(\w+): "([^"]*)"', m.group(1))) if m else {}
+    out = {}
+    for path, entry in read_js(read(rel, texts))[0].items():
+        if uses := FACT_USE.findall(entry.body):
+            out[path] = [[u, prints.get(u.removeprefix("FACTS."), "")] for u in uses]
+    return out
+
+
 def figure_set(texts: dict[str, str] | None = None) -> dict:
     """Everything a review judged, as data — so rewording prose leaves the attestation
     valid and changing one figure, one declaration or one registry key expires it.
 
     Per token-level surface: its figures. Per section-level surface: each section's
     figures, keyed by heading. Every generated region's code and output. Every
-    registry key. Every declaration. Every live value the build currently gives.
+    registry key. Every declaration. Every live value the build currently gives. Every
+    fact the map's texts use, by the entry that uses it.
     """
     from .provenance import HISTORICAL
     page, readme = (read(r, texts) for r in ("viewer/about-the-data.html", "README.md"))
@@ -781,6 +807,8 @@ def figure_set(texts: dict[str, str] | None = None) -> dict:
         "tokens": dict(sorted(tokens.items())),
         "sections": {}, "generated": {}, "declarations": {},
         "registry": sorted(HISTORICAL),
+        "bindings": {rel: fact_bindings(rel, texts) for rel in viewer_js_surfaces()
+                     if re.fullmatch(r"viewer/text\.\w+\.js", rel)},
     }
     for rel in SECTION_SURFACES:
         md = read(rel, texts)

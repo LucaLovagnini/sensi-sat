@@ -495,6 +495,7 @@ def test_the_figure_gate_finds_the_spanish_by_itself(repository):
 def test_the_review_covers_the_spanish(repository, monkeypatch):
     monkeypatch.setattr(figures, "SECTION_SURFACES", [])
     monkeypatch.setattr(figures, "live_values", lambda: [])
+    shutil.copy2(ROOT / "viewer" / "facts.generated.js", repository / "viewer")
     before = figures.figure_set()
     assert f"viewer/{PAGE}" in before["tokens"] and len(before["generated"][f"viewer/{PAGE}"]) == 3
     page = (repository / "viewer" / PAGE).read_text()

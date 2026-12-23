@@ -215,7 +215,8 @@ coincide with a live value today (a hand-typed copy of that live value would hid
 behind the historical entry), and every declaration. `--attest` records the
 reviewer and the three judgements in `docs/figures-review.json` under a hash over
 the **set of figures**: tokens per surface, each section's figures, every generated
-region's code and output, the registry, the declarations, the live values.
+region's code and output, the fact each of the map's texts uses and what it prints, the
+registry, the declarations, the live values.
 Rewording prose leaves it valid; one changed figure, declaration or registry key
 expires it (tested). `--check` says what moved. `publish.py` refuses to assemble
 `dist/` while it is stale; `.githooks/pre-push` refuses to push. The procedure is

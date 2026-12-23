@@ -556,6 +556,25 @@ def test_fingerprint_ignores_rewording_and_notices_a_figure() -> None:
     assert fingerprint({"docs/pipeline.md": redeclared}) != base, "an edited declaration left the hash unchanged"
 
 
+def test_the_review_notices_a_sentence_of_the_map_that_uses_another_fact() -> None:
+    """`${FACTS.a}` changed to `${FACTS.b}` moves no token, and both facts exist, so
+    only the record of which entry uses which fact can show it."""
+    from sensisat.figures import fact_bindings
+
+    rel = "viewer/text.en.js"
+    js, base = read(rel), fingerprint()
+    note = "layers.covered-agriculture.note"
+    assert [fact for fact, _ in fact_bindings(rel)[note]] == ["FACTS.greenhouse_flagged_pct"]
+    assert all(value for uses in fact_bindings(rel).values() for _, value in uses), "a fact that prints nothing"
+    assert sum(map(len, fact_bindings(rel).values())) == js.count("FACTS.")
+    for other in ("FACTS.undated_pct", "FACTS['undated_pct']"):
+        swapped = js.replace("FACTS.greenhouse_flagged_pct", other)
+        assert swapped != js
+        assert fact_bindings(rel, {rel: swapped})[note][0][0] == other
+        assert fingerprint({rel: swapped}) != base
+    assert fingerprint({rel: js.replace("radar reads plastic", "radar sees plastic")}) == base
+
+
 # ---------------------------------------------------------------------------
 # The exceptions stay narrow
 # ---------------------------------------------------------------------------

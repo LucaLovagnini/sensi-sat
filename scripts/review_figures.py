@@ -18,7 +18,8 @@ Three questions only a reader can answer, per `docs/design/figure-provenance.md`
     python scripts/review_figures.py --fingerprint
 
 The attestation, `docs/figures-review.json`, carries a hash over the SET of figures
-(tokens, generated regions, registry keys, declarations, live values) — so
+(tokens, generated regions, the facts the map's texts use, registry keys,
+declarations, live values) — so
 rewording prose leaves it valid and changing one figure expires it. `publish.py`
 refuses to assemble dist/ while it is stale; `.githooks/pre-push` refuses to push.
 Neither can force the reading to have been careful: this records that a human (or
@@ -53,6 +54,7 @@ from sensisat.figures import (  # noqa: E402
     sections,
 )
 from sensisat.provenance import HISTORICAL  # noqa: E402
+from sensisat.translation import read_js  # noqa: E402
 
 REVIEW = ROOT / "docs" / "figures-review.json"
 
@@ -74,6 +76,12 @@ def listing() -> str:
             out += [f"## {rel}", "    code:   " + code.replace("\n", "\n            "),
                     "    output: " + output.replace("\n", "\n            ")[:400],
                     f"    in:     …{before} [[{output[:60]}]] {after}…", ""]
+    out += ["## The map's texts: is each FACTS key the one its sentence is about?", ""]
+    for rel, entries in figure_set()["bindings"].items():
+        sentences = read_js(read(rel))[0]
+        for path, facts in entries.items():
+            out += [f"    {rel} :: {path}", *(f"        {fact} = {value}" for fact, value in facts),
+                    f"        in:     {sentences[path].body}", ""]
     out += ["# 2. REGISTRY — is any of these a LIVE claim about our layers?", ""]
     out += [f"    {k!r:22} {v}" for k, v in HISTORICAL.items()] + [""]
     # A registry key equal to a current live value is a blind spot: the collision
@@ -164,6 +172,10 @@ def check() -> int:
             a, b = then.get(kind, {}).get(rel), fs[kind].get(rel)
             if a != b:
                 print(f"    {kind} changed in {rel}")
+    for rel in sorted(set(then.get("bindings", {})) | set(fs["bindings"])):
+        a, b = then.get("bindings", {}).get(rel, {}), fs["bindings"].get(rel, {})
+        for path in sorted(p for p in set(a) | set(b) if a.get(p) != b.get(p)):
+            print(f"    facts used changed: {rel} :: {path}: {a.get(path, 'not recorded')} -> {b.get(path, 'none')}")
     for rel in sorted(set(then.get("sections", {})) | set(fs["sections"])):
         a, b = then.get("sections", {}).get(rel, {}), fs["sections"].get(rel, {})
         for h in sorted(set(a) | set(b)):
