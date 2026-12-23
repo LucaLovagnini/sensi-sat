@@ -39,8 +39,8 @@ body:
   - type: input
     id: year
     attributes:
-      label: What year did the map show?
-      description: The large year above the slider, or the year you think is wrong. Leave it empty if the layer has no year.
+      label: What year or period did the map show?
+      description: The large year above the slider, or the year you think is wrong. For "Built-up gained and lost", the period you chose, such as 2021–2024. Leave it empty if the layer has neither.
   - type: textarea
     id: expected
     attributes:
