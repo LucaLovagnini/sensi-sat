@@ -341,8 +341,7 @@ def quantity_words_without_digits(text: str, *, html: bool, spanish: bool = Fals
 
 #: A "/" after one of these opens a regular expression, not a division: `/['"]/`
 #: must not be read as the start of a string. `i++ / 2` is a division. `of` is not in the
-#: list because it can also be a name: `of / 2` read as a pattern would swallow the
-#: strings up to the next "/", while a pattern read as a division ends in an error.
+#: list because it can also be a name (`of / 2`): see `_UNCLEAR_BEFORE`.
 _BEFORE_REGEX = re.compile(
     r"(?:^|[(,=:\[!&|?{;<>*%~^]|(?<!\+)\+|(?<!-)-"
     r"|(?<![.\w$])(?:return|typeof|case|else|do|in|void|delete|throw|new|await|yield))$")
@@ -351,9 +350,10 @@ _BEFORE_REGEX = re.compile(
 _JS_QUOTED = re.compile(r"'(?:[^'\\\n]|\\[\s\S])*'|\"(?:[^\"\\\n]|\\[\s\S])*\"")
 _JS_REGEX = re.compile(r"/(?:[^/\\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/")
 _JS_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
-#: After ")" or "}" a "/" can be either, and only a full parser knows. It matters when the
-#: line goes on with a second "/" and a quote: a text could then be taken for part of a
-#: pattern or a comment, so the reader refuses the line.
+#: After ")", "}" or the `of` of a loop a "/" can be either, and only a full parser
+#: knows. It matters when the line goes on with a second "/" and a quote: a text could
+#: then be taken for part of a pattern or a comment, so the reader refuses the line.
+_UNCLEAR_BEFORE = re.compile(r"(?:[)}]|[\w$\]}]\s+of)$")
 _UNCLEAR_SLASH = re.compile(r"/(?=[^\n]*/)(?=[^\n]*['\"`])")
 #: A number that is itself what an interpolation prints: all of it (`${41.7}`), or one
 #: side of a choice (`${a ? 41.7 : 3}`, `${n ?? 0}`). Not `x === 1`, not `slice(0, -1)`.
@@ -388,9 +388,10 @@ def _js_strings(js: str, i: int, out: list[str], *, inside: bool = False) -> tup
             text, i = _js_template(js, i, out)
             out.append(text)
             code += "''"
-        elif c == "/" and code.rstrip().endswith((")", "}")) and _UNCLEAR_SLASH.match(js, i):
+        elif c == "/" and _UNCLEAR_BEFORE.search(code.rstrip()[-40:]) and \
+                _UNCLEAR_SLASH.match(js, i):
             raise _unread(js, i, 'a "/" that could be a division or a pattern; use two lines')
-        elif c == "/" and _BEFORE_REGEX.search(re.sub(r"\s*\.\s*", ".", code[-40:].rstrip())):
+        elif c == "/" and _BEFORE_REGEX.search(re.sub(r"\s*\.\s*", ".", code.rstrip()[-40:])):
             if not (m := _JS_REGEX.match(js, i)):
                 raise _unread(js, i, "a regular expression that is not closed on its line")
             code, i = code + "''", m.end()
@@ -447,7 +448,7 @@ def js_user_facing_strings(js: str, name: str = "JavaScript") -> list[str]:
     follow: a ValueError with `name` and the line, never a file read halfway. It does not
     understand:
 
-      * a regular expression straight after ")" or "}" (`if (x) /'/.test(y)`): the "/" is
+      * a regular expression straight after ")", "}" or a loop's `of` (`if (x) /'/.test(y)`): the "/" is
         taken for a division, and a line where that could hide a text is refused;
       * a number that reaches the reader through code: a constant, a sum, an argument
         (`const share = 41.7`, `${n * 41.7}`, `${number(41.7)}`). Only a number that an

@@ -221,6 +221,7 @@ def test_quantity_words_carry_their_digits() -> None:
     "f(typeof /'/, '41.7 % of it')",
     "const of = 8, x = of / 2, note = '41.7 % of it', y = 4 / 2;",     # `of` is a name here
     "{a: b\n                              / 2, note: '41.7 % of it / b'}",   # a line that starts with "/"
+    "const a = x\n" + " " * 60 + "/ 2; g('41.7 % of it'); h(4 / 2);",    # further than the look-back
     "{note: (a) => `${a ? 41.7 : b} % of it`}",                        # one side of a choice
     "{note: (a) => `${a ? b : 41.7} % of it`}",
     "{note: (a) => `${a ?? 41.7} % of it`}",
@@ -245,7 +246,8 @@ def test_a_figure_is_seen_wherever_a_text_can_hold_it(js: str) -> None:
     ("if (a) /'x'/.test(b);\ng('41.7 %')", 1, "could be a division or a pattern"),
     ("f('a');\n`${", 2, "never closed"),
     ("if (a) /}/.test(b);\ng('41.7 %')", 1, "closes nothing"),             # not understood
-    ("for (const m of /'/.exec(b)) f();\ng('41.7 %')", 1, "not closed on its line"),
+    ("for (const m of /'/.exec(b)) f();\ng('41.7 %')", 1, "could be a division or a pattern"),
+    ("for (const m of /[//]/.exec(b)) f('41.7 %');", 1, "could be a division or a pattern"),
 ])
 def test_a_file_the_reader_cannot_follow_is_an_error(js: str, line: int, what: str) -> None:
     """It used to stop at a "}" it could not place and return what it had, so every text
