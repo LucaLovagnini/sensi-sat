@@ -7,8 +7,10 @@ found, and the message must name the text and what is wrong with it.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -246,6 +248,8 @@ BREAKS = {
     "a unit beside a generated figure": (PAGE, "\nkm² de edificios", "\nm² de edificios",
                                          ["missing in Spanish: … km²; only in Spanish: … m²"]),
     "a sign before a generated figure": (PAGE, "tiene\n<!--[[[cog", "tiene\n−<!--[[[cog", ["only in Spanish: -… km²"]),
+    "a sign and a space before a generated figure": (PAGE, "tiene\n<!--[[[cog", "tiene −\n<!--[[[cog", ["only in Spanish: -… km²"]),
+    "a sign and a space before a number": (PAGE, "<td>469,5<", "<td>− 469,5<", ["only in Spanish: -469.5"]),
     "a figure typed against a generated one": (PAGE, "\nkm² de edificios", "\nmil km² de edificios", ["the numbers differ"]),
     "a unit beside a value of the map": ("text.es.js", "</b> km² nuevos", "</b> m² nuevos", ["only in Spanish: … m²"]),
     "a unit beside a figure of the map": ("text.es.js", "pct} % de", "pct} ‰ de", ["missing in Spanish: … %"]),
@@ -391,6 +395,42 @@ def test_correct_spanish_is_not_a_problem(site, file, old, new):
         edit(site, "about-the-data.html", "The map holds", "Since 2005 it has grown, and")
         translation.accept(PAGE, [text_id(site, PAGE, "ha crecido")], viewer=site)
     assert problems(site) == []
+
+
+@pytest.mark.parametrize("english,spanish,differs", [
+    ("${n > 1 ? '' : number(41.7)}", "${n > 1 ? '' : number(42.0)}", True),
+    ("${n > 1 ? number(41.7) : ''}", "${n > 1 ? number(42.0) : ''}", True),
+    ("${n > 1 ? 'x' : m > 1 ? 'y' : gained}", "${n > 1 ? 'x' : m > 1 ? 'y' : lost}", True),
+    ("${n > 1 ? 's' : ''}", "${n === 1 ? '' : 'es'}", False),               # a plural chooses between words
+    ("${n > 1 ? 's' : m?.n ? 'x' : ''}", "${n > 1 ? 'es' : ''}", False),
+])
+def test_a_choice_is_compared_when_one_side_is_a_value(site, english, spanish, differs):
+    """A choice between words is translated freely. A number on one side is what a visitor reads."""
+    edit(site, "text.en.js", "`under ${amount}`", f"`under ${{amount}} ${{unit}}{english}`")
+    edit(site, "text.es.js", "`menos de ${amount}`", f"`menos de ${{amount}} ${{unit}}{spanish}`")
+    translation.accept("text.es.js", ["under"], viewer=site)
+    assert bool([p for p in problems(site) if "only in Spanish: ${" in p]) == differs, problems(site)
+    assert differs or problems(site) == []
+
+
+def test_a_hidden_page_is_not_passed_over(site):
+    """publish.py ships every .html file of the folder, so the check must see it as well."""
+    (site / "es" / ".draft.html").write_text("<p>Sin revisar</p>")
+    assert problems(site) == ["viewer/es/.draft.html: the check does not know this file"]
+
+
+def test_the_hook_sees_a_deleted_file_of_the_map(tmp_path):
+    """The shell leaves a deleted file out of `viewer/*.js`, so git has to expand it."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    run = lambda *cmd: subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, text=True, input="")  # noqa: E731
+    (tmp_path / "viewer").mkdir()
+    for name in ("app.js", "text.es.js"):
+        (tmp_path / "viewer" / name).write_text("1;\n")
+    for cmd in ("init -q", "add .", "-c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm t"):
+        assert run("git", *cmd.split()).returncode == 0
+    (tmp_path / "viewer" / "text.es.js").unlink()
+    hook = run("sh", str(ROOT / ".githooks" / "pre-push"))
+    assert hook.returncode == 1 and "viewer/text.es.js" in hook.stderr
 
 
 def test_english_quoted_in_spanish_goes_in_a_span(site):

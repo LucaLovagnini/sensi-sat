@@ -574,10 +574,11 @@ def test_the_review_notices_a_sentence_of_the_map_that_uses_another_fact() -> No
     assert [fact for fact, _ in fact_bindings(rel)[note]] == ["FACTS.greenhouse_flagged_pct"]
     assert all(value for uses in fact_bindings(rel).values() for _, value in uses), "a fact that prints nothing"
     assert sum(map(len, fact_bindings(rel).values())) == js.count("FACTS.")
-    for other in ("FACTS.undated_pct", "FACTS['undated_pct']"):
+    [[_, printed]] = fact_bindings(rel, {rel: js.replace("FACTS.greenhouse_flagged_pct", "FACTS.undated_pct")})[note]
+    for other in ("FACTS.undated_pct", "FACTS['undated_pct']", 'FACTS["undated_pct"]'):
         swapped = js.replace("FACTS.greenhouse_flagged_pct", other)
         assert swapped != js
-        assert fact_bindings(rel, {rel: swapped})[note][0][0] == other
+        assert fact_bindings(rel, {rel: swapped})[note] == [[other, printed]]
         assert fingerprint({rel: swapped}) != base
     assert fingerprint({rel: js.replace("radar reads plastic", "radar sees plastic")}) == base
 

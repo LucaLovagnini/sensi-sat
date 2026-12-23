@@ -792,7 +792,8 @@ def fact_bindings(rel: str, texts: dict[str, str] | None = None) -> dict[str, li
     out = {}
     for path, entry in read_js(read(rel, texts))[0].items():
         if uses := FACT_USE.findall(entry.body):
-            out[path] = [[u, prints.get(u.removeprefix("FACTS."), "")] for u in uses]
+            keys = [re.sub(r"""^FACTS(?:\.|\[\s*(['"])(\w+)\1\s*\]$)""", r"\2", u) for u in uses]
+            out[path] = [[u, prints.get(k, "")] for u, k in zip(uses, keys, strict=True)]
     return out
 
 

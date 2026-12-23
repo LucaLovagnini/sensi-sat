@@ -76,8 +76,7 @@ def build_bundle() -> None:
     if not (VIEWER / "node_modules").exists():
         raise SystemExit("  refusing to assemble dist/: viewer/node_modules is missing, so the "
                          "bundle cannot be rebuilt and app.bundle.js may be stale.\n"
-                         "  run `npm install` in viewer/ — the third-party notices need it too, "
-                         "so --skip-bundle is no way round it")
+                         "  run `npm install` in viewer/; the third-party notices need it too")
     print("  bundling javascript…")
     subprocess.run(["npm", "run", "build", "--silent"], cwd=VIEWER, check=True,
                    capture_output=True)
@@ -516,7 +515,6 @@ def broken_published_links(data_dir: Path) -> list[str]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--skip-bundle", action="store_true")
     ap.add_argument("--budget-mib", type=float, default=SIZE_BUDGET_MIB)
     args = ap.parse_args()
 
@@ -571,8 +569,7 @@ def main() -> int:
         return 3
 
     print(f"Assembling {DIST}")
-    if not args.skip_bundle:
-        build_bundle()
+    build_bundle()
     copy_tree()
 
     index = runtime_index()

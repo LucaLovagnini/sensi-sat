@@ -184,8 +184,8 @@ def _figures(text: str, *, spanish: bool) -> list[str]:
     for m in TOKEN.finditer(text):
         tok = re.sub(r"\s?years?$", "", normalise(m.group())).rstrip(".,")
         tok = re.sub(r"\s?[–-]\s?", "–", re.sub(r",(?=\d{3})", "", tok))
-        sign = re.search(r"(?:^|[\s(])([+−-]|[<>~≈]\s?)$", text[:m.start()][-3:])
-        out.append((sign[1].strip().replace("−", "-") if sign else "") + tok)
+        sign = re.search(r"(?:^|[\s(])([+−<>~≈-])\s?$", text[:m.start()][-3:])
+        out.append((sign[1].replace("−", "-") if sign else "") + tok)
     # Then what is no amount: names such as v1.0 and M3, and a unit with no number beside it.
     return out + re.findall(r"\b[A-Za-z_]+\d[\w.]*\b", text) + re.findall(r"\bk?m[²³]", TOKEN.sub(" ", text))
 
@@ -516,9 +516,9 @@ def read_js(js: str) -> tuple[dict[str, Text], list[str]]:
                    for s in js_user_facing_strings(source, path)]
         # In a string's text the reader leaves `${code}`, with the strings of the code
         # emptied. One that only chooses between words (`${n > 1 ? '' : ''}`) is no value;
-        # one with words to fall back on (`${x ?? ''}`) is.
+        # one with words to fall back on (`${x ?? ''}`), or a number on one side, is.
         filled = [m for s in strings for m in re.findall(r"\$\{[^}]*\}", s)]
-        values = [_one_line(m) for m in filled if "''" not in re.sub(r"\([^()]*\)|(?:\?\?|\|\|)\s*''", "", m)]
+        values = [_one_line(m) for m in filled if not _only_words(m[2:-1])]
         if re.search(r"''\s*\+\s*[\w$]|[\w$]\s*\+\s*''", _js_strings(source, 0, [])[0]):
             problems.append(f"line {line_of(at)}: {path} joins a value to a text with +, where the check cannot "
                             "see it. Write it as `text ${value}`")
@@ -594,6 +594,14 @@ def read_js(js: str) -> tuple[dict[str, Text], list[str]]:
         t.codes += [w for w in re.findall(rf"{FACT_USE.pattern}|(?<![\w$.])[\w$]+", t.body)
                     if w in helpers or w.startswith("FACTS")]
     return out, problems
+
+
+def _only_words(code: str) -> bool:
+    """Whether what `${code}` prints is one of its strings, which are emptied here, and never
+    a value: every side of its choices is a string."""
+    code = re.sub(r"\([^()]*\)|(?:\?\?|\|\|)\s*''", "", code)
+    sides = re.findall(r"(?<!\?)[?:](?![?.])\s*([^?:]*?)\s*(?=:|$)", code)
+    return "''" in code and all(side == "''" for side in sides)
 
 
 def _without_js_comments(source: str) -> str:
@@ -781,7 +789,7 @@ class Report:
 def check(viewer: Path = VIEWER) -> Report:
     """Every problem of the Spanish, each naming its file and text."""
     here = {p.relative_to(viewer).as_posix() for p in (viewer / "es").rglob("*")
-            if p.is_file() and not p.name.startswith(".")}         # .DS_Store and the like
+            if p.is_file() and (p.suffix == ".html" or not p.name.startswith("."))}    # not .DS_Store
     here |= {TEXTS_ES} if (viewer / TEXTS_ES).exists() else set()
     if not here:
         return Report("no Spanish page yet, so there was nothing to check", [])
