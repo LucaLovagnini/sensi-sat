@@ -189,7 +189,9 @@ _WORDS_AROUND_NUMBERS = [(re.compile(rx), en) for rx, en in (
     (r"(?<=\d)[\s-]?metros?\b", " metres"),
     (r"(?<=\d)\s?años?\b", " years"),
     # "Desde 2005 ha fotografiado", the verb, against "12 ha", hectares: a year with any
-    # word after it but those that follow an area, or a participle, which has no plural.
+    # word after it but those that follow an area, or a participle, which has no plural. After
+    # a comma it is always the verb: no unit stands there.
+    (r"(?<=\d)(,\s+ha)\b", r"\1s"),
     (r"\b((?:18|19|20)\d\d\s+ha)(?=\s+(?!(?:de|del|en|y|o|a|que|por|con)\b)[^\W\d_])", r"\1s"),
     (r"(?<=\d)(\s+ha)(?=\s+\w*(?:ado|ido|ído|to|cho|so)\b)", r"\1s"),
 )]

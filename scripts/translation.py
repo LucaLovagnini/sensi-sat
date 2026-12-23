@@ -54,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     acc.add_argument("--same", action="store_true", help="reads the same in both languages on purpose, as a name")
     acc.add_argument("--order", action="store_true",
                      help="numbers, generated figures or tags come in another order in Spanish, on purpose")
+    acc.add_argument("--short", action="store_true",
+                     help="shorter than the English, with fewer sentences, and nothing is missing")
     a = ap.parse_args(argv)
     if a.check == bool(a.todo):
         ap.error("say one of --check, create or accept")
@@ -64,10 +66,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  started {name}")
         print("  next: python scripts/sync_docs.py, which writes the generated figures the Spanish way")
         return 0
-    if not a.text and (a.no_change_needed or a.same or a.order):
+    if not a.text and (a.no_change_needed or a.same or a.order or a.short):
         ap.error("name the texts this is about")
     done, refused = translation.accept(a.file.removeprefix("viewer/"), a.text, viewer=a.viewer,
-                                       no_change_needed=a.no_change_needed, same=a.same, order=a.order)
+                                       no_change_needed=a.no_change_needed, same=a.same, order=a.order, short=a.short)
     print("\n".join(f"  {line}" for line in (refused or done or ["nothing to record"])))
     if refused:
         print("  REFUSED: nothing was written")

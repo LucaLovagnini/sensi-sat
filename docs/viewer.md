@@ -530,6 +530,9 @@ when it was last recorded.
 - **Order.** Numbers, generated figures and tags come in the same order as in English. If
   Spanish needs another one, accept the text with `--order`. It is kept until the order is
   the English one again.
+- **Shorter than the English.** With fewer sentences and clearly fewer words, the check asks
+  whether something is missing. If nothing is, accept the text with `--short`. When the
+  English changes it has to be said again.
 - **The same in both languages**, such as a name: accept the text with `--same`.
 - **English inside a Spanish text**, such as the title of a paper, goes in
   `<span lang="en">`, which also makes a screen reader say it in English. It is the one
@@ -537,6 +540,9 @@ when it was last recorded.
   tag works; the check names them.
 - **"Un tercio", "tres de cada diez", "cinco veces"** need their digits beside them, as in
   English.
+- **Plurals in the map's texts.** Print the value once, outside the choice between words:
+  `${count} ${count === 1 ? 'isla' : 'islas'}`. With the value inside both branches the
+  check counts it twice and refuses it. A value joined with `+` is refused too.
 - **The structure** is the same, tag by tag. A text beside other elements, or an attribute the
   check does not know, is an error that says what to do.
 

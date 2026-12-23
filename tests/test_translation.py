@@ -84,6 +84,7 @@ export default {
     },
   },
   flown: (flights) => `Flown in ${flights.join(', ')}, last in ${flights.at(-1)}.`,
+  at: (where) => `Seen in ${where ?? 'here'}.`,
   under: (amount) => `under ${amount}`,
 };
 """
@@ -122,6 +123,7 @@ SPANISH = [
     ("text.es.js", "area: areaOf('gained and lost')", "area: areaOf('ganado y perdido')"),
     ("text.es.js", "</b> km² new, <b>${lost}</b> km² lost`", "</b> km² nuevos, <b>${lost}</b> km² perdidos`"),
     ("text.es.js", "Flown in ${flights.join(', ')}, last in", "Vuelos de ${flights.join(', ')}, el último de"),
+    ("text.es.js", "Seen in ${where ?? 'here'}", "Visto en ${where ?? 'aquí'}"),
     ("text.es.js", "under: (amount) => `under ${amount}`", "under: (amount) => `menos de ${amount}`"),
 ]
 
@@ -168,7 +170,7 @@ def site(translated, tmp_path) -> Path:
 def test_a_translation_that_is_current_passes(site):
     report = translation.check(site)
     assert report.problems == []
-    assert report.summary == "24 texts compared, of 24 in English and 24 in Spanish, in 3 files: 0 problems"
+    assert report.summary == "25 texts compared, of 25 in English and 25 in Spanish, in 3 files: 0 problems"
 
 
 def test_no_spanish_yet_is_said_and_is_not_a_failure(tmp_path, capsys):
@@ -251,6 +253,9 @@ BREAKS = {
     "above for below": (PAGE, "&lt;5 %", "&gt;5 %", ["missing in Spanish: <5 %; only in Spanish: >5 %"]),
     "a value of the map dropped": ("text.es.js", "de ${flights.join(', ')}", "de varios vuelos",
                                    ["missing in Spanish: ${flights.join('')}"]),
+    "a value with a fallback dropped": ("text.es.js", "${where ?? 'aquí'}", "aquí", ["missing in Spanish: ${where ?? ''}"]),
+    "a value joined with +": ("text.es.js", "`menos de ${amount}`", "'menos de ' + amount",
+                              ["under joins a value to a text with +"]),
     "another end of a list": ("text.es.js", "flights.at(-1)", "flights.at(0)", ["only in Spanish: ${flights.at(0)}"]),
     # 5. The structure, and text the check cannot see.
     "a paragraph only in English": ("about-the-data.html", "<table>", "<p>One more thing.</p>\n<table>",
@@ -298,7 +303,7 @@ BREAKS = {
     "a file nobody checks": ("es/more.html", None, "<p>Más</p>", ["viewer/es/more.html: the check does not know"]),
     "a page missing": ("es/index.html", "", None, ["viewer/es/index.html: missing"]),
     # 6. The entries of the map's file.
-    "an entry missing": ("text.es.js", "  under: (amount) => `menos de ${amount}`,\n", "", ["the English text under", "has no counterpart", "of 8 in English and 7"]),
+    "an entry missing": ("text.es.js", "  under: (amount) => `menos de ${amount}`,\n", "", ["the English text under", "has no counterpart", "of 9 in English and 8"]),
     "an entry too many": ("text.es.js", "  under: (", "  over: 'más de',\n  under: (", ["text over", "has no counterpart in English"]),
     "two comments above an entry": ("text.es.js", "  under: (", "  // en 00000000 new: 'old'\n  under: (",
                                     ["2 notes above one text (under)"]),
@@ -336,7 +341,7 @@ def test_a_text_left_without_its_counterpart_hides_no_other(site):
     report = translation.check(site)
     found = "\n".join(report.problems)
     assert all(w in found for w in ("«A rate»", "999.9", "NEVER TRANSLATED", "only 11 texts could be compared"))
-    assert report.summary.startswith("24 texts compared, of 25 in English and 24 in Spanish")
+    assert report.summary.startswith("25 texts compared, of 26 in English and 25 in Spanish")
 
 
 def test_whatever_leaves_a_text_out_is_a_problem(site, monkeypatch):
@@ -524,6 +529,56 @@ def test_numbers_in_another_order_are_allowed_on_purpose(site):
     assert problems(site) == [] and "order: It grew" not in (site / PAGE).read_text()
 
 
+JOINED = [
+    ("Do not add the two together. They overlap.", "No sume las dos: se solapan."),
+    ("We don’t know. That isn’t a mistake. It’s the data.", "No lo sabemos; no es un error: son los datos."),
+    ("Zoom in. Scroll to see more.", "Acérquese y desplácese para ver más."),
+    ("None of them is wrong. Each is a stricter idea of what counts as built, and they sit in a consistent order.",
+     "Ninguno está mal, porque cada uno es una idea más estricta de lo que se considera construido, y siguen un orden."),
+]
+
+
+@pytest.mark.parametrize("english,spanish", JOINED)
+def test_a_good_translation_may_join_sentences(english, spanish):
+    en, es = (translation.Text("1", "<p>", 1, 0, s, s, s) for s in (english, spanish))
+    assert translation._too_short(en, es) == ""
+
+
+@pytest.mark.parametrize("words,sentences,asked", [
+    (18, 1, False), (17, 1, True), (17, 2, False),      # nine words for ten, and a sentence fewer
+    (10, 2, False), (9, 2, True),                       # half as long, whatever the sentences
+])
+def test_where_a_text_is_short_enough_to_ask(words, sentences, asked):
+    en, es = (translation.Text("1", "<p>", 1, 0, s, s, s) for s in (
+        "Uno " * 10 + "fin. " + "Uno " * 8 + "fin.", "Uno " * (words - sentences) + "fin. Fin." * (sentences - 1) + "fin." * (2 - sentences)))
+    assert (len(translation._words(en.said)), len(translation._words(es.said))) == (20, words)
+    assert bool(translation._too_short(en, es)) is asked
+
+
+def test_a_shorter_text_is_allowed_on_purpose_until_the_english_changes(site):
+    edit(site, PAGE, " Lea la nota.", "")
+    assert "If nothing is, `accept` it with --short" in problems(site)[0]
+    text = text_id(site, PAGE, "El área")
+    assert command.main(["--viewer", str(site), "accept", PAGE, text, "--short"]) == 0
+    assert problems(site) == [] and " short: The area" in (site / PAGE).read_text()
+    edit(site, PAGE, "El área se da", "El área va")
+    translation.accept(PAGE, [text], viewer=site)
+    assert problems(site) == []
+    edit(site, "about-the-data.html", "Read the note.", "Read the note. Quote it.")
+    edit(site, PAGE, "El área va", "El área figura")
+    translation.accept(PAGE, [text], viewer=site)
+    assert "is something missing?" in problems(site)[0]
+
+
+def test_only_the_link_to_the_page_itself_is_the_language_link(site):
+    """A document in Spanish, linked with an hreflang, was asked to lead to the English page."""
+    link = '<a href="https://a.org/doc.pdf" hreflang="es" lang="es">'
+    edit(site, "about-the-data.html", '<code>the_file.tif</code>', f'<code>the_file.tif</code>, {link}Doc</a>')
+    edit(site, PAGE, '<code>the_file.tif</code>', f'<code>the_file.tif</code>, {link}Documento</a>')
+    translation.accept(PAGE, [text_id(site, PAGE, "El mapa")], viewer=site)
+    assert problems(site) == []
+
+
 def test_accept_refuses_what_is_not_a_translation(site):
     edit(site, PAGE, "<h1>Sobre los datos", "<h1>About the data")
     (h1,) = (t.id for _, t in translation._read_pair(site, "about-the-data.html", PAGE).both if t.what == "<h1>")
@@ -539,7 +594,7 @@ def test_a_started_file_says_nothing_is_translated(site, capsys):
         shutil.rmtree(site / name) if name == "es" else (site / name).unlink()
     assert command.main(["--viewer", str(site), "create"]) == 0
     found = problems(site)
-    assert sum("NEVER TRANSLATED" in p for p in found) == 21       # all but the cell with a number alone
+    assert sum("NEVER TRANSLATED" in p for p in found) == 22       # all but the cell with a number alone
     assert command.main(["--viewer", str(site), "accept", PAGE]) == 0
     assert "nothing to record" in capsys.readouterr().out and problems(site) == found
     page = (site / PAGE).read_text()
@@ -596,6 +651,9 @@ def test_one_place_writes_numbers_the_spanish_way(english, spanish):
     ("Reglamento (UE) n.º 1159/2013, licencia v1.0, CC BY 4.0", set()),
     ("en 2015 911 puntos", {"911"}),
     ("desde 2005 ha fotografiado", set()),              # the verb
+    ("desde 2015, ha crecido; desde 2015, ha de crecer", set()),
+    ("el píxel 98 ha cambiado, y el 98, ha dicho", {"98", "98,"}),      # after no year
+    ("se quemaron 98 ha, 98 ha en total", {"98 ha"}),
     ("en 2005 ha ya cambiado", set()),
     ("12 ha de cultivos, 30 ha", {"12 ha", "30 ha"}),   # hectares
     ("son 2015 ha de cultivos", {"2015 ha"}),

@@ -276,18 +276,23 @@ defends against the author: the hook covers *you forgot*, never *you decided*.
     - a Spanish sentence that says something else with the same numbers, or loses a "not";
     - a sentence dropped from a text that stays about as long as the English. Fewer
       sentences are a problem only when the Spanish is also clearly shorter, because a
-      good translation may join two of them;
+      good translation may join two of them, and a text accepted with `--short` is not
+      asked again until the English changes;
     - what stands beside a number and is not one of the units the gate knows: "mil" for
       "millones", "millas" for kilometres, "más del" for "less than", "por mes" for "per
       year", a point of the compass, a currency. A symbol such as "<" is compared, and so
       are square metres and square kilometres with no number beside them;
-    - numbers written as words, in Roman numerals or as "½", in either language;
+    - numbers written as words, in Roman numerals or as "½", in either language, and the
+      small raised digit of a power;
+    - the words of a list in another order, such as the names of the numbers in
+      `COUNT_WORDS`;
     - an English phrase left inside a Spanish text, when it holds none of the common words
       the check looks for ("the", "of", "and") and the rest was translated;
     - an update that nobody made: someone improves the Spanish on GitHub, nobody records
       it, the English then changes, and `accept` is told the text is up to date. It sees
       Spanish that differs from what it recorded and cannot tell which change came first;
-    - a false statement to the tool: `--no-change-needed`, `--same` and `--order` are believed.
+    - a false statement to the tool: `--no-change-needed`, `--same`, `--order` and `--short` are
+      believed.
       They show in the diff, which is where a reviewer can doubt them;
     - in `viewer/text.es.js`, a mistake in the code around the words, such as a condition
       turned round, or a clause left out of a choice between words (`${n > 1 ? … : …}`).
@@ -299,7 +304,9 @@ defends against the author: the hook covers *you forgot*, never *you decided*.
       first translation, and every run of the tests says so.
 
     And some good Spanish is refused, and needs another wording: a range written out
-    ("entre el … y el …") where the English has a dash, "veces" for the sign "×", "los
+    ("entre el … y el …") where the English has a dash, a unit repeated where the English
+    gives it once, "unos" for the sign "~", "km²" where the English writes the words or the
+    other way round, "veces" for the sign "×", "los
     ochenta" for the decade in digits, a century in Roman numerals, a percentage with no
     space before its sign, and a version number of two parts, which looks like a decimal.
 

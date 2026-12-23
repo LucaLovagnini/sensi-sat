@@ -17,8 +17,9 @@ In the JavaScript file the same line starts with `//`. Its parts:
     reads it: when the English changed and the Spanish still has this stamp, nobody
     touched the Spanish. It is `new` until a first translation is recorded.
   * then, where someone decided it, `same` (the text reads the same in both languages on
-    purpose: a name) or `order` (its numbers, generated figures or tags come in another
-    order in Spanish; without it a swap is an error);
+    purpose: a name), `order` (its numbers, generated figures or tags come in another
+    order in Spanish; without it a swap is an error) or `short` (the Spanish has fewer
+    sentences and clearly fewer words, and nothing is missing);
   * the English, on one line. A generated region (a figure that cog writes) is reduced to
     its code in braces, so a rebuild changes no text. A change of the code does. Where the
     code writes words too, they follow it with `#` for each number: rewording such a
@@ -55,6 +56,7 @@ from .figures import (
     COG_REGION,
     FACT_USE,
     TOKEN,
+    _js_strings,
     _js_template,
     as_english,
     generated_regions,
@@ -79,7 +81,7 @@ def _counterparts() -> list[tuple[str, str]]:
 # ---------------------------------------------------------------------------
 
 _NOTE = re.compile(r"^\s*en(?:@(?P<attr>[a-z-]+))? (?P<en>[0-9a-f]{8}) (?P<es>new|[0-9a-f]{8})"
-                   r"(?P<flags>(?: same| order)*): (?P<text>.*?)\s*$", re.S)
+                   r"(?P<flags>(?: same| order| short)*): (?P<text>.*?)\s*$", re.S)
 
 
 @dataclass
@@ -137,7 +139,7 @@ def _note_line(en: Text, es_stamp: str, flags: frozenset[str], page: bool) -> st
     if page and re.search(r"--!?>|<!--", en.body):
         raise ValueError(f"{en.name}: a comment cannot hold this text")
     line = (f"en{attr} {stamp(en.body, flags)} {es_stamp}"
-            f"{''.join(f' {f}' for f in ('same', 'order') if f in flags)}: {en.body}")
+            f"{''.join(f' {f}' for f in ('same', 'order', 'short') if f in flags)}: {en.body}")
     return f"<!-- {line} -->" if page else f"// {line}"
 
 
@@ -147,7 +149,8 @@ def _words(text: str) -> list[str]:
 
 
 def _sentences(text: str) -> int:
-    return len(re.findall(r"[.!?][”\"»)]*\s+[“\"«(¿¡]*[A-ZÁÉÍÓÚÑ]", text)) + 1
+    """A colon or a semicolon ends one too: a translation often joins two that way."""
+    return len(re.findall(r"[.!?][”\"»)]*\s+[“\"«(¿¡]*[A-ZÁÉÍÓÚÑ]|[:;]\s", text)) + 1
 
 
 def spanish_output(text: str) -> str:
@@ -300,8 +303,10 @@ def _tree(src: str) -> tuple[_Element, list[Note]]:
 def _in_spanish(node: _Element, attr: str, value: str, page: str) -> str:
     """What an attribute of the English page must be on the Spanish one, which is served
     one folder deeper. The same, but for the language, the addresses, and the link from
-    each page to the other (the one `<a>` with an hreflang)."""
-    to_other = node.name == "a" and node.value("hreflang")
+    each page to itself in the other language: `es/<name>` with an hreflang, and back."""
+    folder, _, same_page = node.value("href").rpartition("es/")
+    to_other = (node.name == "a" and node.value("hreflang") == "es" and not folder
+                and same_page in ({"", page} if page == "index.html" else {page, page.removesuffix(".html")}))
     if attr == "lang" and (node.name == "html" or to_other):
         return "en" if to_other else "es"
     if to_other and attr == "hreflang":
@@ -314,7 +319,7 @@ def _in_spanish(node: _Element, attr: str, value: str, page: str) -> str:
     if attr not in ("href", "src"):
         return value
     if to_other:
-        return "../" if page == "index.html" else f"../{page}"
+        return "../" + same_page
     if node.value("rel") == "canonical":
         return spanish_here
     file = re.split(r"[?#]", value)[0]
@@ -510,9 +515,13 @@ def read_js(js: str) -> tuple[dict[str, Text], list[str]]:
         strings = [re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), s[1:-1])
                    for s in js_user_facing_strings(source, path)]
         # In a string's text the reader leaves `${code}`, with the strings of the code
-        # emptied. One that only chooses between words (`${n > 1 ? '' : ''}`) is no value.
+        # emptied. One that only chooses between words (`${n > 1 ? '' : ''}`) is no value;
+        # one with words to fall back on (`${x ?? ''}`) is.
         filled = [m for s in strings for m in re.findall(r"\$\{[^}]*\}", s)]
-        values = [_one_line(m) for m in filled if "''" not in re.sub(r"\([^()]*\)", "", m)]
+        values = [_one_line(m) for m in filled if "''" not in re.sub(r"\([^()]*\)|(?:\?\?|\|\|)\s*''", "", m)]
+        if re.search(r"''\s*\+\s*[\w$]|[\w$]\s*\+\s*''", _js_strings(source, 0, [])[0]):
+            problems.append(f"line {line_of(at)}: {path} joins a value to a text with +, where the check cannot "
+                            "see it. Write it as `text ${value}`")
         said = " · ".join(re.sub(r"\$\{[^}]*\}", lambda m: VALUE if _one_line(m[0]) in values else " ",
                                  re.sub(r"\\(?=['\"`])|\\n", " ", s)) for s in strings)
         quoted = re.findall(r'<span lang="en">(.*?)</span>', said)
@@ -642,6 +651,16 @@ def _untranslated(en: Text, es: Text) -> bool:
     return bool(_words(en.said)) and _words(en.said) == _words(es.said)
 
 
+def _too_short(en: Text, es: Text) -> str:
+    """How the Spanish is so much shorter that a sentence may be missing, or "". It takes both
+    fewer sentences and under nine words for ten: Spanish needs more words, not fewer."""
+    long, short = len(_words(en.said)), len(_words(es.said))
+    if long >= 10 and short < long / 2 or short < 0.9 * long and _sentences(es.said) < _sentences(en.said):
+        return (f"has {short} words and {_sentences(es.said)} sentences, and the English {long} and "
+                f"{_sentences(en.said)}")
+    return ""
+
+
 def text_problems(en: Text, es: Text) -> list[str]:
     """What is wrong with one Spanish text, given the English one as it is today."""
     out, note = [], es.note
@@ -668,11 +687,9 @@ def text_problems(en: Text, es: Text) -> list[str]:
     elif note.es == "new":
         out.append("translated and not recorded yet: run `accept`")
 
-    long, short = len(_words(en.said)), len(_words(es.said))
-    if long >= 10 and short < long / 2 or short < 0.9 * long and _sentences(es.said) < _sentences(en.said):
-        out.append(f"has {short} words and {_sentences(es.said)} sentences, and the English {long} and "
-                   f"{_sentences(en.said)}: is something missing?")
-    if len(_words(es.quoted)) > 0.75 * short:
+    if "short" not in flags and (found := _too_short(en, es)):
+        out.append(f"{found}: is something missing? If nothing is, `accept` it with --short")
+    if len(_words(es.quoted)) > 0.75 * len(_words(es.said)):
         out.append('nearly all of it is marked as English with <span lang="en">')
     if "same" not in flags and not _untranslated(en, es) and (left := [w for w in _words(es.own) if w in _ENGLISH]):
         out.append(f"still holds English words ({', '.join(dict.fromkeys(left))}). If it quotes English on "
@@ -853,7 +870,7 @@ def create(viewer: Path = VIEWER) -> list[str]:
 
 
 def accept(spanish: str, ids: list[str], *, viewer: Path = VIEWER, no_change_needed: bool = False,
-           same: bool = False, order: bool = False) -> tuple[list[str], list[str]]:
+           same: bool = False, order: bool = False, short: bool = False) -> tuple[list[str], list[str]]:
     """Record that these Spanish texts say what the English says today.
 
     Also records, for every other text whose English has not changed, the Spanish as it
@@ -895,7 +912,9 @@ def accept(spanish: str, ids: list[str], *, viewer: Path = VIEWER, no_change_nee
         else:
             # Another order stays allowed for as long as there is one.
             allowed = (order or note and "order" in note.flags) and _in_another_order(en, es)
-            flags = frozenset(f for f, on in (("same", same), ("order", allowed)) if on)
+            # Fewer sentences, only until the English changes: a new one could be the lost one.
+            shorter = (short or current and "short" in note.flags) and _too_short(en, es)
+            flags = frozenset(f for f, on in (("same", same), ("order", allowed), ("short", shorter)) if on)
             edits.append(_note_edit(src, en, es, now, flags, english in PAGES))
             done.append(f"accepted: {es.name}" + (
                 f"\n    the English changed: {_change(note.text, en.body)}\n    the Spanish now says: {es.body}"
