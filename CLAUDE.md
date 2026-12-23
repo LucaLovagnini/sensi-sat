@@ -92,6 +92,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | `sensisat/facts.py` | the published figures as functions — the single source for prose. The size figures are read from `data/processed/statistics/sizes.json`, which `build.py` writes, so they need no rasters |
 | `sensisat/provenance.py` | where every hand-written figure on the public page came from |
 | `viewer/` | M4: the map. `python viewer/serve.py` then open `/viewer/`. **The page loads `app.bundle.js`** — after editing `app.js`, run `cd viewer && npm run build` |
+| `scripts/social_image.py` | draws `viewer/social-preview.png`, the picture a shared link shows, and `favicon.ico`; full-resolution pixels only, no basemap, and one figure, the cadastre's access date, because the figure gate cannot read a picture. Redraw after reading the cadastre again |
 | `tests/` | the pytest suite over small fixture rasters — `pytest` counts them |
 | `sensisat/figures.py`, `tests/test_documented_numbers.py` | the figure gate: what a figure is, and the tests that every one is accounted for |
 | `scripts/review_figures.py`, `.claude/skills/verify-figures/` | the three judgements the gate cannot make, and their attestation `docs/figures-review.json` |

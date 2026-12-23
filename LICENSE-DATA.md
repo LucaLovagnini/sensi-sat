@@ -2,8 +2,9 @@
 
 The **published layers** (`data/processed/*.tif` and their STAC catalogue), the
 **statistics** (`data/processed/statistics/`), the **evidence tables**
-(`docs/figures/data/`), the **documentation** (`docs/`) and the **public page**
-(`viewer/about-the-data.html`) are licensed under the
+(`docs/figures/data/`), the **documentation** (`docs/`), the **public page**
+(`viewer/about-the-data.html`) and the **link-preview picture**
+(`viewer/social-preview.png`, drawn from the building layer alone) are licensed under the
 
 **Creative Commons Attribution 4.0 International (CC BY 4.0)**
 https://creativecommons.org/licenses/by/4.0/
@@ -86,7 +87,7 @@ different quantities across layers (see the ladder of definitions on the page).
 
 | source | producer | terms, as published | what they require of us |
 |---|---|---|---|
-| Cadastre, INSPIRE Buildings | Dirección General del Catastro | *Licencia de acceso y uso de los servicios y conjuntos de datos INSPIRE*, v1.0, July 2016: bulk download for own use or for "nuevos productos de valor añadido … siempre que ésta sea transformada"; public use **including commercial** of transformed information; the **original** files may not be redistributed; the transformed work's rights belong to its author; the product must **not be identified as "cartografía catastral", "información catastral"** or equivalents; source and access date to be cited | our layer is a 10 m raster transformation of the building footprints and years — never the GML; we call it "derived from the Spanish cadastre", never cadastral cartography or cadastral information; credit the Dirección General del Catastro with the access date, **2026-09-19** (all cadastre files in `data/raw/manifest.json`; the catalogue reads the date from there) — on the page, in the map's footer and in every STAC collection |
+| Cadastre, INSPIRE Buildings | Dirección General del Catastro | *Licencia de acceso y uso de los servicios y conjuntos de datos INSPIRE*, v1.0, July 2016: bulk download for own use or for "nuevos productos de valor añadido … siempre que ésta sea transformada"; public use **including commercial** of transformed information; the **original** files may not be redistributed; the transformed work's rights belong to its author; the product must **not be identified as "cartografía catastral", "información catastral"** or equivalents; source and access date to be cited | our layer is a 10 m raster transformation of the building footprints and years — never the GML; we call it "derived from the Spanish cadastre", never cadastral cartography or cadastral information; credit the Dirección General del Catastro with the access date, **2026-09-19** (all cadastre files in `data/raw/manifest.json`; the catalogue reads the date from there) — on the page, in the map's footer, in the link-preview picture and in every STAC collection |
 | HISDAC-ES | Uhl, Royé, Burghardt, Aldrey Vázquez, Borobio Sanchiz & Leyk (2023), figshare, doi:10.6084/m9.figshare.22009643 | CC BY 4.0 | attribution with the requested citation — it is the source of the cadastral footprint total (100.3 km²) on the page and in the README, and of the M0 cadastre analyses; no layer is built from it |
 | WSF Evolution, WSF 2019 | DLR | CC BY 4.0 | attribution |
 | WSF Tracker | DLR + MindEarth | CC BY 4.0 (Zenodo record 10.5281/zenodo.20424537); "cite the WSF Tracker and acknowledge MindEarth" | attribution, MindEarth named |

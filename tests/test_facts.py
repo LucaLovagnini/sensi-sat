@@ -108,3 +108,137 @@ def test_a_series_that_ends_before_the_crash_years_gives_no_crash_figure():
 def test_a_layer_without_a_yearly_series_is_an_error_not_zero():
     with pytest.raises(ValueError, match="extent_by_year"):
         facts.area_by("density-trend", 2020)
+
+
+# --- "Get the data": what a pixel's value means -------------------------------
+
+def test_every_layer_says_what_its_pixels_mean():
+    """A layer added to LAYERS without a sentence would leave its row out of the page."""
+    from sensisat.layers import LAYERS
+    for layer in LAYERS:
+        assert facts.pixel_meaning(layer).endswith("."), layer
+    with pytest.raises(KeyError):
+        facts.pixel_meaning("no-such-layer")
+
+
+def test_the_stated_offset_decodes_to_the_stated_years():
+    """Follow the sentence as a reader would, against the encoder itself."""
+    import re
+
+    from sensisat import encoding as enc
+    for layer in ("buildings-dated", "settlement-era-a"):
+        text = facts.pixel_meaning(layer)
+        lo, hi = map(int, re.search(r"(\d+) to (\d+) =", text).groups())
+        offset = int(re.search(r"add (\d+)", text).group(1))
+        first, last = (int(re.search(rf"\b{v} is (\d{{4}})", text).group(1)) for v in (lo, hi))
+        assert (lo + offset, hi + offset) == (first, last)
+        assert [int(enc.encode_year(y)) for y in (first, last)] == [lo, hi]
+        assert f"{enc.UNDATED} = " in text
+
+
+def test_each_sentence_states_the_codes_its_source_defines():
+    """Every code, date, unit and size a reader would act on, read back out of the
+    sentence and compared with the module that defines it, not with the statistics the
+    sentence was built from. Swapping two codes or two periods must fail here."""
+    import re
+
+    from sensisat import encoding as enc
+    from sensisat import layers
+    from sensisat.datasets import copernicus, ghsl
+    from sensisat.datasets.wsf_tracker import N_EPOCHS, epoch_to_label
+    said = {layer: facts.pixel_meaning(layer) for layer in layers.LAYERS}
+
+    for layer, text in said.items():
+        size = re.search(r"(?:Pixel|Cell) size: about (\d+) m\.$", text)
+        assert int(size.group(1)) == layers.LAYERS[layer].resolution_m, layer
+
+    for layer in ("buildings-dated", "settlement-era-a"):
+        flag = re.search(r"whether the year is known: (\d) = yes, (\d) = no, (\d) = no \w+\.", said[layer])
+        assert tuple(map(int, flag.groups())) == (enc.P_DATED, enc.P_UNDATED, enc.P_NOT_BUILT)
+        assert said[layer].startswith(f"{enc.NOT_BUILT} = no ")
+
+    epochs = dict(re.findall(r"\b(\d+)(?: is|, which is) (\d{4}-\d\d)", said["settlement-era-b"]))
+    assert epochs == {str(e): epoch_to_label(e) for e in (1, 2, N_EPOCHS)}
+
+    assert said["covered-agriculture"].startswith("1 = greenhouse parcel. 0 = anything else.")
+    assert said["density-current"].startswith("0 to 100 = the percentage of the pixel that is sealed")
+
+    trend = said["density-trend"]
+    assert trend.startswith("Square metres of built surface")
+    n, first, step, band, last = map(int, re.search(
+        r"(\d+) bands, .* band 1 is (\d+), then every (\d+) years to band (\d+), (\d+)\.", trend).groups())
+    assert list(range(first, last + 1, step)) == layers.TREND_EPOCHS and n == band == len(layers.TREND_EPOCHS)
+    observed = re.search(r"Only (.+) were observed", trend).group(1)
+    assert set(map(int, re.findall(r"\d+", observed))) == ghsl.OBSERVED_EPOCHS
+
+    loss = said["loss-events"]
+    assert re.findall(r"band (\d) covers (\d{4}-\d{4})", loss) == [
+        (str(i), label) for i, (_, label) in enumerate(layers.LOSS_PERIODS, 1)]
+    codes = re.findall(r"(\d+) = ([^,.]+)", loss)
+    assert {int(c): name for c, name in codes} == copernicus.CHANGE_CLASSES
+
+
+@pytest.mark.needs_rasters
+def test_the_stated_codes_are_the_ones_in_the_files():
+    """The sentences come from constants and statistics; this reads the files people
+    download. Every value found must be one the page explains, and the ends of each
+    stated range must occur."""
+    import re
+
+    import numpy as np
+    import rasterio
+
+    from sensisat.config import PROCESSED
+    stated = {
+        "buildings-dated": {0, *range(1, facts.last_year() - 1899 + 1), 255},
+        "settlement-era-a": {0, *range(86, 117), 255},
+        "settlement-era-b": set(range(21)),
+        "covered-agriculture": {0, 1},
+        "density-current": set(range(101)),
+        "loss-events": {0, 1, 2, 10, 11, 12},
+    }
+    for layer, expected in stated.items():
+        # A billion pixels a layer: decoded on every core, then counted, not sorted.
+        with rasterio.open(PROCESSED / layer / "archipelago.tif", NUM_THREADS="ALL_CPUS") as src:
+            stored = src.read(1)
+        found = set(np.flatnonzero(np.bincount(stored[stored > 0], minlength=256)).tolist())
+        if np.count_nonzero(stored) < stored.size:      # 0 counts only if the file holds one
+            found.add(0)
+        assert found <= expected, f"{layer}: the page does not explain {sorted(found - expected)}"
+        assert {min(expected), max(expected)} <= found, layer
+    # What the bands hold is written in each file, by the build.
+    said = {}
+    for layer in stated.keys() | {"density-trend"}:
+        with rasterio.open(PROCESSED / layer / "archipelago.tif") as src:
+            said[layer] = src.descriptions
+    assert said["density-trend"][0].startswith("built surface m2 per cell, 1975 ")
+    assert [re.search(r"\d{4} \((.+)\)", d).group(1) == "observed" for d in said["density-trend"]] == [
+        str(y) in "1975 1990 2000" for y in range(1975, 2021, 5)]
+    assert said["loss-events"] == ("built-up change 2018-2021", "built-up change 2021-2024")
+    assert "1 = greenhouse parcel" in said["covered-agriculture"][0]
+    # The second band against the first, over the part of the file that holds Tenerife.
+    for layer in ("buildings-dated", "settlement-era-a"):
+        with rasterio.open(PROCESSED / layer / "tenerife.tif") as src:
+            year, known = src.read()
+        assert (known == np.where(year == 0, 0, np.where(year == 255, 2, 1))).all(), layer
+
+
+@pytest.mark.needs_rasters
+def test_the_layers_named_as_marking_no_data_are_the_ones_that_do():
+    """The page tells readers which files hide their empty pixels from a program that
+    honours "no data", and to fill them before a share. A wrong list is a wrong share."""
+    import re
+
+    import rasterio
+
+    js, page = ((ROOT / "viewer" / n).read_text() for n in ("app.js", "about-the-data.html"))
+    menu = dict(re.findall(r"^  '([a-z0-9-]+)': \{\n    title: '([^']+)'", js, re.M))
+    named = re.search(r'id="nodata-layers">(.*?)</span>', page, re.S).group(1)
+    named = [" ".join(n.split()) for n in named.split(";")]
+    marked = []
+    for layer, title in menu.items():
+        with rasterio.open(PROCESSED / layer / "archipelago.tif") as src:
+            assert src.nodata in (None, 0), layer
+            if src.nodata == 0:
+                marked.append(title)
+    assert sorted(named) == sorted(marked)
