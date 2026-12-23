@@ -29,6 +29,10 @@ What it shows, and the choices that keep it honest:
     legend says "earlier" and "later". The date the cadastre was read, which its
     licence asks for, travels in the file's own metadata, from `facts`.
 
+**Run this again whenever the cadastre is read again** (`LayerSpec.read` in layers.py).
+The picture shows that layer and its metadata carries that date; tests/test_publish.py
+fails while the two dates differ.
+
 The icon is drawn from the rectangles of viewer/icon.svg, so there is one design. The
 .ico is there for what does not read the page's `<link rel="icon">` or cannot draw an
 SVG: those ask for /favicon.ico, which answered 404.

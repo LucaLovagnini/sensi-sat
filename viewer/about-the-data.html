@@ -551,7 +551,8 @@
   <p>Every layer on the map can be downloaded, free and without an account. Each one is a <strong>GeoTIFF</strong>: an image file that also records where on Earth it sits,
   and whose pixels hold numbers instead of colours. Each covers all eight islands, and
   opens in any mapping program (a GIS, geographic information system) and in R or
-  Python. The table names the layers as the map’s menu does. Every file is called
+  Python. Some files hold several <em>bands</em>: sets of values for the same pixels, one per
+  date for example. The table names the layers as the map’s menu does. Every file is called
   <code>archipelago.tif</code>, so rename each one as you save it.</p>
 
   <div class="table-wrap" role="region" tabindex="0" aria-label="Each layer’s file and what its pixel values mean"><table>
@@ -559,37 +560,37 @@
     <tbody>
       <tr><td class="layer"><a href="https://data.sensisat.org/buildings-dated/archipelago.tif">Buildings, dated (cadastre)</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("buildings-dated")) ]]]-->
-0 = no building. 1 to 127 = the year it was built or comprehensively rebuilt: add 1899, so 1 is 1900 or earlier and 127 is 2026. 255 = a building whose year is unknown. A second band only says whether the year is known: 1 = yes, 2 = no.
+0 = no building. 1 to 127 = the year it was built or comprehensively rebuilt: add 1899, so 1 is 1900 or earlier and 127 is 2026. 255 = a building whose year is unknown. A second band only says whether the year is known: 1 = yes, 2 = no, 0 = no building. Pixel size: about 10 m.
 <!--[[[end]]]-->
       </td></tr>
       <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-a/archipelago.tif">Settlement extent to 2015</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("settlement-era-a")) ]]]-->
-0 = no settlement. 86 to 116 = the year the satellite record first shows settlement there: add 1899, so 86 is 1985 or earlier and 116 is 2015. 255 = settled by 2016-07, year unknown. A second band only says whether the year is known: 1 = yes, 2 = no.
+0 = no settlement. 86 to 116 = the year the satellite record first shows settlement there: add 1899, so 86 is 1985 or earlier and 116 is 2015. 255 = settled by 2016-07, year unknown. A second band only says whether the year is known: 1 = yes, 2 = no, 0 = no settlement. Pixel size: about 10 m.
 <!--[[[end]]]-->
       </td></tr>
       <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-b/archipelago.tif">Settlement extent 2016 →</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("settlement-era-b")) ]]]-->
-0 = no settlement. 1 to 20 = the half-yearly satellite map in which settlement first appears: 1 is 2016-07 and holds everything standing by then, 2 is 2017-01, and so on to 20, which is 2026-01.
+0 = no settlement. 1 to 20 = the half-yearly satellite map in which settlement first appears: 1 is 2016-07 and holds everything standing by then, 2 is 2017-01, and so on to 20, which is 2026-01. Pixel size: about 10 m.
 <!--[[[end]]]-->
       </td></tr>
       <tr><td class="layer"><a href="https://data.sensisat.org/covered-agriculture/archipelago.tif">Covered agriculture (greenhouses)</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("covered-agriculture")) ]]]-->
-1 = greenhouse parcel. 0 = anything else.
+1 = greenhouse parcel. 0 = anything else. Pixel size: about 10 m.
 <!--[[[end]]]-->
       </td></tr>
       <tr><td class="layer"><a href="https://data.sensisat.org/density-current/archipelago.tif">Sealed surface, 2024</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("density-current")) ]]]-->
-0 to 100 = the percentage of the pixel that is sealed, meaning covered by something water cannot pass through. Greenhouses are set to 0.
+0 to 100 = the percentage of the pixel that is sealed, meaning covered by something water cannot pass through. Greenhouses are set to 0. Pixel size: about 10 m.
 <!--[[[end]]]-->
       </td></tr>
       <tr><td class="layer"><a href="https://data.sensisat.org/density-trend/archipelago.tif">Built surface trend (GHSL)</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("density-trend")) ]]]-->
-Square metres of built surface in the cell, so adding cells up gives an area. 10 bands, one per date: band 1 is 1975, then every 5 years to band 10, 2020.
+Square metres of built surface in the cell. 10 bands, one per date: band 1 is 1975, then every 5 years to band 10, 2020. Only 1975, 1990 and 2000 were observed; the other dates are interpolated, meaning estimated from images of other years, so never use this layer to date recent growth. Cell size: about 92 m.
 <!--[[[end]]]-->
       </td></tr>
       <tr><td class="layer"><a href="https://data.sensisat.org/loss-events/archipelago.tif">Built-up gained and lost</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("loss-events")) ]]]-->
-One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In both, with “cover” meaning built-up land: 0 = unchanged non-built-up, 1 = new cover, 2 = loss of cover, 10 = unchanged built-up, 11 = increased built-up density, 12 = decreased built-up density.
+One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In both, with “cover” meaning built-up land: 0 = unchanged non-built-up, 1 = new cover, 2 = loss of cover, 10 = unchanged built-up, 11 = increased built-up density, 12 = decreased built-up density. The sea, and ground the producer could not map, are also 0. Pixel size: about 20 m.
 <!--[[[end]]]-->
       </td></tr>
     </tbody>
@@ -602,20 +603,33 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   link). QGIS then fetches only the part you look at. In a program that asks for a path
   instead, put <code>/vsicurl/</code> in front of the address.</p>
 
-  <p class="warn"><strong>Do not turn a count of pixels straight into an area.</strong> A
-  pixel here is a fixed number of degrees, not of metres, so a “10 m” pixel really
-  covers
-  <!--[[[cog lo, hi = f.pixel_area_range(); cog.out(f"{lo:.0f}–{hi:.0f} m²") ]]]-->
-  87–89 m²
-  <!--[[[end]]]-->
-  of ground, and treating it as a full 10 m square overstates every area by
-  <!--[[[cog lo, hi = f.pixel_area_overstatement(); cog.out(f"{lo:.0f}–{hi:.0f} %.") ]]]-->
-  13–15 %.
-  <!--[[[end]]]-->
-  Convert the layer to an equal-area projection first (a way of flattening the globe that
-  keeps areas true), with “nearest neighbour” resampling so that no year is averaged into
-  another. The sea carries the same value as empty land, so cut a layer to a coastline
-  before taking an average.</p>
+  <div class="warn">
+    <p><strong>Before you compute anything from a file:</strong></p>
+    <ul>
+      <li><strong>An area is not a count of pixels.</strong> Pixels here are a fixed number
+      of degrees, not of metres: one in the 10 m layers covers
+      <!--[[[cog lo, hi = f.pixel_area_range(); cog.out(f"{lo:.0f}–{hi:.0f} m²") ]]]-->
+      87–89 m²
+      <!--[[[end]]]-->
+      of ground, so counting full 10 m squares overstates the area by
+      <!--[[[cog lo, hi = f.pixel_area_overstatement(); cog.out(f"{lo:.0f}–{hi:.0f} %.") ]]]-->
+      13–15 %.
+      <!--[[[end]]]-->
+      First convert the layer to an equal-area projection, a way of flattening the globe
+      that keeps areas true, such as EPSG:3035. For <em>resampling</em> (how the new pixels
+      get their values) choose “nearest neighbour”, which copies values and never averages
+      two years. Then multiply the count by the new pixel’s area.</li>
+      <li><strong>Built surface trend (GHSL) is the exception.</strong> Its cells already
+      hold square metres: add them up as downloaded, and do not convert it.</li>
+      <li><strong>Empty pixels may be skipped.</strong> <span id="nodata-layers">Buildings,
+      dated (cadastre); Settlement extent to 2015; Settlement extent 2016 →; Covered
+      agriculture (greenhouses); Built-up gained and lost</span>: these files mark empty
+      pixels as “no data”, and mapping programs leave those out, so the greenhouse share of
+      an island comes out as all of it. Before a share or an average, set them to zero: in
+      QGIS, run <em>Fill NoData cells</em> and change its fill value to zero. Then count only
+      inside a coastline, because the sea is zero too.</li>
+    </ul>
+  </div>
 
   <p>Three more files describe all of the above for a program to read:</p>
   <ul>

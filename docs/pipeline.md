@@ -81,6 +81,10 @@ cog.outl(f"The cadastre's years run from 1900 to {f.last_year()}, the newest yea
 The cadastre's years run from 1900 to 2026, the newest year in the register as it was read on 2026-09-19 (`LayerSpec.read`; the catalogue's time span ends that day, not on 31 December). The newest years are still filling in, 2025–2026 most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail).
 <!--[[[end]]]-->
 
+After reading the cadastre again, redraw the link-preview picture too
+(`python scripts/social_image.py`): it is drawn from this layer and carries the read
+date in its metadata, which `tests/test_publish.py` compares with this one.
+
 ### Why two settlement layers instead of one timeline
 
 The obvious thing to build is a single raster running 1985 to today. We

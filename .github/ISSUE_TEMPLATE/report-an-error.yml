@@ -10,6 +10,8 @@ body:
       value: |
         Thank you for telling us. You do not need any technical knowledge: say what you saw and what you know about the place.
 
+        También puedes escribir en español.
+
         **This report is public.** Anyone can read it, and it shows your GitHub user name. Please leave out personal details: your home address, phone number, or other people's names.
   - type: dropdown
     id: layer

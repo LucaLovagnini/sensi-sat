@@ -331,7 +331,7 @@ npx wrangler deploy               # dist/site/ -> Workers Assets
 ```
 
 **Two trees, because they go to two hosts.** `dist/site/` is the shell — 7 files,
-0.88 MiB when this was measured — on Workers Assets, where requests to static assets are free and
+0.88 MiB when measured on 2026-09-24 — on Workers Assets, where requests to static assets are free and
 unlimited. `dist/data/` is the published layers, served from R2 (§5 carries the current total). They are
 split because the rasters need a host that implements `Range` and the assets platform
 does not, and because Workers Assets offers no way to exclude a directory from upload

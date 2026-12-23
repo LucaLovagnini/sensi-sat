@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from sensisat.config import PROCESSED, ROOT
+from sensisat.facts import cadastre_read_date
 from sensisat.layers import LAYERS
 
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -713,16 +714,47 @@ def test_a_shared_link_has_a_title_a_sentence_and_a_picture(page):
         # travel in the file because the picture may show no digits.
         assert (VIEWER / "social-preview.png").stat().st_size < 300 * 1024
         assert "Dirección General del Catastro" in im.text["Source"]
+        assert f"accessed {cadastre_read_date()};" in im.text["Source"], (
+            "the cadastre was read again: redraw with python scripts/social_image.py")
 
 
-@pytest.mark.parametrize("page", PAGES)
+@pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "README.md"])
 def test_the_report_link_opens_a_form_that_exists(page):
     """GitHub opens the form by its file name, and falls back to an empty issue without
     a word when no such file is there."""
-    linked = re.findall(r"/issues/new\?template=([\w.-]+)", (VIEWER / page).read_text())
+    linked = re.findall(r"/issues/new\?template=([\w.-]+)", (ROOT / page).read_text())
     assert set(linked) == {REPORT_FORM.name}
     assert REPORT_FORM.exists()
-    assert "blank_issues_enabled: true" in (REPORT_FORM.parent / "config.yml").read_text()
+
+
+def test_the_report_form_is_one_github_accepts():
+    """GitHub drops a form it cannot read and shows an empty issue instead, with no
+    message to anyone, so its rules are checked here."""
+    import yaml
+    form = yaml.safe_load(REPORT_FORM.read_text())
+    assert form["name"] and form["description"]
+    fields = [b for b in form["body"] if b["type"] != "markdown"]
+    ids = [b["id"] for b in fields]
+    assert len(ids) == len(set(ids)) and all(b["attributes"]["label"] for b in fields)
+    assert {b["type"] for b in fields} <= {"input", "textarea", "dropdown", "checkboxes"}
+    required = {b["id"] for b in fields if b.get("validations", {}).get("required")}
+    assert required == {"layer", "place", "expected", "evidence"} and "year" in ids
+    options = next(b for b in fields if b["id"] == "layer")["attributes"]["options"]
+    assert len(options) == len(set(options)) and all(isinstance(o, str) for o in options)
+
+    intro = next(b for b in form["body"] if b["type"] == "markdown")["attributes"]["value"]
+    assert "This report is public" in intro and "home address" in intro
+    assert "También puedes escribir en español." in intro
+    assert yaml.safe_load((REPORT_FORM.parent / "config.yml").read_text())["blank_issues_enabled"] is True
+
+
+def test_the_map_says_so_when_its_script_never_runs():
+    """The message is in the page and shown by a timer in CSS; the script's first act is
+    to remove it. Lose any one of the three and readers see "Loading…" for ever, or the
+    message over a working map."""
+    html, css, js = ((VIEWER / n).read_text() for n in ("index.html", "style.css", "app.js"))
+    assert 'id="stalled"' in html and re.search(r"#stalled \{[^}]*animation: stalled", css)
+    assert js.index("el('stalled')?.remove()") < js.index("init(await loadCatalog())")
 
 
 def test_the_map_the_page_and_the_form_name_the_layers_alike():
@@ -738,5 +770,7 @@ def test_the_map_the_page_and_the_form_name_the_layers_alike():
         assert f'<td class="layer"><a href="{url}">{title}</a></td>' in page, layer
         assert f'pixel_meaning("{layer}")' in page, layer
 
-    options = re.findall(r"^        - (.+)$", REPORT_FORM.read_text(), re.M)
+    import yaml
+    options = next(b for b in yaml.safe_load(REPORT_FORM.read_text())["body"]
+                   if b.get("id") == "layer")["attributes"]["options"]
     assert options[:len(menu)] == list(menu.values())

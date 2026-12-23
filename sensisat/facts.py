@@ -348,10 +348,19 @@ def pixel_meaning(layer: str) -> str:
     For "Get the data" on the public page. The codes are not measurements, but they
     are figures a reader will act on: someone who adds the wrong offset gets every
     year wrong and nothing tells them. So each comes from what defines it: the offset
-    and the undated code from `encoding.py`, the years, dates, bands and class names
-    from the published statistics. tests/test_facts.py checks them against the
-    published rasters wherever those exist.
+    and the undated code from `encoding.py`, the pixel size from `layers.py`, the
+    years, dates, bands and class names from the published statistics.
+    tests/test_facts.py reads each sentence back and compares it with those
+    definitions, and with the published rasters wherever they exist.
     """
+    from .layers import LAYERS
+
+    size = LAYERS[layer].resolution_m
+    unit = "Cell" if layer == "density-trend" else "Pixel"
+    return f"{_codes(layer)} {unit} size: about {size} m."
+
+
+def _codes(layer: str) -> str:
     from . import encoding as enc
 
     props = [entry["properties"] for entry in stats()[layer].values()]
@@ -374,8 +383,8 @@ def pixel_meaning(layer: str) -> str:
                 f"{first - enc.YEAR_OFFSET} to {last - enc.YEAR_OFFSET} = {year}: add "
                 f"{enc.YEAR_OFFSET}, so {first - enc.YEAR_OFFSET} is {first} or earlier and "
                 f"{last - enc.YEAR_OFFSET} is {last}. {enc.UNDATED} = {undated}. "
-                f"A second band only says whether the year is known: "
-                f"{enc.P_DATED} = yes, {enc.P_UNDATED} = no.")
+                f"A second band only says whether the year is known: {enc.P_DATED} = yes, "
+                f"{enc.P_UNDATED} = no, {enc.P_NOT_BUILT} = {nothing}.")
     if layer == "settlement-era-b":
         labels = _epoch_labels()
         n = max(labels)
@@ -392,15 +401,20 @@ def pixel_meaning(layer: str) -> str:
         steps = {b - a for a, b in zip(epochs, epochs[1:], strict=False)}
         if len(steps) != 1:
             raise ValueError(f"{layer}: the epochs are not evenly spaced, so the sentence is wrong")
-        return ("Square metres of built surface in the cell, so adding cells up gives an area. "
+        observed = [str(e) for e in epochs if p["observed"][str(e)] == "observed"]
+        return ("Square metres of built surface in the cell. "
                 f"{len(epochs)} bands, one per date: band 1 is {epochs[0]}, then every "
-                f"{steps.pop()} years to band {len(epochs)}, {epochs[-1]}.")
+                f"{steps.pop()} years to band {len(epochs)}, {epochs[-1]}. Only "
+                f"{', '.join(observed[:-1])} and {observed[-1]} were observed; the other dates "
+                "are interpolated, meaning estimated from images of other years, so never use "
+                "this layer to date recent growth.")
     if layer == "loss-events":
         bands = " and ".join(f"band {i} covers {label}" for i, label in enumerate(p["periods"], 1))
         classes = ", ".join(f"{code} = {name}" for code, name in
                             sorted(p["classes"].items(), key=lambda kv: int(kv[0])))
         return (f"One band per period: {bands}. In both, with “cover” meaning built-up land: "
-                f"{classes}.")
+                f"{classes}. The sea, and ground the producer could not map, are also "
+                f"{enc.NOT_BUILT}.")
     raise ValueError(f"no pixel meaning written for layer {layer!r}")
 
 
