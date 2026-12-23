@@ -250,6 +250,7 @@ BREAKS = {
     "a sign before a generated figure": (PAGE, "tiene\n<!--[[[cog", "tiene\n−<!--[[[cog", ["only in Spanish: -… km²"]),
     "a sign and a space before a generated figure": (PAGE, "tiene\n<!--[[[cog", "tiene −\n<!--[[[cog", ["only in Spanish: -… km²"]),
     "a sign and a space before a number": (PAGE, "<td>469,5<", "<td>− 469,5<", ["only in Spanish: -469.5"]),
+    "a sign after a colon": (PAGE, "<td>469,5<", "<td>:−469,5<", ["only in Spanish: -469.5"]),
     "a figure typed against a generated one": (PAGE, "\nkm² de edificios", "\nmil km² de edificios", ["the numbers differ"]),
     "a unit beside a value of the map": ("text.es.js", "</b> km² nuevos", "</b> m² nuevos", ["only in Spanish: … m²"]),
     "a unit beside a figure of the map": ("text.es.js", "pct} % de", "pct} ‰ de", ["missing in Spanish: … %"]),
@@ -401,6 +402,9 @@ def test_correct_spanish_is_not_a_problem(site, file, old, new):
     ("${n > 1 ? '' : number(41.7)}", "${n > 1 ? '' : number(42.0)}", True),
     ("${n > 1 ? number(41.7) : ''}", "${n > 1 ? number(42.0) : ''}", True),
     ("${n > 1 ? 'x' : m > 1 ? 'y' : gained}", "${n > 1 ? 'x' : m > 1 ? 'y' : lost}", True),
+    ("${n > 1 ? '' : gained?.km2}", "${n > 1 ? '' : lost?.km2}", True),
+    ("${n > 1 ? '' : gained ?? ''}", "${n > 1 ? '' : lost ?? ''}", True),
+    ("${n > 1 ? ('s') : ''}", "${n > 1 ? 'es' : ''}", False),               # brackets around a word
     ("${n > 1 ? 's' : ''}", "${n === 1 ? '' : 'es'}", False),               # a plural chooses between words
     ("${n > 1 ? 's' : m?.n ? 'x' : ''}", "${n > 1 ? 'es' : ''}", False),
 ])

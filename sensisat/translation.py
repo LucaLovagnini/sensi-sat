@@ -184,7 +184,7 @@ def _figures(text: str, *, spanish: bool) -> list[str]:
     for m in TOKEN.finditer(text):
         tok = re.sub(r"\s?years?$", "", normalise(m.group())).rstrip(".,")
         tok = re.sub(r"\s?[–-]\s?", "–", re.sub(r",(?=\d{3})", "", tok))
-        sign = re.search(r"(?:^|[\s(])([+−<>~≈-])\s?$", text[:m.start()][-3:])
+        sign = re.search(r"(?:^|[^\w%)])([+−<>~≈-])\s?$", text[:m.start()][-3:])
         out.append((sign[1].replace("−", "-") if sign else "") + tok)
     # Then what is no amount: names such as v1.0 and M3, and a unit with no number beside it.
     return out + re.findall(r"\b[A-Za-z_]+\d[\w.]*\b", text) + re.findall(r"\bk?m[²³]", TOKEN.sub(" ", text))
@@ -599,6 +599,8 @@ def read_js(js: str) -> tuple[dict[str, Text], list[str]]:
 def _only_words(code: str) -> bool:
     """Whether what `${code}` prints is one of its strings, which are emptied here, and never
     a value: every side of its choices is a string."""
+    code = re.sub(r"\?\.(?!\d)", ".", code)
+    code = re.sub(r"(?<![\w$])\(\s*''\s*\)", "''", code)        # brackets, not the call `join('')`
     code = re.sub(r"\([^()]*\)|(?:\?\?|\|\|)\s*''", "", code)
     sides = re.findall(r"(?<!\?)[?:](?![?.])\s*([^?:]*?)\s*(?=:|$)", code)
     return "''" in code and all(side == "''" for side in sides)
