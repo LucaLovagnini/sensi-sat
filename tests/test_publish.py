@@ -864,7 +864,7 @@ def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, c
     monkeypatch.setattr(publish.subprocess, "run", lambda *a, **k: pytest.fail("it went on"))
     monkeypatch.setattr(sys, "argv", ["publish.py"])
     monkeypatch.setattr(sync_docs, "run", lambda check: 0)
-    monkeypatch.setattr(sync_docs, "figure_gate", lambda: 0)
+    monkeypatch.setattr(sync_docs, "figure_gate", lambda: pytest.fail("the gate spoke first"))
     monkeypatch.setattr(translation, "check", lambda: 6)
     assert publish.main() == 3
     assert "a Spanish text is not current" in capsys.readouterr().out

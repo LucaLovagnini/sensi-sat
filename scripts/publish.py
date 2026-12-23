@@ -532,17 +532,18 @@ def main() -> int:
     if sync_documents(check=True) != 0:
         print("\n  refusing to assemble dist/ — run `python scripts/sync_docs.py` first")
         return 3
-    # Then the whole gate: every figure accounted for, no live value typed by hand,
-    # every quantity word carrying its digits. dist/ is what the public reads.
-    if figure_gate() != 0:
-        print("\n  refusing to assemble dist/ while a figure is unaccounted for")
-        return 3
-    # And the Spanish says what the English says. The gate above holds this check too, as
-    # one failure among others; here it is by itself, and says so when there is no Spanish.
+    # Then the Spanish says what the English says. The gate below holds this check too, as
+    # one failure among many; here it is first, with its own message, and says so when
+    # there is no Spanish.
     from translation import check as check_translation
     if check_translation() != 0:
         print("\n  refusing to assemble dist/ while a Spanish text is not current "
               "(docs/viewer.md says how to update one)")
+        return 3
+    # Then the whole gate: every figure accounted for, no live value typed by hand,
+    # every quantity word carrying its digits. dist/ is what the public reads.
+    if figure_gate() != 0:
+        print("\n  refusing to assemble dist/ while a figure is unaccounted for")
         return 3
     # And the judgement the gate cannot make: a named reviewer has read the generated
     # figures against their facts, the registry against the layers, the declarations

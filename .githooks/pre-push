@@ -26,10 +26,19 @@ done
 # data/processed/statistics holds what the live figures are computed from (layers.json,
 # seam.json, sizes.json): an uncommitted copy there would let the checks below pass on
 # numbers the pushed commit does not contain.
-surfaces="docs CLAUDE.md README.md viewer/about-the-data.html viewer/es viewer/*.js sensisat/provenance.py sensisat/facts.py data/processed/statistics"
+surfaces="docs CLAUDE.md README.md viewer/about-the-data.html viewer/index.html viewer/es viewer/*.js sensisat/provenance.py sensisat/facts.py data/processed/statistics"
 if ! git diff --quiet HEAD -- $surfaces; then
   echo "pre-push: figure-bearing files differ from the commit being pushed:" >&2
   git diff --name-only HEAD -- $surfaces | sed 's/^/  /' >&2
+  echo "  commit them or set them aside, so the checks see what is published." >&2
+  exit 1
+fi
+
+# `git diff` says nothing about a file git does not know, and the checks below would read it.
+new=$(git ls-files --others --exclude-standard -- viewer/es 'viewer/text.*.js')
+if [ -n "$new" ]; then
+  echo "pre-push: these are not in the commit being pushed, and the checks would read them:" >&2
+  printf '%s\n' "$new" | sed 's/^/  /' >&2
   echo "  commit them or set them aside, so the checks see what is published." >&2
   exit 1
 fi
