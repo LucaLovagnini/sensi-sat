@@ -690,6 +690,21 @@ def test_every_local_file_a_page_names_is_shipped(page):
     assert "favicon.ico" in shipped         # asked for by address, never named in a page
 
 
+def test_every_file_a_stylesheet_names_is_shipped():
+    """The same for pictures and fonts named inside the stylesheets. None is today, so
+    this is here for the first one. Not ol.css: OpenLayers' own, it exists only after a
+    build, and names no file."""
+    for sheet in ("style.css", "about.css"):
+        assert _missing_from_stylesheet((VIEWER / sheet).read_text()) == set(), sheet
+    assert _missing_from_stylesheet("a { background: url('new.png') } b { mask: url(icon.svg) }") == {"new.png"}
+
+
+def _missing_from_stylesheet(css: str) -> set[str]:
+    css = re.sub(r"(?s)/\*.*?\*/", "", css)
+    named = re.findall(r"""url\(\s*["']?([^"')]+)|@import\s+["']([^"']+)""", css)
+    return {n for pair in named for n in pair if n and not n.startswith(("data:", "#"))} - set(VIEWER_FILES)
+
+
 def test_the_check_above_would_see_a_missing_file(tmp_path, monkeypatch):
     import publish
     monkeypatch.setattr(sys.modules[__name__], "VIEWER_FILES",
