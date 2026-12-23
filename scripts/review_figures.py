@@ -41,12 +41,15 @@ from sensisat.figures import (  # noqa: E402
     COG_REGION,
     PROSE_SURFACES,
     SECTION_SURFACES,
+    as_english,
     declaration,
     figure_set,
     figures_in,
     fingerprint,
     generated_regions,
+    is_spanish,
     live_values,
+    read,
     sections,
 )
 from sensisat.provenance import HISTORICAL  # noqa: E402
@@ -64,7 +67,8 @@ def _context(text: str, start: int, end: int, width: int = 160) -> tuple[str, st
 def listing() -> str:
     out = ["# 1. GENERATED figures — is each one generated from the RIGHT fact?", ""]
     for rel in PROSE_SURFACES:
-        text = (ROOT / rel).read_text()
+        # A Spanish page is shown without the English it carries in comments.
+        text = as_english(read(rel)) if is_spanish(rel) else read(rel)
         for m, (code, output) in zip(COG_REGION.finditer(text), generated_regions(text), strict=True):
             before, after = _context(text, m.start(), m.end())
             out += [f"## {rel}", "    code:   " + code.replace("\n", "\n            "),
