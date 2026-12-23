@@ -30,7 +30,8 @@ export function numberFormat(language) {
   const thousands = THOUSANDS[language];
   return (n) => {
     if (n == null || !isFinite(n)) return '—';
-    return format.formatToParts(n)
+    // Anything that rounds to nothing is a plain 0: "-0" would read as a loss.
+    return format.formatToParts(Math.abs(n) < 0.005 ? 0 : n)
       .map(({type, value}) => (type === 'group' && thousands ? thousands : value)).join('');
   };
 }

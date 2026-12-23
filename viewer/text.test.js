@@ -64,6 +64,18 @@ test('Spanish numbers: a decimal comma, a narrow space for thousands, never a po
   for (const n of [0.5, 1000, 9999.99, 10000, 1e9]) assert.ok(!number(n).includes('.'), number(n));
 });
 
+test('a number that rounds to nothing is 0, without a sign', () => {
+  for (const language of ['en', 'es']) {
+    const number = numberFormat(language);
+    for (const nothing of [0, -0, -0.001, 0.001, -0.0049]) assert.equal(number(nothing), '0', `${nothing}`);
+    assert.notEqual(number(-0.005), '0', 'the smallest loss that prints is still printed');
+  }
+  assert.equal(numberFormat('en')(-0.005), '-0.01');
+  // An amount the map draws still does not read as nothing (change.js).
+  assert.equal(signedChange('−', 0.001, numberFormat('en'), T.under), 'under 0.01');
+  assert.equal(signedChange('+', 0, numberFormat('en'), T.under), '0');
+});
+
 test('a number we do not have is a dash in every language', () => {
   for (const language of ['en', 'es']) {
     for (const none of [null, undefined, NaN, Infinity]) assert.equal(numberFormat(language)(none), '—');
@@ -240,6 +252,8 @@ test('the readout says the whole sentence, on every kind of layer', () => {
     '7 km²\nsettlement extent 2016 → by epoch 5, La Palma');
   assert.equal(on('density-trend', 'state', {surface_km2: {1975: 2, 2020: 1}, observed: {2020: 'interpolated'}}),
     '1 km²\nbuilt surface in 2020, La Palma · -50 % since 1975 · interpolated');
+  assert.equal(on('density-trend', 'state', {surface_km2: {1975: 1000, 2020: 999}}),
+    '999 km²\nbuilt surface in 2020, La Palma · +0 % since 1975', 'a fall that rounds to zero');
   assert.equal(on('density-trend', 'state', {surface_km2: {1975: 0, 2020: 0}}),
     '0 km²\nbuilt surface in 2020, La Palma');
   assert.equal(on('covered-agriculture', 'state', {area_km2: 6, survey_year: '2021–2025'}),

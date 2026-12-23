@@ -13,7 +13,12 @@
  *     facts.generated.js, one definition shared with the page about the data and the
  *     STAC descriptions. The figure gate (sensisat/figures.py) reads this file.
  *   - Links are relative, so each language reaches its own page.
- *   - `sinceNote` and the readout captions are inserted as HTML.
+ *   - Some texts are inserted as HTML, so a tag works there and a bare "<" or "&" does
+ *     not: everything in `legend`, `changeClasses`, `where` and `observed`; `under`; the
+ *     names in `basemaps`; and in `layers`, all but `note` and `seam`. The titles of the
+ *     layers and the names of the basemaps are also shown as plain text, in the status
+ *     line and the basemap note, so they can hold neither. All the rest is plain text:
+ *     `note`, `seam`, `precision`, `basemapNotes`, `controls` and `status`.
  */
 import { FACTS } from './facts.generated.js';
 
