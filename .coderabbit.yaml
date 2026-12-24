@@ -69,6 +69,13 @@ reviews:
         coverage (`v8 ignore`, `c8 ignore`, `node:coverage disable`, `istanbul
         ignore`) unless the code opens a network connection, and the comment beside it
         says so.
+    - path: "viewer/{es/**,text.es.js}"
+      instructions: |
+        The Spanish of the site. The comment above each text (`<!-- en … -->`, `// en …`)
+        is written only by `scripts/translation.py`: flag one edited by hand. A text may be
+        improved without touching its comment. Check that the Spanish says what the English
+        beside it says, warnings included, and reads as plain Spanish from Spain, not as a
+        word-for-word translation. Numbers use a decimal comma ("4,7 %").
     - path: "{docs/**/*.md,CLAUDE.md,README.md,CONTRIBUTING.md}"
       instructions: |
         Most numbers in these documents are historical measurements kept on purpose:
