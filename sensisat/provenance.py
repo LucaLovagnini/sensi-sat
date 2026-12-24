@@ -50,22 +50,23 @@ HISTORICAL: dict[str, str] = {
                 "after 1980 rather than stopping (analysis 19, docs/figures/data/m0_cadastre_year_histogram.csv)",
     # Two meanings, registered the way "2 %" was: the token is one, the measurements
     # are not, and a reader tracing provenance must land on the right one.
-    "37 %": "pre-1981 buildings carrying a genuine year rather than a bucket (analysis 19) "
-            "— also, separately, the settlement layer's undated share as it stood on "
-            "2026-09-21, quoted in figure-provenance as the value the page's typed 43 % "
-            "was corrected to; that one coincides with undated_share() and is a record "
-            "of the defect, not a live claim",
-    "50.3 %": "La Gomera, share of cadastral dates in a bucket year (analysis 19)",
-    "45.5 %": "La Palma, same measure (analysis 19)",
-    "43.2 %": "El Hierro, same measure (analysis 19)",
-    "35.4 %": "Gran Canaria, same measure (analysis 19)",
-    "34.8 %": "Tenerife, same measure (analysis 19)",
-    "24.9 %": "Lanzarote, same measure (analysis 19)",
-    "19.0 %": "Fuerteventura, same measure (analysis 19)",
+    "32 %": "buildings dated up to 1980 whose year is none of the ten round years, the five minor ones "
+            "(1905 to 1945) or 1955 and 1965, which also stand out: 31.8 % "
+            "(m0_cadastre_year_histogram.csv, analysis 19)",
+    "7,000": "buildings a year in the register, 2004-2007: 6,986 (analysis 23)",
+    "800": "the same for 2013-2022: 784 (analysis 23)",
+    # Among the buildings dated up to 1980 only. Until 2026-12-24 the page gave the share
+    # among ALL dated buildings, which ranks the islands by how new their buildings are.
+    "72.8 %": "La Gomera, buildings dated up to 1980 that have one of the ten round years (analysis 23, docs/figures/data/m0_round_years_to_1980.csv)",
+    "74.5 %": "La Palma, same measure (analysis 23)",
+    "75.0 %": "El Hierro, same measure (analysis 23)",
+    "58.4 %": "Gran Canaria, same measure (analysis 23)",
+    "59.3 %": "Tenerife, same measure (analysis 23)",
+    "64.7 %": "Lanzarote, same measure (analysis 23)",
+    "63.7 %": "Fuerteventura, same measure (analysis 23)",
 
     # --- M0: real loss, which decided the growth-only encoding ---------------
     "0.017–0.052 %": "built-up loss per year, Copernicus change layers 2018-2021 and 2021-2024 (M0, analysis 13)",
-    "2 %": "share of built pixels a growth-only view misplaces over forty years (M0)",
     "0.060 km²": "built-up land LOST inside the Tajogaite lava flow, Copernicus Impervious Built-Up "
                  "Change 2021-2024 — the change layer, the one figure that measures the loss "
                  "(M0, analysis 16, docs/figures/data/m0_copernicus_tajogaite.csv)",
@@ -82,7 +83,11 @@ HISTORICAL: dict[str, str] = {
     # Every M3 figure below is printed by `scripts/m3_score.py`, run on
     # docs/figures/data/m3_labels_30m.json (the first reading, the one published)
     # or m3_labels_30m_pass2.json (the second, a check), unless it says otherwise.
-    "121 m²": "median Canary cadastral building footprint (analysis 20)",
+    "120 m²": "median Canary cadastral building footprint; 119 to 121 m² depending on which outlines "
+              "are counted (read from the raw register, 2026-12-24)",
+    "93.2 %": "lower end of the exact 95 % interval on the pre-2015 class, 102 of 104 (Clopper-Pearson, M3)",
+    "99.8 %": "its upper end (M3)",
+    "100 times in 100": "the most any accuracy can be, not a measurement",
     "911": "30 m squares drawn for the second assessment (M3)",
     "838": "of those, judged with confidence — the usable sample (M3)",
     "98 times in 100": "user's accuracy of the pre-2015 and not-built classes, 98.1 % and 98.0 %, in words "

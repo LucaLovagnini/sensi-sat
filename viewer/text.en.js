@@ -58,7 +58,7 @@ export default {
   layers: {
     'buildings-dated': {
       title: 'Buildings, dated (cadastre)',
-      note: `Every registered building, derived from the Spanish cadastre, and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a flatter end to the curve does not mean building slowed.`,
+      note: `Every registered building, derived from the Spanish cadastre, and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
       // The cadastre resets a building's year when it is comprehensively rebuilt (a
       // "reforma integral"), so wherever the map names this layer's year it says "built
       // OR comprehensively rebuilt": docs/data-evaluation.md §11, and the page's accuracy
@@ -76,11 +76,11 @@ export default {
     'settlement-era-a': {
       ...SETTLEMENT,
       title: 'Settlement extent to 2015',
-      note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none. The likely reason is poor satellite images in the years before.`,
+      note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none.`,
       // Said as what is compared. The drop is between the two SOURCE products; both
       // layers here stand on the same 2016 footprint, so on screen nothing falls at
       // the join — the method change shows as the undated colour instead.
-      seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition: on the ${FACTS.seam_main_islands} main islands it sees ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % less settlement than this layer’s 30 m source, with nothing demolished. Both layers share one 2016 footprint, so here that difference shows as the undated colour, not as a drop.`,
+      seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition: on the ${FACTS.seam_main_islands} main islands it measures ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % less settled land than this layer’s 30 m source, because its squares are smaller, with nothing demolished. Both layers share one 2016 footprint, so here that difference shows as the undated colour, not as a drop.`,
       // Measured on THIS layer (facts.growth_pct('settlement-era-a', ...)), and only
       // here does its point hold: a few per cent of growth is invisible between two
       // maps. It used to be printed on every timed layer, beside the cadastre's own
@@ -105,7 +105,7 @@ export default {
     },
     'covered-agriculture': {
       title: 'Covered agriculture (greenhouses)',
-      note: `Removed from the urban layers and published separately: radar reads plastic as structure, so WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
+      note: `Removed from the settlement and sealed-surface layers and published separately: WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
       area: areaOf('covered agriculture (greenhouses)'),
     },
     'density-current': {
@@ -176,8 +176,7 @@ export default {
       + 'Together they hold a third (33.8 %) of all dated buildings, so read this frame as '
       + `"by about ${year}" rather than as ${year} exactly.`,
     decade: (until) => `Before ${until} the cadastre rounded many unknown dates onto `
-      + 'whole decades, so this frame is reliable to roughly a decade. Years that are '
-      + 'not round are genuine.',
+      + 'whole decades, so read this frame as approximate.',
     ghsl: `⚠ Do not read this as a building boom. From ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} this layer grows by `
       + `${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² of new buildings.`,
   },
