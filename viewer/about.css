@@ -73,6 +73,8 @@ td a { overflow-wrap: anywhere; }
 td.layer { width: 28%; }
 td.layer img { display: block; width: 180px; height: auto; margin-top: 8px; border-radius: 4px; }
 td.layer a { overflow-wrap: normal; }
+td p { margin: 0 0 8px; }
+td p:last-child { margin-bottom: 0; }
 
 /* The contents. Its numbers are the list's own, and match the ones the headings get below. */
 .toc { margin: 24px 0 0; padding: 14px 18px; background: var(--panel); border-radius: 8px; font-size: 15px; }
