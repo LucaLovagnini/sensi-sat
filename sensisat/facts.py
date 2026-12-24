@@ -180,6 +180,15 @@ def dated_share(layer: str = "buildings-dated", island: str | None = None) -> fl
     return 100 * dated / sum(v["headline_km2"] for v in rows)
 
 
+def baseline_year_share_range(but: tuple[str, ...] = ("Fuerteventura", "Lanzarote", "La Graciosa")) -> tuple[float, float]:
+    """% of the dated land in `settlement-era-a` whose year is the dataset's first, 1985:
+    the lowest and highest island, without those in `but`. The page names the first two,
+    whose land got its year later, and its table has no row for La Graciosa."""
+    shares = [100 * e[min(e)] / e[max(e)] for name, v in stats()["settlement-era-a"].items()
+              if name not in but for e in [v["properties"]["extent_by_year"]]]
+    return min(shares), max(shares)
+
+
 def undated_share(layer: str = "settlement-era-a", island: str | None = None) -> float:
     """% of a settlement layer's footprint that no source can date.
 

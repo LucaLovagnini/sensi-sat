@@ -85,9 +85,6 @@ HISTORICAL: dict[str, str] = {
     # Every M3 figure below is printed by `scripts/m3_score.py`, run on
     # docs/figures/data/m3_labels_30m.json (the first reading, the one published)
     # or m3_labels_30m_pass2.json (the second, a check), unless it says otherwise.
-    "87 %": "lowest share of the dated settlement land whose year is 1985, among the islands of Table 4 "
-            "other than Fuerteventura and Lanzarote: La Gomera, 87.2 % (statistics/layers.json, settlement-era-a)",
-    "94 %": "the highest of them: La Palma, 94.3 %",
     "120 m²": "median Canary cadastral building footprint, rounded: 119 to 121 m² depending on which "
               "outlines are counted (analysis 24 prints it)",
     "93.2 %": "lower end of the exact 95 % interval on the pre-2015 class, 102 of 104 (Clopper-Pearson, M3)",
