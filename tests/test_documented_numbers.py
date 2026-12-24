@@ -45,9 +45,11 @@ from sensisat.figures import (  # noqa: E402
     figures_in,
     fingerprint,
     hand_typed_live_figures,
+    is_spanish,
     js_user_facing_strings,
     quantity_words_without_digits,
     read,
+    spanish_pages,
     token_level_figures,
     viewer_js_sources,
     viewer_js_surfaces,
@@ -84,6 +86,18 @@ def test_documents_match_the_build() -> None:
         "a generated figure no longer matches the build — run `python "
         "scripts/sync_docs.py`, then check the prose around each changed number "
         "still says something true.")
+
+
+def test_the_spanish_says_what_the_english_says() -> None:
+    """Here, and not only in tests/test_translation.py, so that build.py, publish.py and
+    the pre-push hook run it with the rest of the gate. With no Spanish yet it checks
+    nothing, and tests/conftest.py says so at the end of the run."""
+    from sensisat.translation import check
+    report = check()
+    assert not report.problems, (
+        f"{report.summary}:\n" + "\n".join(f"  {p}" for p in report.problems)
+        + "\n\nUpdate the Spanish, then run `python scripts/translation.py accept <file> <text>` "
+          "(docs/viewer.md, \"The Spanish texts\").")
 
 
 def test_the_statistics_file_is_not_git_ignored() -> None:
@@ -169,13 +183,14 @@ def test_quantity_words_carry_their_digits() -> None:
     """
     problems = []
     for rel in PROSE_SURFACES:
-        hits = quantity_words_without_digits((ROOT / rel).read_text(), html=rel.endswith(".html"))
+        hits = quantity_words_without_digits(read(rel), html=rel.endswith(".html"), spanish=is_spanish(rel))
         problems += [f"  {rel} {h}" for h in hits]
     # Every hand-written viewer module. It was app.js alone until C4 moved the
     # readout's captions into count.js, where nothing was looking at them.
     for rel, js in viewer_js_surfaces().items():
         for s in js_user_facing_strings(js, rel):
-            problems += [f"  {rel} {h}" for h in quantity_words_without_digits(s, html=False)]
+            problems += [f"  {rel} {h}" for h in
+                         quantity_words_without_digits(s, html=False, spanish=is_spanish(rel))]
     assert not problems, (
         "a quantity word with no figure beside it:\n" + "\n".join(problems)
         + "\n\nWrite the digits next to the word — \"a quarter to a third (24–33 %)\" — or "
@@ -206,6 +221,7 @@ def test_quantity_words_carry_their_digits() -> None:
     "f(typeof /'/, '41.7 % of it')",
     "const of = 8, x = of / 2, note = '41.7 % of it', y = 4 / 2;",     # `of` is a name here
     "{a: b\n                              / 2, note: '41.7 % of it / b'}",   # a line that starts with "/"
+    "const a = x\n" + " " * 60 + "/ 2; g('41.7 % of it'); h(4 / 2);",    # further than the look-back
     "{note: (a) => `${a ? 41.7 : b} % of it`}",                        # one side of a choice
     "{note: (a) => `${a ? b : 41.7} % of it`}",
     "{note: (a) => `${a ?? 41.7} % of it`}",
@@ -230,7 +246,8 @@ def test_a_figure_is_seen_wherever_a_text_can_hold_it(js: str) -> None:
     ("if (a) /'x'/.test(b);\ng('41.7 %')", 1, "could be a division or a pattern"),
     ("f('a');\n`${", 2, "never closed"),
     ("if (a) /}/.test(b);\ng('41.7 %')", 1, "closes nothing"),             # not understood
-    ("for (const m of /'/.exec(b)) f();\ng('41.7 %')", 1, "not closed on its line"),
+    ("for (const m of /'/.exec(b)) f();\ng('41.7 %')", 1, "could be a division or a pattern"),
+    ("for (const m of /[//]/.exec(b)) f('41.7 %');", 1, "could be a division or a pattern"),
 ])
 def test_a_file_the_reader_cannot_follow_is_an_error(js: str, line: int, what: str) -> None:
     """It used to stop at a "}" it could not place and return what it had, so every text
@@ -312,7 +329,8 @@ def test_quantity_word_rule_fixtures(text: str, ok: bool) -> None:
     assert (quantity_words_without_digits(text, html=False) == []) is ok, text
 
 
-@pytest.mark.parametrize("name", ["index.html", "about-the-data.html"])
+@pytest.mark.parametrize("name", ["index.html", "about-the-data.html",
+                                  *(p.removeprefix("viewer/") for p in spanish_pages())])
 def test_the_link_preview_states_no_figure(name: str) -> None:
     """What a shared link shows is written in `<meta content="…">`. The gate removes
     tags before it reads a page, so a number typed there would reach readers with
@@ -324,7 +342,8 @@ def test_the_link_preview_states_no_figure(name: str) -> None:
     assert len(texts) >= 8, "the page has lost its description or its link preview"
     for text in texts:
         assert not figures_in(text, html=False), f"{name}: a figure in the page head: {text!r}"
-        assert not quantity_words_without_digits(text, html=False), f"{name}: {text!r}"
+        assert not quantity_words_without_digits(text, html=False, spanish=name.startswith("es/")), (
+            f"{name}: {text!r}")
 
 
 def test_the_preview_picture_draws_one_figure_the_access_date() -> None:
@@ -542,6 +561,62 @@ def test_fingerprint_ignores_rewording_and_notices_a_figure() -> None:
     redeclared = md.replace("@ 2026-09-19 -->", "@ 2026-09-20 -->", 1)
     assert redeclared != md
     assert fingerprint({"docs/pipeline.md": redeclared}) != base, "an edited declaration left the hash unchanged"
+
+
+def test_the_review_notices_a_sentence_of_the_map_that_uses_another_fact() -> None:
+    """`${FACTS.a}` changed to `${FACTS.b}` moves no token, and both facts exist, so
+    only the record of which entry uses which fact can show it."""
+    from sensisat.figures import fact_bindings
+
+    rel = "viewer/text.en.js"
+    js, base = read(rel), fingerprint()
+    note = "layers.covered-agriculture.note"
+    assert [fact for fact, _ in fact_bindings(rel)[note]] == ["FACTS.greenhouse_flagged_pct"]
+    assert all(value for uses in fact_bindings(rel).values() for _, value in uses), "a fact that prints nothing"
+    assert sum(map(len, fact_bindings(rel).values())) == js.count("FACTS.")
+    [[_, printed]] = fact_bindings(rel, {rel: js.replace("FACTS.greenhouse_flagged_pct", "FACTS.undated_pct")})[note]
+    for other in ("FACTS.undated_pct", "FACTS['undated_pct']", 'FACTS["undated_pct"]'):
+        swapped = js.replace("FACTS.greenhouse_flagged_pct", other)
+        assert swapped != js
+        assert fact_bindings(rel, {rel: swapped})[note] == [[other, printed]]
+        assert fingerprint({rel: swapped}) != base
+    assert fingerprint({rel: js.replace("radar reads plastic", "radar sees plastic")}) == base
+
+
+def _facts_out_of_sight(js: str) -> list[str]:
+    """Uses of the generated figures that the review would record under another name than
+    the sentence they end up in: through a constant, or under a renamed table."""
+    from sensisat.translation import _without_js_comments, read_js
+
+    code = re.sub(r"(?m)^import \{ (?:FACTS|FACTS_ES as FACTS) \} from '\./facts\.generated\.js';$", "",
+                  _without_js_comments(js))
+    found = re.findall(r"\bFACTS\w*[^\n]{0,20}", re.sub(r"\$\{\s*FACTS(?:\.\w+|\[[^\]]*\])\s*\}", "", code))
+    constants = set(re.findall(r"(?m)^const (\w+)", code))
+    return found + [path for path, entry in read_js(js)[0].items()
+                    if "FACTS" in entry.body and path.split(".")[0] in constants]
+
+
+def test_every_generated_figure_of_the_map_stands_in_its_sentence() -> None:
+    """With `const N = FACTS.undated_pct` and `${N}` in a note, the review records the fact
+    under N, so a note changed from `${N}` to `${M}` would leave it current."""
+    for path in (ROOT / "viewer").glob("text.*.js"):
+        if not path.name.endswith(".test.js"):
+            assert not _facts_out_of_sight(path.read_text()), (
+                f"{path.name}: write ${{FACTS.name}} inside the sentence that shows it")
+
+
+@pytest.mark.parametrize("old,new", [
+    ("export default {", "const N = FACTS.undated_pct;\nexport default {"),
+    ("export default {", "const N = FACTS['undated_pct'];\nexport default {"),
+    ("export default {", "const N = `${FACTS.undated_pct}`;\nexport default {"),
+    ("export default {", "const G = FACTS;\nexport default {"),
+    ("import { FACTS } from", "import { FACTS as G } from"),
+    ("${FACTS.undated_pct}", "${number(FACTS.undated_pct)}"),
+])
+def test_a_generated_figure_taken_elsewhere_first_is_found(old: str, new: str) -> None:
+    js = read("viewer/text.en.js")
+    assert js.count(old) == 1
+    assert _facts_out_of_sight(js.replace(old, new))
 
 
 # ---------------------------------------------------------------------------

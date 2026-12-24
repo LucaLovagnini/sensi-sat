@@ -30,6 +30,7 @@ the set of figures for the attestation the pre-push hook checks.
 from __future__ import annotations
 
 import hashlib
+import html as html_entities
 import json
 import re
 from pathlib import Path
@@ -46,7 +47,7 @@ COG_REGION = re.compile(r"\[\[\[cog.*?\[\[\[end\]\]\]", re.S)
 
 _UNIT = r"(?:km²|km2|m²|MiB|GiB|%|×|ha\b|cm\b|m\b|-?metres?\b|years?\b)"
 _NUM = r"\d[\d.,]*"
-_DATE = r"(?:18|19|20)\d\d-\d\d(?:-\d\d)?"
+_DATE = r"(?:18|19|20)\d\d-\d\d(?!\d)(?:-\d\d)?"        # not "1998-2015", a range
 
 #: Every run of digits a reader could read as a number — as the reader reads it.
 #: Composite claims are ONE token, tried first: "98 times in 100", "463 ± 83 km²",
@@ -152,6 +153,112 @@ def normalise(token: str) -> str:
     return re.sub(r"\s?-?metres?$", " m", tok)
 
 
+# ---------------------------------------------------------------------------
+# Spanish: the same figures, written another way
+# ---------------------------------------------------------------------------
+#
+# Spanish writes 4,7 where English writes 4.7, and 474 292 where English writes 474,292.
+# Everything above and below reads the English way. So a Spanish text is first rewritten
+# the English way (`as_english`) and then read by the same rules, against the same
+# registry: there is no second set of either.
+
+#: What separates thousands: a narrow space that does not break across lines, as in
+#: viewer/number.js. The RAE asks for a space and rejects the point.
+THOUSANDS = "\u202f"
+#: Digits that are not amounts and keep their point in every language, and what a number
+#: must not be changed inside of: generated regions, tags, code.
+_KEPT = re.compile(
+    rf"((?:<!--\s*)?{COG_REGION.pattern}|<[^>]+>|\$\{{[^}}]*\}}|(?:doi:|https?://|\b10\.\d{{4,}}/)[^\s<]+"
+    rf"|{STRUCTURE['licence'].pattern}|{STRUCTURE['version'].pattern}"
+    r"|(?<![\w.,])\d{1,2}(?:\.\d{1,2}){2}(?![\w.,]*\d))", re.S)          # 0.1.0
+_COMMENT = re.compile(r"<!--(?!\s*\[\[\[).*?-->", re.S)      # any but the markers of a cog region
+_CHARACTER = re.compile(r"&(?:nbsp|thinsp|#\d+|#x[0-9a-fA-F]+);|\\u[0-9a-fA-F]{4}")
+MONTHS = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+          "septiembre", "octubre", "noviembre", "diciembre")
+_DATE_IN_WORDS = re.compile(rf"\b(?:(\d{{1,2}})(?:\.?º)?\s+de\s+)?({'|'.join(MONTHS)})\s+del?\s+(\d{{4}})\b", re.I)
+#: The Spanish words that the rules above know in English.
+_WORDS_AROUND_NUMBERS = [(re.compile(rx), en) for rx, en in (
+    (r"\bReglamento \(UE\)(?: n\.?\s?[º°o]\.?)?", "Regulation (EU)"),
+    (r"\bDirectiva (\d{4}/\d+)/(?:CE|UE)\b", r"Directive \1/EU"),
+    (r"\b(?:[Ss]ección|[Aa]partado)(?=\s\d)", "section"),
+    (r"\b[Éé]poca(?=\s\d)", "epoch"),
+    (r"\b[Dd]ecisión(?=\s\d)", "decision"),
+    (r"\b[Aa]nálisis(?=\s\d)", "analysis"),
+    (r"(\d{1,3})\s+a\s+(\d{1,3})\s+de\s+cada\s+(?=\d)", r"\1 to \2 times in "),
+    (r"(\d{1,3})\s+(?:veces\s+)?de\s+cada\s+(?=\d)", r"\1 times in "),
+    (r"(?<=\d)[\s-]?metros?\b", " metres"),
+    (r"(?<=\d)\s?años?\b", " years"),
+    # "Desde 2005 ha fotografiado", the verb, against "12 ha", hectares: a year with any
+    # word after it but those that follow an area, or a participle, which has no plural. After
+    # a comma it is always the verb: no unit stands there.
+    (r"(?<=\d)(,\s+ha)\b", r"\1s"),
+    (r"\b((?:18|19|20)\d\d\s+ha)(?=\s+(?!(?:de|del|en|y|o|a|que|por|con)\b)[^\W\d_])", r"\1s"),
+    (r"(?<=\d)(\s+ha)(?=\s+\w*(?:ado|ido|ído|to|cho|so)\b)", r"\1s"),
+)]
+
+
+def _outside_kept(text: str, change) -> str:
+    return "".join(part if i % 2 else change(part) for i, part in enumerate(_KEPT.split(text)))
+
+
+def spanish_notation(text: str) -> str:
+    """English text or figure -> the same with its numbers written the Spanish way.
+
+    The one place that decides it, for the generated figures of a Spanish page
+    (scripts/sync_docs.py), for `FACTS_ES` in viewer/facts.generated.js, and for a page
+    being started (sensisat/translation.py). Four digits take no separator. A date stays
+    as it is, 2026-09-19: that form is the same in both languages. So does a version.
+    """
+    def number(m: re.Match) -> str:
+        whole, point, decimals = m.group().partition(".")
+        digits = whole.replace(",", "")
+        if digits != whole and len(digits) > 4:
+            digits = f"{int(digits):,}".replace(",", THOUSANDS)
+        return digits + ("," if point else "") + decimals
+    return _outside_kept(text, lambda t: re.sub(
+        r"(?<![\w.,/:])(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.\d+)?(?![.,]?\d)", number, t))
+
+
+def as_english(text: str) -> str:
+    """Spanish text -> the same with its figures written the English way, for the rules.
+
+    A comment goes: no reader sees it, and on a Spanish page it holds English. A point
+    between two digits is a mistake in Spanish, never another way to write the number, so
+    it is doubled: "469..5" is one token and is in no registry. Without that, a figure
+    copied from the English page would pass as correct.
+    """
+    def numbers(t: str) -> str:
+        t = re.sub(r"(?<=\d),(?=\d)", "\0", t)
+        t = re.sub(r"(?<=\d)\.(?=\d)", "..", t)
+        t = re.sub(r"(?<![\w.\0])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)",
+                   lambda m: re.sub(r"\s", ",", m.group()), t)
+        return t.replace("\0", ".")
+
+    def character(m: re.Match) -> str:
+        c = m.group()
+        c = chr(int(c[2:], 16)) if c.startswith("\\u") else html_entities.unescape(c)
+        return m.group() if c in "<>&" else c
+
+    def date(m: re.Match) -> str:
+        day, month, year = m.groups()
+        return f"{year}-{MONTHS.index(month.lower()) + 1:02d}" + (f"-{int(day):02d}" if day else "")
+
+    text = _COMMENT.sub(lambda m: " " + "\n" * m.group().count("\n"), text)
+    text = re.sub(r"(?<=\d)[ \t]*\n[ \t]*(?=\S)", " ", text)     # "4,7" and "%" on two lines
+    text = _DATE_IN_WORDS.sub(date, _CHARACTER.sub(character, text))
+    for rx, english in _WORDS_AROUND_NUMBERS:
+        text = rx.sub(english, text)
+    return _outside_kept(text, numbers)
+
+
+def as_registered(token: str) -> str:
+    """A figure read by `as_english`, as the registry spells it: Spanish puts no
+    separator in four digits (5835 for "5,835"), and a sentence may end on a number."""
+    from .provenance import HISTORICAL
+    token = re.sub(r"[.,]+$", "", token)
+    return next((k for k in HISTORICAL if k.replace(",", "") == token.replace(",", "")), token)
+
+
 #: Words that stand in for a figure. Deliberately narrow — "half", "twice",
 #: "double" and "most" are ordinary English far more often than they are numbers
 #: (measured: 14 false hits on the real prose), and a lint that cries wolf gets
@@ -180,9 +287,21 @@ QUANTITY_WORD = re.compile(
 #: Ordinals and idioms that share a spelling with a fraction. Each is here because
 #: it occurred in the prose; extend this list, never loosen the rule above.
 NOT_A_QUANTITY = re.compile(r"third part(?:y|ies)|as a third\b|a third surface", re.I)
+#: The same in Spanish: "un tercio", "la cuarta parte", "dos tercios", "tres de cada diez",
+#: "cinco veces", "se quintuplicó". "La mitad", "el doble" and "dos veces" are left alone,
+#: as "half", "double" and "twice" are in English. "Una vez" is "once".
+_ES_COUNT = "(?:tres|cuatro|cinco|seis|siete|ocho|nueve|diez)"
+QUANTITY_WORD_ES = re.compile(
+    r"\b(?:un\s+(?:tercio|cuarto|quinto|décimo)"
+    r"|(?:la|una)\s+(?:tercera|cuarta|quinta|sexta|décima|centésima)\s+parte"
+    rf"|(?:dos|{_ES_COUNT})\s+(?:tercios|cuartos|quintos|décimos)"
+    rf"|(?:dos|{_ES_COUNT})\s+(?:terceras|cuartas|quintas|décimas)\s+partes"
+    rf"|(?:uno|una|dos|{_ES_COUNT})\s+de\s+cada\s+(?:tres|cuatro|cinco|diez|cien)"
+    rf"|(?:{_ES_COUNT}|once|doce|quince|veinte|treinta|cuarenta|cincuenta|cien|mil)\s+veces"
+    r"|(?:triplic|cuadruplic|quintuplic|sextuplic|decuplic|centuplic)\w+)\b", re.I)
 #: A quoted phrase is mentioned, not used — CLAUDE.md #23 quotes the wrong form to
 #: forbid it, and validation.md quotes what a reviewer was told.
-MENTION = re.compile(r"[\"“][^\"“”\n]{1,80}[\"”]")
+MENTION = re.compile(r"[\"“«][^\"“”«»\n]{1,80}[\"”»]")
 #: How far from the word its digits may sit, within the same paragraph.
 DIGIT_REACH = 60
 
@@ -193,15 +312,17 @@ def _generated_output(region: str) -> str:
     return re.sub(r"(?:<!--|/\*|//|#)?\s*\[\[\[end\]\]\].*$", "", body, flags=re.S)
 
 
-def quantity_words_without_digits(text: str, *, html: bool) -> list[str]:
+def quantity_words_without_digits(text: str, *, html: bool, spanish: bool = False) -> list[str]:
     """Every quantity word with no figure beside it. Years do not count as figures."""
+    if spanish:
+        text = as_english(text)      # its numbers; the words stay Spanish
     body = COG_REGION.sub(lambda m: _generated_output(m.group()), text)
     if html:
         body = re.sub(r"<[^>]+>", " ", body)
     body = MENTION.sub(lambda m: " " * len(m.group()), body)
     idioms = [(m.start(), m.end()) for m in NOT_A_QUANTITY.finditer(body)]
     out = []
-    for m in QUANTITY_WORD.finditer(body):
+    for m in (QUANTITY_WORD_ES if spanish else QUANTITY_WORD).finditer(body):
         if any(s < m.end() and m.start() < e for s, e in idioms):  # spans overlap
             continue
         lo, hi = max(0, m.start() - DIGIT_REACH), m.end() + DIGIT_REACH
@@ -220,8 +341,7 @@ def quantity_words_without_digits(text: str, *, html: bool) -> list[str]:
 
 #: A "/" after one of these opens a regular expression, not a division: `/['"]/`
 #: must not be read as the start of a string. `i++ / 2` is a division. `of` is not in the
-#: list because it can also be a name: `of / 2` read as a pattern would swallow the
-#: strings up to the next "/", while a pattern read as a division ends in an error.
+#: list because it can also be a name (`of / 2`): see `_UNCLEAR_BEFORE`.
 _BEFORE_REGEX = re.compile(
     r"(?:^|[(,=:\[!&|?{;<>*%~^]|(?<!\+)\+|(?<!-)-"
     r"|(?<![.\w$])(?:return|typeof|case|else|do|in|void|delete|throw|new|await|yield))$")
@@ -230,9 +350,10 @@ _BEFORE_REGEX = re.compile(
 _JS_QUOTED = re.compile(r"'(?:[^'\\\n]|\\[\s\S])*'|\"(?:[^\"\\\n]|\\[\s\S])*\"")
 _JS_REGEX = re.compile(r"/(?:[^/\\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/")
 _JS_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)
-#: After ")" or "}" a "/" can be either, and only a full parser knows. It matters when the
-#: line goes on with a second "/" and a quote: a text could then be taken for part of a
-#: pattern or a comment, so the reader refuses the line.
+#: After ")", "}" or the `of` of a loop a "/" can be either, and only a full parser
+#: knows. It matters when the line goes on with a second "/" and a quote: a text could
+#: then be taken for part of a pattern or a comment, so the reader refuses the line.
+_UNCLEAR_BEFORE = re.compile(r"(?:[)}]|[\w$\]}]\s+of)$")
 _UNCLEAR_SLASH = re.compile(r"/(?=[^\n]*/)(?=[^\n]*['\"`])")
 #: A number that is itself what an interpolation prints: all of it (`${41.7}`), or one
 #: side of a choice (`${a ? 41.7 : 3}`, `${n ?? 0}`). Not `x === 1`, not `slice(0, -1)`.
@@ -267,9 +388,10 @@ def _js_strings(js: str, i: int, out: list[str], *, inside: bool = False) -> tup
             text, i = _js_template(js, i, out)
             out.append(text)
             code += "''"
-        elif c == "/" and code.rstrip().endswith((")", "}")) and _UNCLEAR_SLASH.match(js, i):
+        elif c == "/" and _UNCLEAR_BEFORE.search(code.rstrip()[-40:]) and \
+                _UNCLEAR_SLASH.match(js, i):
             raise _unread(js, i, 'a "/" that could be a division or a pattern; use two lines')
-        elif c == "/" and _BEFORE_REGEX.search(re.sub(r"\s*\.\s*", ".", code[-40:].rstrip())):
+        elif c == "/" and _BEFORE_REGEX.search(re.sub(r"\s*\.\s*", ".", code.rstrip()[-40:])):
             if not (m := _JS_REGEX.match(js, i)):
                 raise _unread(js, i, "a regular expression that is not closed on its line")
             code, i = code + "''", m.end()
@@ -326,7 +448,7 @@ def js_user_facing_strings(js: str, name: str = "JavaScript") -> list[str]:
     follow: a ValueError with `name` and the line, never a file read halfway. It does not
     understand:
 
-      * a regular expression straight after ")" or "}" (`if (x) /'/.test(y)`): the "/" is
+      * a regular expression straight after ")", "}" or a loop's `of` (`if (x) /'/.test(y)`): the "/" is
         taken for a division, and a line where that could hide a text is refused;
       * a number that reaches the reader through code: a constant, a sum, an argument
         (`const share = 41.7`, `${n * 41.7}`, `${number(41.7)}`). Only a number that an
@@ -341,6 +463,11 @@ def js_user_facing_strings(js: str, name: str = "JavaScript") -> list[str]:
         raise ValueError(f"{name}, {err}. The figure gate cannot read the file past this "
                          "point; see js_user_facing_strings in sensisat/figures.py.") from None
     return out
+
+
+#: A use of a generated figure in the map's texts: `FACTS.undated_pct`, or any other way
+#: to reach the table.
+FACT_USE = re.compile(r"\bFACTS\b(?:\.\w+|\[[^\]]*\])?")
 
 
 def generated_regions(text: str) -> list[list[str]]:
@@ -394,8 +521,19 @@ def viewer_js_sources() -> list[Path]:
 def viewer_js_surfaces() -> dict[str, str]:
     """{repository-relative path: source text} for those modules."""
     return {str(p.relative_to(ROOT)): p.read_text() for p in viewer_js_sources()}
+
+
+def spanish_pages() -> list[str]:
+    """The pages in Spanish, found rather than listed: covered the day one is added."""
+    return sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "viewer" / "es").rglob("*.html"))
+
+
+def is_spanish(rel: str) -> bool:
+    return rel.startswith("viewer/es/") or rel == "viewer/text.es.js"
+
+
 PROSE_SURFACES = [
-    "viewer/about-the-data.html", "README.md", "CLAUDE.md",
+    "viewer/about-the-data.html", *spanish_pages(), "README.md", "CLAUDE.md",
     *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs").rglob("*.md")),
 ]
 SECTION_SURFACES = ["CLAUDE.md",
@@ -408,13 +546,30 @@ def read(rel: str, texts: dict[str, str] | None = None) -> str:
     return texts[rel] if texts and rel in texts else (ROOT / rel).read_text()
 
 
+def js_texts(rel: str, js: str) -> list[str]:
+    """A module's strings, with the figures of the Spanish one written the English way."""
+    strings = js_user_facing_strings(js, rel)
+    return [as_english(s) for s in strings] if is_spanish(rel) else strings
+
+
+def _js_figures(rel: str, js: str) -> set[str]:
+    found = {t for s in js_texts(rel, js) for t in figures_in(s, html=False)}
+    return {as_registered(t) for t in found} if is_spanish(rel) else found
+
+
+def _spanish_page_figures(text: str) -> set[str]:
+    return {as_registered(t) for t in figures_in(as_english(text), html=True)}
+
+
 def token_level_figures() -> dict[str, set[str]]:
     out = {
         "viewer/about-the-data.html": figures_in(PAGE.read_text(), html=True),
         "README.md": figures_in(README.read_text(), html=False),
     }
+    for rel in spanish_pages():
+        out[rel] = _spanish_page_figures(read(rel))
     for rel, js in viewer_js_surfaces().items():
-        out[rel] = {t for s in js_user_facing_strings(js, rel) for t in figures_in(s, html=False)}
+        out[rel] = _js_figures(rel, js)
     return out
 
 
@@ -423,8 +578,10 @@ def current_exemptions() -> dict[str, dict[str, int]]:
         "viewer/about-the-data.html": exemption_counts(PAGE.read_text(), html=True),
         "README.md": exemption_counts(README.read_text(), html=False),
     }
+    for rel in spanish_pages():
+        out[rel] = exemption_counts(as_english(read(rel)), html=True)
     for rel, js in viewer_js_surfaces().items():
-        out[rel] = exemption_counts("\n".join(js_user_facing_strings(js, rel)), html=False)
+        out[rel] = exemption_counts("\n".join(js_texts(rel, js)), html=False)
     return out
 
 
@@ -580,7 +737,7 @@ def live_figures_in(text: str) -> dict[str, list[str]]:
 def hand_typed_live_figures() -> dict[tuple[str, str], list[str]]:
     """(file, figure) -> facts that produce it, over every published prose surface."""
     return {(rel, fig): names for rel in PROSE_SURFACES
-            for fig, names in live_figures_in((ROOT / rel).read_text()).items()}
+            for fig, names in live_figures_in(as_english(read(rel)) if is_spanish(rel) else read(rel)).items()}
 
 
 # ---------------------------------------------------------------------------
@@ -619,13 +776,35 @@ def stac_placeholders() -> set[str]:
     return {p for s in LAYERS.values() for p in re.findall(r"\{(\w+)\}", s.description)}
 
 
+def fact_bindings(rel: str, texts: dict[str, str] | None = None) -> dict[str, list[list[str]]]:
+    """{entry: [[fact, what it prints today], …]} for a file of the map's texts.
+
+    The same evidence as `generated_regions` gives for a page. No token shows it: the
+    gate skips `${FACTS.undated_pct}`, so a sentence that took another fact's figure
+    changed nothing the review recorded. A use that names no fact (`FACTS[key]`) is kept
+    as it is written, so it is seen too.
+    """
+    from .translation import read_js  # deferred: that module imports this one
+    generated = ROOT / "viewer" / "facts.generated.js"
+    table = "FACTS_ES" if is_spanish(rel) else "FACTS"
+    m = re.search(rf"export const {table} = \{{(.*?)\n\}};", generated.read_text(), re.S)
+    prints = dict(re.findall(r'(\w+): "([^"]*)"', m.group(1))) if m else {}
+    out = {}
+    for path, entry in read_js(read(rel, texts))[0].items():
+        if uses := FACT_USE.findall(entry.body):
+            keys = [re.sub(r"""^FACTS(?:\.|\[\s*(['"])(\w+)\1\s*\]$)""", r"\2", u) for u in uses]
+            out[path] = [[u, prints.get(k, "")] for u, k in zip(uses, keys, strict=True)]
+    return out
+
+
 def figure_set(texts: dict[str, str] | None = None) -> dict:
     """Everything a review judged, as data — so rewording prose leaves the attestation
     valid and changing one figure, one declaration or one registry key expires it.
 
     Per token-level surface: its figures. Per section-level surface: each section's
     figures, keyed by heading. Every generated region's code and output. Every
-    registry key. Every declaration. Every live value the build currently gives.
+    registry key. Every declaration. Every live value the build currently gives. Every
+    fact the map's texts use, by the entry that uses it.
     """
     from .provenance import HISTORICAL
     page, readme = (read(r, texts) for r in ("viewer/about-the-data.html", "README.md"))
@@ -633,14 +812,17 @@ def figure_set(texts: dict[str, str] | None = None) -> dict:
         "viewer/about-the-data.html": sorted(figures_in(page, html=True)),
         "README.md": sorted(figures_in(readme, html=False)),
     }
+    for rel in spanish_pages():
+        tokens[rel] = sorted(_spanish_page_figures(read(rel, texts)))
     # Every hand-written viewer module, not just app.js — see viewer_js_sources().
     for rel in viewer_js_surfaces():
-        js = read(rel, texts)
-        tokens[rel] = sorted({t for s in js_user_facing_strings(js, rel) for t in figures_in(s, html=False)})
+        tokens[rel] = sorted(_js_figures(rel, read(rel, texts)))
     out: dict = {
         "tokens": dict(sorted(tokens.items())),
         "sections": {}, "generated": {}, "declarations": {},
         "registry": sorted(HISTORICAL),
+        "bindings": {rel: fact_bindings(rel, texts) for rel in viewer_js_surfaces()
+                     if re.fullmatch(r"viewer/text\.\w+\.js", rel)},
     }
     for rel in SECTION_SURFACES:
         md = read(rel, texts)
@@ -648,7 +830,7 @@ def figure_set(texts: dict[str, str] | None = None) -> dict:
                                 if figures_in(b, html=False)}
         out["declarations"][rel] = [m.group("sources") + " @ " + m.group("date")
                                     for m in declarations(md)]
-    for rel in ["viewer/about-the-data.html", "README.md", *SECTION_SURFACES]:
+    for rel in ["viewer/about-the-data.html", *spanish_pages(), "README.md", *SECTION_SURFACES]:
         regions = generated_regions(read(rel, texts))
         if regions:
             out["generated"][rel] = regions

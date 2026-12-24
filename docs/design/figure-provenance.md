@@ -183,6 +183,14 @@ paragraph passes); three ordinals that share a spelling ("a third party",
 "as a third", "a third surface") are listed by name.
 CLAUDE.md #23 is the writing rule; this is its enforcement.
 
+**Spanish pages** (`viewer/es/`, found and not listed) and `viewer/text.es.js` go through
+the same rules and the same registry: `figures.as_english` first rewrites their numbers the
+English way, and `figures.spanish_notation` does the opposite for generated figures. A
+point inside a Spanish number is never read as a decimal, so it matches no registry entry.
+The lint has its own list of Spanish quantity words. The English in a Spanish page's
+comments is not read as a claim, because no reader sees it, and it is compared with the
+English page, which is read.
+
 **Section numbers on the page are CSS counters** (`about.css`), so the source
 holds no typed heading number and the list-marker exception is Markdown-only.
 
@@ -207,7 +215,8 @@ coincide with a live value today (a hand-typed copy of that live value would hid
 behind the historical entry), and every declaration. `--attest` records the
 reviewer and the three judgements in `docs/figures-review.json` under a hash over
 the **set of figures**: tokens per surface, each section's figures, every generated
-region's code and output, the registry, the declarations, the live values.
+region's code and output, the fact each of the map's texts uses and what it prints, the
+registry, the declarations, the live values.
 Rewording prose leaves it valid; one changed figure, declaration or registry key
 expires it (tested). `--check` says what moved. `publish.py` refuses to assemble
 `dist/` while it is stale; `.githooks/pre-push` refuses to push. The procedure is
@@ -262,6 +271,44 @@ defends against the author: the hook covers *you forgot*, never *you decided*.
     argument that ends up in a sentence. The gate reads JavaScript strings, and inside
     the `${…}` of a string only a number that is printed as it stands. A file it cannot
     follow is an error with the line, never a file read halfway.
+12. **The Spanish** (`sensisat/translation.py`; how to use it is in `docs/viewer.md` §8) is
+    compared with the English text by text, not understood. These still pass:
+    - a Spanish sentence that says something else with the same numbers, or loses a "not";
+    - a sentence dropped from a text that stays about as long as the English. Fewer
+      sentences are a problem only when the Spanish is also clearly shorter, because a
+      good translation may join two of them, and a text accepted with `--short` is not
+      asked again until the English changes;
+    - what stands beside a number and is not one of the units the gate knows: "mil" for
+      "millones", "millas" for kilometres, "más del" for "less than", "por mes" for "per
+      year", a point of the compass, a currency. A symbol such as "<" is compared, and so
+      are square metres and square kilometres with no number beside them;
+    - numbers written as words, in Roman numerals or as "½", in either language, and the
+      small raised digit of a power;
+    - the words of a list in another order, such as the names of the numbers in
+      `COUNT_WORDS`;
+    - an English phrase left inside a Spanish text, when it holds none of the common words
+      the check looks for ("the", "of", "and") and the rest was translated;
+    - an update that nobody made: someone improves the Spanish on GitHub, nobody records
+      it, the English then changes, and `accept` is told the text is up to date. It sees
+      Spanish that differs from what it recorded and cannot tell which change came first;
+    - a false statement to the tool: `--no-change-needed`, `--same`, `--order` and `--short` are
+      believed.
+      They show in the diff, which is where a reviewer can doubt them;
+    - in `viewer/text.es.js`, a mistake in the code around the words, such as a condition
+      turned round, or a clause left out of a choice between words (`${n > 1 ? … : …}`).
+      The values an entry prints, its facts and the helpers it calls are compared, with
+      their order; the code that chooses words is not, because a plural needs its own;
+    - words marked as English on purpose, with `<span lang="en">`, unless they are nearly
+      the whole text;
+    - the Spanish deleted as a whole, pages and map texts. That is the state before the
+      first translation, and every run of the tests says so.
+
+    And some good Spanish is refused, and needs another wording: a range written out
+    ("entre el … y el …") where the English has a dash, a unit repeated where the English
+    gives it once, "unos" for the sign "~", "km²" where the English writes the words or the
+    other way round, "veces" for the sign "×", "los
+    ochenta" for the decade in digits, a century in Roman numerals, a percentage with no
+    space before its sign, and a version number of two parts, which looks like a decimal.
 
 ## 8. What building it found
 <!-- figures: measured:the runs of this mechanism on 2026-09-21, recorded in the M4c commits @ 2026-09-21 -->
@@ -315,6 +362,8 @@ Each of these was invisible before the corresponding piece existed.
 - **Writing a fraction in words.** Put the digits beside it: "a quarter (28 %)".
 - **After a rebuild.** `build.py` regenerates the documents; review the diff; if
   the exit code is 4, a document has an unaccounted figure.
+- **Changing an English text on the site.** Its Spanish becomes outdated and the check
+  says which one. The steps are in `docs/viewer.md` §8.
 - **Editing an exception pattern.** The baseline fails; rewrite it with
   `python tests/test_documented_numbers.py --write-baseline` and review its diff —
   if you did not touch the fixture and it changed, the pattern widened.

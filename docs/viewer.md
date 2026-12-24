@@ -184,7 +184,8 @@ sentence with a value in it is a function that returns the whole sentence, becau
 order and plurals differ between languages. To add a language, write its file, import it
 in `viewer/text.js` and add it to the list there. `viewer/text.test.js` checks every
 language in that list: nothing the map asks for is missing, and the entries are the same
-as in English. The figure gate reads the file too (issue #80).
+as in English. The figure gate reads the file too (issue #80). How to translate a text,
+and how to update one, is in §8.
 
 Per-island figures come from the published statistics, so the number on screen is
 the same number the build measured:
@@ -456,3 +457,95 @@ traps it found.
 
 That is the architecture working as designed: the file is big, the read is small,
 and moving the time slider fetches nothing at all.
+
+## 8. The Spanish texts
+
+The site is written in English and translated by hand into Spanish (issue #80). A
+translation goes wrong in silence: someone corrects an English sentence, and the Spanish
+goes on saying what the English said before, on a site people quote numbers from. So each
+Spanish text carries the English it was translated from, in a comment above it, and a
+check compares the two on every pull request. While it fails, `scripts/publish.py` does
+not assemble the site. How it works is explained in `sensisat/translation.py`.
+
+| English | Spanish |
+|---|---|
+| `viewer/index.html` | `viewer/es/index.html` |
+| `viewer/about-the-data.html` | `viewer/es/about-the-data.html` |
+| `viewer/text.en.js`, the map's words | `viewer/text.es.js` |
+
+A Spanish text looks like this. The comment is written by the tool, never by hand:
+
+```html
+<!-- en <stamp> <stamp>: Never compare an extent figure with a surface figure. -->
+<p>Nunca compare una cifra de extensión con una de superficie.</p>
+```
+
+A stamp is a short code computed from a text, so it changes when the text does. The first
+one is of the English and the second one of the Spanish.
+
+### Starting the Spanish
+
+```bash
+python scripts/translation.py create       # the English files, each text under its comment
+# translate the text under each comment, in the three files
+python scripts/sync_docs.py                # writes the generated figures the Spanish way
+python scripts/translation.py accept es/about-the-data.html    # and each of the others
+python scripts/translation.py --check
+```
+
+`create` already sets the addresses, which are one folder deeper, and the typed numbers of
+the pages. Until a text is translated the check calls it "never translated". For
+`text.es.js`, also import it in `viewer/text.js` and add it to the list there.
+
+### When the English changes
+
+1. The check fails and names the text: its number, its line and which words changed.
+2. Change the Spanish under the comment. Leave the comment alone.
+3. Run `python scripts/translation.py accept es/about-the-data.html <number>`. For the map's
+   words the text is named by its path, such as `layers.loss-events.note`.
+
+If the English change means nothing in Spanish, such as a spelling mistake, `accept`
+refuses, because the Spanish is still the old one. Say it is right as it is with
+`--no-change-needed`.
+
+A new paragraph is written in both pages, the Spanish one without a comment, and then
+accepted with `--no-change-needed`: `accept` writes the comment.
+
+### When only the Spanish changes
+
+Edit it, on GitHub if you like. Nothing has to be run. The next time someone has the
+repository at hand, `accept` with the file and no text records the new wording. That
+matters: `accept` recognises a forgotten translation by the Spanish being the same as
+when it was last recorded.
+
+### What a Spanish text may and may not do
+
+- **Numbers** have a comma for decimals and a space for thousands (four digits have none).
+  A point in a number is an error, and so is a number, unit, sign or year that differs
+  from the English. A date can stay as it is or be written out ("de septiembre de").
+- **Generated figures** use the same code as the English page, and `sync_docs.py` writes the
+  Spanish notation. Where the code writes a sentence, its function in `sensisat/facts.py`
+  needs a Spanish version, asked for with `language="es"`; that is the one difference
+  allowed. That version writes its numbers with `figures.spanish_notation`. In `text.es.js` the figures come from `FACTS_ES`.
+- **Order.** Numbers, generated figures and tags come in the same order as in English. If
+  Spanish needs another one, accept the text with `--order`. It is kept until the order is
+  the English one again.
+- **Shorter than the English.** With fewer sentences and clearly fewer words, the check asks
+  whether something is missing. If nothing is, accept the text with `--short`. When the
+  English changes it has to be said again.
+- **The same in both languages**, such as a name: accept the text with `--same`.
+- **English inside a Spanish text**, such as the title of a paper, goes in
+  `<span lang="en">`, which also makes a screen reader say it in English. It is the one
+  tag a Spanish text may add. Some of the map's texts are shown as plain text, where no
+  tag works; the check names them.
+- **"Un tercio", "tres de cada diez", "cinco veces"** need their digits beside them, as in
+  English.
+- **Plurals in the map's texts.** Print the value once, outside the choice between words:
+  `${count} ${count === 1 ? 'isla' : 'islas'}`. With the value inside both branches the
+  check counts it twice and refuses it. A value joined with `+` is refused too.
+- **The structure** is the same, tag by tag. A text beside other elements, or an attribute the
+  check does not know, is an error that says what to do.
+
+What the check cannot see is listed in `docs/design/figure-provenance.md` §7. Above all, it
+does not read Spanish: that a sentence says what the English says is judged by the person
+who reviews the pull request.

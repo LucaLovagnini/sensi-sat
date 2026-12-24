@@ -32,6 +32,7 @@ from publish import (  # noqa: E402
     _sum_cumulative,
     archipelago_stats,
     is_extensive,
+    viewer_files,
 )
 
 #: The per-island statistics the build published. Tracked in git (see .gitignore),
@@ -656,7 +657,11 @@ def test_every_runtime_package_has_its_notice_in_the_shipped_file():
 #: page -> the address it is served at. The host drops ".html" and redirects the long
 #: form (/about-the-data.html answers 307 to /about-the-data), and a canonical address
 #: must be one that answers itself, not one that redirects.
-PAGES = {"index.html": "https://sensisat.org/", "about-the-data.html": "https://sensisat.org/about-the-data"}
+URLS = {"index.html": "https://sensisat.org/", "about-the-data.html": "https://sensisat.org/about-the-data",
+        "es/index.html": "https://sensisat.org/es/",
+        "es/about-the-data.html": "https://sensisat.org/es/about-the-data"}
+#: The pages there are. The Spanish ones join the day they are added (issue #80).
+PAGES = [name for name in viewer_files() if name.endswith(".html")]
 REPORT_FORM = ROOT / ".github" / "ISSUE_TEMPLATE" / "report-an-error.yml"
 
 
@@ -674,9 +679,10 @@ def _meta(page: str) -> dict[str, str]:
 def test_every_local_file_a_page_names_is_shipped(page):
     """publish.py copies a fixed list. A picture or icon added to a page and not to the
     list works in the repository and answers 404 on the site. Covers relative links and
-    the absolute sensisat.org ones, which social networks need."""
-    shipped = {*VIEWER_FILES, NOTICES}
-    routes = {url: name for name, url in PAGES.items()}
+    the absolute sensisat.org ones, which social networks need. A relative link is read
+    from the page's own folder, as a browser does."""
+    shipped = {*viewer_files(), NOTICES}
+    routes = {url: name for name, url in URLS.items()}
     local = set()
     for value in _attributes(page):
         value = value.split("#")[0]
@@ -685,7 +691,7 @@ def test_every_local_file_a_page_names_is_shipped(page):
         elif value.startswith("https://sensisat.org/"):
             local.add(value.removeprefix("https://sensisat.org/"))
         elif re.fullmatch(r"[\w./-]+\.\w+", value):
-            local.add(value)
+            local.add(posixpath.normpath(posixpath.join(posixpath.dirname(page), value)))
     assert {"icon.svg", "social-preview.png"} <= local
     assert local <= shipped, f"{page} names files that are not shipped: {sorted(local - shipped)}"
     assert "favicon.ico" in shipped         # asked for by address, never named in a page
@@ -714,20 +720,56 @@ def _missing_from_stylesheet(css: str) -> set[str]:
             if not n.lower().startswith(("data:", "#"))} - set(VIEWER_FILES)
 
 
-def test_the_check_above_would_see_a_missing_file(tmp_path, monkeypatch):
+def test_the_check_above_would_see_a_missing_file(monkeypatch):
     import publish
-    monkeypatch.setattr(sys.modules[__name__], "VIEWER_FILES",
+    monkeypatch.setattr(publish, "VIEWER_FILES",
                         [n for n in publish.VIEWER_FILES if n != "social-preview.png"])
     with pytest.raises(AssertionError, match="social-preview.png"):
         test_every_local_file_a_page_names_is_shipped("index.html")
+
+
+def test_the_pages_in_spanish_are_shipped_and_checked_like_the_others(tmp_path, monkeypatch):
+    """With Spanish pages made from the real ones, in a copy of viewer/: publish.py puts
+    them in dist/site/es/, and the checks here follow their links from that folder."""
+    import publish
+
+    from sensisat import translation
+    viewer = tmp_path / "viewer"
+    viewer.mkdir()
+    for name in [*(n for n in VIEWER_FILES if (VIEWER / n).exists()), translation.TEXTS_EN]:
+        shutil.copy2(VIEWER / name, viewer / name)
+    for built in ("app.bundle.js", "ol.css"):              # not in git
+        (viewer / built).touch()
+    translation.create(viewer)
+    pages = ["es/about-the-data.html", "es/index.html"]
+    monkeypatch.setattr(sys.modules[__name__], "VIEWER", viewer)
+    monkeypatch.setattr(publish, "VIEWER", viewer)
+    assert viewer_files() == [*VIEWER_FILES, *pages]
+    for page in pages:
+        test_every_local_file_a_page_names_is_shipped(page)
+        test_a_shared_link_has_a_title_a_sentence_and_a_picture(page)
+
+    for name, folder in (("DIST", "dist"), ("SITE", "dist/site"), ("DATA", "dist/data")):
+        monkeypatch.setattr(publish, name, tmp_path / folder)
+    monkeypatch.setattr(publish, "PROCESSED", tmp_path / "processed")
+    (tmp_path / "processed").mkdir()
+    monkeypatch.setattr(publish, "third_party_notices", lambda: "")
+    publish.copy_tree()
+    assert all((tmp_path / "dist/site" / page).read_text() == (viewer / page).read_text() for page in pages)
+
+    # A link left as it is in English points inside es/, where there is no such file.
+    page = viewer / pages[0]
+    page.write_text(page.read_text().replace('"../about.css"', '"about.css"'))
+    with pytest.raises(AssertionError, match="es/about.css"):
+        test_every_local_file_a_page_names_is_shipped(pages[0])
 
 
 @pytest.mark.parametrize("page", PAGES)
 def test_a_shared_link_has_a_title_a_sentence_and_a_picture(page):
     from PIL import Image
     meta, html = _meta(page), (VIEWER / page).read_text()
-    assert f'<link rel="canonical" href="{PAGES[page]}">' in html
-    assert meta["og:url"] == PAGES[page]
+    assert f'<link rel="canonical" href="{URLS[page]}">' in html
+    assert meta["og:url"] == URLS[page]
     assert meta["og:description"] == meta["description"]
     assert f"<title>{meta['og:title']}</title>" in html
     assert meta["twitter:card"] == "summary_large_image" and meta["og:image:alt"]
@@ -810,3 +852,19 @@ def test_the_map_the_page_and_the_form_name_the_layers_alike():
     options = next(b for b in yaml.safe_load(REPORT_FORM.read_text())["body"]
                    if b.get("id") == "layer")["attributes"]["options"]
     assert options[:len(menu)] == list(menu.values())
+
+
+def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, capsys):
+    import publish
+    import sync_docs
+    import translation
+    (tmp_path / "catalog.json").touch()
+    monkeypatch.setattr(publish, "PROCESSED", tmp_path)
+    monkeypatch.setattr(publish, "copy_tree", lambda: pytest.fail("dist/ was assembled"))
+    monkeypatch.setattr(publish.subprocess, "run", lambda *a, **k: pytest.fail("it went on"))
+    monkeypatch.setattr(sys, "argv", ["publish.py"])
+    monkeypatch.setattr(sync_docs, "run", lambda check: 0)
+    monkeypatch.setattr(sync_docs, "figure_gate", lambda: pytest.fail("the gate spoke first"))
+    monkeypatch.setattr(translation, "check", lambda: 6)
+    assert publish.main() == 3
+    assert "a Spanish text is not current" in capsys.readouterr().out
