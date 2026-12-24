@@ -117,6 +117,7 @@ footer {
 
 @media (max-width: 640px) {
   .panels { grid-template-columns: 1fr; }
+  td.layer img { width: 118px; }
   .panel > svg { max-width: 220px; }
   article { padding: 28px 16px 56px; }
   table { font-size: 13.5px; }
