@@ -104,7 +104,7 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 | `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
-| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 6 declared tokens |
+| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 7 declared tokens |
 | `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `README.md` | every token | 9 declared tokens |
 | `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |

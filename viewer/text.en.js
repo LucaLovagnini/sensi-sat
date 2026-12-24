@@ -35,11 +35,11 @@ const areaOf = (subject) => ({where, datedShare, greenhouses, survey}) => clause
 const undatedToo = (undated) => undated && `plus ${undated} km² built but undated`;
 const UNDATED_EXCLUDED = 'undated ground is excluded, it cannot be placed in a period';
 
-/** What the two settlement layers share: their year means "first built". */
+/** What the two settlement layers share: their year is when a satellite first saw it. */
 const SETTLEMENT = {
-  legendBy: (year) => `Built by ${year}`,
-  legendAfter: (year) => `Appeared after ${year}`,
-  onlyAfter: (year) => `Showing only what appeared after ${year}.`,
+  legendBy: (year) => `First detected by ${year}`,
+  legendAfter: (year) => `First detected after ${year}`,
+  onlyAfter: (year) => `Showing only what a satellite first detected after ${year}.`,
 };
 
 const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight',
@@ -52,6 +52,7 @@ export default {
    *   note, seam  under the menu; under the slider
    *   legendBy, legendAfter   the legend, in "State at year" and in "Added since"
    *   legendUndated   the legend for ground without a year, where `legend.undated` is not true
+   *   landShare   how much of the land the layer really covers, for `caption.zoomedOut`
    *   onlyAfter   what "Added since" is showing
    *   sinceNote   a sentence for "Added since" that holds on THIS layer only
    *   areaBy, areaAfter, area   the readout's caption: what its number is an area of
@@ -59,6 +60,7 @@ export default {
   layers: {
     'buildings-dated': {
       title: 'Buildings, dated (cadastre)',
+      landShare: `${FACTS.land_share_buildings_pct}`,
       note: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Small buildings can be missing: 15 % of them all are too small to be drawn. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
       // The cadastre resets a building's year when it is comprehensively rebuilt (a
       // "reforma integral"), so wherever the map names this layer's year it says "built
@@ -81,6 +83,7 @@ export default {
     'settlement-era-a': {
       ...SETTLEMENT,
       title: 'Settlement extent to 2015',
+      landShare: `${FACTS.land_share_settlement_to_2015_pct}`,
       note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none.`,
       // Said as what is compared. The drop is between the two SOURCE products; both
       // layers here stand on the same 2016 footprint, so on screen nothing falls at
@@ -100,6 +103,7 @@ export default {
     'settlement-era-b': {
       ...SETTLEMENT,
       title: 'Settlement extent 2016 →',
+      landShare: `${FACTS.land_share_settlement_from_2016_pct}`,
       note: 'WSF Tracker, twice a year, greenhouses removed. Epoch 1 is a baseline: everything standing by July 2016, not what was built that year.',
       seam: 'Starts at 2016 and is NOT continuous with the layer above. Do not add the two together — they share the 2016 baseline.',
       areaBy: ({year, where, greenhouses}) => clauses(
@@ -110,6 +114,7 @@ export default {
     },
     'covered-agriculture': {
       title: 'Covered agriculture (greenhouses)',
+      landShare: `${FACTS.land_share_greenhouses_pct}`,
       note: `Removed from the settlement and sealed-surface layers and published separately: WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
       area: areaOf('covered agriculture (greenhouses)'),
     },
@@ -151,6 +156,12 @@ export default {
       + 'single losses inside towns can disappear when zoomed out. Do not read a '
       + 'difference in the grey between the periods as growth: each was mapped separately, '
       + 'and the two disagree about what was already built in the year they share.',
+  },
+
+  /** Under the legend: what the picture on screen can make a reader believe. */
+  caption: {
+    zoomedOut: (share) => `Zoomed out, the islands look much fuller than they are: a square is coloured if anything in it is. Really, this layer covers ${share} % of the land. Zoom in to see it.`,
+    recentBuildings: 'Checked against photographs: about a third (32.6 ± 9.6 %) of the places shown as new from 2015 to 2024 already had a building in 2015.',
   },
 
   /** The classes of the change layer, by their code in CHANGE_CLASSES (change.js). */

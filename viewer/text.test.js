@@ -220,22 +220,22 @@ test('a list of basemaps reads as a list, whatever its length', () => {
  * What the panel says in one state: functions of app.js, run for real with everything
  * around them replaced.
  */
-function render(state, scope, texts = T, language = 'en') {
-  const names = ['renderReadout', 'renderLegend', 'modeNote', 'readyText', 'precisionNote'];
+function render(state, scope, texts = T, language = 'en', resolution = 0) {
+  const names = ['renderReadout', 'renderLegend', 'modeNote', 'readyText', 'precisionNote', 'caption'];
   const source = names.map((name) => {
     const start = CODE.indexOf(`function ${name}(`);
     return CODE.slice(start, start + CODE.slice(start).indexOf('\n}') + 2);
   }).join('\n');
-  const seen = {readout: {}, legend: {}};
+  const seen = {readout: {}, legend: {}, caption: {}};
   const deps = {
     LAYERS, T: texts, state, number: numberFormat(language), el: (id) => seen[id], signedChange,
     addedSince, CHANGE_CLASSES, periodLabel, C: {built: [], added: [], undated: [], green: []},
     toEpoch: (y) => y - 2015, epochLabel: (e) => `epoch ${e}`, sinceLabel: () => state.sinceYear,
-    sliderYear: () => state.year, CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010,
+    sliderYear: () => state.year, CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010, zoomedOut: () => resolution > 0,
     CADASTRE_MAJOR_BUCKETS: new Set([1900]), scope,
   };
   const notes = new Function(...Object.keys(deps), `${source}\nrenderReadout(scope); renderLegend();
-    return [modeNote(), readyText(), precisionNote()];`)(...Object.values(deps));
+    return [modeNote(), readyText(), precisionNote(), caption()];`)(...Object.values(deps));
   const plain = (html) => html.replace(/<\/div>/g, '\n').replace(/<[^>]+>/g, '').trim();
   return {readout: plain(seen.readout.innerHTML), legend: plain(seen.legend.innerHTML), notes};
 }
@@ -247,6 +247,27 @@ test('the GHSL layer warns in the years when it and the cadastre disagree, and o
   assert.match(warning('density-trend', 2015), /2010 to 2020 this layer grows by \d+ km², while the cadastre records \d+ km²/);
   assert.equal(warning('density-trend', 2010), '');
   assert.equal(warning('density-current', 2020), '');
+});
+
+test('the caption says what the picture on screen can make a reader believe', () => {
+  const caption = (state, resolution) => render({mode: 'state', year: 2015, period: '2018-2021', ...state},
+    {label: '', stats: {extent_by_year: {2010: 1, 2015: 1}, surface_km2: {1975: 1, 2015: 1}}}, T, 'en', resolution).notes[3];
+  // Zoomed out, a coarse square is coloured if anything in it is (issue #66).
+  for (const layer of ['buildings-dated', 'settlement-era-a', 'settlement-era-b', 'covered-agriculture']) {
+    assert.match(caption({layer}, 1), /look much fuller than they are.*covers \d+\.\d % of the land/, layer);
+    assert.equal(caption({layer}, 0), '', layer);
+  }
+  // These two are averaged, not "coloured if anything is".
+  for (const layer of ['density-current', 'density-trend']) assert.equal(caption({layer}, 1), '', layer);
+  const since = (sinceYear) => caption({layer: 'buildings-dated', mode: 'since', sinceYear}, 0);
+  assert.match(since(2015), /already had a building in 2015/);
+  assert.equal(since(2000), '', 'the check against photographs was of 2015 to 2024');
+});
+
+test('a half-yearly date is named in the legend, not written as 2016.5', () => {
+  const {legend} = render({layer: 'settlement-era-b', mode: 'state', year: 2016.5}, {label: '', stats: {extent_by_epoch: {1: 1}}});
+  assert.match(legend, /First detected by epoch/);
+  assert.doesNotMatch(legend, /2016\.5/);
 });
 
 test('the building layer does not call its undated outlines built', () => {

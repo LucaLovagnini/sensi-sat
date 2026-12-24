@@ -101,6 +101,9 @@ def render_facts_js() -> str:
         "cadastre_read_date": f.cadastre_read_date(),
         # The warning on the GHSL layer: what it gains in its last decade, and what the
         # register does (issue #63).
+        **{f"land_share_{key}_pct": f"{f.land_share(layer):.1f}" for key, layer in (
+            ("buildings", "buildings-dated"), ("settlement_to_2015", "settlement-era-a"),
+            ("settlement_from_2016", "settlement-era-b"), ("greenhouses", "covered-agriculture"))},
         "ghsl_unreliable_from": str(f.GHSL_UNRELIABLE[0]),
         "ghsl_unreliable_to": str(f.GHSL_UNRELIABLE[1]),
         "ghsl_recent_growth_km2": f"{f.recent_growth_ghsl():.0f}",

@@ -95,6 +95,13 @@ def area_by(layer: str, year: int, island: str | None = None) -> float:
     return sum(built_by(v["properties"]["extent_by_year"], year) for v in rows)
 
 
+def land_share(layer: str) -> float:
+    """% of the archipelago's land that the layer really covers: what a zoomed-out map,
+    where a coarse pixel is coloured if anything in it is, makes look many times larger."""
+    from .config import CANARIES_LAND_KM2
+    return 100 * area(layer) / CANARIES_LAND_KM2
+
+
 def prop_sum(layer: str, key: str, island: str | None = None) -> float:
     """Sum of one numeric per-island property — `sealed_km2_including_greenhouses`,
     `greenhouse_removed_km2` — for the figures that compare masked with unmasked."""

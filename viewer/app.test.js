@@ -253,7 +253,7 @@ test('the cadastre layer says its year means "built or comprehensively rebuilt"'
   // The settlement layers' year does mean "first built", so they must not say it.
   for (const id of ['settlement-era-a', 'settlement-era-b']) {
     assert.ok(!/rebuilt/.test(layerTexts(id)), id);
-    assert.equal(T.layers[id].legendBy(1999), 'Built by 1999');
+    assert.equal(T.layers[id].legendBy(1999), 'First detected by 1999');
   }
   // ...and the legend, both readout captions and the "Added since" sentence take
   // their words from the layer on the map, not from this file.
