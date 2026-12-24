@@ -18,9 +18,12 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 17px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-article { max-width: 46rem; margin: 0 auto; padding: 40px 24px 72px; }
+article { max-width: 62rem; margin: 0 auto; padding: 40px 24px 72px; }
+/* The page is as wide as its tables and pictures need. A line of text that long is hard to
+   follow from its end to the next one, so the text itself stops earlier. */
+.lede, section > p, section > ul, section > ol, blockquote, .takeaway, .warn, .pending { max-width: 50rem; }
 
 .eyebrow { margin: 0 0 20px; font-size: 13px; }
 /* Every link in the text: the citation, the licence, the DOIs, the footnote marks.
@@ -68,6 +71,7 @@ td.num { white-space: nowrap; }
 td a { overflow-wrap: anywhere; }
 /* A layer's name is ordinary words: give it room instead of breaking inside one. */
 td.layer { width: 28%; }
+td.layer img { display: block; width: 180px; height: auto; margin-top: 8px; border-radius: 4px; }
 td.layer a { overflow-wrap: normal; }
 
 /* The contents. Its numbers are the list's own, and match the ones the headings get below. */

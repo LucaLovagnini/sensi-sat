@@ -736,6 +736,7 @@ def test_the_pages_in_spanish_are_shipped_and_checked_like_the_others(tmp_path, 
     from sensisat import translation
     viewer = tmp_path / "viewer"
     viewer.mkdir()
+    (viewer / "pictures").mkdir()
     for name in [*(n for n in VIEWER_FILES if (VIEWER / n).exists()), translation.TEXTS_EN]:
         shutil.copy2(VIEWER / name, viewer / name)
     for built in ("app.bundle.js", "ol.css"):              # not in git
@@ -793,6 +794,20 @@ def test_the_picture_was_drawn_from_the_current_reading_of_the_cadastre():
         f"viewer/social-preview.png was drawn from the cadastre as read on {drawn.group(1)}, "
         f"and the layer now holds the reading of {cadastre_read_date()}. "
         "Redraw it: python scripts/social_image.py")
+
+
+@pytest.mark.parametrize("layer", LAYERS)
+def test_the_picture_of_a_layer_was_drawn_from_the_published_one(layer):
+    """A rebuild changes the layers and not the pictures of them on the page. The check is
+    on the area that scripts/layer_pictures.py writes into each file."""
+    from PIL import Image
+
+    from sensisat.facts import area
+    with Image.open(VIEWER / "pictures" / f"{layer}.png") as im:
+        drawn = im.text["Layer area when drawn"]
+    assert drawn == f"{area(layer):.2f}", (
+        f"viewer/pictures/{layer}.png was drawn when the layer covered {drawn} km². "
+        "Redraw the pictures: python scripts/layer_pictures.py")
 
 
 @pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "README.md"])
