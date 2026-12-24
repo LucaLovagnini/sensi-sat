@@ -194,6 +194,24 @@ def growth_pct(layer: str, island: str, y0: int, y1: int) -> float:
     return 100 * (by[str(y1)] / by[str(y0)] - 1)
 
 
+#: The decade in which GHSL and the cadastre part ways (data-evaluation.md §12): up to
+#: 2010 their growth agrees closely enough, after it GHSL grows and the register does not.
+GHSL_UNRELIABLE = (2010, 2020)
+
+
+def recent_growth_ghsl() -> float:
+    """km² the published GHSL layer gains over `GHSL_UNRELIABLE`, all islands."""
+    first, last = map(str, GHSL_UNRELIABLE)
+    return sum(v["properties"]["surface_km2"][last] - v["properties"]["surface_km2"][first]
+               for v in stats()["density-trend"].values())
+
+
+def recent_growth_cadastre() -> float:
+    """km² of building footprint the cadastre layer gains over the same years."""
+    first, last = GHSL_UNRELIABLE
+    return area_by("buildings-dated", last) - area_by("buildings-dated", first)
+
+
 def greenhouse_flagged_share(island: str | None = None) -> float:
     """% of the greenhouse parcels that WSF Tracker calls built-up — the area the
     urban layers give up to `covered-agriculture`.

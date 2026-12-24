@@ -99,6 +99,12 @@ def render_facts_js() -> str:
         "cadastre_last_year": str(f.last_year("buildings-dated")),
         "cadastre_unsettled_from": str(f.unsettled_years("buildings-dated")[0]),
         "cadastre_read_date": f.cadastre_read_date(),
+        # The warning on the GHSL layer: what it gains in its last decade, and what the
+        # register does (issue #63).
+        "ghsl_unreliable_from": str(f.GHSL_UNRELIABLE[0]),
+        "ghsl_unreliable_to": str(f.GHSL_UNRELIABLE[1]),
+        "ghsl_recent_growth_km2": f"{f.recent_growth_ghsl():.0f}",
+        "cadastre_recent_growth_km2": f"{f.recent_growth_cadastre():.0f}",
     }
 
     def table(name: str, values: dict[str, str]) -> str:

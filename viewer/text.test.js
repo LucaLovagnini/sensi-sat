@@ -231,7 +231,7 @@ function render(state, scope, texts = T, language = 'en') {
     LAYERS, T: texts, state, number: numberFormat(language), el: (id) => seen[id], signedChange,
     addedSince, CHANGE_CLASSES, periodLabel, C: {built: [], added: [], undated: [], green: []},
     toEpoch: (y) => y - 2015, epochLabel: (e) => `epoch ${e}`, sinceLabel: () => state.sinceYear,
-    sliderYear: () => state.year, CADASTRE_BUCKETED_UNTIL: 1980,
+    sliderYear: () => state.year, CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010,
     CADASTRE_MAJOR_BUCKETS: new Set([1900]), scope,
   };
   const notes = new Function(...Object.keys(deps), `${source}\nrenderReadout(scope); renderLegend();
@@ -239,6 +239,15 @@ function render(state, scope, texts = T, language = 'en') {
   const plain = (html) => html.replace(/<\/div>/g, '\n').replace(/<[^>]+>/g, '').trim();
   return {readout: plain(seen.readout.innerHTML), legend: plain(seen.legend.innerHTML), notes};
 }
+
+test('the GHSL layer warns in the years when it and the cadastre disagree, and only then', () => {
+  const warning = (layer, year) => render({layer, year, mode: 'state', period: '2018-2021'},
+                                          {label: '', stats: {surface_km2: {1975: 1, [year]: 2}}}).notes[2];
+  assert.match(warning('density-trend', 2020), /not read this as a building boom/);
+  assert.match(warning('density-trend', 2015), /2010 to 2020 this layer grows by \d+ km², while the cadastre records \d+ km²/);
+  assert.equal(warning('density-trend', 2010), '');
+  assert.equal(warning('density-current', 2020), '');
+});
 
 test('the readout says the whole sentence, on every kind of layer', () => {
   const on = (layer, mode, stats, more = {}) =>

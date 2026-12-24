@@ -703,6 +703,8 @@ def live_values() -> list[tuple[str, float, str]]:
             ("undated_share()", f.undated_share(), "pct"), ("sealed_vs_built_ratio()", f.sealed_vs_built_ratio(), "x"),
             ("crash_pct()", f.crash_pct(), "pct"),
             ("greenhouse_flagged_share()", f.greenhouse_flagged_share(), "pct"),
+            ("recent_growth_ghsl()", f.recent_growth_ghsl(), "km2"),
+            ("recent_growth_cadastre()", f.recent_growth_cadastre(), "km2"),
             ("growth_pct(era-a, Gran Canaria, 1995, 2015)", f.growth_pct("settlement-era-a", "Gran Canaria", 1995, 2015), "pct")]
     return out
 

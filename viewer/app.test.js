@@ -202,6 +202,16 @@ test('the "Added since" growth figure is shown only on the layer it was measured
             'modeNote no longer takes its layer-specific sentence from the layer');
 });
 
+test('every layer links to a section that the page has', () => {
+  const page = readFileSync(new URL('./about-the-data.html', import.meta.url), 'utf8');
+  const layers = CODE.slice(CODE.indexOf('const LAYERS = {'), CODE.indexOf('const el = '));
+  const about = [...layers.matchAll(/^  '([a-z-]+)': \{\s*about: '([\w-]+)'/gm)];
+  assert.deepEqual(about.map(([, id]) => id), Object.keys(T.layers), 'a layer has no section');
+  for (const [, id, section] of about) {
+    assert.ok(page.includes(`<section id="${section}">`), `${id} links to #${section}, which the page does not have`);
+  }
+});
+
 test('every layer opens in "State at year", and the trend layer does not offer the mode', () => {
   // The trend layer's shader ignores the mode, so "Added since" there printed a note
   // about a view that was not drawn; and a mode carried across layers showed a
@@ -259,7 +269,7 @@ test('the cadastre\'s end year comes from the build, not from this file', () => 
   const texts = layerTexts('buildings-dated');
   assert.ok(!/20[12]\d/.test(texts), 'a 21st-century year is typed into the cadastre\'s texts');
   assert.ok(/note: `[^`]*FACTS\.cadastre_last_year/.test(texts), 'the note does not name the build\'s year');
-  assert.ok(/'buildings-dated': \{\s*kind: 'year', min: 1900, max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR,/
+  assert.ok(/'buildings-dated': \{\s*about: '[\w-]+',\s*kind: 'year', min: 1900, max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR,/
               .test(CODE), 'the slider does not end, or open, on the build\'s year');
   assert.ok(/const CADASTRE_LAST_YEAR = Number\(FACTS\.cadastre_last_year\)/.test(CODE));
 });

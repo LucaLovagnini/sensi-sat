@@ -115,7 +115,7 @@ export default {
     },
     'density-trend': {
       title: 'Built surface trend (GHSL)',
-      note: 'Square metres of built surface per ~92 m cell. The only source measuring density consistently across the 2015/2016 seam.',
+      note: `Square metres of built surface per ~92 m cell. The only source measuring density consistently across the 2015/2016 seam. Do not use it to date recent growth: from ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} it grows by ${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² of new buildings.`,
       // `growth` has its sign; `observed` is one of the words below.
       areaBy: ({year, where, growth, since, observed}) => clauses(
         `built surface in ${year}, ${where}`, growth && `${growth} % since ${since}`, observed),
@@ -170,7 +170,7 @@ export default {
     count: (count) => `${count} islands`,
   },
 
-  /** How far to trust the cadastre's older years. */
+  /** How far to trust the chosen year: the cadastre's older ones, GHSL's newer ones. */
   precision: {
     roundYear: (year) => `⚠ ${year} is one of the ten years the cadastre used for "old, date unknown". `
       + 'Together they hold a third (33.8 %) of all dated buildings, so read this frame as '
@@ -178,6 +178,8 @@ export default {
     decade: (until) => `Before ${until} the cadastre rounded many unknown dates onto `
       + 'whole decades, so this frame is reliable to roughly a decade. Years that are '
       + 'not round are genuine.',
+    ghsl: `⚠ Do not read this as a building boom. From ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} this layer grows by `
+      + `${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² of new buildings.`,
   },
 
   /** The basemap buttons, by their name in BASEMAPS (app.js). */

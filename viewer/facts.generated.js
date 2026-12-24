@@ -13,6 +13,10 @@ export const FACTS = {
   cadastre_last_year: "2026",
   cadastre_unsettled_from: "2025",
   cadastre_read_date: "2026-09-19",
+  ghsl_unreliable_from: "2010",
+  ghsl_unreliable_to: "2020",
+  ghsl_recent_growth_km2: "19",
+  cadastre_recent_growth_km2: "3",
 };
 
 // The same figures as Spanish writes them. A date is the same in both.
@@ -27,4 +31,8 @@ export const FACTS_ES = {
   cadastre_last_year: "2026",
   cadastre_unsettled_from: "2025",
   cadastre_read_date: "2026-09-19",
+  ghsl_unreliable_from: "2010",
+  ghsl_unreliable_to: "2020",
+  ghsl_recent_growth_km2: "19",
+  cadastre_recent_growth_km2: "3",
 };
