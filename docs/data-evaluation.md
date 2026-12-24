@@ -656,7 +656,10 @@ begins in 2018: there is no Impervious Built-Up status or change layer for any e
 year, so it cannot help before the seam.
 
 ## 6f. CORINE 2018: the "official ~6 %" measured (analysis 17)
-<!-- figures: docs/figures/data/m0_corine_2018.csv; external:one-off measurement in commit 0694845 — no script survives @ 2026-09-19 -->
+<!-- figures: docs/figures/data/m0_corine_2018.csv; external:one-off measurement in commit 0694845 — no script survives; scripts/analysis_17_corine.py @ 2026-12-24 -->
+
+*The original script was not kept. `scripts/analysis_17_corine.py`, written 2026-12-24, repeats
+the measurement from the same file and gets 469.69 km², within 0.2 km² of it.*
 
 The CNIG GeoPackage has a dedicated Canarias layer (2,565 polygons, EPSG:4083).
 Artificial surfaces (CORINE class 1xx, 25 ha minimum mapping unit): **469.5 km² =
