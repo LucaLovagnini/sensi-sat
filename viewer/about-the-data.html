@@ -55,6 +55,12 @@
           <li><a href="#report">Found an error? Tell us</a></li>
         </ul>
       </li>
+      <li><a href="#appendix">Appendix: technical details</a>
+        <ul>
+          <li><a href="#table-method">How we got the numbers in the first table</a></li>
+          <li><a href="#notes">Notes</a></li>
+        </ul>
+      </li>
     </ol>
   </nav>
 </header>
@@ -73,11 +79,12 @@
       <tr><td>Copernicus Imperviousness (satellite, EU)</td><td>m² of ground covered by buildings, roads, car parks or paving</td><td class="num">341.5</td></tr>
       <tr><td>Copernicus Impervious Built-Up (satellite, EU)</td><td>10 m squares with buildings in them</td><td class="num">259.3</td></tr>
       <tr><td>GHSL (satellite, European Commission)</td><td>m² of ground covered by buildings</td><td class="num">152.9</td></tr>
-      <tr><td>Cadastre (Spain’s property register), as summarised by HISDAC-ES (Uhl et&nbsp;al. 2023)</td><td>the outlines of registered buildings, and nothing else</td><td class="num">100.3</td></tr>
+      <tr><td>Cadastre (Spain’s property register), as summarised by <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a> (Uhl et&nbsp;al. 2023)</td><td>the outlines of registered buildings, and nothing else</td><td class="num">100.3</td></tr>
     </tbody>
   </table></div>
 
-  <p>All the sources are listed in <a href="#sources">section 10</a>.</p>
+  <p>All the sources are listed in <a href="#sources">section 10</a>, and the
+  <a href="#table-method">appendix</a> explains how we got these numbers.</p>
 
   <p><strong>None of them is wrong.</strong> They count different things. A road covers
   the ground, but it is not a building. A quarry is made by people, but it is neither
@@ -108,20 +115,6 @@
     Imperviousness row). We take the greenhouses out and show them as a separate layer
     (section 7).</li>
   </ul>
-
-  <p><strong>How we got the numbers in the table.</strong> We measured the five satellite
-  datasets in the same way, in September 2026:</p>
-  <ol>
-    <li>We downloaded each dataset from the organisation that makes it.</li>
-    <li>We kept only the part inside the outlines of the islands.</li>
-    <li>We added up the area it marks as built. Where a dataset says how much of each
-    square is covered, we added up only the covered part.</li>
-  </ol>
-  <p>The details are in our
-  <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">working
-  notes</a>, which are more technical. We did not measure the cadastre’s number: it comes
-  from <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a>, a dataset
-  published by researchers.</p>
 
   <p>A seventh dataset, Google’s Dynamic World, reported 308 km² for <em>Gran Canaria
   alone</em>. That is more than double what CORINE, the highest row in the table, finds
@@ -706,7 +699,27 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   opens on GitHub, the site where this project is developed, and needs a free account
   there. The report is public, so please leave out personal details, your home address
   included.</p>
+</section>
 
+<section id="appendix">
+  <h2>Appendix: technical details</h2>
+
+  <h3 id="table-method">How we got the numbers in the first table</h3>
+  <p>This is the table in <a href="#definitions">section 1</a>. We measured its five
+  satellite datasets in the same way, in September 2026:</p>
+  <ol>
+    <li>We downloaded each dataset from the organisation that makes it.</li>
+    <li>We kept only the part inside the outlines of the islands.</li>
+    <li>We added up the area it marks as built. Where a dataset says how much of each
+    square is covered, we added up only the covered part.</li>
+  </ol>
+  <p>The details are in our
+  <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">working
+  notes</a>, which are more technical. We did not measure the cadastre’s number: it comes
+  from <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a>, a dataset
+  published by researchers.</p>
+
+  <h3 id="notes">Notes</h3>
   <ol class="notes">
     <li id="n1">Dirección General del Catastro, <cite>Metodología — Mapas
       temáticos, información estadística</cite>, §5 “Fecha de construcción o reforma

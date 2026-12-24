@@ -39,6 +39,7 @@ h2 {
 .lede { font-size: 18px; color: #cfdae6; margin: 0 0 8px; }
 p { margin: 0 0 14px; }
 ul { margin: 0 0 14px; padding-left: 1.2em; }
+ol { margin: 0 0 14px; padding-left: 1.6em; }
 li { margin-bottom: 7px; }
 em { color: #cfdae6; }
 strong { color: #fff; }
