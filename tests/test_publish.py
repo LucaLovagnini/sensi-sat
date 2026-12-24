@@ -875,7 +875,29 @@ def test_the_contents_of_the_page_list_every_heading_in_order():
     leave the contents behind. The numbers are the browser's, by position, in both."""
     page = (VIEWER / "about-the-data.html").read_text()
     contents = re.search(r'<nav class="toc".*?</nav>', page, re.S).group(0)
-    headings = re.findall(r'<section id="([^"]+)">\s*<h2>(.*?)</h2>|<h3 id="([^"]+)">(.*?)</h3>', page, re.S)
+    headings = re.findall(r'<section id="([^"]+)"[^>]*>\s*<h2>(.*?)</h2>|<h3 id="([^"]+)">(.*?)</h3>', page, re.S)
     assert len(headings) == len(re.findall(r"<h[23]\b", page)), "a heading without an id"
     assert (re.findall(r'<a href="#([^"]+)">(.*?)</a>', contents, re.S)
             == [(a or c, b or d) for a, b, c, d in headings])
+
+
+def test_every_section_table_and_appendix_is_cited_by_its_own_number():
+    """A section moved or a table added renumbers the rest, and "Section 7" would then
+    send a reader to another subject. So the number in a citation is checked against the
+    place it links to, and a section or an appendix is never cited without a link."""
+    page = re.sub(r"<!--.*?-->", "", (VIEWER / "about-the-data.html").read_text(), flags=re.S)
+    place = {i: f"Section {n}" for n, i in enumerate(re.findall(r'<section id="([^"]+)">', page), 1)}
+    tables = re.findall(r'<caption id="([^"]+)">(Table \d+)\. ', page)
+    assert [name for _, name in tables] == [f"Table {n}" for n in range(1, page.count("<table>") + 1)]
+    appendices = re.findall(r'<section id="([^"]+)" class="appendix">\s*<h2>(Appendix [A-Z])\. ', page)
+    assert [name for _, name in appendices] == [f"Appendix {c}" for c in "ABCDEFGH"[:len(appendices)]]
+    place |= dict(tables) | dict(appendices)
+
+    cited = re.findall(r'<a href="#([^"]+)">((?:Section|Table) \d+|Appendix [A-Z])</a>', page)
+    assert cited and [(i, text) for i, text in cited if place.get(i) != text] == []
+    assert {name for _, name in tables + appendices} <= {text for _, text in cited}, "one is never cited"
+    unlinked = re.sub(r"<a [^>]*>.*?</a>|<h2>.*?</h2>", "", page, flags=re.S)
+    assert re.findall(r"(?i)\bsection\s+\d+|\bAppendix\s+[A-Z]\b", unlinked) == []
+    assert {int(n) for n in re.findall(r"\bTable\s+(\d+)", page)} <= set(range(1, len(tables) + 1))
+    notes = re.findall(r'<li id="n(\d+)">', page)
+    assert re.findall(r'<sup><a href="#n(\d+)">\1</a></sup>', page) == notes, "numbered in the order cited"

@@ -1,7 +1,7 @@
 {
   "viewer/about-the-data.html": {
     "generated": 34,
-    "superscript": 2,
+    "superscript": 3,
     "doi": 2,
     "url": 0,
     "entity": 0,
@@ -12,8 +12,8 @@
     "regulation": 1,
     "version": 1,
     "comment": 0,
-    "reference": 18,
-    "year": 95,
+    "reference": 41,
+    "year": 100,
     "list_marker": 0
   },
   "README.md": {

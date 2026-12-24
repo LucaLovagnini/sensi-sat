@@ -47,7 +47,7 @@
       <li><a href="#loss">Most layers cannot show a building disappear</a></li>
       <li><a href="#greenhouses">Greenhouses have their own layer</a></li>
       <li><a href="#islands">Some islands have better data than others</a></li>
-      <li><a href="#accuracy">How accurate is it?</a></li>
+      <li><a href="#accuracy">How accurate is the map?</a></li>
       <li><a href="#sources">Sources, licences and reuse</a>
         <ul>
           <li><a href="#data">Get the data</a></li>
@@ -55,13 +55,13 @@
           <li><a href="#report">Found an error? Tell us</a></li>
         </ul>
       </li>
-      <li><a href="#appendix">Appendix: technical details</a>
-        <ul>
-          <li><a href="#table-method">How we got the numbers in the first table</a></li>
-          <li><a href="#notes">Notes</a></li>
-        </ul>
-      </li>
     </ol>
+    <ul class="appendices">
+      <li><a href="#appendix-area">Appendix A. How we measured built-up area in each dataset</a></li>
+      <li><a href="#appendix-check">Appendix B. How we checked the map against aerial photographs</a></li>
+      <li><a href="#appendix-years">Appendix C. What the cadastre’s construction year means</a></li>
+      <li><a href="#references">References</a></li>
+    </ul>
   </nav>
 </header>
 
@@ -69,9 +69,10 @@
   <h2>How much is built depends on what you count</h2>
 
   <p>Six respected datasets measure built-up land in the Canary Islands. The largest
-  total is <strong>4.7</strong> times the smallest:</p>
+  total is <strong>4.7</strong> times the smallest (<a href="#table-1">Table 1</a>):</p>
 
-  <div class="table-wrap" role="region" tabindex="0" aria-label="Built-up area as each product measures it"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-1"><table>
+    <caption id="table-1">Table 1. Built-up area in the Canary Islands, by dataset</caption>
     <thead><tr><th>source</th><th>what it counts</th><th class="num">km²</th></tr></thead>
     <tbody>
       <tr><td>CORINE 2018 (satellite, EU)</td><td>“artificial surfaces”: also quarries, dumps and sports grounds</td><td class="num">469.5</td></tr>
@@ -83,8 +84,8 @@
     </tbody>
   </table></div>
 
-  <p>All the sources are listed in <a href="#sources">section 10</a>, and the
-  <a href="#table-method">appendix</a> explains how we got these numbers.</p>
+  <p>All the sources are listed in <a href="#sources">Section 10</a>, and <a href="#appendix-area">Appendix A</a>
+  explains how we measured them.</p>
 
   <p><strong>None of them is wrong.</strong> They count different things. A road covers
   the ground, but it is not a building. A quarry is made by people, but it is neither
@@ -104,20 +105,20 @@
   such as buildings, roads and paving. Both are true: they measure different things, and the buildings run to 2026 while the
   sealed surface is for 2024.</p>
 
-  <p>You may have noticed that these two numbers are not in the table above. The table
-  shows the original datasets, and our map is a little different:</p>
+  <p>You may have noticed that these two numbers are not in <a href="#table-1">Table 1</a>. It shows the original
+  datasets, and our map is a little different:</p>
   <ul>
-    <li><strong>Buildings: a bit more than in the table.</strong> The cadastre’s row stops
+    <li><strong>Buildings: a bit more than in Table 1.</strong> The cadastre’s row stops
     in 2020, while our map continues to 2026. We also count the
     buildings that the cadastre lists without a construction year (that is, the year is
     unknown according to the cadastre).</li>
-    <li><strong>Sealed surface: a bit less than in the table</strong> (the Copernicus
+    <li><strong>Sealed surface: a bit less than in Table 1</strong> (the Copernicus
     Imperviousness row). We take the greenhouses out and show them as a separate layer
-    (section 7).</li>
+    (<a href="#greenhouses">Section 7</a>).</li>
   </ul>
 
   <p>A seventh dataset, Google’s Dynamic World, reported 308 km² for <em>Gran Canaria
-  alone</em>. That is more than double what CORINE, the highest row in the table, finds
+  alone</em>. That is more than double what CORINE, the highest total in Table 1, finds
   on that island. We left it out, along with five other global datasets.</p>
 </section>
 
@@ -136,9 +137,10 @@
 
   <p><strong>The two can grow at very different speeds.</strong> This is the growth from 1990 to
   2015 in two of the original datasets, extent from WSF Evolution and surface from
-  GHSL:</p>
+  GHSL (<a href="#table-2">Table 2</a>):</p>
 
-  <div class="table-wrap" role="region" tabindex="0" aria-label="Extent and surface growth by island"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-2"><table>
+    <caption id="table-2">Table 2. Growth in extent and in surface, 1990 to 2015</caption>
     <thead><tr><th>island</th><th class="num">extent (WSF Evolution)</th><th class="num">surface (GHSL)</th><th>what it means</th></tr></thead>
     <tbody>
       <tr><td>Gran Canaria</td><td class="num">+11 %</td><td class="num">+57 %</td><td>towns filling in (<em>infill</em>)</td></tr>
@@ -202,7 +204,7 @@
 
   <p>You will not see a drop on the map in 2016. Both layers use the same 2016 outline,
   drawn from the newer dataset, and the older dataset only adds the years. Where it has
-  no year to give, the map shows <em>built, year unknown</em> (section 4).</p>
+  no year to give, the map shows <em>built, year unknown</em> (<a href="#year-unknown">Section 4</a>).</p>
 
   <p>We could have blended the two into one smooth timeline, but then nobody could tell
   the change of method from a real change on the ground. So we keep them as two layers,
@@ -253,10 +255,9 @@
   especially up to 1980. Ten of them hold <strong>33.8 % of all dated buildings</strong>
   in our layer: 1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1975 and 1980.</p>
 
-  <p>The year 1900 is the extreme case: it really means “old, date unknown”. The register
-  gives exactly that year to 20,136 buildings. Our layer shows 25,971 there, because we
-  also put the 5,835 buildings that the register dates <em>before</em> 1900 in that year. We do this
-  to stay comparable with HISDAC-ES.</p>
+  <p>The year 1900 is the extreme case. On this map it means “1900 or earlier”, and often
+  simply “old, date unknown”
+  (<a href="#appendix-years">Appendix C</a>).</p>
 
   <p>Two things make this less serious than it sounds:</p>
   <ul>
@@ -264,7 +265,7 @@
     44.8 % of all dated buildings, and none of the ten round years. Some rounding
     remains: 1990 and 2000 hold about twice as many buildings as the years next to them
     (1.9–2.4×). A year after 1980 is rarely a guess, but it can be the year of a rebuild
-    (section 9).</li>
+    (<a href="#accuracy">Section 9</a>).</li>
     <li><strong>Many older years are exact.</strong> For 37 % of the buildings dated
     before 1981, the register gives what looks like
     a real year, not a rounded one.</li>
@@ -274,7 +275,7 @@
   stands</em>, so buildings demolished before today are missing. And its year can
   be that of a major renovation, not of the first construction. So this layer shows
   <strong>the least that was there in the past</strong>, not everything. We cannot say
-  yet how complete it is even for today (section 9).</p>
+  yet how complete it is even for today (<a href="#accuracy">Section 9</a>).</p>
 
   <p><strong>The newest years are incomplete.</strong> The register adds a building some
   time after it is finished, so its last years,
@@ -297,7 +298,7 @@
       could test the years from 2005, but we have not done it yet. For older years we would
       need the regional photographs, which we have not used either.</li>
       <li><strong>From 2015 to 2024:</strong> about a third (32.6 ± 9.6 %) of the squares
-      the map shows as new already had a building in 2015 (section 9).</li>
+      the map shows as new already had a building in 2015 (<a href="#accuracy">Section 9</a>).</li>
       <li><strong>The newest years:</strong> incomplete.</li>
     </ul>
   </div>
@@ -371,10 +372,11 @@
   <h2>Some islands have better data than others</h2>
 
   <p>La Gomera, La Palma and El Hierro, the small western islands, have weaker data in
-  <em>both</em> of our sources for the years before 2016. In the first column of this
-  table lower is better, and in the second higher is better:</p>
+  <em>both</em> of our sources for the years before 2016. In the first
+  column of <a href="#table-3">Table 3</a> lower is better, and in the second higher is better:</p>
 
-  <div class="table-wrap" role="region" tabindex="0" aria-label="How well each island’s buildings can be dated"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-3"><table>
+    <caption id="table-3">Table 3. How well buildings and settlement can be dated, by island</caption>
     <thead><tr><th>island</th><th class="num">buildings dated to one of the ten round years</th><th class="num">settled land with a known year, in the satellite layer</th></tr></thead>
     <tbody>
       <tr><td>La Gomera</td><td class="num">50.3 %</td><td class="num">
@@ -418,13 +420,13 @@
   <p>The satellite dataset, WSF Evolution, is weak there because it looks for clusters of
   buildings, and these islands are mostly scattered hamlets.</p>
 
-  <p class="takeaway">Lanzarote and Fuerteventura have the best data in both columns, and
+  <p class="takeaway">Lanzarote and Fuerteventura have the best data in both columns of Table 3, and
   Gran Canaria and Tenerife are in the middle. The weakest data on this map is for La
   Gomera before 1980.</p>
 </section>
 
 <section id="accuracy">
-  <h2>How accurate is it?</h2>
+  <h2>How accurate is the map?</h2>
 
   <p>We have checked one of the seven layers so far: <em>Buildings, dated
   (cadastre)</em>. The results are for all the islands together, because no single island
@@ -432,17 +434,16 @@
   layers.</p>
 
   <p>One person did the check, in September 2026: the author of this project. A computer
-  picked 911 squares at random, each 30 m wide. For each one, the author looked at two
-  aerial photographs from Spain’s national programme (PNOA), one from 2015 and one from
-  2024, and answered one question: <em>is there a building here?</em> The map’s own
-  answer was hidden. For 838 squares the photographs gave a clear answer, and the rest
-  were too hard to call. The calculation follows the standard method for this kind of
-  check.<sup><a href="#n2">2</a></sup></p>
+  picked 911 squares at random, each 30 m wide. The author looked at aerial photographs of
+  each one, from 2015 and from 2024, and answered one question: <em>is there a building
+  here?</em> The map’s own answer was hidden. <a href="#appendix-check">Appendix B</a> describes the check in
+  detail.</p>
 
   <p>The map makes four different claims, and <strong>they are not equally
-  reliable</strong>:</p>
+  reliable</strong> (<a href="#table-4">Table 4</a>):</p>
 
-  <div class="table-wrap" role="region" tabindex="0" aria-label="How often each of the map’s claims is right"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-4"><table>
+    <caption id="table-4">Table 4. How often each claim of the map is right</caption>
     <thead><tr><th>what the map says about a 30 m square</th><th class="num">how often it is right</th></tr></thead>
     <tbody>
       <tr><td>“a building stood here before 2015”</td><td class="num"><strong>right 98 times in 100</strong> <span class="pm">± 2.7</span></td></tr>
@@ -452,31 +453,17 @@
     </tbody>
   </table></div>
 
-  <p>The <strong>±</strong> is the margin of error, in percentage points: how far off the
-  result could be just because of which squares were picked (a 95 % confidence interval).
-  It does not cover two other doubts:</p>
-  <ul>
-    <li><strong>Some squares were too hard to call.</strong> The table leaves them out.
-    If they all counted against the map, or all in its favour, the first row would be
-    between 89.5 % and 98.2 %, the second between 96.0 % and 98.1 %, the third between
-    52 % and 71 %, and the fourth between 54 % and 79 %.</li>
-    <li><strong>Only one person looked.</strong> The first two rows were judged once. The
-    228 squares of the last two rows were judged a second time, by the same person on the
-    same day, already knowing the first result. That gave 74 % for the third row and 67 %
-    for the fourth. Knowing a result can influence the second look, so we publish the
-    first one and use the second only as a check. We plan to repeat it without that
-    knowledge, for the rows that matter most.</li>
-  </ul>
+  <p>The <strong>±</strong> is the margin of error, in percentage points. The real
+  uncertainty is larger, for two reasons: some squares were too hard to call, and only one
+  person judged them. For example, if every unclear square counted against the map, the
+  third row would fall to 52 %. The full ranges are in <a href="#appendix-check">Appendix B</a>.</p>
 
   <p>We checked whether a <strong>30-metre square</strong> holds a building, not where in
-  the square the building stands. These photographs do not allow a finer check. A typical
-  building here covers about 121 m², and a photograph shows its <em>roof</em>, which can
-  appear several metres away from its walls when the building is tall. We tried a finer
-  check first, and had to throw it away.</p>
+  the square the building stands.</p>
 
-  <p><strong>Before you use the time slider, read the third row.</strong> Of the squares
-  the map shows as new between 2015 and 2024, about a third (32.6 ± 9.6 % in the first
-  check, 24 % in the second) already had a building in 2015. We looked at those squares
+  <p><strong>Before you use the time slider, read the third row of Table 4.</strong> Of the squares
+  the map shows as new between 2015 and 2024, about a third (32.6 ± 9.6 %)
+  already had a building in 2015. We looked at those squares
   again and found three reasons. We cannot say yet how common each one is:</p>
   <ul>
     <li><strong>The map missed an older, small building.</strong> A 10-metre pixel is
@@ -485,11 +472,7 @@
     <li><strong>A building was left unfinished in the 2008 crash</strong> and completed
     years later. The register gives it the year it was completed.</li>
     <li><strong>An older building was replaced or comprehensively renovated.</strong> The
-    cadastre then gives it a new year:
-    <em lang="es">“en el supuesto de rehabilitación integral de una construcción, la
-    fecha de finalización de dicha rehabilitación tiene la consideración de fecha de
-    construcción”</em>.<sup><a href="#n1">1</a></sup> The cadastre’s own map of these
-    years is titled “Fecha de construcción <em>o reforma integral</em>”.</li>
+    cadastre then gives it a new year (<a href="#appendix-years">Appendix C</a>).</li>
   </ul>
 
   <p class="takeaway">So <strong>read every year in this layer as “built, finished or
@@ -497,18 +480,18 @@
   renovation, older works being completed, and small older buildings the map had missed.
   This matters if you are measuring habitat loss.</p>
 
-  <p><strong>We do not know yet how many buildings the map misses.</strong> The table says
-  how often the map is right when it claims something. How many real buildings it leaves
+  <p><strong>We do not know yet how many buildings the map misses.</strong> Table 4 says how often
+  the map is right when it claims something. How many real buildings it leaves
   out depends mostly on a few squares where the map shows nothing and a building was
   recorded. When we looked at their photographs again, most of them showed no building at all. So
   we have withdrawn that estimate, and the corrected total area based on it, until those
   squares are judged again. If that review is right, “nothing is
-  built here” is right more often than the table says.</p>
+  built here” is right more often than Table 4 says.</p>
 
   <p><strong>About a quarter (28 %) of the “age unknown” squares have no
   building.</strong> These are the few outlines in the building layer that have no usable
-  year, not the much larger area without a year in the satellite layer (section 4). In
-  28 % of their squares, neither photograph showed a building (33 % in the second check).
+  year, not the much larger area without a year in the satellite layer (<a href="#year-unknown">Section 4</a>). In
+  28 % of their squares, neither photograph showed a building.
   Most of these outlines (97 %) have no information at all in the register: no date, no
   condition, no use. Some are public land such as roads, which probably explains much of
   the result. We did not test whether greenhouses explain the undated land in the
@@ -523,7 +506,7 @@
   <!--[[[end]]]-->
   of the dated area in this layer, and 90 % of its dated buildings, has a year that those photographs are too recent to check. The years from 2005 to 2014
   could be checked with them, but so far we have tested only one date, 2015, with the
-  result above. We also know that the years before 1980 are often rounded (section 5).</p>
+  result above. We also know that the years before 1980 are often rounded (<a href="#before-1980">Section 5</a>).</p>
 
   <p>The years before 2005 can be checked in other ways, which we have not tried yet. The
   Canary government’s
@@ -537,11 +520,12 @@
 
 <section id="sources">
   <h2>Sources, licences and reuse</h2>
-  <div class="table-wrap" role="region" tabindex="0" aria-label="Sources, producers and licences"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-5"><table>
+    <caption id="table-5">Table 5. Sources, their producers and their licences</caption>
     <thead><tr><th>source</th><th>producer</th><th>licence</th></tr></thead>
     <tbody>
       <tr><td>Cadastre (INSPIRE Buildings) — the building layer is derived from it</td><td><a href="https://www.catastro.hacienda.gob.es/webinspire/index.html">Dirección General del Catastro</a>, Spain; accessed 2026-09-19</td><td>reuse of transformed data, including commercial, naming the Dirección General del Catastro as source and the date the data was accessed (INSPIRE licence v1.0); the result is never to be presented as cadastral cartography or cadastral information</td></tr>
-      <tr><td>HISDAC-ES — the cadastre summarised on a 100 m grid; the source of the footprint total in section 1</td><td>Uhl et&nbsp;al. (2023): <a href="https://essd.copernicus.org/articles/15/4713/2023/">article</a>, and data at <a href="https://doi.org/10.6084/m9.figshare.22009643">doi:10.6084/m9.figshare.22009643</a></td><td>CC BY 4.0</td></tr>
+      <tr><td>HISDAC-ES — the cadastre summarised on a 100 m grid; the source of the footprint total in <a href="#definitions">Section 1</a></td><td>Uhl et&nbsp;al. (2023): <a href="https://essd.copernicus.org/articles/15/4713/2023/">article</a>, and data at <a href="https://doi.org/10.6084/m9.figshare.22009643">doi:10.6084/m9.figshare.22009643</a></td><td>CC BY 4.0</td></tr>
       <tr><td>World Settlement Footprint (Evolution, 2019)</td><td><a href="https://geoservice.dlr.de/web/datasets/wsf_evo">DLR (German Aerospace Center)</a></td><td>CC BY 4.0</td></tr>
       <tr><td>WSF Tracker</td><td>DLR + <a href="https://source.coop/mindearth/wsf">MindEarth</a>; cite the WSF Tracker and acknowledge MindEarth</td><td>CC BY 4.0</td></tr>
       <tr><td>GHS-BUILT-S</td><td><a href="https://human-settlement.emergency.copernicus.eu/download.php">EU Joint Research Centre</a>; cite Pesaresi &amp; Politis (2023)</td><td>CC BY 4.0</td></tr>
@@ -549,8 +533,8 @@
       <tr><td>Mapa de Cultivos</td><td><a href="https://opendata.sitcan.es/">Gobierno de Canarias</a>; credit “Fuente: Gobierno de Canarias”</td><td>CC BY 4.0</td></tr>
       <tr><td>Protected areas (ENP)</td><td><a href="https://opendata.sitcan.es/">Gobierno de Canarias</a>; credit “Fuente: Gobierno de Canarias”</td><td>CC BY 4.0</td></tr>
       <tr><td>Island boundaries — every layer is cut to them</td><td>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></td><td>Open Database Licence (ODbL): attribution, and share-alike for derived databases (see below)</td></tr>
-      <tr><td>PNOA aerial photographs — the reference for section 9, and two of the map’s backgrounds</td><td><a href="https://pnoa.ign.es/">Instituto Geográfico Nacional de España</a></td><td>CC BY 4.0 scne.es</td></tr>
-      <tr><td>Dynamic World — quoted in section 1, used in no layer</td><td><a href="https://dynamicworld.app/">Google</a>, with the National Geographic Society and the World Resources Institute</td><td>CC BY 4.0</td></tr>
+      <tr><td>PNOA aerial photographs — the reference for <a href="#accuracy">Section 9</a>, and two of the map’s backgrounds</td><td><a href="https://pnoa.ign.es/">Instituto Geográfico Nacional de España</a></td><td>CC BY 4.0 scne.es</td></tr>
+      <tr><td>Dynamic World — quoted in <a href="#definitions">Section 1</a>, used in no layer</td><td><a href="https://dynamicworld.app/">Google</a>, with the National Geographic Society and the World Resources Institute</td><td>CC BY 4.0</td></tr>
     </tbody>
   </table></div>
   <p>The map’s backgrounds (basemaps) come from Esri and from IGN, and the map shows
@@ -558,10 +542,10 @@
   listed, with its licences, in the
   <a href="THIRD-PARTY-NOTICES.txt">third-party notices</a>.</p>
   <p>Every number on this page comes from these datasets, or from the accuracy check in
-  section 9. The code, the tables behind each number and our working notes are at
+  <a href="#accuracy">Section 9</a>. The code, the tables behind each number and our working notes are at
   <a href="https://github.com/LucaLovagnini/sensi-sat">github.com/LucaLovagnini/sensi-sat</a>.
   An automatic test stops us from publishing a number whose origin is not recorded. The
-  counts of buildings in section 5 and in section 8 were made in September 2026 and are not
+  counts of buildings in <a href="#before-1980">Section 5</a>, <a href="#islands">Section 8</a> and <a href="#appendix-years">Appendix C</a> were made in September 2026 and are not
   recalculated when the map is updated.</p>
 
   <h3 id="data">Get the data</h3>
@@ -569,10 +553,11 @@
   and whose pixels hold numbers instead of colours. Each covers all eight islands, and
   opens in any mapping program (a GIS, geographic information system) and in R or
   Python. Some files hold several <em>bands</em>: sets of values for the same pixels, one per
-  date for example. The table names the layers as the map’s menu does. Every file is called
+  date for example. <a href="#table-6">Table 6</a> names the layers as the map’s menu does. Every file is called
   <code>archipelago.tif</code>, so rename each one as you save it.</p>
 
-  <div class="table-wrap" role="region" tabindex="0" aria-label="Each layer’s file and what its pixel values mean"><table>
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-6"><table>
+    <caption id="table-6">Table 6. The seven layers: files, and what a pixel’s value means</caption>
     <thead><tr><th>layer, linked to its file</th><th>what a pixel’s value means</th></tr></thead>
     <tbody>
       <tr><td class="layer"><a href="https://data.sensisat.org/buildings-dated/archipelago.tif">Buildings, dated (cadastre)</a></td><td>
@@ -616,7 +601,7 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   <p><strong>To open one in QGIS</strong>, a free mapping program, without downloading it:
   choose <em>Layer → Add Layer → Add Raster Layer…</em>, set the source type to
   <em>Protocol: HTTP(S), cloud, etc.</em> and the type to <em>HTTP/HTTPS/FTP</em>, and
-  paste the file’s address as the URI (in the table, right-click a layer and copy its
+  paste the file’s address as the URI (in Table 6, right-click a layer and copy its
   link). QGIS then fetches only the part you look at. In a program that asks for a path
   instead, put <code>/vsicurl/</code> in front of the address.</p>
 
@@ -664,8 +649,7 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   <h3 id="cite">How to cite</h3>
   <p>The layers, the statistics and this page are published under
   <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. You can use them
-  for any purpose if you credit SensiSat and the sources in the table that opens this
-  section, and say if you changed them. Three sources ask for a little more:</p>
+  for any purpose if you credit SensiSat and the sources in <a href="#table-5">Table 5</a>, and say if you changed them. Three sources ask for a little more:</p>
   <ul>
     <li><strong>The cadastre.</strong> The building layer is <em>derived from</em>
     cadastral data. It is not cadastral cartography or cadastral information, and must not
@@ -690,7 +674,7 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   <!--[[[end]]]-->).
   https://sensisat.org — accessed [date]. Licence: CC BY 4.0.</blockquote>
   <p>If you quote a single number, name its layer too, as the map does: the same word
-  means different things in different layers (section 1).</p>
+  means different things in different layers (<a href="#definitions">Section 1</a>).</p>
 
   <h3 id="report">Found an error? Tell us</h3>
   <p>A wrong year, a missing building, something drawn where nothing stands: a person who
@@ -701,40 +685,96 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   included.</p>
 </section>
 
-<section id="appendix">
-  <h2>Appendix: technical details</h2>
+<section id="appendix-area" class="appendix">
+  <h2>Appendix A. How we measured built-up area in each dataset</h2>
 
-  <h3 id="table-method">How we got the numbers in the first table</h3>
-  <p>This is the table in <a href="#definitions">section 1</a>. We measured its five
-  satellite datasets in the same way, in September 2026:</p>
+  <p>These are the numbers in <a href="#table-1">Table 1</a>. We measured the five satellite datasets in the same
+  way, in September 2026:</p>
   <ol>
     <li>We downloaded each dataset from the organisation that makes it.</li>
     <li>We kept only the part inside the outlines of the islands.</li>
     <li>We added up the area it marks as built. Where a dataset says how much of each
     square is covered, we added up only the covered part.</li>
   </ol>
-  <p>The details are in our
-  <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">working
-  notes</a>, which are more technical. We did not measure the cadastre’s number: it comes
-  from <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a>, a dataset
+  <p>We did not measure the cadastre’s number. It comes from
+  <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a>, a dataset
   published by researchers.</p>
+  <p>Our <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">working
+  notes</a> have the full details. They are more technical.</p>
+</section>
 
-  <h3 id="notes">Notes</h3>
+<section id="appendix-check" class="appendix">
+  <h2>Appendix B. How we checked the map against aerial photographs</h2>
+
+  <p>This is how we got the results in <a href="#table-4">Table 4</a>.</p>
+
+  <p><strong>The photographs.</strong> They come from Spain’s national programme (PNOA). Of
+  the 911 squares, 838 gave a clear answer. We compared those answers with the map by the
+  standard method for this kind of check.<sup><a href="#n1">1</a></sup></p>
+
+  <p><strong>The margin of error.</strong> The ± says how far off a result could be just
+  because of which squares were picked (a 95 % confidence interval).</p>
+
+  <p><strong>The squares that were too hard to call.</strong> Table 4 leaves them out. If
+  they all counted against the map, or all in its favour, the first row would be between
+  89.5 % and 98.2 %, the second between 96.0 % and 98.1 %, the third between 52 % and 71 %,
+  and the fourth between 54 % and 79 %.</p>
+
+  <p><strong>The second look.</strong> The first two rows were judged once. The 228 squares
+  of the last two rows were judged a second time, by the same person on the same day,
+  already knowing the first result. Knowing a result can influence the second look, so we
+  publish the first one and use the second only as a check. We plan to repeat it without
+  that knowledge, for the rows that matter most. The second look gave:</p>
+  <ul>
+    <li>74 % for the third row and 67 % for the fourth;</li>
+    <li>24 % of the “new” squares already had a building in 2015, against 32.6 ± 9.6 % in
+    the first look;</li>
+    <li>33 % of the “age unknown” squares had no building, against 28 % in the first
+    look.</li>
+  </ul>
+
+  <p><strong>Why squares of 30 metres.</strong> These photographs do not allow a finer
+  check. A typical building here covers about 121 m², and a photograph shows its
+  <em>roof</em>, which can appear several metres away from its walls when the building is
+  tall. We tried a finer check first, and had to throw it away.</p>
+</section>
+
+<section id="appendix-years" class="appendix">
+  <h2>Appendix C. What the cadastre’s construction year means</h2>
+
+  <p><strong>A renovation can change the year.</strong> When a building is comprehensively
+  renovated, the cadastre replaces its year with the year of the renovation. In its own
+  words: <em lang="es">“en el supuesto de rehabilitación integral de una construcción, la
+  fecha de finalización de dicha rehabilitación tiene la consideración de fecha de
+  construcción”</em>.<sup><a href="#n2">2</a></sup> The cadastre’s own map of these years
+  is titled “Fecha de construcción <em>o reforma integral</em>”.</p>
+
+  <p><strong>Each building has two dates,</strong> one for its oldest part and one for its
+  newest.<sup><a href="#n3">3</a></sup> We use the <em>older</em> one, because it is the
+  less affected by renovation.</p>
+
+  <p><strong>The year 1900.</strong> The register gives exactly that year to 20,136
+  buildings, and also uses it for “old, date unknown”. Our layer shows
+  25,971 there, because we also put the 5,835 buildings that the register dates
+  <em>before</em> 1900 in that year. We do this to stay comparable with HISDAC-ES.</p>
+</section>
+
+<section id="references" class="appendix">
+  <h2>References</h2>
+
   <ol class="notes">
-    <li id="n1">Dirección General del Catastro, <cite>Metodología — Mapas
-      temáticos, información estadística</cite>, §5 “Fecha de construcción o reforma
-      integral”:
-      <a href="https://www.catastro.hacienda.gob.es/ayuda/METODOLOGIA_MAPAS%20TEMATICOS_DEF.pdf">catastro.hacienda.gob.es</a>.
-      The register gives each building two dates, for its oldest and its newest part, as
-      defined in
-      <cite>Conjunto de datos INSPIRE de la Dirección General del Catastro</cite>:
-      <a href="https://www.catastro.hacienda.gob.es/webinspire/documentos/Conjuntos%20de%20datos_en.pdf">English edition</a>.
-      SensiSat uses the <em>older</em> one, because it is the less affected by renovation.</li>
-    <li id="n2">Accuracy assessed by the method of Olofsson et&nbsp;al. (2014),
+    <li id="n1">Accuracy assessed by the method of Olofsson et&nbsp;al. (2014),
       <cite>Good practices for estimating area and assessing accuracy of land
       change</cite>, <a href="https://doi.org/10.1016/j.rse.2014.02.015">doi:10.1016/j.rse.2014.02.015</a>.
       Every ± on this page is 1.96 standard errors, computed by
       <code>scripts/m3_score.py</code> in the repository.</li>
+    <li id="n2">Dirección General del Catastro, <cite>Metodología — Mapas
+      temáticos, información estadística</cite>, §5 “Fecha de construcción o reforma
+      integral”:
+      <a href="https://www.catastro.hacienda.gob.es/ayuda/METODOLOGIA_MAPAS%20TEMATICOS_DEF.pdf">catastro.hacienda.gob.es</a>.</li>
+    <li id="n3">Dirección General del Catastro, <cite>Conjunto de datos INSPIRE de la
+      Dirección General del Catastro</cite>:
+      <a href="https://www.catastro.hacienda.gob.es/webinspire/documentos/Conjuntos%20de%20datos_en.pdf">English edition</a>.</li>
   </ol>
 </section>
 

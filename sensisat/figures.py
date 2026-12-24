@@ -72,7 +72,9 @@ LIST_MARKER_AT_LINE_START = re.compile(r"(?:^|\n)\s{0,3}(?:#{1,6}\s+)?(\d{1,2}\.
 #: epoch index, a coordinate system, a hash length. Matched with its context so the
 #: same digits elsewhere are still a figure.
 REFERENCE = re.compile(
-    r"(?:[Ss]ection|§|[Ee]poch|EPSG:?|SHA-|analysis[ _]|[Dd]ecisions?\s?(?:M\d\.)?|[Gg]uardrail G)\s?\d+\.?")
+    r"(?:[Ss]ection|§|[Ee]poch|EPSG:?|SHA-|analysis[ _]|[Dd]ecisions?\s?(?:M\d\.)?|[Gg]uardrail G)\s?\d+\.?"
+    # a table's number, and never an amount that follows the word: "Table 4", not "Table 12 %"
+    r"|\bTable\s\d{1,2}\b(?![.,]?\d|\s?(?:%|×|±|k?m²|k?m\b))")
 #: Structure a reader never sees as a number: identifiers, DOIs, URLs, HTML
 #: entities, footnote superscripts, CSS colour tuples and angles, and code inside a
 #: template literal's `${…}`. Removed before tokenising.
@@ -181,6 +183,7 @@ _WORDS_AROUND_NUMBERS = [(re.compile(rx), en) for rx, en in (
     (r"\bReglamento \(UE\)(?: n\.?\s?[º°o]\.?)?", "Regulation (EU)"),
     (r"\bDirectiva (\d{4}/\d+)/(?:CE|UE)\b", r"Directive \1/EU"),
     (r"\b(?:[Ss]ección|[Aa]partado)(?=\s\d)", "section"),
+    (r"\bTabla(?=\s\d)", "Table"),
     (r"\b[Éé]poca(?=\s\d)", "epoch"),
     (r"\b[Dd]ecisión(?=\s\d)", "decision"),
     (r"\b[Aa]nálisis(?=\s\d)", "analysis"),
