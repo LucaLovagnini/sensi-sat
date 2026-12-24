@@ -307,6 +307,9 @@ def island_of_each(code: str, outlines) -> np.ndarray:
     from .. import zones  # here, because reading outlines does not need it
 
     land = zones.islands(near).to_crs("EPSG:3035")
+    if missing := set(near) - set(land["name"]):
+        # Without its coastline, an island's buildings would all go to the other one.
+        raise RuntimeError(f"no coastline for {', '.join(sorted(missing))}: buildings cannot be given an island")
     centres = outlines.to_crs("EPSG:3035").centroid
     away = np.stack([centres.distance(polygon).to_numpy() for polygon in land.geometry])
     return land["name"].to_numpy(dtype=object)[np.argmin(away, axis=0)]

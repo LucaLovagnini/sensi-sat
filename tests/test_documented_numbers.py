@@ -636,10 +636,8 @@ def test_no_exception_matches_a_token_carrying_a_unit() -> None:
 
 @pytest.mark.parametrize("text,kept", [
     ("see section 7 for the numbers", set()),          # cross-reference
-    ("Table 4 says how often. Figure 1. It grows", set()),   # a table's, a picture's number
     ("Table 12 % and Table 12.5 and Table 3 km²", {"12 %", "12.5", "3 km²"}),   # an amount after it
     ("Table 12 ha, Figure 15 metres, Table 7 years", {"12 ha", "15 m", "7 years"}),
-    ("Table 12\n  km²", {"12"}),                         # a line break before the unit
     ("Epoch 1 is a baseline", set()),                   # an index
     ("projected to EPSG:4326", set()),                  # a coordinate system
     ("recorded with a SHA-256", set()),                 # a hash length
@@ -663,9 +661,23 @@ def test_structure_is_not_a_figure_and_composites_are_one_token(text: str, kept:
     assert figures_in(text, html=False) == kept
 
 
-def test_a_tag_between_an_amount_and_its_unit_hides_nothing() -> None:
-    assert figures_in("<p>Table 12 <em>%</em></p>", html=True) == {"12"}
-    assert figures_in("<p><a href='#t'>Table 4</a> says</p>", html=True) == set()
+@pytest.mark.parametrize("html,kept", [
+    ('<a href="#table-4">Table 4</a> says how often', set()),
+    ('<a href="#figure-1">Figure\n  1</a>', set()),
+    ('<caption id="table-4">Table 4. How well</caption>', set()),
+    ("<figcaption>Figure 1. It grows</figcaption>", set()),
+    ("Table 4 says how often", {"4"}),                       # a citation must be a link
+    ('<a href="#table-4">Table 5</a>', {"5"}),               # to the table it names
+    ('<a href="#table-1">Figure 1</a>', {"1"}),
+    ('<a href="#table-4">Table 4 %</a>', {"4 %"}),
+    ("<caption>Table 12.5 of land</caption>", {"12.5"}),
+    ("Table 12–15 %", {"12–15 %"}),                          # an amount after the word
+    ("Table 12 <em>%</em>", {"12"}),
+    ("Table 12 &#37;, Figure 13&nbsp;%", {"12", "13"}),
+    ("Figure 12 km, Table 13 percent", {"12", "13"}),
+])
+def test_only_a_link_or_a_caption_names_a_table(html: str, kept: set) -> None:
+    assert figures_in(html, html=True) == kept
 
 
 @pytest.mark.parametrize("text,exempt", [

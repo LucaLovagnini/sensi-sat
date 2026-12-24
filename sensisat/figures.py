@@ -72,10 +72,14 @@ LIST_MARKER_AT_LINE_START = re.compile(r"(?:^|\n)\s{0,3}(?:#{1,6}\s+)?(\d{1,2}\.
 #: epoch index, a coordinate system, a hash length. Matched with its context so the
 #: same digits elsewhere are still a figure.
 REFERENCE = re.compile(
-    r"(?:[Ss]ection|§|[Ee]poch|EPSG:?|SHA-|analysis[ _]|[Dd]ecisions?\s?(?:M\d\.)?|[Gg]uardrail G)\s?\d+\.?"
-    # a table's or a picture's number, never an amount after the word: "Table 4", not "Table 12 %"
-    # nor when a line break or a tag stands between the amount and its unit
-    r"|\b(?:Table|Figure)\s\d{1,2}\b(?![.,]?\d|\s*±|\s*" + _UNIT + ")")
+    r"(?:[Ss]ection|§|[Ee]poch|EPSG:?|SHA-|analysis[ _]|[Dd]ecisions?\s?(?:M\d\.)?|[Gg]uardrail G)\s?\d+\.?")
+#: The number of a table or a picture of the page: a link to that same table or picture,
+#: or the start of its caption. The place decides, not what follows the number, so an
+#: amount after the word ("Table 12 %", "Table 12–15 %") is always still a figure, and a
+#: citation that is not a link fails the gate.
+CITATION = re.compile(
+    r'<a href="#table-(\d{1,2})">Table\s+\1</a>|<a href="#figure-(\d{1,2})">Figure\s+\2</a>'
+    r"|<(?:fig)?caption\b[^>]*>(?:Table|Figure)\s+\d{1,2}\.(?=\s)")
 #: Structure a reader never sees as a number: identifiers, DOIs, URLs, HTML
 #: entities, footnote superscripts, CSS colour tuples and angles, and code inside a
 #: template literal's `${…}`. Removed before tokenising.
@@ -104,7 +108,7 @@ def strip_generated(text: str) -> str:
 def _prose(text: str, *, html: bool) -> str:
     body = strip_generated(text)
     if html:
-        body = SUPERSCRIPT.sub("", body)
+        body = CITATION.sub(" ", SUPERSCRIPT.sub("", body))
         # Tags become newlines, not spaces, so a heading's "1." begins a line for
         # the list-marker rule — and so `</td>` never sits beside a cell's number.
         body = re.sub(r"<[^>]+>", "\n", body)
@@ -122,6 +126,8 @@ def exemption_counts(text: str, *, html: bool) -> dict[str, int]:
     if html:
         counts["superscript"] = digits(SUPERSCRIPT.finditer(body))
         body = SUPERSCRIPT.sub("", body)
+        counts["citation"] = len(CITATION.findall(body))
+        body = CITATION.sub(" ", body)
         body = re.sub(r"<[^>]+>", "\n", body)
     for name, rx in STRUCTURE.items():
         counts[name] = digits(rx.finditer(body))

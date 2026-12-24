@@ -37,3 +37,11 @@ def test_a_building_just_off_the_drawn_coast_goes_to_the_nearest_island(two_isla
 def test_a_municipality_on_one_island_needs_no_coastline(two_islands, monkeypatch) -> None:
     monkeypatch.setattr(zones, "islands", lambda names=None: pytest.fail("not needed"))
     assert cadastre.island_of_each("35004", outlines((-13.55, 29.05))).tolist() == ["Lanzarote"]
+
+
+def test_a_missing_coastline_stops_the_count(two_islands, monkeypatch) -> None:
+    """A failed lookup returns fewer islands, and every building would go to the one left."""
+    one = zones.islands().iloc[:1]
+    monkeypatch.setattr(zones, "islands", lambda names=None: one)
+    with pytest.raises(RuntimeError, match="Lanzarote"):
+        cadastre.island_of_each("35024", outlines((-13.55, 29.05)))

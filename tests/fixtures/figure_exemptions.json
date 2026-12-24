@@ -2,6 +2,7 @@
   "viewer/about-the-data.html": {
     "generated": 33,
     "superscript": 3,
+    "citation": 33,
     "doi": 2,
     "url": 0,
     "entity": 0,
@@ -12,7 +13,7 @@
     "regulation": 1,
     "version": 1,
     "comment": 0,
-    "reference": 58,
+    "reference": 25,
     "year": 159,
     "list_marker": 0
   },
