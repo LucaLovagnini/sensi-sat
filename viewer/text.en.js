@@ -51,6 +51,7 @@ export default {
    *   title       the menu, the status line
    *   note, seam  under the menu; under the slider
    *   legendBy, legendAfter   the legend, in "State at year" and in "Added since"
+   *   legendUndated   the legend for ground without a year, where `legend.undated` is not true
    *   onlyAfter   what "Added since" is showing
    *   sinceNote   a sentence for "Added since" that holds on THIS layer only
    *   areaBy, areaAfter, area   the readout's caption: what its number is an area of
@@ -64,11 +65,15 @@ export default {
       // OR comprehensively rebuilt": docs/data-evaluation.md §11, and the page's accuracy
       // section, which measured how much of the "new construction" was already standing.
       legendBy: (year) => `Built or comprehensively rebuilt by ${year}`,
+      // Nearly all of these outlines carry no information in the register, and a quarter
+      // (28 %) of the squares checked against photographs held no building: so not "built".
+      legendUndated: 'In the register without a year. Some may not be buildings',
       legendAfter: (year) => `Built or comprehensively rebuilt after ${year}`,
       onlyAfter: (year) => `Showing only what was built or comprehensively rebuilt after ${year}.`,
       sinceNote: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).',
       areaBy: ({year, where, undated}) => clauses(
-        `buildings built or comprehensively rebuilt by ${year}, ${where}`, undatedToo(undated)),
+        `buildings built or comprehensively rebuilt by ${year}, ${where}`,
+        undated && `plus ${undated} km² of outlines without a year`),
       areaAfter: ({year, where}) => clauses(
         `buildings built or comprehensively rebuilt after ${year}, ${where}`, UNDATED_EXCLUDED),
       area: areaOf('buildings, dated (cadastre)'),

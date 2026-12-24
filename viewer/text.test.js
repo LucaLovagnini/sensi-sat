@@ -249,6 +249,14 @@ test('the GHSL layer warns in the years when it and the cadastre disagree, and o
   assert.equal(warning('density-current', 2020), '');
 });
 
+test('the building layer does not call its undated outlines built', () => {
+  // A quarter (28 %) of those checked against photographs held no building (issue #71).
+  const legend = (layer) => render({layer, mode: 'state', year: 2015}, {label: '', stats: {extent_by_year: {2015: 1}}}).legend;
+  assert.match(legend('buildings-dated'), /without a year\. Some may not be buildings/);
+  assert.doesNotMatch(legend('buildings-dated'), /Built, year unknown/);
+  assert.match(legend('settlement-era-a'), /Built, year unknown/);
+});
+
 test('the readout says the whole sentence, on every kind of layer', () => {
   const on = (layer, mode, stats, more = {}) =>
     render({layer, mode, year: 2020, sinceYear: 2000, period: '2018-2021', ...more},
@@ -256,7 +264,7 @@ test('the readout says the whole sentence, on every kind of layer', () => {
   const series = {1990: 4, 2000: 1000, 2020: 2500.5};
 
   assert.equal(on('buildings-dated', 'state', {extent_by_year: series, undated_km2: 1.25}),
-    '2,500.5 km²\nbuildings built or comprehensively rebuilt by 2020, La Palma · plus 1.25 km² built but undated');
+    '2,500.5 km²\nbuildings built or comprehensively rebuilt by 2020, La Palma · plus 1.25 km² of outlines without a year');
   assert.equal(on('buildings-dated', 'state', {extent_by_year: series, undated_km2: 0.004}),
     '2,500.5 km²\nbuildings built or comprehensively rebuilt by 2020, La Palma');
   assert.equal(on('settlement-era-a', 'since', {extent_by_year: series}),

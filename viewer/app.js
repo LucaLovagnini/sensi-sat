@@ -669,7 +669,7 @@ function renderLegend() {
       if (def.kind === 'year') html += `<div class="cap">${T.legend.undatedHidden}</div>`;
     } else {
       html += key(C.built, words.legendBy(state.year));
-      if (def.kind === 'year') html += key(C.undated, T.legend.undated);
+      if (def.kind === 'year') html += key(C.undated, words.legendUndated ?? T.legend.undated);
     }
   } else if (def.kind === 'binary') {
     html += key(C.green, T.legend.greenhouse);
