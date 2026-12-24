@@ -552,7 +552,7 @@ def test_fingerprint_ignores_rewording_and_notices_a_figure() -> None:
     meaningless."""
     page = PAGE.read_text()
     base = fingerprint()
-    reworded = page.replace("Every number on the map", "Each figure on the map", 1)
+    reworded = page.replace("This page explains that", "This page describes that", 1)
     assert reworded != page
     assert fingerprint({"viewer/about-the-data.html": reworded}) == base, "rewording changed the hash"
     with_figure = page.replace("</p>", " Another 42.7 km² here.</p>", 1)

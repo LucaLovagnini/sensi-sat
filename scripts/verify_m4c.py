@@ -181,7 +181,7 @@ def main() -> int:
                         "(structural; tests/test_build.py runs the exit-4 path; the exit-3 refusal with an untouched dist/ was demonstrated by hand on 2026-09-21)")
 
     base = g.fingerprint()
-    reworded = g.fingerprint({"viewer/about-the-data.html": page.replace("Every number on the map", "Each figure on the map", 1)})
+    reworded = g.fingerprint({"viewer/about-the-data.html": page.replace("This page explains that", "This page describes that", 1)})
     figured = g.fingerprint({"viewer/about-the-data.html": page.replace("</p>", " Another 42.7 km² here.</p>", 1)})
     md = (ROOT / "docs/pipeline.md").read_text()
     declared = g.fingerprint({"docs/pipeline.md": md.replace("@ 2026-09-19 -->", "@ 2026-09-20 -->", 1)})
