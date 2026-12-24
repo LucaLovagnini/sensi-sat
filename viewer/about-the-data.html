@@ -58,8 +58,9 @@
     </ol>
     <ul class="appendices">
       <li><a href="#appendix-area">Appendix A. How we measured built-up area in each dataset</a></li>
-      <li><a href="#appendix-check">Appendix B. How we checked the map against aerial photographs</a></li>
-      <li><a href="#appendix-years">Appendix C. What the cadastre’s construction year means</a></li>
+      <li><a href="#appendix-rejected">Appendix B. Global datasets we tested and rejected</a></li>
+      <li><a href="#appendix-check">Appendix C. How we checked the map against aerial photographs</a></li>
+      <li><a href="#appendix-years">Appendix D. What the cadastre’s construction year means</a></li>
       <li><a href="#references">References</a></li>
     </ul>
   </nav>
@@ -120,7 +121,8 @@
   <p><strong>Some datasets are not in Table 1 because we rejected them.</strong> One is
   Google’s Dynamic World. It reported 308 km² of built-up land for <em>Gran Canaria
   alone</em>, more than double what CORINE, the highest total in Table 1, finds on that
-  island. We also left out five other global datasets.</p>
+  island. We also left out five other global datasets: GAIA, two versions of GISA, GISD30 and
+  Esri’s land cover map. <a href="#appendix-rejected">Appendix B</a> says why.</p>
 </section>
 
 <section id="extent-surface">
@@ -258,7 +260,7 @@
 
   <p>The year 1900 is the extreme case. On this map it means “1900 or earlier”, and often
   simply “old, date unknown”
-  (<a href="#appendix-years">Appendix C</a>).</p>
+  (<a href="#appendix-years">Appendix D</a>).</p>
 
   <p>Two things make this less serious than it sounds:</p>
   <ul>
@@ -437,7 +439,7 @@
   <p>One person did the check, in September 2026: the author of this project. A computer
   picked 911 squares at random, each 30 m wide. The author looked at aerial photographs of
   each one, from 2015 and from 2024, and answered one question: <em>is there a building
-  here?</em> The map’s own answer was hidden. <a href="#appendix-check">Appendix B</a> describes the check in
+  here?</em> The map’s own answer was hidden. <a href="#appendix-check">Appendix C</a> describes the check in
   detail.</p>
 
   <p>The map makes four different claims, and <strong>they are not equally
@@ -457,7 +459,7 @@
   <p>The <strong>±</strong> is the margin of error, in percentage points. The real
   uncertainty is larger, for two reasons: some squares were too hard to call, and only one
   person judged them. For example, if every unclear square counted against the map, the
-  third row would fall to 52 %. The full ranges are in <a href="#appendix-check">Appendix B</a>.</p>
+  third row would fall to 52 %. The full ranges are in <a href="#appendix-check">Appendix C</a>.</p>
 
   <p>We checked whether a <strong>30-metre square</strong> holds a building, not where in
   the square the building stands.</p>
@@ -473,7 +475,7 @@
     <li><strong>A building was left unfinished in the 2008 crash</strong> and completed
     years later. The register gives it the year it was completed.</li>
     <li><strong>An older building was replaced or comprehensively renovated.</strong> The
-    cadastre then gives it a new year (<a href="#appendix-years">Appendix C</a>).</li>
+    cadastre then gives it a new year (<a href="#appendix-years">Appendix D</a>).</li>
   </ul>
 
   <p class="takeaway">So <strong>read every year in this layer as “built, finished or
@@ -546,7 +548,7 @@
   <a href="#accuracy">Section 9</a>. The code, the tables behind each number and our working notes are at
   <a href="https://github.com/LucaLovagnini/sensi-sat">github.com/LucaLovagnini/sensi-sat</a>.
   An automatic test stops us from publishing a number whose origin is not recorded. The
-  counts of buildings in <a href="#before-1980">Section 5</a>, <a href="#islands">Section 8</a> and <a href="#appendix-years">Appendix C</a> were made in September 2026 and are not
+  counts of buildings in <a href="#before-1980">Section 5</a>, <a href="#islands">Section 8</a> and <a href="#appendix-years">Appendix D</a> were made in September 2026 and are not
   recalculated when the map is updated.</p>
 
   <h3 id="data">Get the data</h3>
@@ -704,8 +706,34 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   notes</a> have the full details. They are more technical.</p>
 </section>
 
+<section id="appendix-rejected" class="appendix">
+  <h2>Appendix B. Global datasets we tested and rejected</h2>
+
+  <p>Before building the map, we tested other datasets that cover the whole world. We
+  compared how much built-up land each one shows, how it grows over the years, and whether
+  it finds the buildings that are in the cadastre. We rejected the ones in
+  <a href="#table-7">Table 7</a>:</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-7"><table>
+    <caption id="table-7">Table 7. The rejected datasets, and why</caption>
+    <thead><tr><th>dataset</th><th>why we rejected it</th></tr></thead>
+    <tbody>
+      <tr><td>Dynamic World (Google)</td><td>It marks far too much land as built on Gran Canaria.</td></tr>
+      <tr><td>Esri land cover</td><td>It also marks far too much, and the built area goes up and down from one year to the next.</td></tr>
+      <tr><td>GAIA</td><td>It shows almost no growth on Gran Canaria from 1990 to 2015.</td></tr>
+      <tr><td>GISA, first version</td><td>It has no data for Tenerife.</td></tr>
+      <tr><td>GISA, newer version</td><td>Its built area grows in sudden jumps, which come from the method and not from new buildings.</td></tr>
+      <tr><td>GISD30</td><td>It misses more of the places where the cadastre has a building than WSF Evolution does.</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>The measurements behind each reason are in our
+  <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">working
+  notes</a>.</p>
+</section>
+
 <section id="appendix-check" class="appendix">
-  <h2>Appendix B. How we checked the map against aerial photographs</h2>
+  <h2>Appendix C. How we checked the map against aerial photographs</h2>
 
   <p>This is how we got the results in <a href="#table-4">Table 4</a>.</p>
 
@@ -741,7 +769,7 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
 </section>
 
 <section id="appendix-years" class="appendix">
-  <h2>Appendix C. What the cadastre’s construction year means</h2>
+  <h2>Appendix D. What the cadastre’s construction year means</h2>
 
   <p><strong>A renovation can change the year.</strong> When a building is comprehensively
   renovated, the cadastre replaces its year with the year of the renovation. In its own
