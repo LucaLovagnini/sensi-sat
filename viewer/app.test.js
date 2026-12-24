@@ -202,6 +202,90 @@ test('the "Added since" growth figure is shown only on the layer it was measured
             'modeNote no longer takes its layer-specific sentence from the layer');
 });
 
+test('every layer links to a section that the page has', () => {
+  const page = readFileSync(new URL('./about-the-data.html', import.meta.url), 'utf8');
+  const layers = CODE.slice(CODE.indexOf('const LAYERS = {'), CODE.indexOf('const el = '));
+  const about = [...layers.matchAll(/^  '([a-z-]+)': \{\s*about: '([\w-]+)'/gm)];
+  assert.deepEqual(about.map(([, id]) => id), Object.keys(T.layers), 'a layer has no section');
+  for (const [, id, section] of about) {
+    assert.ok(page.includes(`<section id="${section}"`), `${id} links to #${section}, which the page does not have`);
+  }
+});
+
+/** The source of one function of app.js, as it is written. */
+function functionSource(name) {
+  const start = CODE.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `app.js has no function ${name}`);
+  return CODE.slice(start, start + CODE.slice(start).indexOf('\n}') + 2);
+}
+
+/** Elements that remember what was set on them, made when they are asked for. */
+function fakeElements() {
+  const made = {};
+  return (id) => (made[id] ??= {style: {}, classList: {add() {}, remove() {}}, parentElement: {style: {}},
+                                dispatchEvent() { this.oninput?.({target: this}); }});
+}
+
+test('the map is zoomed out when one screen pixel covers four of the layer\'s, or more', () => {
+  const [, pixel] = CODE.match(/const LAYER_PIXEL_DEG = ([\d.e-]+);/);
+  const [, rule] = CODE.match(/const zoomedOut = ([^;]+);/);
+  const at = (resolution) => new Function('map', 'LAYER_PIXEL_DEG', `return (${rule})();`)(
+    {getView: () => ({getResolution: () => resolution})}, Number(pixel));
+  assert.ok(Math.abs(Number(pixel) - 8.983e-5) < 1e-8, 'the shared grid is 8.983e-05 degrees');
+  assert.equal(at(pixel * 1), false);
+  assert.equal(at(pixel * 3.9), false);
+  assert.equal(at(pixel * 4), true);
+  assert.equal(at(pixel * 64), true);
+});
+
+test('the caption is written with the legend and again after every move of the map', () => {
+  assert.ok(/el\('caption'\)\.textContent = caption\(\);/.test(functionSource('renderLegend')));
+  assert.ok(/map\.on\('moveend', \(\) => \{[^}]*el\('caption'\)\.textContent = caption\(\);/.test(CODE));
+});
+
+test('changing the layer changes its link, and leaves no warning of the one before', () => {
+  const LAYERS = {binary: {kind: 'binary', about: 'greenhouses'},
+                  trend: {kind: 'trend', about: 'appendix-ghsl', epochs: [1975, 2020]}};
+  const state = {layer: 'trend', year: 2020}, el = fakeElements();
+  const sync = new Function('LAYERS', 'T', 'state', 'el', 'renderLegend', 'modeNote', 'precisionNote', 'sliderYear',
+    `${functionSource('syncTimeControls')}; return syncTimeControls;`)(
+    LAYERS, {layers: {binary: {note: 'a'}, trend: {note: 'b'}}}, state, el, () => {}, () => '',
+    () => (state.layer === 'trend' ? 'a warning' : ''), () => state.year);
+  sync();
+  assert.equal(el('layer-about').hash, 'appendix-ghsl');
+  assert.equal(el('precision-note').textContent, 'a warning');
+  state.layer = 'binary'; sync();
+  assert.equal(el('layer-about').hash, 'greenhouses');
+  assert.equal(el('precision-note').textContent, '', 'a layer without a slider keeps the old warning');
+});
+
+test('Play goes on to the end and round again, and rests on the years the register rounds to', () => {
+  const start = CODE.indexOf("  el('play').onclick = () => {");
+  const source = CODE.slice(start, start + CODE.slice(start).indexOf('\n  };\n') + 5);
+  const timers = [], el = fakeElements(), state = {layer: 'buildings-dated', playing: null};
+  new Function('el', 'state', 'CADASTRE_MAJOR_BUCKETS', 'setTimeout', 'clearTimeout', 'Event', source)(
+    el, state, new Set([1950]), (run, wait) => timers.push({run, wait}), (id) => { timers[id - 1].run = () => {}; },
+    class { constructor(type) { this.type = type; } });
+  const slider = Object.assign(el('year'), {value: 1948, min: 1948, max: 1951, step: 1});
+  const seen = [];
+  slider.oninput = () => seen.push(+slider.value);
+  el('play').onclick();
+  for (let i = 0; i < 6; i++) timers.at(-1).run();
+  assert.deepEqual(seen, [1949, 1950, 1951, 1948, 1949, 1950]);
+  const waits = timers.map(({wait}) => wait);
+  assert.deepEqual([waits[2], waits[6]].map((w) => w >= 1000), [true, true], 'it does not rest on 1950');
+  assert.ok([waits[0], waits[1], waits[3], waits[4], waits[5]].every((w) => w < 300), 'it rests on another year');
+  el('play').onclick();
+  assert.equal(state.playing, null, 'a second click stops it');
+  timers.at(-1).run();
+  assert.equal(seen.length, 6, 'it went on after it was stopped');
+});
+
+test('the GHSL warning starts where the build says, not at a year typed here', () => {
+  assert.ok(/const GHSL_UNRELIABLE_FROM = Number\(FACTS\.ghsl_unreliable_from\);/.test(CODE));
+  assert.ok(/state\.year > GHSL_UNRELIABLE_FROM \?/.test(functionSource('precisionNote')));
+});
+
 test('every layer opens in "State at year", and the trend layer does not offer the mode', () => {
   // The trend layer's shader ignores the mode, so "Added since" there printed a note
   // about a view that was not drawn; and a mode carried across layers showed a
@@ -243,7 +327,7 @@ test('the cadastre layer says its year means "built or comprehensively rebuilt"'
   // The settlement layers' year does mean "first built", so they must not say it.
   for (const id of ['settlement-era-a', 'settlement-era-b']) {
     assert.ok(!/rebuilt/.test(layerTexts(id)), id);
-    assert.equal(T.layers[id].legendBy(1999), 'Built by 1999');
+    assert.equal(T.layers[id].legendBy(1999), 'First detected by 1999');
   }
   // ...and the legend, both readout captions and the "Added since" sentence take
   // their words from the layer on the map, not from this file.
@@ -259,7 +343,7 @@ test('the cadastre\'s end year comes from the build, not from this file', () => 
   const texts = layerTexts('buildings-dated');
   assert.ok(!/20[12]\d/.test(texts), 'a 21st-century year is typed into the cadastre\'s texts');
   assert.ok(/note: `[^`]*FACTS\.cadastre_last_year/.test(texts), 'the note does not name the build\'s year');
-  assert.ok(/'buildings-dated': \{\s*kind: 'year', min: 1900, max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR,/
+  assert.ok(/'buildings-dated': \{\s*about: '[\w-]+',\s*kind: 'year', min: 1900, max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR,/
               .test(CODE), 'the slider does not end, or open, on the build\'s year');
   assert.ok(/const CADASTRE_LAST_YEAR = Number\(FACTS\.cadastre_last_year\)/.test(CODE));
 });

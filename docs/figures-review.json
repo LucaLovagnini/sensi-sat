@@ -1,14 +1,20 @@
 {
  "counts": {
   "declarations": 87,
-  "generated_regions": 49,
-  "registry_entries": 67,
+  "generated_regions": 48,
+  "registry_entries": 79,
   "sections_with_figures": 82,
-  "token_level_figures": 78
+  "token_level_figures": 92
  },
  "figures": {
   "bindings": {
    "viewer/text.en.js": {
+    "layers.buildings-dated.landShare": [
+     [
+      "FACTS.land_share_buildings_pct",
+      "1.4"
+     ]
+    ],
     "layers.buildings-dated.note": [
      [
       "FACTS.cadastre_last_year",
@@ -27,6 +33,12 @@
       "2026-09-19"
      ]
     ],
+    "layers.covered-agriculture.landShare": [
+     [
+      "FACTS.land_share_greenhouses_pct",
+      "0.8"
+     ]
+    ],
     "layers.covered-agriculture.note": [
      [
       "FACTS.greenhouse_flagged_pct",
@@ -37,6 +49,30 @@
      [
       "FACTS.sealed_vs_built",
       "2.1"
+     ]
+    ],
+    "layers.density-trend.note": [
+     [
+      "FACTS.ghsl_unreliable_from",
+      "2010"
+     ],
+     [
+      "FACTS.ghsl_unreliable_to",
+      "2020"
+     ],
+     [
+      "FACTS.ghsl_recent_growth_km2",
+      "19"
+     ],
+     [
+      "FACTS.cadastre_recent_growth_km2",
+      "3"
+     ]
+    ],
+    "layers.settlement-era-a.landShare": [
+     [
+      "FACTS.land_share_settlement_to_2015_pct",
+      "3.2"
      ]
     ],
     "layers.settlement-era-a.note": [
@@ -64,6 +100,30 @@
       "FACTS.gc_growth_1995_2015_pct",
       "5"
      ]
+    ],
+    "layers.settlement-era-b.landShare": [
+     [
+      "FACTS.land_share_settlement_from_2016_pct",
+      "3.5"
+     ]
+    ],
+    "precision.ghsl": [
+     [
+      "FACTS.ghsl_unreliable_from",
+      "2010"
+     ],
+     [
+      "FACTS.ghsl_unreliable_to",
+      "2020"
+     ],
+     [
+      "FACTS.ghsl_recent_growth_km2",
+      "19"
+     ],
+     [
+      "FACTS.cadastre_recent_growth_km2",
+      "3"
+     ]
     ]
    }
   },
@@ -72,13 +132,13 @@
     "sensisat/config.py; external:design target set by Luca (plan §4 decision 4) @ 2026-09-18",
     "docs/validation.md; docs/data-evaluation.md @ 2026-12-01",
     "scripts/build.py; scripts/fetch_m0.py; docs/pipeline.md @ 2026-09-21",
-    "docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md @ 2026-12-01",
+    "docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py @ 2026-12-24",
     "scripts/build.py; scripts/publish.py @ 2026-09-21"
    ],
    "docs/concepts.md": [
     "scripts/analysis_09_sizes.py; docs/figures/data/m0_sizes.csv; docs/figures/src/preview_frame.py; scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv @ 2026-09-19",
-    "scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; measured:first archipelago totals of WSF Evolution and WSF 2019, 2026-09-19, before analysis 1 — scope not recorded, no script survives @ 2026-09-19",
-    "scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; docs/figures/src/extent_vs_surface.py @ 2026-09-19",
+    "scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; measured:first archipelago totals of WSF Evolution and WSF 2019, 2026-09-19, before analysis 1 — scope not recorded, no script survives; scripts/analysis_24_buildings_not_drawn.py; docs/figures/data/m0_buildings_not_drawn.csv @ 2026-12-24",
+    "scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; docs/figures/src/extent_vs_surface.py; docs/figures/data/m0_extent_surface_cadastre.csv @ 2026-12-24",
     "scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; docs/figures/src/change_view.py @ 2026-09-19",
     "scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; external:GHSL P2016 BUILT_LDSMT_GLOBE_V1 read in Earth Engine during the prototype, 2026-09-18 — no output was kept, so the 71 / +0.0 / +3.4 km² figures are not reproducible from this repository @ 2026-09-19",
     "scripts/analysis_01_totals.py; external:JRC GHSL Data Package 2023 @ 2026-09-19",
@@ -92,7 +152,7 @@
     "scripts/analysis_01_totals.py; scripts/analysis_02_negative_controls.py; scripts/analysis_03_seam_factors.py; scripts/analysis_08_cadastre.py; scripts/analysis_13_hrl_change.py; scripts/analysis_16_copernicus_status.py @ 2026-09-19",
     "scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv @ 2026-09-19",
     "scripts/analysis_02_negative_controls.py; docs/figures/data/m0_negative_controls.csv @ 2026-09-19",
-    "scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; data/processed/statistics/layers.json @ 2026-12-01",
+    "scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; data/processed/statistics/layers.json; scripts/analysis_22_extent_and_surface_one_source.py; docs/figures/data/m0_extent_surface_cadastre.csv; docs/figures/data/m0_wsf_first_seen.csv; docs/figures/data/m0_wsf_image_quality.csv @ 2026-12-24",
     "scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv @ 2026-09-19",
     "scripts/analysis_07_loss_rate.py; scripts/analysis_13_hrl_change.py; docs/figures/data/m0_loss_rate.csv; docs/figures/data/m0_hrl_change_2018_2021.csv @ 2026-09-19",
     "scripts/analysis_10_wsf_tracker.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_wsf_tracker.csv; docs/figures/data/m0_wsf_tracker_lava.csv; docs/figures/data/m0_seam_factors.csv @ 2026-09-19",
@@ -100,7 +160,7 @@
     "scripts/analysis_08_cadastre.py; scripts/analysis_14_baseline_nobuilding.py; docs/figures/data/m0_cadastre_vs_wsf.csv; docs/figures/data/m0_cadastre_bufa_series.csv; docs/figures/data/m0_cadastre_completeness_canarias.csv; docs/figures/data/m0_cadastre_cell_omission.csv; docs/figures/data/m0_cadastre_baseline_refined.csv; docs/figures/data/m0_baseline_nobuilding.csv; docs/figures/data/m0_cadastre_vs_ghsl.csv; docs/figures/data/m0_cadastre_vs_ghsl_thresholds.csv @ 2026-09-19",
     "sensisat/evaluate.py; docs/figures/data/m0_alternatives_gran_canaria.csv; docs/figures/data/m0_alternatives_tenerife.csv @ 2026-09-19",
     "scripts/analysis_16_copernicus_status.py; docs/figures/data/m0_copernicus_status.csv; docs/figures/data/m0_copernicus_tajogaite.csv; docs/figures/data/m0_copernicus_loss_2021_2024.csv @ 2026-09-19",
-    "docs/figures/data/m0_corine_2018.csv; external:one-off measurement in commit 0694845 — no script survives @ 2026-09-19",
+    "docs/figures/data/m0_corine_2018.csv; external:one-off measurement in commit 0694845 — no script survives; scripts/analysis_17_corine.py @ 2026-12-24",
     "scripts/analysis_09_sizes.py; docs/figures/data/m0_sizes.csv; docs/figures/data/m0_sizes_raw.csv @ 2026-09-19",
     "docs/figures/data/m0_totals.csv; docs/figures/data/m0_wsf_tracker.csv; docs/figures/data/m0_copernicus_status.csv; docs/figures/data/m0_undated_vs_crops.csv @ 2026-09-19",
     "scripts/fetch_m0.py @ 2026-09-19",
@@ -138,12 +198,12 @@
     "scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv @ 2026-09-19",
     "sensisat/derive.py; sensisat/encoding.py; scripts/analysis_03_seam_factors.py @ 2026-09-19",
     "scripts/analysis_03_seam_factors.py; scripts/analysis_12_undated_vs_crops.py @ 2026-09-19",
-    "scripts/analysis_11_undated_roads.py; scripts/analysis_12_undated_vs_crops.py; scripts/analysis_16_copernicus_status.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv @ 2026-09-19",
+    "scripts/analysis_11_undated_roads.py; scripts/analysis_12_undated_vs_crops.py; scripts/analysis_16_copernicus_status.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv; scripts/analysis_23_testing_the_page.py; docs/figures/data/m0_seam_same_squares.csv @ 2026-12-24",
     "external:the publications cited in this list @ 2026-09-19"
    ],
    "docs/pipeline.md": [
     "sensisat/grid.py; sensisat/config.py @ 2026-09-19",
-    "sensisat/layers.py; docs/figures/data/m0_seam_factors.csv; docs/figures/data/m0_undated_vs_crops.csv @ 2026-09-19",
+    "sensisat/layers.py; docs/figures/data/m0_seam_factors.csv; docs/figures/data/m0_undated_vs_crops.csv; docs/figures/data/m0_buildings_not_drawn.csv @ 2026-12-24",
     "scripts/analysis_03_seam_factors.py; sensisat/encoding.py; docs/figures/data/m0_seam_factors.csv @ 2026-09-19",
     "sensisat/qa.py @ 2026-09-19",
     "sensisat/datasets/cadastre.py @ 2026-09-19",
@@ -159,7 +219,7 @@
     "scripts/m3_score.py; docs/figures/data/m3_labels_30m.json @ 2026-09-20",
     "scripts/m3_score.py; docs/figures/data/m3_labels_30m.json @ 2026-09-20",
     "scripts/m3_diagnose.py; docs/figures/data/m3_labels_30m.json; measured:pre-launch review — nearest registered building to each of the eleven squares in the raw INSPIRE feed, and the PNOA photographs of each square (issue #24) @ 2026-12-01",
-    "scripts/m3_score.py; scripts/m3_diagnose.py; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json; measured:pre-launch review — registered buildings inside each disputed square in the raw INSPIRE feed, and their PNOA photographs (issue #23) @ 2026-12-01",
+    "scripts/m3_score.py; scripts/m3_diagnose.py; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json; measured:pre-launch review — registered buildings inside each disputed square in the raw INSPIRE feed, and their PNOA photographs (issue #23); measured:independent re-reading of the 30 disputed squares, 2026-12-24 @ 2026-12-24",
     "scripts/m3_score.py; scripts/m3_diagnose.py; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json; scripts/analysis_12_undated_vs_crops.py; docs/figures/data/m0_undated_vs_crops.csv; measured:pre-launch review — attributes of every undated feature in the 88 raw cadastre GML feeds (issue #23) @ 2026-12-01",
     "scripts/m3_recheck.py; scripts/m3_score.py; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json @ 2026-12-01",
     "measured:IGN PNOA historical WMS GetCapabilities queried 2026-09-20; scripts/analysis_19_cadastre_placeholder_years.py; docs/figures/data/m0_cadastre_spike_years.csv; docs/figures/data/m0_cadastre_year_histogram.csv; scripts/analysis_20_cadastre_date_validity.py; measured:GRAFCAN OrtoExpress_1982 WMS GetCapabilities and the IDECanarias orthophoto list, read in the pre-launch review (issue #23) @ 2026-12-01",
@@ -198,8 +258,8 @@
      "**About the numbers in this document.** Figures fall into two kinds.\n\n*Live figures* are generated from the current build — the same `data/processed/statistics/layers.json` that produced the 7 published layers — by `scripts/sync_docs.py`. They cannot be stale: `scripts/build.py` regenerates them, `pytest` checks them, and `scripts/publish.py` refuses to assemble the site while any disagrees.\n\n*Historical measurements* are recorded as they were when they were taken, and are deliberately NOT updated. They are the evidence for a decision — the number that disqualified a dataset, or justified a threshold — and rewriting them to match a later build would destroy the reasoning they exist to support. Where one is reported, its analysis script is named, so it can be re-run and compared rather than trusted."
     ],
     [
-     "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\ncog.outl(f\"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 64 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 5 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 49 |\n| `sensisat/provenance.HISTORICAL` | the registry | 67 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 36 files, 13 in the manifest |"
+     "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\ncog.outl(f\"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 76 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 7 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 48 |\n| `sensisat/provenance.HISTORICAL` | the registry | 79 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 41 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -216,8 +276,8 @@
      "| layer | archipelago | independent M0 figure |\n|---|---|---|\n| `buildings-dated` | **101.98 km²** (by 2020) | 100.3 km² — agrees to **1.017×** |\n| `density-trend` | **152.87 km²** (2020) | 152.9 km² — differs by 0.03 km² |\n| `density-current` | 320.9 km² masked / 342.1 incl. greenhouses | 341.5 km² sealed |\n| `settlement-era-a` | 239.1 km² (2016 baseline, masked) | per-island extents reproduce M0 **exactly** |\n| `settlement-era-b` | 262.5 km² masked / 305.2 unmasked — the 42.8 km² gap is the greenhouses | — |\n| `covered-agriculture` | 63.3 km² (27.1 on Gran Canaria alone) | — |\n| `loss-events` | 167.2 km² of change-layer built-up | — |"
     ],
     [
-     "excess = f\"{100 * (area_by('buildings-dated', 2020) / 100.3 - 1):.1f} %\"\ncog.outl(f\"The cadastre's {excess} excess over M0 is not an error in either: M0 used HISDAC-ES, \"\n         \"which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. \"\n         \"A small building narrower than a pixel still lights the whole pixel. The two measure \"\n         f\"slightly different things and agreeing to {excess} is what should happen.\")",
-     "The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. A small building narrower than a pixel still lights the whole pixel. The two measure slightly different things and agreeing to 1.7 % is what should happen."
+     "excess = f\"{100 * (area_by('buildings-dated', 2020) / 100.3 - 1):.1f} %\"\ncog.outl(f\"The cadastre's {excess} excess over M0 is not an error in either: M0 used HISDAC-ES, \"\n         \"which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. \"\n         \"A pixel is built when a building covers its centre, so small buildings are lost and \"\n         \"large ones gain at their edges. The two measure \"\n         f\"slightly different things and agreeing to {excess} is what should happen.\")",
+     "The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. A pixel is built when a building covers its centre, so small buildings are lost and large ones gain at their edges. The two measure slightly different things and agreeing to 1.7 % is what should happen."
     ],
     [
      "cog.out(\"**\" + km2(f.size_published(), 1) + \" MiB**\")",
@@ -258,24 +318,8 @@
      "320.95"
     ],
     [
-     "cog.out(f\"+{f.growth_pct('settlement-era-a', 'Gran Canaria', 1990, 2015):.0f} %\")",
-     "+7 %"
-    ],
-    [
-     "cog.out(f\"+{f.growth_pct('settlement-era-a', 'Fuerteventura', 1990, 2015):.0f} %\")",
-     "+276 %"
-    ],
-    [
      "lo, hi, n = f.seam_drop_range()\n  assert n == 5, f\"the prose says 'five main islands' but the criterion selects {n}\"\n  cog.out(f\"{lo:.0f}–{hi:.0f} %\")",
      "26–52 %"
-    ],
-    [
-     "cog.out(km2(f.seam_factor(\"La Gomera\", \"trk_e1_nogh\"), 0) + \" km²\")",
-     "3 km²"
-    ],
-    [
-     "cog.out(f\"{100 * (f.seam_factor('La Gomera', 'net_evo_to_tracker_masked') - 1):.0f} %\")",
-     "83 %"
     ],
     [
      "cog.out(f\"{f.undated_share():.0f} %\")",
@@ -342,12 +386,16 @@
      "68.1 %"
     ],
     [
+     "lo, hi = f.baseline_year_share_range(); cog.out(f\"{lo:.0f}–{hi:.0f} %\")",
+     "87–94 %"
+    ],
+    [
      "cog.out(f\"{100 * area_by('buildings-dated', 2004) / f.prop_sum('buildings-dated', 'dated by the source'):.0f} %\")",
      "85 %"
     ],
     [
      "cog.outl(f.pixel_meaning(\"buildings-dated\"))",
-     "0 = no building. 1 to 127 = the year it was built or comprehensively rebuilt: add 1899, so 1 is 1900 or earlier and 127 is 2026. 255 = a building whose year is unknown. A second band only says whether the year is known: 1 = yes, 2 = no, 0 = no building. Pixel size: about 10 m."
+     "0 = no building drawn. 1 to 127 = the year it was built or comprehensively rebuilt: add 1899, so 1 is 1900 or earlier and 127 is 2026. 255 = a registered outline without a year, which may not be a building. A second band only says whether the year is known: 1 = yes, 2 = no, 0 = no building drawn. Pixel size: about 10 m."
     ],
     [
      "cog.outl(f.pixel_meaning(\"settlement-era-a\"))",
@@ -384,6 +432,14 @@
     [
      "cog.out(f.data_version())",
      "sensisat 0.1.0, data of 2026-12-01"
+    ],
+    [
+     "cog.out(km2(f.recent_growth_ghsl(), 0) + \" km²,\")",
+     "19 km²,"
+    ],
+    [
+     "cog.out(km2(f.recent_growth_cadastre(), 0) + \" km²\")",
+     "3 km²"
     ]
    ]
   },
@@ -455,6 +511,12 @@
    "dated_share()": 98.839,
    "greenhouse_flagged_share()": 67.578,
    "growth_pct(era-a, Gran Canaria, 1995, 2015)": 5.207,
+   "land_share(buildings-dated)": 1.396,
+   "land_share(covered-agriculture)": 0.846,
+   "land_share(settlement-era-a)": 3.198,
+   "land_share(settlement-era-b)": 3.511,
+   "recent_growth_cadastre()": 3.02,
+   "recent_growth_ghsl()": 19.257,
    "sealed_vs_built_ratio()": 2.1,
    "size_confidence()": 25.538,
    "size_mib(buildings-dated)": 7.53,
@@ -464,7 +526,7 @@
    "size_mib(loss-events)": 1.867,
    "size_mib(settlement-era-a)": 6.601,
    "size_mib(settlement-era-b)": 4.708,
-   "size_published()": 67.486,
+   "size_published()": 67.487,
    "size_six_layers()": 28.617,
    "undated_share()": 36.557
   },
@@ -480,62 +542,74 @@
    "10 m",
    "100 %",
    "100 m",
+   "100 times in 100",
    "100.3",
-   "11 %",
-   "121 m²",
+   "120 m²",
+   "135 %",
+   "15 %",
    "152.9",
-   "162 %",
-   "169 %",
-   "19.0 %",
-   "2 %",
+   "167 %",
    "2.7",
    "20,136",
    "228",
    "24 %",
-   "24.9 %",
    "25,971",
+   "253",
    "259.3",
    "28 %",
    "30 m",
    "308 km²",
+   "32 %",
    "32.6 ± 9.6 %",
    "33 %",
    "33.8 %",
-   "34.8 %",
    "341.5",
-   "35.4 %",
-   "37 %",
    "376.9",
+   "38 %",
    "4.7",
    "4.7×",
-   "400 %",
-   "43.2 %",
    "44.8 %",
-   "45.5 %",
    "46 years",
    "469.5",
    "474,292",
    "5,835",
-   "50.3 %",
    "52 %",
    "54 %",
-   "57 %",
-   "58 %",
+   "58.4 %",
+   "59 %",
+   "59.3 %",
+   "63.7 %",
    "64 times in 100",
+   "64.2 %",
+   "65 %",
    "67 %",
+   "7,000",
    "71 %",
+   "72 %",
    "72 times in 100",
+   "72.8 %",
    "74 %",
+   "74.5 %",
+   "75.0 %",
    "79 %",
+   "800",
    "838",
+   "89.5 %",
    "9.5 %",
    "9.6",
    "9.9",
    "90 %",
    "911",
    "92 m",
+   "92.9 %",
+   "93.2 %",
    "95 %",
-   "98 times in 100"
+   "96.0 %",
+   "97 %",
+   "98 times in 100",
+   "98.1 %",
+   "98.2 %",
+   "99.8 %"
   ],
   "sections": {
    "CLAUDE.md": {
@@ -567,7 +641,7 @@
      "13 GiB",
      "18",
      "1980 years",
-     "20",
+     "24",
      "7",
      "8"
     ],
@@ -593,11 +667,11 @@
      "121 m²",
      "123",
      "127",
+     "134.6 %",
      "152.9,",
      "162 %",
-     "168.7 %",
+     "166.8 %",
      "185",
-     "1993–94",
      "2",
      "2.6 m",
      "201 km²",
@@ -624,8 +698,6 @@
      "49",
      "5 %",
      "557",
-     "57 %",
-     "57.9 %",
      "5×",
      "64",
      "72 %",
@@ -657,13 +729,17 @@
     ],
     "## 2. Pixels and resolution — the same city has different areas at 30 m and at 10 m": [
      "0.00026949",
+     "0.2 %",
      "1",
      "10 m",
+     "15.1 %",
      "150 m²",
      "200 m²",
+     "23.6 %",
      "230.4 km²",
      "26.5 m",
      "28",
+     "28.0 %",
      "293 km²",
      "30 m",
      "376.9",
@@ -682,10 +758,12 @@
      "112.7",
      "125.5 km²",
      "13 %",
+     "135 %",
      "15",
      "15 %",
      "150 m²",
      "162 %",
+     "167 %",
      "169 %",
      "17",
      "18 %",
@@ -1097,12 +1175,19 @@
      "7.9 %"
     ],
     "## 3. Extent vs surface: the direction of the gap depends on density (analysis 1)": [
+     "0.2 %",
+     "1",
+     "1.01",
      "1.0–1.2 %",
+     "1.15",
+     "1.31",
+     "1.69",
      "10 %",
      "10.29",
      "106 %",
      "11 %",
      "13 %",
+     "134.6 %",
      "15 %",
      "161.8 %",
      "162 %",
@@ -1119,22 +1204,41 @@
      "26 %",
      "27.70",
      "285 %",
+     "3.03.",
      "30 m",
+     "30.5 %",
      "33.67 km²",
+     "34.2 %",
+     "34.7 %",
+     "35.6 %",
      "37 %",
      "37.99 km²",
+     "38.4 %",
      "4 %",
      "400 %",
+     "42.8 %",
      "48 %",
+     "48.3 %",
+     "49.6 %",
+     "5.55",
+     "53.5 %",
+     "55.3 %",
      "57 %",
+     "57.5 %",
      "57.9 %",
+     "58.8 %",
      "5×",
+     "6",
      "620 %",
      "63.8 %",
+     "64.6 %",
      "72 %",
+     "72.3 %",
+     "78.7 %",
      "8.67",
      "9.19",
-     "9.3 %"
+     "9.3 %",
+     "96 %"
     ],
     "## 4. The 1985 baseline (analysis 1)": [
      "0.05",
@@ -1666,6 +1770,7 @@
      "99.5"
     ],
     "## 6f. CORINE 2018: the \"official ~6 %\" measured (analysis 17)": [
+     "0.2 km²",
      "1",
      "10 m",
      "100.3",
@@ -1686,6 +1791,7 @@
      "4.1 %",
      "469.5",
      "469.5 km²",
+     "469.69 km²",
      "52.6,",
      "6",
      "6 %",
@@ -2060,6 +2166,7 @@
      "57 %",
      "57.6 %",
      "58 %",
+     "6 %",
      "6.1 %",
      "60",
      "60,603",
@@ -2074,6 +2181,7 @@
      "91 %",
      "91.4 %",
      "93.9 %",
+     "94 %",
      "98",
      "98.5 %"
     ],
@@ -2097,6 +2205,7 @@
     ],
     "## 2. The seven layers": [
      "10 m",
+     "15.1 %",
      "17 km²",
      "20 m",
      "2018–21",
@@ -2342,6 +2451,7 @@
      "10",
      "10 m",
      "107",
+     "11",
      "16–42 %",
      "20",
      "20 m",
@@ -2360,6 +2470,7 @@
      "32.6 %",
      "59",
      "64.1 %",
+     "7",
      "75 %",
      "8",
      "8.2",
@@ -2674,61 +2785,73 @@
     "1.9–2.4×",
     "10 m",
     "100 m",
+    "100 times in 100",
     "100.3",
-    "11 %",
-    "121 m²",
+    "120 m²",
+    "135 %",
+    "15 %",
     "152.9",
-    "162 %",
-    "169 %",
-    "19.0 %",
-    "2 %",
+    "167 %",
     "2.7",
     "20,136",
     "228",
     "24 %",
-    "24.9 %",
     "25,971",
+    "253",
     "259.3",
     "28 %",
     "30 m",
     "308 km²",
+    "32 %",
     "32.6 ± 9.6 %",
     "33 %",
     "33.8 %",
-    "34.8 %",
     "341.5",
-    "35.4 %",
-    "37 %",
     "376.9",
+    "38 %",
     "4.7",
     "4.7×",
-    "400 %",
-    "43.2 %",
     "44.8 %",
-    "45.5 %",
     "46 years",
     "469.5",
     "474,292",
     "5,835",
-    "50.3 %",
     "52 %",
     "54 %",
-    "57 %",
-    "58 %",
+    "58.4 %",
+    "59 %",
+    "59.3 %",
+    "63.7 %",
     "64 times in 100",
+    "64.2 %",
+    "65 %",
     "67 %",
+    "7,000",
     "71 %",
+    "72 %",
     "72 times in 100",
+    "72.8 %",
     "74 %",
+    "74.5 %",
+    "75.0 %",
     "79 %",
+    "800",
     "838",
+    "89.5 %",
     "9.5 %",
     "9.6",
     "9.9",
     "90 %",
     "911",
+    "92.9 %",
+    "93.2 %",
     "95 %",
-    "98 times in 100"
+    "96.0 %",
+    "97 %",
+    "98 times in 100",
+    "98.1 %",
+    "98.2 %",
+    "99.8 %"
    ],
    "viewer/app.js": [],
    "viewer/change.js": [],
@@ -2737,19 +2860,21 @@
    "viewer/text.en.js": [
     "1 %",
     "100 %",
+    "15 %",
     "30 m",
+    "32.6 ± 9.6 %",
     "33.8 %",
     "92 m"
    ],
    "viewer/text.js": []
   }
  },
- "fingerprint": "4c25cd5e4e9fe29ae3bb52a05dd24c7776b7fc03b22ccd31c80092ab05dbf1f4",
+ "fingerprint": "0b3b7b015f6b97fc60a785483bda0e05fe6d5555f4d9c89559f08e30da36cd33",
  "judgements": {
-  "declarations_plausible": "No section or declaration changed; the new limits in figure-provenance.md section 7 state no measurement.",
-  "generated_from_right_fact": "No generated region changed. New in the review: which fact each of the map's texts uses. Read all six entries of viewer/text.en.js with key, value and sentence: the cadastre's three dates in the building note; undated share, seam drop on the main islands and Gran Canaria's growth 1995 to 2015 on the 2015 extent layer; greenhouse share on covered agriculture; sealed against built on sealed surface. Each key is the one its sentence is about.",
-  "registry_holds_no_live_claim": "No entry changed."
+  "declarations_plausible": "Checked the seven sections whose figures changed against their sources: analyses 17, 22, 23 and 24 were run today and their CSV files hold the numbers quoted. 22, 23 and 24 were run again after CodeRabbit's review: only the split between Lanzarote and La Graciosa moved.",
+  "generated_from_right_fact": "Read every generated region of the page and the map's 12 bindings beside their sentences: each fact fits its sentence, unit and rounding. New ones are GHSL and cadastre growth 2010-2020, the share of land per layer, and the share of dated settlement land from 1985. After CodeRabbit's review only the registry counts in docs/design/figure-provenance.md changed; the other regions in docs/ were not read again.",
+  "registry_holds_no_live_claim": "Read every entry. One new entry described our own layer (87 % and 94 %) and is generated now. The rest are dated measurements, or shares of the register as read on 2026-09-19; entries with two meanings name both. Changed after CodeRabbit's review: Lanzarote 64.7 % became 64.2 % and La Graciosa's 253 and 92.9 % were added, all three read in m0_round_years_to_1980.csv after running analysis 23 again; 93.2 % and 99.8 % recalculated from 102 of 104."
  },
- "reviewed": "2026-12-23",
- "reviewer": "Claude Opus 5.6 (main session, translation check for #80, read the delta)"
+ "reviewed": "2026-12-24",
+ "reviewer": "Claude Opus 5.6 (main session, English text settled for #63 #66 #71, read every generated region of the page and the whole registry; then the three figures changed after CodeRabbit's review of #87)"
 }

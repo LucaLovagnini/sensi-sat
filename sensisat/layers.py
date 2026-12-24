@@ -169,6 +169,13 @@ class LayerSpec:
     # Palma and read as a failure when it was the gate being misapplied.
     commission_risk: bool = True
 
+    @property
+    def says_built_or_not(self) -> bool:
+        """Each pixel claims "something stands here" or not, so a pixel on ground where
+        nothing may stand is a mistake. Asked by the encoding and not by `measure`: the
+        building layer claims it too, and what it measures is surface (#71)."""
+        return self.encoding in {"year first built", "epoch first built", "binary"}
+
 
 def series_last_year(per_island: dict[str, dict] | None) -> int | None:
     """The newest year in any island's `extent_by_year`, or None if there is none.
@@ -539,15 +546,16 @@ def _loss_events(island: str) -> Built:
 # ---------------------------------------------------------------------------
 LAYERS: dict[str, LayerSpec] = {
     "buildings-dated": LayerSpec(
-        "buildings-dated", "Buildings, dated by the cadastre", "extent", "year first built", 10,
+        "buildings-dated", "Buildings, dated by the cadastre", "surface", "year first built", 10,
         ["Catastro INSPIRE Buildings"], _buildings_dated,
-        "Every building the Spanish register knows about, carrying the year it was built "
-        "OR COMPREHENSIVELY REBUILT — the Catastro resets the year on a reforma "
+        "The ground covered by the buildings of the Spanish register, carrying the year each "
+        "was built OR COMPREHENSIVELY REBUILT — the Catastro resets the year on a reforma "
         "integral, so a 1970 house rebuilt in 2019 reads as 2019. "
         "1900-{last_year}; the newest years are still filling in, because the register "
         "records a building some time after it is finished. Sees dispersed rural "
         "buildings satellites miss; blind to roads, ports and anything demolished "
-        "before today.",
+        "before today. A pixel is set only where a building covers its centre: the area "
+        "comes out right, but a small building may not be drawn, so do not count buildings.",
         start="1900-01-01", end=None, read="2026-09-19",
     ),
     "settlement-era-a": LayerSpec(

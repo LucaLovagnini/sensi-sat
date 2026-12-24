@@ -31,7 +31,7 @@ just a threshold applied in the browser ("show values ≤ 1995"): panels B and C
 is downloaded when the slider moves.
 
 ## 2. Pixels and resolution — the same city has different areas at 30 m and at 10 m
-<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; measured:first archipelago totals of WSF Evolution and WSF 2019, 2026-09-19, before analysis 1 — scope not recorded, no script survives @ 2026-09-19 -->
+<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; measured:first archipelago totals of WSF Evolution and WSF 2019, 2026-09-19, before analysis 1 — scope not recorded, no script survives; scripts/analysis_24_buildings_not_drawn.py; docs/figures/data/m0_buildings_not_drawn.csv @ 2026-12-24 -->
 
 A raster is a grid of pixels; the **resolution** is the ground size of one pixel. A 30 m pixel is
 "built" if it contains *any* building, so it contributes its full 900 m² to the total even when one house
@@ -45,11 +45,16 @@ taken before analysis 1 existed, over a scope that was not recorded, and no surv
 Analysis 1 clips both products to the same island land polygons and gives **376.9** and **230.4 km²** — the
 figures in the ladder of definitions in `data-evaluation.md` §6f — and the same lesson: 64 % apart.)
 
+**Our own building layer uses a different rule: a pixel is built only if a building covers its
+centre** (analysis 24). The total area comes out right, within 0.2 % of the exact outlines (analysis 24), but a small building may cover no centre and then it is not drawn: 15.1 % of all registered
+buildings, 28.0 % on La Gomera, 23.6 % on El Hierro. So the layer measures ground covered (surface),
+and is not a way to count buildings.
+
 A subtlety: WSF Evolution pixels are 0.00026949° on both axes — ~30 m north–south but only ~26.5 m
 east–west at 28° N, so ~793 m² each, not 900. We use 793 m² when converting pixel counts to km².
 
 ## 3. Extent vs surface — "how much land got urbanised" vs "how much got built"
-<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; docs/figures/src/extent_vs_surface.py @ 2026-09-19 -->
+<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; docs/figures/src/extent_vs_surface.py; docs/figures/data/m0_extent_surface_cadastre.csv @ 2026-12-24 -->
 
 ![Extent vs surface](figures/extent_vs_surface.png)
 
@@ -98,6 +103,12 @@ The reversal is real in principle, and Gran Canaria's infill row stands, but the
 jumps inflate both islands' extent: Fuerteventura's row overstates the reversal, and
 Lanzarote's "balanced" row would read as infill without them. `data-evaluation.md` §3
 has the arithmetic.
+
+*Correction, 2026-12-24:* the reversal in this table comes from comparing two products,
+not from the islands. Measured on one source, the cadastre, surface grows faster than
+extent on Fuerteventura too (+167 % against +135 %), and on every island but El Hierro,
+where they are about equal. Read the paragraph below as what *could* happen, not as what
+the Canaries show. `data-evaluation.md` §3 has the numbers.
 
 In an already-urbanised island the pixels are switched on long ago, so extent stalls while surface keeps
 climbing. In a sparsely developing one the opposite happens: scattered new buildings each claim a whole

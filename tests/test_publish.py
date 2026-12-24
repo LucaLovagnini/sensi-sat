@@ -736,6 +736,7 @@ def test_the_pages_in_spanish_are_shipped_and_checked_like_the_others(tmp_path, 
     from sensisat import translation
     viewer = tmp_path / "viewer"
     viewer.mkdir()
+    (viewer / "pictures").mkdir()
     for name in [*(n for n in VIEWER_FILES if (VIEWER / n).exists()), translation.TEXTS_EN]:
         shutil.copy2(VIEWER / name, viewer / name)
     for built in ("app.bundle.js", "ol.css"):              # not in git
@@ -793,6 +794,27 @@ def test_the_picture_was_drawn_from_the_current_reading_of_the_cadastre():
         f"viewer/social-preview.png was drawn from the cadastre as read on {drawn.group(1)}, "
         f"and the layer now holds the reading of {cadastre_read_date()}. "
         "Redraw it: python scripts/social_image.py")
+
+
+@pytest.mark.parametrize("layer", LAYERS)
+def test_the_picture_of_a_layer_was_drawn_from_the_published_one(layer, monkeypatch):
+    """A rebuild changes the layers and not the pictures of them on the page. The check is
+    on the digest of the layer's statistics that scripts/layer_pictures.py writes in each file."""
+    from copy import deepcopy
+
+    import layer_pictures
+    from PIL import Image
+
+    from sensisat import facts
+    with Image.open(VIEWER / "pictures" / f"{layer}.png") as im:
+        drawn = im.text[layer_pictures.STATISTICS_KEY]
+    assert drawn == layer_pictures.statistics_digest(layer), (
+        f"viewer/pictures/{layer}.png was drawn from another build of the layer. "
+        "Redraw the pictures: python scripts/layer_pictures.py")
+    other = deepcopy(facts.stats())                 # the same total, another number inside
+    other[layer]["Tenerife"]["properties"]["anything"] = 1
+    monkeypatch.setattr(facts, "stats", lambda: other)
+    assert drawn != layer_pictures.statistics_digest(layer)
 
 
 @pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "README.md"])
@@ -868,3 +890,38 @@ def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, c
     monkeypatch.setattr(translation, "check", lambda: 6)
     assert publish.main() == 3
     assert "a Spanish text is not current" in capsys.readouterr().out
+
+
+def test_the_contents_of_the_page_list_every_heading_in_order():
+    """Each heading's text stands twice in the page, so a reworded or added one could
+    leave the contents behind. The numbers are the browser's, by position, in both."""
+    page = (VIEWER / "about-the-data.html").read_text()
+    contents = re.search(r'<nav class="toc".*?</nav>', page, re.S).group(0)
+    headings = re.findall(r'<section id="([^"]+)"[^>]*>\s*<h2>(.*?)</h2>|<h3 id="([^"]+)">(.*?)</h3>', page, re.S)
+    assert len(headings) == len(re.findall(r"<h[23]\b", page)), "a heading without an id"
+    assert (re.findall(r'<a href="#([^"]+)">(.*?)</a>', contents, re.S)
+            == [(a or c, b or d) for a, b, c, d in headings])
+
+
+def test_every_section_table_and_appendix_is_cited_by_its_own_number():
+    """A section moved or a table added renumbers the rest, and "Section 7" would then
+    send a reader to another subject. So the number in a citation is checked against the
+    place it links to, and a section or an appendix is never cited without a link."""
+    page = re.sub(r"<!--.*?-->", "", (VIEWER / "about-the-data.html").read_text(), flags=re.S)
+    place = {i: f"Section {n}" for n, i in enumerate(re.findall(r'<section id="([^"]+)">', page), 1)}
+    tables = re.findall(r'<caption id="([^"]+)">(Table \d+)\. ', page)
+    assert [name for _, name in tables] == [f"Table {n}" for n in range(1, page.count("<table>") + 1)]
+    appendices = re.findall(r'<section id="([^"]+)" class="appendix">\s*<h2>(Appendix [A-Z])\. ', page)
+    assert [name for _, name in appendices] == [f"Appendix {c}" for c in "ABCDEFGH"[:len(appendices)]]
+    pictures = re.findall(r'<figure id="([^"]+)">.*?<figcaption>(Figure \d+)\. ', page, re.S)
+    assert [name for _, name in pictures] == [f"Figure {n}" for n in range(1, page.count("<figure") + 1)]
+    place |= dict(tables) | dict(appendices) | dict(pictures)
+
+    cited = re.findall(r'<a href="#([^"]+)">((?:Section|Table|Figure) \d+|Appendix [A-Z])</a>', page)
+    assert cited and [(i, text) for i, text in cited if place.get(i) != text] == []
+    assert {name for _, name in tables + appendices + pictures} <= {text for _, text in cited}, "one is never cited"
+    unlinked = re.sub(r"<a [^>]*>.*?</a>|<h2>.*?</h2>", "", page, flags=re.S)
+    assert re.findall(r"(?i)\bsection\s+\d+|\bAppendix\s+[A-Z]\b", unlinked) == []
+    assert {int(n) for n in re.findall(r"\bTable\s+(\d+)", page)} <= set(range(1, len(tables) + 1))
+    notes = re.findall(r'<li id="n(\d+)">', page)
+    assert re.findall(r'<sup><a href="#n(\d+)">\1</a></sup>', page) == notes, "numbered in the order cited"

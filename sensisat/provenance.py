@@ -27,21 +27,18 @@ HISTORICAL: dict[str, str] = {
     # --- M0: the ladder of definitions, and the product that failed it -------
     "308 km²": "Dynamic World over Gran Canaria — the figure that disqualified it (M0, analysis 01)",
 
-    # --- M0: extent versus surface, and how the gap reverses -----------------
-    # Both columns are SOURCE products, raw, as M0 measured them; the page now says
-    # so, and gives the published layer's growth beside them, generated.
-    "11 %": "Gran Canaria extent growth 1990-2015, WSF Evolution raw 30 m product (M0, analysis 01)",
-    "57 %": "Gran Canaria built-surface growth 1990-2015, GHSL (M0, analysis 01)",
-    "400 %": "Fuerteventura extent growth 1990-2015, WSF Evolution raw 30 m product (M0, analysis 01) "
-             "— mostly two single-year steps, see 58 %",
-    "162 %": "Fuerteventura built-surface growth over the same period, GHSL (M0, analysis 01)",
-    "58 %": "share of Fuerteventura's 1990-2015 WSF Evolution extent growth that arrives in the "
-            "single years 1993-94 (+9.19 km²) and 1999-2000 (+10.29 km²), of +33.67 km² "
-            "(docs/figures/data/m0_totals.csv, analysis 01; arithmetic in data-evaluation §3)",
-    "169 %": "Fuerteventura's WSF Evolution extent growth 1990-2015 with those two steps taken out "
-             "(m0_totals.csv, analysis 01; data-evaluation §3)",
+    # --- extent versus surface, both measured on the cadastre ------------------
+    # Until 2026-12-24 the page set WSF Evolution's extent against GHSL's surface, and
+    # read the difference between two products as sprawl (data-evaluation §3).
+    "135 %": "Fuerteventura extent growth 1990-2015, on 30 m squares (analysis 22, docs/figures/data/m0_extent_surface_cadastre.csv)",
+    "167 %": "Fuerteventura built-surface growth over the same years (analysis 22)",
+    "38 %": "Gran Canaria extent growth 1990-2015 (analysis 22)",
+    "59 %": "Gran Canaria built-surface growth (analysis 22)",
+    "65 %": "Lanzarote extent growth 1990-2015 (analysis 22)",
 
     # --- data-evaluation §10/§11: the cadastre's bucketed years ---------------
+    "15 %": "registered buildings too small to cover any pixel centre, so not drawn: 71,382 of "
+            "474,292 (analysis 24, docs/figures/data/m0_buildings_not_drawn.csv)",
     "33.8 %": "share of dated buildings on the ten round-year buckets, in our layer, i.e. after the "
               "pre-1900 dates are clamped to 1900 (analysis 19)",
     "44.8 %": "share falling in 1981-2026, which contains no bucket at all (analysis 19)",
@@ -55,22 +52,25 @@ HISTORICAL: dict[str, str] = {
                 "after 1980 rather than stopping (analysis 19, docs/figures/data/m0_cadastre_year_histogram.csv)",
     # Two meanings, registered the way "2 %" was: the token is one, the measurements
     # are not, and a reader tracing provenance must land on the right one.
-    "37 %": "pre-1981 buildings carrying a genuine year rather than a bucket (analysis 19) "
-            "— also, separately, the settlement layer's undated share as it stood on "
-            "2026-09-21, quoted in figure-provenance as the value the page's typed 43 % "
-            "was corrected to; that one coincides with undated_share() and is a record "
-            "of the defect, not a live claim",
-    "50.3 %": "La Gomera, share of cadastral dates in a bucket year (analysis 19)",
-    "45.5 %": "La Palma, same measure (analysis 19)",
-    "43.2 %": "El Hierro, same measure (analysis 19)",
-    "35.4 %": "Gran Canaria, same measure (analysis 19)",
-    "34.8 %": "Tenerife, same measure (analysis 19)",
-    "24.9 %": "Lanzarote, same measure (analysis 19)",
-    "19.0 %": "Fuerteventura, same measure (analysis 19)",
+    "32 %": "buildings dated up to 1980 whose year is none of the ten round years, the five minor ones "
+            "(1905 to 1945) or 1955 and 1965, which also stand out: 31.8 % "
+            "(m0_cadastre_year_histogram.csv, analysis 19)",
+    "7,000": "buildings a year in the register, 2004-2007: 6,986 (analysis 23)",
+    "800": "the same for 2013-2022: 784 (analysis 23)",
+    # Among the buildings dated up to 1980 only. Until 2026-12-24 the page gave the share
+    # among ALL dated buildings, which ranks the islands by how new their buildings are.
+    "72.8 %": "La Gomera, buildings dated up to 1980 that have one of the ten round years (analysis 23, docs/figures/data/m0_round_years_to_1980.csv)",
+    "74.5 %": "La Palma, same measure (analysis 23)",
+    "75.0 %": "El Hierro, same measure (analysis 23)",
+    "58.4 %": "Gran Canaria, same measure (analysis 23)",
+    "59.3 %": "Tenerife, same measure (analysis 23)",
+    "64.2 %": "Lanzarote, same measure (analysis 23)",
+    "63.7 %": "Fuerteventura, same measure (analysis 23)",
+    "253": "La Graciosa's buildings dated up to 1980 (analysis 23, same file)",
+    "92.9 %": "the share of those 253 with a round year (analysis 23)",
 
     # --- M0: real loss, which decided the growth-only encoding ---------------
     "0.017–0.052 %": "built-up loss per year, Copernicus change layers 2018-2021 and 2021-2024 (M0, analysis 13)",
-    "2 %": "share of built pixels a growth-only view misplaces over forty years (M0)",
     "0.060 km²": "built-up land LOST inside the Tajogaite lava flow, Copernicus Impervious Built-Up "
                  "Change 2021-2024 — the change layer, the one figure that measures the loss "
                  "(M0, analysis 16, docs/figures/data/m0_copernicus_tajogaite.csv)",
@@ -87,7 +87,11 @@ HISTORICAL: dict[str, str] = {
     # Every M3 figure below is printed by `scripts/m3_score.py`, run on
     # docs/figures/data/m3_labels_30m.json (the first reading, the one published)
     # or m3_labels_30m_pass2.json (the second, a check), unless it says otherwise.
-    "121 m²": "median Canary cadastral building footprint (analysis 20)",
+    "120 m²": "median Canary cadastral building footprint, rounded: 119 to 121 m² depending on which "
+              "outlines are counted (analysis 24 prints it)",
+    "93.2 %": "lower end of the exact 95 % interval on the pre-2015 class, 102 of 104 (Clopper-Pearson, M3)",
+    "99.8 %": "its upper end (M3)",
+    "100 times in 100": "the most any accuracy can be, not a measurement",
     "911": "30 m squares drawn for the second assessment (M3)",
     "838": "of those, judged with confidence — the usable sample (M3)",
     "98 times in 100": "user's accuracy of the pre-2015 and not-built classes, 98.1 % and 98.0 %, in words "
@@ -102,18 +106,31 @@ HISTORICAL: dict[str, str] = {
            "share (32.6 %), first reading (M3)",
     "95 %": "the confidence level of every ± on the page: 1.96 standard errors (scripts/m3_score.py)",
     "1.96": "the standard-error multiplier for that 95 % interval (scripts/m3_score.py)",
+    "89.5 %": "pre-2015 class with its unsure squares all counted against the map, first reading (M3, "
+              "validation.md §7)",
+    "98.2 %": "the same with all of them counted for the map (M3)",
+    "96.0 %": "not-built class with its unsure squares all counted against the map, first reading (M3)",
+    "98.1 %": "the same with all of them counted for the map (M3) — it coincides with the pre-2015 "
+              "class's own accuracy, 98.1 %",
+    "97 %": "undated cadastral outlines with no attributes at all, 4,948 of 5,103 (pre-launch review, "
+            "2026-12-01, validation.md §6)",
     "52 %": "2015-2024 class with its 22 unsure squares all counted against the map, first reading (M3)",
     "71 %": "the same with all 22 counted for the map (M3)",
-    "54 %": "undated class with its 29 unsure squares all counted against the map, first reading (M3)",
-    "79 %": "the same with all 29 counted for the map (M3)",
+    "54 %": "undated class with its 29 unsure squares all counted against the map, first reading (M3) "
+            "— also, separately, Tenerife's extent growth 1990-2015 (analysis 22)",
+    "79 %": "the same with all 29 counted for the map (M3) — also, separately, Lanzarote's "
+            "built-surface growth 1990-2015 (analysis 22)",
+    "72 %": "Tenerife's built-surface growth 1990-2015 (analysis 22)",
     "228": "squares judged a second time: the 114 undated and 114 new-2015-2024 points, none from the "
            "two 98 % classes (M3, scripts/m3_recheck.py --compare)",
     "74 %": "2015-2024 class in the second reading, 73.8 % (M3, pass 2) — a check, not published as a bound",
     "67 %": "undated class in the second reading, 67.1 % (M3, pass 2)",
     "32.6 ± 9.6 %": "squares dated 2015-2024 whose building already stood in 2015, 30 of 92, with its "
                     "95 % interval, first reading (M3)",
-    "24 %": "the same share in the second reading, 26 of 107 (M3, pass 2)",
-    "28 %": "undated 30 m squares showing no building at either date, 24 of 85, first reading (M3)",
+    "24 %": "the same share in the second reading, 26 of 107 (M3, pass 2) — also, separately, El "
+            "Hierro's registered buildings too small to be drawn, 23.6 % (analysis 24)",
+    "28 %": "undated 30 m squares showing no building at either date, 24 of 85, first reading (M3) "
+            "— also, separately, La Gomera's registered buildings too small to be drawn, 28.0 % (analysis 24)",
     "33 %": "the same in the second reading, 28 of 85 (M3, pass 2)",
     # (The share of the layer's dated AREA before 2005 is generated on the page now:
     # it describes the layer and moves with a rebuild. The COUNT below is the raw
@@ -124,10 +141,11 @@ HISTORICAL: dict[str, str] = {
     # --- M0: the ladder table itself. Each is the SOURCE product's own published
     #     total, not our layer's — which is why they differ from the generated
     #     figures in the same section, and why the page now says so.
-    "469.5": "CORINE 2018 artificial surfaces, archipelago (M0, analysis 01)",
+    "469.5": "CORINE 2018 artificial surfaces, archipelago (M0, docs/figures/data/m0_corine_2018.csv; "
+             "repeated by analysis 17, which gets 469.7)",
     "376.9": "WSF Evolution 2015 extent, archipelago (M0, analysis 01)",
     "341.5": "Copernicus Imperviousness 2024 sealed surface (M0, analysis 18)",
-    "259.3": "Copernicus Impervious Built-Up 2024 (M0, analysis 13)",
+    "259.3": "Copernicus Impervious Built-Up 2024 (M0, analysis 16)",
     "152.9": "GHSL built surface 2020 (M0, analysis 01)",
     "100.3": "HISDAC-ES cadastral footprint (Uhl et al. 2023, CC BY 4.0) — the published "
              "derivative, credited as such on the page, not our 10 m rasterisation, which "

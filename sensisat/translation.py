@@ -204,7 +204,8 @@ TEXT_ATTRIBUTES = frozenset("title alt placeholder label summary aria-label aria
 MARKUP_ATTRIBUTES = frozenset(
     "charset name property rel type id class for href src hreflang lang tabindex role hidden target "
     "data-mode aria-labelledby aria-describedby aria-hidden aria-live min max step value width height "
-    "colspan rowspan scope content sizes media datetime".split())
+    "colspan rowspan scope content sizes media datetime loading "
+    "viewbox preserveaspectratio d".split())          # a drawing's: its shapes, never its words
 TEXT_METAS = frozenset("description og:title og:description og:image:alt twitter:title "
                        "twitter:description twitter:image:alt".split())
 #: Inputs whose `value` is a setting. On any other one, a button or a field, it is read.

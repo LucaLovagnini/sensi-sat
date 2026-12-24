@@ -73,6 +73,13 @@ LIST_MARKER_AT_LINE_START = re.compile(r"(?:^|\n)\s{0,3}(?:#{1,6}\s+)?(\d{1,2}\.
 #: same digits elsewhere are still a figure.
 REFERENCE = re.compile(
     r"(?:[Ss]ection|§|[Ee]poch|EPSG:?|SHA-|analysis[ _]|[Dd]ecisions?\s?(?:M\d\.)?|[Gg]uardrail G)\s?\d+\.?")
+#: The number of a table or a picture of the page: a link to that same table or picture,
+#: or the start of its caption. The place decides, not what follows the number, so an
+#: amount after the word ("Table 12 %", "Table 12–15 %") is always still a figure, and a
+#: citation that is not a link fails the gate.
+CITATION = re.compile(
+    r'<a href="#table-(\d{1,2})">Table\s+\1</a>|<a href="#figure-(\d{1,2})">Figure\s+\2</a>'
+    r"|<(?:fig)?caption\b[^>]*>(?:Table|Figure)\s+\d{1,2}\.(?=\s)")
 #: Structure a reader never sees as a number: identifiers, DOIs, URLs, HTML
 #: entities, footnote superscripts, CSS colour tuples and angles, and code inside a
 #: template literal's `${…}`. Removed before tokenising.
@@ -101,7 +108,7 @@ def strip_generated(text: str) -> str:
 def _prose(text: str, *, html: bool) -> str:
     body = strip_generated(text)
     if html:
-        body = SUPERSCRIPT.sub("", body)
+        body = CITATION.sub(" ", SUPERSCRIPT.sub("", body))
         # Tags become newlines, not spaces, so a heading's "1." begins a line for
         # the list-marker rule — and so `</td>` never sits beside a cell's number.
         body = re.sub(r"<[^>]+>", "\n", body)
@@ -119,6 +126,8 @@ def exemption_counts(text: str, *, html: bool) -> dict[str, int]:
     if html:
         counts["superscript"] = digits(SUPERSCRIPT.finditer(body))
         body = SUPERSCRIPT.sub("", body)
+        counts["citation"] = len(CITATION.findall(body))
+        body = CITATION.sub(" ", body)
         body = re.sub(r"<[^>]+>", "\n", body)
     for name, rx in STRUCTURE.items():
         counts[name] = digits(rx.finditer(body))
@@ -181,6 +190,7 @@ _WORDS_AROUND_NUMBERS = [(re.compile(rx), en) for rx, en in (
     (r"\bReglamento \(UE\)(?: n\.?\s?[º°o]\.?)?", "Regulation (EU)"),
     (r"\bDirectiva (\d{4}/\d+)/(?:CE|UE)\b", r"Directive \1/EU"),
     (r"\b(?:[Ss]ección|[Aa]partado)(?=\s\d)", "section"),
+    (r"\bTabla(?=\s\d)", "Table"), (r"\bFigura(?=\s\d)", "Figure"),
     (r"\b[Éé]poca(?=\s\d)", "epoch"),
     (r"\b[Dd]ecisión(?=\s\d)", "decision"),
     (r"\b[Aa]nálisis(?=\s\d)", "analysis"),
@@ -700,6 +710,10 @@ def live_values() -> list[tuple[str, float, str]]:
             ("undated_share()", f.undated_share(), "pct"), ("sealed_vs_built_ratio()", f.sealed_vs_built_ratio(), "x"),
             ("crash_pct()", f.crash_pct(), "pct"),
             ("greenhouse_flagged_share()", f.greenhouse_flagged_share(), "pct"),
+            ("recent_growth_ghsl()", f.recent_growth_ghsl(), "km2"),
+            *((f"land_share({n})", f.land_share(n), "pct")
+              for n in ("buildings-dated", "settlement-era-a", "settlement-era-b", "covered-agriculture")),
+            ("recent_growth_cadastre()", f.recent_growth_cadastre(), "km2"),
             ("growth_pct(era-a, Gran Canaria, 1995, 2015)", f.growth_pct("settlement-era-a", "Gran Canaria", 1995, 2015), "pct")]
     return out
 

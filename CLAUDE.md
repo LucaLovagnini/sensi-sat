@@ -83,16 +83,18 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | | |
 |---|---|
 | `sensisat/` | the package — adapters, grid, encoding, derivation, QA, catalogue |
-| `scripts/analysis_01..20` | the evidence; every number in the docs is reproducible from these |
+| `scripts/analysis_01..24` | the evidence; every number in the docs is reproducible from these |
 | `scripts/build.py` | M2: produce, check and catalogue the seven layers |
 | `scripts/verify_m2.py` | M2's acceptance criteria as an executable check |
 | `scripts/m3_*.py` | M3: `sample` (draw), `label` via viewer, `score` (Olofsson), `diagnose`, `recheck`, `review` |
 | `scripts/sync_docs.py` | rewrite (or `--check`) every live figure in the documents |
+| `sensisat/translation.py`, `scripts/translation.py` | the check that blocks a release while a Spanish text no longer matches the English it was translated from; `--check`, `create`, `accept`. How to use it: `docs/viewer.md` §8 |
 | `scripts/plan_review.py` | list the plan's forward-looking sentences and the build figures typed into it — the plan is outside the repo, so nothing else checks it |
 | `sensisat/facts.py` | the published figures as functions — the single source for prose. The size figures are read from `data/processed/statistics/sizes.json`, which `build.py` writes, so they need no rasters |
 | `sensisat/provenance.py` | where every hand-written figure on the public page came from |
 | `viewer/` | M4: the map. `python viewer/serve.py` then open `/viewer/`. The words on the map are in `viewer/text.en.js`. **The page loads `app.bundle.js`** — after editing `app.js`, `text.en.js` or any other module of the map, run `cd viewer && npm run build` |
 | `scripts/social_image.py` | draws `viewer/social-preview.png`, the picture a shared link shows, and `favicon.ico`; full-resolution pixels only, no basemap, and one figure, the cadastre's access date, because the figure gate cannot read a picture. Redraw after reading the cadastre again |
+| `scripts/layer_pictures.py` | draws `viewer/pictures/`, one town in each layer, for the first table of the public page. Redraw after a rebuild; a test fails until then |
 | `tests/` | the pytest suite over small fixture rasters — `pytest` counts them |
 | `sensisat/figures.py`, `tests/test_documented_numbers.py` | the figure gate: what a figure is, and the tests that every one is accounted for |
 | `scripts/review_figures.py`, `.claude/skills/verify-figures/` | the three judgements the gate cannot make, and their attestation `docs/figures-review.json` |
@@ -143,7 +145,7 @@ pytest && ruff check .          # M0 analysis scripts have relaxed layout rules
 ```
 
 ## Things that are easy to get wrong here
-<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md @ 2026-12-01 -->
+<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py @ 2026-12-24 -->
 
 These each cost real time to find. Read before touching the data code.
 
@@ -155,11 +157,13 @@ These each cost real time to find. Read before touching the data code.
    Counting pixels and multiplying overstates area by ~12 %. Use
    `raster.area_km2`, which integrates row by row.
 3. **Extent and surface are different quantities.** Extent = pixels *containing*
-   settlement (saturates); surface = m² of built cover (keeps growing). Their gap
-   reverses with density: Gran Canaria +11 % extent vs +57 % surface 1990→2015;
-   Fuerteventura +400 % vs +162 %, though 57.9 % of that extent growth is two
-   single-year WSF Evolution jumps (1993–94 and 1999–2000); without them it is
-   +168.7 %. Never compare one against the other.
+   settlement (saturates); surface = m² of built cover (keeps growing). Never compare
+   one against the other, and compare their growth only when both come from **one
+   source**. Until 2026-12-24 this list said the gap "reverses" on Fuerteventura (+400 %
+   extent vs +162 % surface, 1990→2015): that set WSF Evolution against GHSL. On the
+   cadastre alone it is +134.6 % vs +166.8 %, and surface grows faster on all four large
+   islands (analysis 22). WSF Evolution's 1994 and 2000 jumps on Fuerteventura and
+   Lanzarote are late detection, not building.
 4. **Every product means something different by "built".** Archipelago totals:
    CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, Copernicus built-up
    259.3, GHSL 152.9, cadastre 100.3 km². None is wrong. State the definition.
@@ -284,6 +288,10 @@ These each cost real time to find. Read before touching the data code.
     carry a ~2.6 m floor, which silently hides exactly the sub-pixel cases that
     matter. Take the window in integer pixels around `src.index(lon, lat)`; a point
     on a built pixel must then measure 0.0 m from one.
+27. **Changing an English text on the site makes its Spanish outdated, and that blocks
+    the release.** Change the Spanish, then run
+    `python scripts/translation.py accept <file> <text>`. Never edit the `<!-- en … -->`
+    comment above a Spanish text by hand.
 
 ## Before the site goes public
 <!-- figures: scripts/build.py; scripts/publish.py @ 2026-09-21 -->

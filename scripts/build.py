@@ -130,7 +130,7 @@ def run_gates(spec, island, built, path, total, companion_paths=None) -> list[qa
                               nodata=companion.nodata)]
     data = built.data if built.data.ndim == 2 else built.data[0]
 
-    if spec.measure == "extent" and spec.commission_risk:
+    if spec.says_built_or_not and spec.commission_risk:
         gates.append(qa.negative_control(spec.name, island, data > 0, built.transform))
     if spec.encoding == "year first built":
         gates.append(qa.growth_only(spec.name, island, data))
@@ -176,7 +176,8 @@ def per_zone(spec, island, built) -> pd.DataFrame | None:
     if kind == "binary":
         data = (data > 0).astype("uint8")
     return zonal(data, built.transform, built.crs, zone_gdf,
-                 kind=kind, scale=scale, label=spec.name.replace("-", "_"))
+                 kind=kind, scale=scale, label=spec.name.replace("-", "_"),
+                 measure=spec.measure)
 
 
 def write_statistics(records: list[dict]) -> dict:

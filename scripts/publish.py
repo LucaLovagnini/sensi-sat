@@ -60,6 +60,8 @@ VIEWER_FILES = ["index.html", "about-the-data.html", "style.css", "about.css",
                 # /favicon.ico) and the picture a shared link shows, which other
                 # sites' servers fetch: scripts/social_image.py draws both images.
                 "icon.svg", "favicon.ico", "social-preview.png",
+                # The pictures of the first table: scripts/layer_pictures.py draws them.
+                "pictures/place.jpg", *(f"pictures/{layer}.png" for layer in LAYERS),
                 "_headers"]          # security headers, read by the assets platform
 
 

@@ -105,27 +105,32 @@ const C = {
  */
 const CADASTRE_LAST_YEAR = Number(FACTS.cadastre_last_year);
 
+/** After this year GHSL grows and the cadastre does not (facts.GHSL_UNRELIABLE). */
+const GHSL_UNRELIABLE_FROM = Number(FACTS.ghsl_unreliable_from);
+
 /**
  * How each published layer is read and drawn. Mirrors sensisat/layers.py — the
  * encodings are the contract between the build and this file. The words for each one are
- * in text.en.js, under the same name.
+ * in text.en.js, under the same name. `about` is the section of the page about the data
+ * that explains the layer, by its id, which is the same in every language.
  */
 const LAYERS = {
   'buildings-dated': {
+    about: 'buildings',
     // Opens on the newest year, so the first frame shows every building the note
     // promises. It opened on 2020 by accident (the same commit set max to 2026).
     // Parked alternative: open on the last COMPLETE year, which would hide the
     // still-filling years entirely at the cost of hiding real buildings too.
     kind: 'year', min: 1900, max: CADASTRE_LAST_YEAR, start: CADASTRE_LAST_YEAR,
   },
-  'settlement-era-a': {kind: 'year', min: 1985, max: 2015, start: 2015},
-  'settlement-era-b': {kind: 'epoch', min: 2016.5, max: 2026, start: 2026},
-  'covered-agriculture': {kind: 'binary'},
-  'density-current': {kind: 'percent'},
+  'settlement-era-a': {about: 'method-change', kind: 'year', min: 1985, max: 2015, start: 2015},
+  'settlement-era-b': {about: 'method-change', kind: 'epoch', min: 2016.5, max: 2026, start: 2026},
+  'covered-agriculture': {about: 'greenhouses', kind: 'binary'},
+  'density-current': {about: 'definitions', kind: 'percent'},
   'density-trend': {
-    kind: 'trend', epochs: [1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020], start: 2020,
+    about: 'appendix-ghsl', kind: 'trend', epochs: [1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020], start: 2020,
   },
-  'loss-events': {kind: 'change'},
+  'loss-events': {about: 'loss', kind: 'change'},
 };
 
 const el = (id) => document.getElementById(id);
@@ -615,8 +620,14 @@ function sliderYear() {
   return state.mode === 'since' && def.kind !== 'trend' ? state.sinceYear : state.year;
 }
 
-/** Warn when the slider sits in the part of the cadastre that was bucketed. */
+/**
+ * Warn when the slider sits in the part of the cadastre that was bucketed, or in the
+ * years when GHSL grows and the cadastre does not.
+ */
 function precisionNote() {
+  if (state.layer === 'density-trend') {
+    return state.year > GHSL_UNRELIABLE_FROM ? T.precision.ghsl : '';
+  }
   if (state.layer !== 'buildings-dated') return '';
   const y = Math.round(sliderYear());
   if (y > CADASTRE_BUCKETED_UNTIL) return '';
@@ -657,8 +668,8 @@ function renderLegend() {
       // be placed in a period, so the change view must not imply that it can.
       if (def.kind === 'year') html += `<div class="cap">${T.legend.undatedHidden}</div>`;
     } else {
-      html += key(C.built, words.legendBy(state.year));
-      if (def.kind === 'year') html += key(C.undated, T.legend.undated);
+      html += key(C.built, words.legendBy(def.kind === 'epoch' ? epochLabel(toEpoch(state.year)) : state.year));
+      if (def.kind === 'year') html += key(C.undated, words.legendUndated ?? T.legend.undated);
     }
   } else if (def.kind === 'binary') {
     html += key(C.green, T.legend.greenhouse);
@@ -672,6 +683,28 @@ function renderLegend() {
          + `<div class="note">${T.legend.changeNote}</div>`;
   }
   el('legend').innerHTML = html;
+  el('caption').textContent = caption();
+}
+
+/**
+ * The layers draw their overviews by "coloured if anything inside is" (CLAUDE.md #13), so
+ * a coarse pixel paints far more land than is built. From four of the layer's own pixels
+ * to one on screen, that is most of what a reader sees.
+ */
+const LAYER_PIXEL_DEG = 8.983e-5;
+const zoomedOut = () => map.getView().getResolution() >= 4 * LAYER_PIXEL_DEG;
+
+/** What the picture on screen can make a reader believe, and is not so. One at a time. */
+function caption() {
+  const {landShare} = T.layers[state.layer];
+  if (landShare && zoomedOut()) return T.caption.zoomedOut(landShare);
+  if (LAYERS[state.layer].kind === 'change' && zoomedOut()) return T.caption.zoomedOutChange;
+  // The check was of what is dated 2015 to 2024, so it says nothing of a view that starts later.
+  if (state.layer === 'buildings-dated' && state.mode === 'since'
+      && state.sinceYear >= 2014 && state.sinceYear < 2024) {
+    return T.caption.recentBuildings;
+  }
+  return '';
 }
 
 /* ------------------------------------------------- what is on screen, counted */
@@ -1018,10 +1051,12 @@ function syncTimeControls() {
   // appeared after 1960" over a map, legend and readout that did not change.
   el('viewmodes').parentElement.style.display = def.kind === 'trend' ? 'none' : '';
   el('layer-note').textContent = words.note;
+  el('layer-about').hash = def.about;      // the page itself is index.html's, per language
   el('seam-note').textContent = words.seam ?? '';
   // Before the early return, so a layer without a slider does not keep the previous
-  // layer's "Added since" note in the (hidden) controls.
+  // layer's "Added since" note, or its warning, in the (hidden) controls.
   el('mode-note').innerHTML = modeNote();
+  el('precision-note').textContent = precisionNote();
   if (!timed) { renderLegend(); return; }
 
   const slider = el('year');
@@ -1048,7 +1083,6 @@ function syncTimeControls() {
   // labels published with the layer are for.
   el('year-out').textContent = def.kind === 'epoch'
     ? epochLabel(toEpoch(sliderYear())) : sliderYear();
-  el('precision-note').textContent = precisionNote();
 }
 
 /* ------------------------------------------------------------------- wiring */
@@ -1086,7 +1120,7 @@ function init(catalog) {
   // The readout follows the map. `moveend` rather than `change:center` because a
   // pan fires hundreds of the latter, and the only view worth measuring is the one
   // the user stops on; the debounce then absorbs a flick of the wheel.
-  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); });
+  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); el('caption').textContent = caption(); });
 
   layerSel.innerHTML = Object.keys(LAYERS)
     .filter((id) => catalog[id])
@@ -1143,15 +1177,20 @@ function init(catalog) {
 
   el('play').onclick = () => {
     const btn = el('play');
-    if (state.playing) { clearInterval(state.playing); state.playing = null; btn.classList.remove('on'); btn.innerHTML = '&#9658;'; return; }
+    if (state.playing) { clearTimeout(state.playing); state.playing = null; btn.classList.remove('on'); btn.innerHTML = '&#9658;'; return; }
     btn.classList.add('on'); btn.innerHTML = '&#10073;&#10073;';
     const slider = el('year');
-    state.playing = setInterval(() => {
+    // A year the register uses for "date unknown" looks like a building boom when it goes
+    // by in a flash, so Play stops on it long enough to read the warning beside it.
+    const pause = () => (state.layer === 'buildings-dated' && CADASTRE_MAJOR_BUCKETS.has(+slider.value) ? 1500 : 130);
+    const step = () => {
       // One step, not one year: the WSF Tracker slider moves by half-years.
       let v = +slider.value + (+slider.step || 1);
       if (v > +slider.max) v = +slider.min;
       slider.value = v; slider.dispatchEvent(new Event('input'));
-    }, 130);
+      state.playing = setTimeout(step, pause());
+    };
+    state.playing = setTimeout(step, pause());
   };
 
   setLayer(state.layer);

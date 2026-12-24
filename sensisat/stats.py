@@ -39,8 +39,12 @@ def zonal(
     kind: str = "binary",
     scale: float = 1.0,
     label: str = "value",
+    measure: str | None = None,
 ) -> pd.DataFrame:
     """Area per zone for a raster.
+
+    measure: what the area is an area of, when the kind does not say it. A mask of
+    buildings is "binary" and still measures the ground covered, not extent (issue #71).
 
     kind:
       "binary"   - raster is a boolean/0-1 mask; result is the EXTENT in km2
@@ -73,7 +77,7 @@ def zonal(
             f"{label}_km2": round(value_km2, 3),
             "zone_km2": round(zone_km2, 1),
             "share_pct": round(100 * value_km2 / zone_km2, 2) if zone_km2 else np.nan,
-            "measure": {"binary": "extent", "fraction": "surface", "amount": "surface"}[kind],
+            "measure": measure or {"binary": "extent", "fraction": "surface", "amount": "surface"}[kind],
         })
     return pd.DataFrame(rows).sort_values("zone").reset_index(drop=True)
 

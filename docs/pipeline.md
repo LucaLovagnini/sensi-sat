@@ -52,11 +52,11 @@ here, deliberately, and the fact is recorded in their catalogue entry.
 > with the true latitude, never counted.
 
 ## 2. The seven layers
-<!-- figures: sensisat/layers.py; docs/figures/data/m0_seam_factors.csv; docs/figures/data/m0_undated_vs_crops.csv @ 2026-09-19 -->
+<!-- figures: sensisat/layers.py; docs/figures/data/m0_seam_factors.csv; docs/figures/data/m0_undated_vs_crops.csv; docs/figures/data/m0_buildings_not_drawn.csv @ 2026-12-24 -->
 
 | layer | what it shows | resolution | source |
 |---|---|---|---|
-| `buildings-dated` | every registered building and the year it was built or comprehensively rebuilt (the cadastre's own definition, `data-evaluation.md` §11), 1900 to the register's newest year (below) | 10 m | Spanish cadastre |
+| `buildings-dated` | the ground covered by registered buildings (one too small to cover a pixel centre is not drawn: 15.1 % of them, analysis 24) and the year each was built or comprehensively rebuilt (the cadastre's own definition, `data-evaluation.md` §11), 1900 to the register's newest year (below) | 10 m | Spanish cadastre |
 | `settlement-era-a` | settlement extent including roads, dated 1985–2015 | 10 m | WSF Evolution + WSF Tracker |
 | `settlement-era-b` | settlement extent twice a year, 2016 → 2026 | 10 m | WSF Tracker |
 | `covered-agriculture` | greenhouse parcels | 10 m | Mapa de Cultivos |
@@ -84,6 +84,8 @@ The cadastre's years run from 1900 to 2026, the newest year in the register as i
 After reading the cadastre again, redraw the link-preview picture too
 (`python scripts/social_image.py`): it is drawn from this layer and prints the read
 date. `tests/test_publish.py` fails until that is done.
+After any rebuild that changes a layer, redraw its picture on the page about the data
+(`python scripts/layer_pictures.py`); the same test file checks those.
 
 ### Why two settlement layers instead of one timeline
 
@@ -372,10 +374,11 @@ for name, ours, m0 in rows:
 excess = f"{100 * (area_by('buildings-dated', 2020) / 100.3 - 1):.1f} %"
 cog.outl(f"The cadastre's {excess} excess over M0 is not an error in either: M0 used HISDAC-ES, "
          "which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. "
-         "A small building narrower than a pixel still lights the whole pixel. The two measure "
+         "A pixel is built when a building covers its centre, so small buildings are lost and "
+         "large ones gain at their edges. The two measure "
          f"slightly different things and agreeing to {excess} is what should happen.")
 ]]]-->
-The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. A small building narrower than a pixel still lights the whole pixel. The two measure slightly different things and agreeing to 1.7 % is what should happen.
+The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. A pixel is built when a building covers its centre, so small buildings are lost and large ones gain at their edges. The two measure slightly different things and agreeing to 1.7 % is what should happen.
 <!--[[[end]]]-->
 
 The seam factors reproduce `m0_seam_factors.csv` **exactly** — five islands × four

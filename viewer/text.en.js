@@ -35,11 +35,11 @@ const areaOf = (subject) => ({where, datedShare, greenhouses, survey}) => clause
 const undatedToo = (undated) => undated && `plus ${undated} km² built but undated`;
 const UNDATED_EXCLUDED = 'undated ground is excluded, it cannot be placed in a period';
 
-/** What the two settlement layers share: their year means "first built". */
+/** What the two settlement layers share: their year is when a satellite first saw it. */
 const SETTLEMENT = {
-  legendBy: (year) => `Built by ${year}`,
-  legendAfter: (year) => `Appeared after ${year}`,
-  onlyAfter: (year) => `Showing only what appeared after ${year}.`,
+  legendBy: (year) => `First detected by ${year}`,
+  legendAfter: (year) => `First detected after ${year}`,
+  onlyAfter: (year) => `Showing only what a satellite first detected after ${year}.`,
 };
 
 const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight',
@@ -51,6 +51,8 @@ export default {
    *   title       the menu, the status line
    *   note, seam  under the menu; under the slider
    *   legendBy, legendAfter   the legend, in "State at year" and in "Added since"
+   *   legendUndated   the legend for ground without a year, where `legend.undated` is not true
+   *   landShare   how much of the land the layer really covers, for `caption.zoomedOut`
    *   onlyAfter   what "Added since" is showing
    *   sinceNote   a sentence for "Added since" that holds on THIS layer only
    *   areaBy, areaAfter, area   the readout's caption: what its number is an area of
@@ -58,17 +60,22 @@ export default {
   layers: {
     'buildings-dated': {
       title: 'Buildings, dated (cadastre)',
-      note: `Every registered building, derived from the Spanish cadastre, and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a flatter end to the curve does not mean building slowed.`,
+      landShare: `${FACTS.land_share_buildings_pct}`,
+      note: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Small buildings can be missing: 15 % of all registered buildings are too small to be drawn. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
       // The cadastre resets a building's year when it is comprehensively rebuilt (a
       // "reforma integral"), so wherever the map names this layer's year it says "built
       // OR comprehensively rebuilt": docs/data-evaluation.md §11, and the page's accuracy
       // section, which measured how much of the "new construction" was already standing.
       legendBy: (year) => `Built or comprehensively rebuilt by ${year}`,
+      // Nearly all of these outlines carry no information in the register, and a quarter
+      // (28 %) of the squares checked against photographs held no building: so not "built".
+      legendUndated: 'In the register without a year. Some may not be buildings',
       legendAfter: (year) => `Built or comprehensively rebuilt after ${year}`,
       onlyAfter: (year) => `Showing only what was built or comprehensively rebuilt after ${year}.`,
       sinceNote: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).',
       areaBy: ({year, where, undated}) => clauses(
-        `buildings built or comprehensively rebuilt by ${year}, ${where}`, undatedToo(undated)),
+        `buildings built or comprehensively rebuilt by ${year}, ${where}`,
+        undated && `plus ${undated} km² of outlines without a year`),
       areaAfter: ({year, where}) => clauses(
         `buildings built or comprehensively rebuilt after ${year}, ${where}`, UNDATED_EXCLUDED),
       area: areaOf('buildings, dated (cadastre)'),
@@ -76,11 +83,12 @@ export default {
     'settlement-era-a': {
       ...SETTLEMENT,
       title: 'Settlement extent to 2015',
-      note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are most likely the satellite product changing, not a building boom: the register shows none.`,
+      landShare: `${FACTS.land_share_settlement_to_2015_pct}`,
+      note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none.`,
       // Said as what is compared. The drop is between the two SOURCE products; both
       // layers here stand on the same 2016 footprint, so on screen nothing falls at
       // the join — the method change shows as the undated colour instead.
-      seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition: on the ${FACTS.seam_main_islands} main islands it sees ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % less settlement than this layer’s 30 m source, with nothing demolished. Both layers share one 2016 footprint, so here that difference shows as the undated colour, not as a drop.`,
+      seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition: on the ${FACTS.seam_main_islands} main islands it measures ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % less settled land than this layer’s 30 m source, because its squares are smaller, with nothing demolished. Both layers share one 2016 footprint, so here that difference shows as the undated colour, not as a drop.`,
       // Measured on THIS layer (facts.growth_pct('settlement-era-a', ...)), and only
       // here does its point hold: a few per cent of growth is invisible between two
       // maps. It used to be printed on every timed layer, beside the cadastre's own
@@ -95,6 +103,7 @@ export default {
     'settlement-era-b': {
       ...SETTLEMENT,
       title: 'Settlement extent 2016 →',
+      landShare: `${FACTS.land_share_settlement_from_2016_pct}`,
       note: 'WSF Tracker, twice a year, greenhouses removed. Epoch 1 is a baseline: everything standing by July 2016, not what was built that year.',
       seam: 'Starts at 2016 and is NOT continuous with the layer above. Do not add the two together — they share the 2016 baseline.',
       areaBy: ({year, where, greenhouses}) => clauses(
@@ -105,17 +114,18 @@ export default {
     },
     'covered-agriculture': {
       title: 'Covered agriculture (greenhouses)',
-      note: `Removed from the urban layers and published separately: radar reads plastic as structure, so WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
+      landShare: `${FACTS.land_share_greenhouses_pct}`,
+      note: `Removed from the settlement and sealed-surface layers and published separately: WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
       area: areaOf('covered agriculture (greenhouses)'),
     },
     'density-current': {
       title: 'Sealed surface, 2024',
-      note: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. About ${FACTS.sealed_vs_built}× GHSL’s built surface; the gap is the roads.`,
+      note: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`,
       area: areaOf('sealed surface, 2024'),
     },
     'density-trend': {
       title: 'Built surface trend (GHSL)',
-      note: 'Square metres of built surface per ~92 m cell. The only source measuring density consistently across the 2015/2016 seam.',
+      note: `Square metres of built surface per ~92 m cell. The only source measuring density consistently across the 2015/2016 seam. Do not use it to date recent growth: from ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} it grows by ${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`,
       // `growth` has its sign; `observed` is one of the words below.
       areaBy: ({year, where, growth, since, observed}) => clauses(
         `built surface in ${year}, ${where}`, growth && `${growth} % since ${since}`, observed),
@@ -148,6 +158,13 @@ export default {
       + 'and the two disagree about what was already built in the year they share.',
   },
 
+  /** Under the legend: what the picture on screen can make a reader believe. */
+  caption: {
+    zoomedOut: (share) => `Zoomed out, the islands look much fuller than they are: a square is coloured if anything in it is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`,
+    zoomedOutChange: 'Zoomed out, there seems to be much more change than there is: a square is coloured if anything in it is. Zoom in to see it.',
+    recentBuildings: 'Checked against photographs: about a third (32.6 ± 9.6 %) of the places shown as new from 2015 to 2024 already had a building in 2015.',
+  },
+
   /** The classes of the change layer, by their code in CHANGE_CLASSES (change.js). */
   changeClasses: {
     1: 'New built-up cover',
@@ -170,14 +187,15 @@ export default {
     count: (count) => `${count} islands`,
   },
 
-  /** How far to trust the cadastre's older years. */
+  /** How far to trust the chosen year: the cadastre's older ones, GHSL's newer ones. */
   precision: {
     roundYear: (year) => `⚠ ${year} is one of the ten years the cadastre used for "old, date unknown". `
       + 'Together they hold a third (33.8 %) of all dated buildings, so read this frame as '
       + `"by about ${year}" rather than as ${year} exactly.`,
     decade: (until) => `Before ${until} the cadastre rounded many unknown dates onto `
-      + 'whole decades, so this frame is reliable to roughly a decade. Years that are '
-      + 'not round are genuine.',
+      + 'whole decades, so read this frame as approximate.',
+    ghsl: `⚠ Do not read this as a building boom. From ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} this layer grows by `
+      + `${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`,
   },
 
   /** The basemap buttons, by their name in BASEMAPS (app.js). */

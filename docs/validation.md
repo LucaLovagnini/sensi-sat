@@ -260,7 +260,7 @@ reader, once the labelling tool's auto-advance is fixed (issue #7), and re-score
 ---
 
 ## 5. Finding: about a third (32.6 %) of "new construction" was already standing
-<!-- figures: scripts/m3_score.py; scripts/m3_diagnose.py; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json; measured:pre-launch review — registered buildings inside each disputed square in the raw INSPIRE feed, and their PNOA photographs (issue #23) @ 2026-12-01 -->
+<!-- figures: scripts/m3_score.py; scripts/m3_diagnose.py; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json; measured:pre-launch review — registered buildings inside each disputed square in the raw INSPIRE feed, and their PNOA photographs (issue #23); measured:independent re-reading of the 30 disputed squares, 2026-12-24 @ 2026-12-24 -->
 
 Of the cells the map calls new building 2015–2024 (first reading):
 
@@ -295,6 +295,11 @@ to say the cause was "now established rather than inferred, and it is not an
 error": the register's renovation rule. The pre-launch review looked at the 30
 disputed squares against the raw register and the photographs and found three
 different reasons, whose shares this sample cannot give:
+
+*Corrected 2026-12-24 by an independent re-reading:* in only 3 of the 10 squares of
+point 1 is an older building missing from the raster. In the other 7 the raster draws it,
+just outside the square, because only its edge enters it. And the three reasons do not
+cover the 30 squares: about 11 look unchanged since 2005 or 2009, unexplained.
 
 1. **An older registered building the raster dropped.** 10 of the 30 squares contain
    a building the register dates 2015 or earlier — one a 30 m² building from 1970,

@@ -95,6 +95,19 @@ def area_by(layer: str, year: int, island: str | None = None) -> float:
     return sum(built_by(v["properties"]["extent_by_year"], year) for v in rows)
 
 
+def evidence_files() -> int:
+    """How many measurements docs/figures/data/ keeps, without its own list of them."""
+    from .config import FIGURES
+    return sum(1 for p in (FIGURES / "data").iterdir() if p.suffix in {".csv", ".json"}) - 1
+
+
+def land_share(layer: str) -> float:
+    """% of the archipelago's land that the layer really covers: what a zoomed-out map,
+    where a coarse pixel is coloured if anything in it is, makes look many times larger."""
+    from .config import CANARIES_LAND_KM2
+    return 100 * area(layer) / CANARIES_LAND_KM2
+
+
 def prop_sum(layer: str, key: str, island: str | None = None) -> float:
     """Sum of one numeric per-island property — `sealed_km2_including_greenhouses`,
     `greenhouse_removed_km2` — for the figures that compare masked with unmasked."""
@@ -167,6 +180,15 @@ def dated_share(layer: str = "buildings-dated", island: str | None = None) -> fl
     return 100 * dated / sum(v["headline_km2"] for v in rows)
 
 
+def baseline_year_share_range(but: tuple[str, ...] = ("Fuerteventura", "Lanzarote", "La Graciosa")) -> tuple[float, float]:
+    """% of the dated land in `settlement-era-a` whose year is the dataset's first, 1985:
+    the lowest and highest island, without those in `but`. The page names the first two,
+    whose land got its year later, and its table has no row for La Graciosa."""
+    shares = [100 * e[min(e)] / e[max(e)] for name, v in stats()["settlement-era-a"].items()
+              if name not in but for e in [v["properties"]["extent_by_year"]]]
+    return min(shares), max(shares)
+
+
 def undated_share(layer: str = "settlement-era-a", island: str | None = None) -> float:
     """% of a settlement layer's footprint that no source can date.
 
@@ -192,6 +214,24 @@ def growth_pct(layer: str, island: str, y0: int, y1: int) -> float:
     """
     by = stats()[layer][island]["properties"]["extent_by_year"]
     return 100 * (by[str(y1)] / by[str(y0)] - 1)
+
+
+#: The decade in which GHSL and the cadastre part ways (data-evaluation.md §12): up to
+#: 2010 their growth agrees closely enough, after it GHSL grows and the register does not.
+GHSL_UNRELIABLE = (2010, 2020)
+
+
+def recent_growth_ghsl() -> float:
+    """km² the published GHSL layer gains over `GHSL_UNRELIABLE`, all islands."""
+    first, last = map(str, GHSL_UNRELIABLE)
+    return sum(v["properties"]["surface_km2"][last] - v["properties"]["surface_km2"][first]
+               for v in stats()["density-trend"].values())
+
+
+def recent_growth_cadastre() -> float:
+    """km² of building footprint the cadastre layer gains over the same years."""
+    first, last = GHSL_UNRELIABLE
+    return area_by("buildings-dated", last) - area_by("buildings-dated", first)
 
 
 def greenhouse_flagged_share(island: str | None = None) -> float:
@@ -371,8 +411,8 @@ def _codes(layer: str) -> str:
         first, last = min(years), max(years)
         nothing, year, undated = {
             "buildings-dated": (
-                "no building", "the year it was built or comprehensively rebuilt",
-                "a building whose year is unknown"),
+                "no building drawn", "the year it was built or comprehensively rebuilt",
+                "a registered outline without a year, which may not be a building"),
             "settlement-era-a": (
                 "no settlement", "the year the satellite record first shows settlement there",
                 f"settled by {_epoch_labels()[1]}, year unknown"),

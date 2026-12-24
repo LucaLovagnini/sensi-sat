@@ -1,7 +1,8 @@
 {
   "viewer/about-the-data.html": {
-    "generated": 34,
-    "superscript": 2,
+    "generated": 33,
+    "superscript": 3,
+    "citation": 33,
     "doi": 2,
     "url": 0,
     "entity": 0,
@@ -12,8 +13,8 @@
     "regulation": 1,
     "version": 1,
     "comment": 0,
-    "reference": 14,
-    "year": 85,
+    "reference": 25,
+    "year": 159,
     "list_marker": 0
   },
   "README.md": {
@@ -118,14 +119,14 @@
     "url": 0,
     "entity": 0,
     "css": 0,
-    "interpolation": 5,
+    "interpolation": 11,
     "licence": 0,
     "issue": 0,
     "regulation": 0,
     "version": 0,
     "comment": 0,
     "reference": 1,
-    "year": 23,
+    "year": 26,
     "list_marker": 0
   }
 }
