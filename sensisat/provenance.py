@@ -132,10 +132,11 @@ HISTORICAL: dict[str, str] = {
     # --- M0: the ladder table itself. Each is the SOURCE product's own published
     #     total, not our layer's — which is why they differ from the generated
     #     figures in the same section, and why the page now says so.
-    "469.5": "CORINE 2018 artificial surfaces, archipelago (M0, analysis 01)",
+    "469.5": "CORINE 2018 artificial surfaces, archipelago (M0, docs/figures/data/m0_corine_2018.csv, a "
+             "one-off measurement whose script was not kept: data-evaluation.md §6f)",
     "376.9": "WSF Evolution 2015 extent, archipelago (M0, analysis 01)",
     "341.5": "Copernicus Imperviousness 2024 sealed surface (M0, analysis 18)",
-    "259.3": "Copernicus Impervious Built-Up 2024 (M0, analysis 13)",
+    "259.3": "Copernicus Impervious Built-Up 2024 (M0, analysis 16)",
     "152.9": "GHSL built surface 2020 (M0, analysis 01)",
     "100.3": "HISDAC-ES cadastral footprint (Uhl et al. 2023, CC BY 4.0) — the published "
              "derivative, credited as such on the page, not our 10 m rasterisation, which "

@@ -107,9 +107,18 @@
     (section 7).</li>
   </ul>
 
-  <p>Where the table’s numbers come from: we measured the satellite ones ourselves, in
-  September 2026. The cadastre’s one comes from
-  <a href="https://doi.org/10.6084/m9.figshare.22009643">HISDAC-ES</a>, a dataset
+  <p><strong>How we got the numbers in the table.</strong> We measured the five satellite
+  datasets in the same way, in September 2026:</p>
+  <ol>
+    <li>We downloaded each dataset from the organisation that makes it.</li>
+    <li>We kept only the part inside the outlines of the islands.</li>
+    <li>We added up the area it marks as built. Where a dataset says how much of each
+    square is covered, we added up only the covered part.</li>
+  </ol>
+  <p>The details are in our
+  <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">working
+  notes</a>, which are more technical. We did not measure the cadastre’s number: it comes
+  from <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a>, a dataset
   published by researchers. All the sources are listed in
   <a href="#sources">section 10</a>.</p>
 
@@ -538,7 +547,7 @@
     <thead><tr><th>source</th><th>producer</th><th>licence</th></tr></thead>
     <tbody>
       <tr><td>Cadastre (INSPIRE Buildings) — the building layer is derived from it</td><td><a href="https://www.catastro.hacienda.gob.es/webinspire/index.html">Dirección General del Catastro</a>, Spain; accessed 2026-09-19</td><td>reuse of transformed data, including commercial, naming the Dirección General del Catastro as source and the date the data was accessed (INSPIRE licence v1.0); the result is never to be presented as cadastral cartography or cadastral information</td></tr>
-      <tr><td>HISDAC-ES — the cadastre summarised on a 100 m grid; the source of the footprint total in section 1</td><td>Uhl et&nbsp;al. (2023), <a href="https://doi.org/10.6084/m9.figshare.22009643">doi:10.6084/m9.figshare.22009643</a></td><td>CC BY 4.0</td></tr>
+      <tr><td>HISDAC-ES — the cadastre summarised on a 100 m grid; the source of the footprint total in section 1</td><td>Uhl et&nbsp;al. (2023): <a href="https://essd.copernicus.org/articles/15/4713/2023/">article</a>, and data at <a href="https://doi.org/10.6084/m9.figshare.22009643">doi:10.6084/m9.figshare.22009643</a></td><td>CC BY 4.0</td></tr>
       <tr><td>World Settlement Footprint (Evolution, 2019)</td><td><a href="https://geoservice.dlr.de/web/datasets/wsf_evo">DLR (German Aerospace Center)</a></td><td>CC BY 4.0</td></tr>
       <tr><td>WSF Tracker</td><td>DLR + <a href="https://source.coop/mindearth/wsf">MindEarth</a>; cite the WSF Tracker and acknowledge MindEarth</td><td>CC BY 4.0</td></tr>
       <tr><td>GHS-BUILT-S</td><td><a href="https://human-settlement.emergency.copernicus.eu/download.php">EU Joint Research Centre</a>; cite Pesaresi &amp; Politis (2023)</td><td>CC BY 4.0</td></tr>
