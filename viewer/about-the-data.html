@@ -83,7 +83,7 @@
       wide.</td><td></td></tr>
       <tr><td class="layer">Buildings, dated (cadastre)<img src="pictures/buildings-dated.png" width="180" height="180" loading="lazy" alt="Amber blocks in the shape of the town, with thin empty streets between them."></td><td>The buildings in Spain’s property register, by the year they were built or comprehensively rebuilt. Each building stands apart, with the streets left empty. Violet buildings have no construction year in the cadastre (<a href="#before-1980">Section 6</a>).</td><td>1900 to 2026</td></tr>
       <tr><td class="layer">Settlement extent to 2015<img src="pictures/settlement-era-a.png" width="180" height="180" loading="lazy" alt="The town almost solid amber, with violet patches around it."></td><td>Built-up places (buildings, and often the streets, car parks and yards between them), by the year a satellite first detected them. Violet places were already built by 2016, but we do not know since when (<a href="#year-unknown">Section 5</a>).</td><td>1985 to 2015</td></tr>
-      <tr><td class="layer">Settlement extent 2016 →<img src="pictures/settlement-era-b.png" width="180" height="180" loading="lazy" alt="The same shapes as in the layer above, all amber."></td><td>The same, from newer and more detailed satellites. Every place has a date.</td><td>2016 to 2026</td></tr>
+      <tr><td class="layer">Settlement extent 2016 →<img src="pictures/settlement-era-b.png" width="180" height="180" loading="lazy" alt="The same shapes as in the layer above, all amber."></td><td>The same, in more detail and twice a year. The first date shows everything that was built by July 2016.</td><td>2016 to 2026</td></tr>
       <tr><td class="layer">Covered agriculture (greenhouses)<img src="pictures/covered-agriculture.png" width="180" height="180" loading="lazy" alt="Large green rectangles in the fields around the town, and nothing in the town itself."></td><td>Greenhouses, which are left out of the settlement and sealed-surface layers.</td><td>one survey per island, 2021 to 2025</td></tr>
       <tr><td class="layer">Sealed surface, 2024<img src="pictures/density-current.png" width="180" height="180" loading="lazy" alt="The town in dark red, and the roads as thin lines across the fields."></td><td>How much of the ground is covered by buildings, roads or paving. The darker the red, the more is covered.</td><td>2024</td></tr>
       <tr><td class="layer">Built surface trend (GHSL)<img src="pictures/density-trend.png" width="180" height="180" loading="lazy" alt="Large blurred squares, orange over the town and pale yellow around it."></td><td>How much of the ground is covered by buildings, in much larger squares. Do not use it to date recent growth: most of its dates are estimates.</td><td>1975 to 2020</td></tr>
@@ -246,9 +246,13 @@
   <h2>The method changes in 2016</h2>
 
   <p>The map shows settlement in two layers: <em>Settlement extent to 2015</em> and
-  <em>Settlement extent 2016 →</em>. They come from two different satellite datasets, with
-  different detail and different definitions. We compared the two datasets on the five main
-  islands. The newer one, with greenhouses taken out,
+  <em>Settlement extent 2016 →</em>. They come from two different satellite datasets:</p>
+  <ul>
+    <li><strong>WSF Evolution</strong> covers 1985 to 2015, in squares of 30 m.</li>
+    <li><strong>WSF Tracker</strong> covers 2016 to today, in smaller squares of 10 m.</li>
+  </ul>
+
+  <p>We compared the two on the five main islands. WSF Tracker, with greenhouses taken out,
   measures
   <strong><!--[[[cog
   lo, hi, n = f.seam_drop_range()
@@ -257,14 +261,13 @@
   ]]]-->
   26–52 %
   <!--[[[end]]]--></strong>
-  less settled land than the older one. That does not mean that it finds less settlement,
+  less settled land than WSF Evolution. That does not mean that it finds less settlement,
   and nothing was demolished. Its squares are smaller, so each place that it finds adds
-  less area. When we count both on squares of the same size, the newer one finds
+  less area. When we count both on squares of the same size, WSF Tracker finds
   <em>more</em> settlement, on each of the seven larger islands.</p>
 
-  <p>You will not see a drop on the map in 2016. Both layers use the same 2016 outline,
-  drawn from the newer dataset, and the older dataset only adds the years. Where it has
-  no year to give, the map shows <em>built, year unknown</em> (<a href="#year-unknown">Section 5</a>).</p>
+  <p>You will not see a drop on the map in 2016. Both layers draw the same places, the ones that WSF Tracker finds in 2016. WSF Evolution
+  only adds the years before that (<a href="#year-unknown">Section 5</a>).</p>
 
   <p>We could have blended the two into one smooth timeline, but then nobody could tell
   the change of method from a real change on the ground. So we keep them as two layers,
@@ -280,14 +283,21 @@
 <section id="year-unknown">
   <h2>When we do not know the year, the map says so</h2>
 
-  <p>Some places are built, but the satellite record does not show since when: the newer
-  dataset finds settlement there, and the older one, which gives the years, never did. In the
-  layer <em>Settlement
-  extent to 2015</em>, that is
+  <p>The layer <em>Settlement extent to 2015</em> needs two satellite datasets, because
+  neither has the whole answer:</p>
+  <ul>
+    <li><strong>WSF Tracker tells us where.</strong> It shows in detail what was built by
+    2016. But it starts in 2016, so it cannot say when.</li>
+    <li><strong>WSF Evolution tells us when.</strong> It gives the year, from 1985 to 2015, in
+    which a satellite first detected each place. But it misses many places.</li>
+  </ul>
+
+  <p>Some places are in WSF Tracker and not in WSF Evolution. We know that they were built by
+  2016, but not when. They are
   <strong><!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
   37 %
   <!--[[[end]]]--></strong>
-  of the land settled by 2016, or
+  of the settled land in this layer:
   <!--[[[cog cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km²") ]]]-->
   87 km²
   <!--[[[end]]]-->.</p>
