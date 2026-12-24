@@ -37,6 +37,8 @@ HISTORICAL: dict[str, str] = {
     "65 %": "Lanzarote extent growth 1990-2015 (analysis 22)",
 
     # --- data-evaluation §10/§11: the cadastre's bucketed years ---------------
+    "15 %": "registered buildings too small to cover any pixel centre, so not drawn: 71,382 of "
+            "474,292 (analysis 24, docs/figures/data/m0_buildings_not_drawn.csv)",
     "33.8 %": "share of dated buildings on the ten round-year buckets, in our layer, i.e. after the "
               "pre-1900 dates are clamped to 1900 (analysis 19)",
     "44.8 %": "share falling in 1981-2026, which contains no bucket at all (analysis 19)",
@@ -123,8 +125,10 @@ HISTORICAL: dict[str, str] = {
     "67 %": "undated class in the second reading, 67.1 % (M3, pass 2)",
     "32.6 ± 9.6 %": "squares dated 2015-2024 whose building already stood in 2015, 30 of 92, with its "
                     "95 % interval, first reading (M3)",
-    "24 %": "the same share in the second reading, 26 of 107 (M3, pass 2)",
-    "28 %": "undated 30 m squares showing no building at either date, 24 of 85, first reading (M3)",
+    "24 %": "the same share in the second reading, 26 of 107 (M3, pass 2) — also, separately, El "
+            "Hierro's registered buildings too small to be drawn, 23.6 % (analysis 24)",
+    "28 %": "undated 30 m squares showing no building at either date, 24 of 85, first reading (M3) "
+            "— also, separately, La Gomera's registered buildings too small to be drawn, 28.0 % (analysis 24)",
     "33 %": "the same in the second reading, 28 of 85 (M3, pass 2)",
     # (The share of the layer's dated AREA before 2005 is generated on the page now:
     # it describes the layer and moves with a rebuild. The COUNT below is the raw

@@ -128,7 +128,7 @@ const LAYERS = {
   'covered-agriculture': {about: 'greenhouses', kind: 'binary'},
   'density-current': {about: 'definitions', kind: 'percent'},
   'density-trend': {
-    about: 'layers', kind: 'trend', epochs: [1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020], start: 2020,
+    about: 'appendix-ghsl', kind: 'trend', epochs: [1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020], start: 2020,
   },
   'loss-events': {about: 'loss', kind: 'change'},
 };

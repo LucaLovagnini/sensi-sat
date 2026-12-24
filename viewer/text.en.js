@@ -58,7 +58,7 @@ export default {
   layers: {
     'buildings-dated': {
       title: 'Buildings, dated (cadastre)',
-      note: `Every registered building, derived from the Spanish cadastre, and the year it was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
+      note: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Small buildings can be missing: 15 % of them all are too small to be drawn. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
       // The cadastre resets a building's year when it is comprehensively rebuilt (a
       // "reforma integral"), so wherever the map names this layer's year it says "built
       // OR comprehensively rebuilt": docs/data-evaluation.md §11, and the page's accuracy

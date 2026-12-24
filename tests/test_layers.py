@@ -226,3 +226,12 @@ def test_the_density_layers_declare_no_nodata(monkeypatch, tiny_transform):
     for name, spec in layers.LAYERS.items():
         if name not in ("density-current", "density-trend"):
             assert "nodata" not in inspect.getsource(spec.build), name
+
+
+def test_the_layers_checked_against_empty_ground_do_not_depend_on_what_they_measure():
+    """The build looks for buildings on ground where none may stand. That check used to
+    ask for measure "extent", so naming the building layer's measure correctly would
+    have switched it off without a word (issue #71)."""
+    checked = {n for n, s in layers.LAYERS.items() if s.says_built_or_not and s.commission_risk}
+    assert checked == {"buildings-dated", "settlement-era-a", "settlement-era-b"}
+    assert layers.LAYERS["buildings-dated"].measure == "surface"

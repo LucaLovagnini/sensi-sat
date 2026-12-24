@@ -208,7 +208,7 @@ test('every layer links to a section that the page has', () => {
   const about = [...layers.matchAll(/^  '([a-z-]+)': \{\s*about: '([\w-]+)'/gm)];
   assert.deepEqual(about.map(([, id]) => id), Object.keys(T.layers), 'a layer has no section');
   for (const [, id, section] of about) {
-    assert.ok(page.includes(`<section id="${section}">`), `${id} links to #${section}, which the page does not have`);
+    assert.ok(page.includes(`<section id="${section}"`), `${id} links to #${section}, which the page does not have`);
   }
 });
 

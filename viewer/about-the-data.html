@@ -62,6 +62,7 @@
       <li><a href="#appendix-rejected">Appendix B. Global datasets we tested and rejected</a></li>
       <li><a href="#appendix-check">Appendix C. How we checked the map against aerial photographs</a></li>
       <li><a href="#appendix-years">Appendix D. What the cadastre’s construction year means</a></li>
+      <li><a href="#appendix-ghsl">Appendix E. Why the GHSL layer cannot date recent growth</a></li>
       <li><a href="#references">References</a></li>
     </ul>
   </nav>
@@ -81,13 +82,13 @@
       <tr><td class="layer">Aerial photograph, for comparison<img src="pictures/place.jpg" width="180" height="180" loading="lazy" alt="A dense town along a motorway, with greenhouses and dry fields around it, and the sea in one corner."></td><td>What the place looks like from the air: a town, a motorway, and
       greenhouses in the fields around it. Each picture is about five kilometres
       wide.</td><td></td></tr>
-      <tr><td class="layer">Buildings, dated (cadastre)<img src="pictures/buildings-dated.png" width="180" height="180" loading="lazy" alt="Amber blocks in the shape of the town, with thin empty streets between them."></td><td><p>The buildings in Spain’s property register, by the year they were built or comprehensively rebuilt. Each building stands apart, with the streets left empty. Violet buildings have no construction year in the cadastre (<a href="#before-1980">Section 6</a>).</p><p><strong>Do not</strong> use it to count houses, because the smallest ones can be missing, or to see what was demolished.</p></td><td><p>Cadastre.</p><p>1900 to 2026.</p></td></tr>
+      <tr><td class="layer">Buildings, dated (cadastre)<img src="pictures/buildings-dated.png" width="180" height="180" loading="lazy" alt="Amber blocks in the shape of the town, with thin empty streets between them."></td><td><p>The buildings in Spain’s property register, by the year they were built or comprehensively rebuilt. Each building stands apart, with the streets left empty. Violet buildings have no construction year in the cadastre (<a href="#before-1980">Section 6</a>).</p><p><strong>Do not</strong> use it to count houses, because small ones can be missing (<a href="#before-1980">Section 6</a>), or to see what was demolished.</p></td><td><p>Cadastre.</p><p>1900 to 2026.</p></td></tr>
       <tr><td class="layer">Settlement extent to 2015<img src="pictures/settlement-era-a.png" width="180" height="180" loading="lazy" alt="The town almost solid amber, with violet patches around it."></td><td><p>Built-up places (buildings, and often the streets, car parks and yards between them), by the year a satellite first detected them. Violet places were already built by 2016, but we do not know since when (<a href="#year-unknown">Section 5</a>).</p><p><strong>Do not</strong> use it to see when Fuerteventura and Lanzarote were built (<a href="#extent-surface">Section 3</a>).</p></td><td><p>WSF Evolution and WSF Tracker.</p><p>1985 to 2015.</p></td></tr>
       <tr><td class="layer">Settlement extent 2016 →<img src="pictures/settlement-era-b.png" width="180" height="180" loading="lazy" alt="The same shapes as in the layer above, all amber."></td><td><p>The same, in more detail and twice a year. The first date shows everything that was built by July 2016.</p><p><strong>Do not</strong> add it to the layer above: both include everything built by 2016.</p></td><td><p>WSF Tracker.</p><p>2016 to 2026.</p></td></tr>
       <tr><td class="layer">Covered agriculture (greenhouses)<img src="pictures/covered-agriculture.png" width="180" height="180" loading="lazy" alt="Large green rectangles in the fields around the town, and nothing in the town itself."></td><td><p>Greenhouses, which are left out of the settlement and sealed-surface layers.</p><p><strong>Do not</strong> use it to see change over time: there is only one survey per island.</p></td><td><p>Mapa de Cultivos, Government of the Canary Islands.</p><p>2021 to 2025, one survey per island.</p></td></tr>
       <tr><td class="layer">Sealed surface, 2024<img src="pictures/density-current.png" width="180" height="180" loading="lazy" alt="The town in dark red, and the roads as thin lines across the fields."></td><td><p>How much of the ground is covered by buildings, roads or paving. The darker the red, the more is covered.</p><p><strong>Do not</strong> read it as buildings: it also counts roads and paving.</p></td><td><p>Copernicus Imperviousness.</p><p>2024.</p></td></tr>
-      <tr><td class="layer">Built surface trend (GHSL)<img src="pictures/density-trend.png" width="180" height="180" loading="lazy" alt="Large blurred squares, orange over the town and pale yellow around it."></td><td><p>How much of the ground is covered by buildings, in much larger squares.</p><p><strong>Do not</strong> use it to date recent growth: most of its dates are estimates.</p></td><td><p>GHSL, European Commission.</p><p>1975 to 2020.</p></td></tr>
-      <tr><td class="layer">Built-up gained and lost<img src="pictures/loss-events.png" width="180" height="180" loading="lazy" alt="The town in grey, with almost no green or red."></td><td><p>Where built-up land appeared (green) or disappeared (red). Grey was built at both dates: here almost nothing changed.</p><p><strong>Do not</strong> use it to measure all losses, because it misses some.</p></td><td><p>Copernicus Impervious Built-Up Change.</p><p>2018 to 2024.</p></td></tr>
+      <tr><td class="layer">Built surface trend (GHSL)<img src="pictures/density-trend.png" width="180" height="180" loading="lazy" alt="Large blurred squares, orange over the town and pale yellow around it."></td><td><p>How much of the ground is covered by buildings, in much larger squares.</p><p><strong>Do not</strong> use it to date recent growth: most of its values are estimates (<a href="#appendix-ghsl">Appendix E</a>).</p></td><td><p>GHSL, European Commission.</p><p>1975 to 2020.</p></td></tr>
+      <tr><td class="layer">Built-up gained and lost<img src="pictures/loss-events.png" width="180" height="180" loading="lazy" alt="The town in grey, with almost no green or red."></td><td><p>What changed between two dates. Green is new, red is gone, and grey is what was already there and still is. This picture is almost all grey, because the town barely changed from 2021 to 2024.</p><p><strong>Do not</strong> use it to measure all losses, because it misses some.</p></td><td><p>Copernicus Impervious Built-Up Change.</p><p>2018 to 2024.</p></td></tr>
     </tbody>
   </table></div>
 
@@ -112,19 +113,20 @@
 <section id="definitions">
   <h2>How much is built depends on what you count</h2>
 
-  <p>Six respected datasets measure built-up land in the Canary Islands. The largest
+  <p><a href="#layers">Section 1</a> lists our layers. This section is about the original datasets that we make them from.
+  Six respected ones measure built-up land in the Canary Islands. The largest
   total is <strong>4.7</strong> times the smallest (<a href="#table-2">Table 2</a>):</p>
 
   <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-2"><table>
     <caption id="table-2">Table 2. Built-up area in the Canary Islands, by dataset</caption>
-    <thead><tr><th>source</th><th>what it counts</th><th class="num">km²</th></tr></thead>
+    <thead><tr><th>dataset</th><th>what it counts</th><th>our layer that uses it</th><th class="num">km²</th></tr></thead>
     <tbody>
-      <tr><td>CORINE 2018 (satellite, EU)</td><td>“artificial surfaces”: also quarries, dumps and sports grounds</td><td class="num">469.5</td></tr>
-      <tr><td>WSF Evolution (satellite, German Aerospace Center)</td><td>30 m squares with <em>any</em> settlement in them</td><td class="num">376.9</td></tr>
-      <tr><td>Copernicus Imperviousness (satellite, EU)</td><td>m² of ground covered by buildings, roads, car parks or paving</td><td class="num">341.5</td></tr>
-      <tr><td>Copernicus Impervious Built-Up (satellite, EU)</td><td>10 m squares with buildings in them</td><td class="num">259.3</td></tr>
-      <tr><td>GHSL (satellite, European Commission)</td><td>m² of ground covered by buildings</td><td class="num">152.9</td></tr>
-      <tr><td>Cadastre, as summarised by <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a> (Uhl et&nbsp;al. 2023)</td><td>the outlines of registered buildings, and nothing else</td><td class="num">100.3</td></tr>
+      <tr><td>CORINE 2018 (satellite, EU)</td><td>“artificial surfaces”: also quarries, dumps and sports grounds</td><td>none: we only use it to check our totals</td><td class="num">469.5</td></tr>
+      <tr><td>WSF Evolution (satellite, German Aerospace Center)</td><td>30 m squares with <em>any</em> settlement in them</td><td><em>Settlement extent to 2015</em>, for the years</td><td class="num">376.9</td></tr>
+      <tr><td>Copernicus Imperviousness (satellite, EU)</td><td>m² of ground covered by buildings, roads, car parks or paving</td><td><em>Sealed surface, 2024</em></td><td class="num">341.5</td></tr>
+      <tr><td>Copernicus Impervious Built-Up (satellite, EU)</td><td>10 m squares with buildings in them</td><td><em>Built-up gained and lost</em>, in the version that records change</td><td class="num">259.3</td></tr>
+      <tr><td>GHSL (satellite, European Commission)</td><td>m² of ground covered by buildings</td><td><em>Built surface trend (GHSL)</em></td><td class="num">152.9</td></tr>
+      <tr><td>Cadastre, as summarised by <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a> (Uhl et&nbsp;al. 2023)</td><td>the outlines of registered buildings, and nothing else</td><td><em>Buildings, dated (cadastre)</em>, directly from the register</td><td class="num">100.3</td></tr>
     </tbody>
   </table></div>
 
@@ -320,6 +322,13 @@
   has a construction year. In the satellite layer to 2015 the share is much smaller. For the
   rest, the register shows where the building is but not when it was built. The map draws
   those in their own colour, as <em>built, year unknown</em>.</p>
+
+    <p><strong>Small buildings can be missing from the map.</strong> We draw the buildings on a
+  grid of 10 m squares, and a square is coloured only if a building covers its centre. A
+  small house may cover no centre, and then it is not drawn. This happens to 15 % of the
+  registered buildings, and to more on some islands: 28 % on La Gomera and 24 % on El
+  Hierro. The total area still comes out right, because large buildings gain at their edges
+  what small ones lose.</p>
 
   <p>Far too many buildings have a round year, especially up to 1980, probably because nobody
   knew the exact one. Ten round years hold <strong>33.8 % of all dated buildings</strong>
@@ -540,7 +549,8 @@
   those squares again and found three likely reasons:</p>
   <ul>
     <li><strong>An older building stands at the edge of the square, or is very small.</strong>
-    A 10-metre pixel is coloured only if a building covers its centre. So the map may draw
+    A 10-metre pixel is coloured only if a building covers its centre
+    (<a href="#before-1980">Section 6</a>). So the map may draw
     the older building just outside the square, or not at all.</li>
     <li><strong>A building stood unfinished for years</strong>, probably since the 2008
     crash, and was completed later. The register gives it the year it was completed.</li>
@@ -870,6 +880,30 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   buildings, and also uses it for “old, date unknown”. Our layer shows
   25,971 there, because we also put the 5,835 buildings that the register dates
   <em>before</em> 1900 in that year. We do this to stay comparable with HISDAC-ES.</p>
+</section>
+
+<section id="appendix-ghsl" class="appendix">
+  <h2>Appendix E. Why the GHSL layer cannot date recent growth</h2>
+
+  <p>The layer <em>Built surface trend (GHSL)</em> has a value every five years, from 1975 to
+  2020. That looks like ten measurements, but only 1975, 1990 and 2000 come directly from
+  satellite images of those years. The other values are estimated from images of other
+  years.</p>
+
+  <p>We compared the layer with the cadastre. Until 2010, both show roughly similar growth.
+  From 2010 to 2020 they do not agree at all: this layer grows by
+  <!--[[[cog cog.out(km2(f.recent_growth_ghsl(), 0) + " km²,") ]]]-->
+  19 km²,
+  <!--[[[end]]]-->
+  while the cadastre records only
+  <!--[[[cog cog.out(km2(f.recent_growth_cadastre(), 0) + " km²") ]]]-->
+  3 km²
+  <!--[[[end]]]-->
+  of new buildings.</p>
+
+  <p>For those years we trust the cadastre more. It shows how building collapsed after the
+  2008 crash, and this layer does not. So use this layer for the long trend, and use
+  <em>Buildings, dated (cadastre)</em> to see when recent building happened.</p>
 </section>
 
 <section id="references" class="appendix">
