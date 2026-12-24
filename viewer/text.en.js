@@ -76,7 +76,7 @@ export default {
     'settlement-era-a': {
       ...SETTLEMENT,
       title: 'Settlement extent to 2015',
-      note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are most likely the satellite product changing, not a building boom: the register shows none.`,
+      note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none. The likely reason is poor satellite images in the years before.`,
       // Said as what is compared. The drop is between the two SOURCE products; both
       // layers here stand on the same 2016 footprint, so on screen nothing falls at
       // the join — the method change shows as the undated colour instead.

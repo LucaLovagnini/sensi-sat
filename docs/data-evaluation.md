@@ -142,7 +142,7 @@ polygon, WSF Evolution at 30 m reports 4.8× the extent that WSF 2015 reports at
 whole coarse pixel. **measured**
 
 ## 3. Extent vs surface: the direction of the gap depends on density (analysis 1)
-<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; data/processed/statistics/layers.json @ 2026-12-01 -->
+<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; data/processed/statistics/layers.json; scripts/analysis_22_extent_and_surface_one_source.py; docs/figures/data/m0_extent_surface_cadastre.csv; docs/figures/data/m0_wsf_first_seen.csv; docs/figures/data/m0_wsf_image_quality.csv @ 2026-12-24 -->
 
 Growth 1990 → 2015, same island polygon, extent (WSF Evolution) vs surface (GHSL):
 
@@ -189,6 +189,34 @@ Lanzarote's "balanced" row would read as infill without them; Gran Canaria's inf
 and El Hierro's milder reversal (+26 % against +13 %, no step above 4 %), do not
 depend on it. The published `settlement-era-a` layer takes its years from WSF
 Evolution and inherits both steps.
+
+**Correction, 2026-12-24 (analysis 22): the reversal on Fuerteventura is not real.** The
+table above sets one product's extent against another product's surface, so it mixes the
+two quantities with two methods. Both measured on the cadastre alone, 1990 → 2015, extent
+on the same 30 m pixels:
+
+| island | extent | surface |
+|---|---:|---:|
+| Tenerife | +53.5 % | +72.3 % |
+| Gran Canaria | +38.4 % | +58.8 % |
+| Fuerteventura | +134.6 % | +166.8 % |
+| Lanzarote | +64.6 % | +78.7 % |
+| La Palma | +49.6 % | +58.8 % |
+| La Gomera | +30.5 % | +42.8 % |
+| El Hierro | +57.5 % | +55.3 % |
+| La Graciosa | +34.2 % | +48.3 % |
+
+Surface grows faster on every island but El Hierro, where they are about equal. "Extent
+outruns surface where building is sparse" was an artefact, and the page no longer says it.
+
+**The two steps, now checked.** They are not a building boom. Of the pixels where the
+register has a building by 1990 and WSF Evolution ever detects one, 35.6 % on
+Fuerteventura and 34.7 % on Lanzarote are first detected in 1994 or 2000, against 0.2 %
+on Gran Canaria. The likely cause is the images: DLR's own Input Data Consistency score
+(6 very good, 1 very low) averages 1.31 on Fuerteventura in 1993 and 1.69 in 1999, then
+5.55 in 2000; on Lanzarote 1.15 in 1993 and 1.01 in 1999, then 3.03. It is not proof: the
+images of Gran Canaria and Tenerife were as poor and they show no step, because over
+96 % of what the register had by 1990 there was already detected.
 
 ## 4. The 1985 baseline (analysis 1)
 <!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv @ 2026-09-19 -->

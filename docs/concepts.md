@@ -49,7 +49,7 @@ A subtlety: WSF Evolution pixels are 0.00026949° on both axes — ~30 m north�
 east–west at 28° N, so ~793 m² each, not 900. We use 793 m² when converting pixel counts to km².
 
 ## 3. Extent vs surface — "how much land got urbanised" vs "how much got built"
-<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; docs/figures/src/extent_vs_surface.py @ 2026-09-19 -->
+<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; docs/figures/src/extent_vs_surface.py; docs/figures/data/m0_extent_surface_cadastre.csv @ 2026-12-24 -->
 
 ![Extent vs surface](figures/extent_vs_surface.png)
 
@@ -98,6 +98,12 @@ The reversal is real in principle, and Gran Canaria's infill row stands, but the
 jumps inflate both islands' extent: Fuerteventura's row overstates the reversal, and
 Lanzarote's "balanced" row would read as infill without them. `data-evaluation.md` §3
 has the arithmetic.
+
+*Correction, 2026-12-24:* the reversal in this table comes from comparing two products,
+not from the islands. Measured on one source, the cadastre, surface grows faster than
+extent on Fuerteventura too (+167 % against +135 %), and on every island but El Hierro,
+where they are about equal. Read the paragraph below as what *could* happen, not as what
+the Canaries show. `data-evaluation.md` §3 has the numbers.
 
 In an already-urbanised island the pixels are switched on long ago, so extent stalls while surface keeps
 climbing. In a sparsely developing one the opposite happens: scattered new buildings each claim a whole

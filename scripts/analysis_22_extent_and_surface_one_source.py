@@ -1,0 +1,144 @@
+"""Analysis 22 — extent against surface from ONE source, and why WSF Evolution jumps.
+
+The public page used to show extent and surface growth 1990-2015 from two products:
+extent from WSF Evolution (Fuerteventura +400 %), surface from GHSL (+162 %), and read
+the difference as "sprawl". Two products differ by method as well as by quantity, and
+58 % of that +400 % arrives in two single years. So this measures both quantities from
+the cadastre alone, and asks what the jumps are.
+
+1. Extent and surface from the published `buildings-dated` layer. Surface is the ground
+   covered by buildings dated by a year; extent is the area of the WSF Evolution 30 m
+   pixels holding any of it. Undated buildings are left out of both. Limits: the register
+   lists only what still stands, and a comprehensive renovation takes a new year.
+2. Of the pixels where the register has a building by 1990, and which WSF Evolution
+   detects at any time: the year it first detects them. A share in 1994 or 2000 is
+   building the satellite record saw late, not building of those years.
+3. The producer's own Input Data Consistency score: how good the Landsat images of each
+   place and year are, 6 (very good) to 1 (very low). Mean over the island's land.
+
+Outputs
+  docs/figures/data/m0_extent_surface_cadastre.csv
+  docs/figures/data/m0_wsf_first_seen.csv
+  docs/figures/data/m0_wsf_image_quality.csv
+
+    python scripts/analysis_22_extent_and_surface_one_source.py [--islands "Lanzarote"]
+"""
+
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+import pandas as pd
+import rasterio
+from rasterio.merge import merge
+from rasterio.warp import Resampling, reproject
+from rasterio.windows import from_bounds
+
+from sensisat import zones
+from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW
+from sensisat.datasets import wsf
+from sensisat.download import fetch
+from sensisat.encoding import YEAR_OFFSET
+from sensisat.raster import row_areas_m2
+from sensisat.stats import zone_masks
+
+OUT = FIGURES / "data"
+FIRST, LAST = 1990, 2015
+JUMPS = (1994, 2000)
+UNDATED = 255
+IDC = "https://download.geoservice.dlr.de/WSF_EVO/files/idcscore/IDC_Score_{lon}_{lat}.tif"
+TILE_MARGIN = 0.01        # each tile reaches this far past its 2 degrees
+
+
+def km2_grid(shape, transform) -> np.ndarray:
+    return np.broadcast_to(np.asarray(row_areas_m2(shape, transform)), shape) / 1e6
+
+
+def image_quality(name: str, polygon) -> list[dict]:
+    bbox = ISLAND_BBOX[name]
+    x0, y0, x1, y1 = polygon.total_bounds
+    tiles = [(lon, lat) for lon, lat in wsf.tiles_for_bbox(tuple(polygon.total_bounds))
+             if lon - TILE_MARGIN < x1 and lon + 2 + TILE_MARGIN > x0
+             and lat - TILE_MARGIN < y1 and lat + 2 + TILE_MARGIN > y0]
+    # A tile the margin of its neighbour already covers would be 140 MB for nothing.
+    tiles = [(lon, lat) for lon, lat in tiles if not (lat + 2 - y0 < TILE_MARGIN and len(tiles) > 1)]
+    paths = [fetch(IDC.format(lon=lon, lat=lat), RAW / "wsf_evolution_idc" / f"IDC_Score_{lon}_{lat}.tif",
+                   quiet=True).path for lon, lat in tiles]
+    rows, land, ever = [], None, None
+    sources = [rasterio.open(p) for p in paths]
+    for band, label in enumerate(sources[0].descriptions, 1):
+        score, transform = merge(sources, bounds=bbox, indexes=[band], method="max")
+        if land is None:
+            land = zone_masks(polygon, transform, score[0].shape, sources[0].crs)[name]
+        values = score[0][land]
+        ever = values > 0 if ever is None else ever | (values > 0)
+        scored = values[values > 0]              # 0 is "no score": El Hierro has none in 1985
+        rows.append({"island": name, "year": int(label[-4:]),
+                     "mean_score": round(float(scored.mean()), 2) if scored.size else None,
+                     "low_or_very_low_pct": round(100 * float((scored <= 2).mean()), 1) if scored.size else None,
+                     "no_score_pct": round(100 * float((values == 0).mean()), 1)})
+    assert ever.mean() > 0.98, f"{name}: land that never has a score, a tile is missing"
+    return rows
+
+
+def measure(name: str) -> tuple[dict, dict, list[dict]]:
+    isl = zones.islands()
+    polygon = isl[isl["name"] == name]
+    evo, transform, crs = wsf.load("wsf_evolution", ISLAND_BBOX[name])
+    land = zone_masks(polygon, transform, evo.shape, crs)[name]
+    area = km2_grid(evo.shape, transform)
+
+    with rasterio.open(PROCESSED / "buildings-dated" / "archipelago.tif") as src:
+        bounds = rasterio.transform.array_bounds(*evo.shape, transform)
+        window = from_bounds(*bounds, src.transform).round_offsets().round_lengths()
+        codes = src.read(1, window=window, boundless=True, fill_value=0)
+        at, code_crs = src.window_transform(window), src.crs
+    year = np.where((codes > 0) & (codes < UNDATED), codes.astype(int) + YEAR_OFFSET, 0)
+    ground = km2_grid(codes.shape, at)
+    on_land = zone_masks(polygon, at, codes.shape, code_crs)[name]
+
+    def extent(y: int) -> np.ndarray:
+        """The 30 m pixels holding any building dated up to `y`."""
+        out = np.zeros(evo.shape, np.float32)
+        reproject(((year > 0) & (year <= y) & on_land).astype(np.float32), out, src_transform=at,
+                  src_crs=code_crs, dst_transform=transform, dst_crs=crs, resampling=Resampling.max)
+        return (out > 0) & land
+
+    grew = {}
+    for y in (FIRST, LAST):
+        grew[f"extent_{y}"] = float(area[extent(y)].sum())
+        grew[f"surface_{y}"] = float(ground[(year > 0) & (year <= y) & on_land].sum())
+    row = {"island": name, **{k: round(v, 2) for k, v in grew.items()}}
+    for q in ("extent", "surface"):
+        row[f"{q}_growth_pct"] = round(100 * (grew[f"{q}_{LAST}"] / grew[f"{q}_{FIRST}"] - 1), 1)
+
+    known = extent(FIRST) & (evo > 0)
+    total = float(area[known].sum())
+    seen = {"island": name, "km2": round(total, 2),
+            f"by_{FIRST}_pct": round(100 * float(area[known & (evo <= FIRST)].sum()) / total, 1),
+            **{f"in_{j}_pct": round(100 * float(area[known & (evo == j)].sum()) / total, 1) for j in JUMPS}}
+    seen["other_years_pct"] = round(100 - seen[f"by_{FIRST}_pct"] - sum(seen[f"in_{j}_pct"] for j in JUMPS), 1)
+    return row, seen, image_quality(name, polygon)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--islands", help="comma-separated; the default is every island")
+    names = ap.parse_args().islands
+    names = [n.strip() for n in names.split(",")] if names else list(ISLAND_BBOX)
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(measure, names))
+    grew, seen = pd.DataFrame([r[0] for r in results]), pd.DataFrame([r[1] for r in results])
+    quality = pd.DataFrame([q for r in results for q in r[2]])
+    print(grew.to_string(index=False), "\n\n", seen.to_string(index=False), "\n", sep="")
+    print(quality.pivot(index="year", columns="island", values="mean_score").to_string())
+    if len(names) == len(ISLAND_BBOX):
+        grew.to_csv(OUT / "m0_extent_surface_cadastre.csv", index=False)
+        seen.to_csv(OUT / "m0_wsf_first_seen.csv", index=False)
+        quality.to_csv(OUT / "m0_wsf_image_quality.csv", index=False)
+
+
+if __name__ == "__main__":
+    main()

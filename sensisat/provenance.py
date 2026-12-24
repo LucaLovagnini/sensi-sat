@@ -27,19 +27,14 @@ HISTORICAL: dict[str, str] = {
     # --- M0: the ladder of definitions, and the product that failed it -------
     "308 km²": "Dynamic World over Gran Canaria — the figure that disqualified it (M0, analysis 01)",
 
-    # --- M0: extent versus surface, and how the gap reverses -----------------
-    # Both columns are SOURCE products, raw, as M0 measured them; the page now says
-    # so, and gives the published layer's growth beside them, generated.
-    "11 %": "Gran Canaria extent growth 1990-2015, WSF Evolution raw 30 m product (M0, analysis 01)",
-    "57 %": "Gran Canaria built-surface growth 1990-2015, GHSL (M0, analysis 01)",
-    "400 %": "Fuerteventura extent growth 1990-2015, WSF Evolution raw 30 m product (M0, analysis 01) "
-             "— mostly two single-year steps, see 58 %",
-    "162 %": "Fuerteventura built-surface growth over the same period, GHSL (M0, analysis 01)",
-    "58 %": "share of Fuerteventura's 1990-2015 WSF Evolution extent growth that arrives in the "
-            "single years 1993-94 (+9.19 km²) and 1999-2000 (+10.29 km²), of +33.67 km² "
-            "(docs/figures/data/m0_totals.csv, analysis 01; arithmetic in data-evaluation §3)",
-    "169 %": "Fuerteventura's WSF Evolution extent growth 1990-2015 with those two steps taken out "
-             "(m0_totals.csv, analysis 01; data-evaluation §3)",
+    # --- extent versus surface, both measured on the cadastre ------------------
+    # Until 2026-12-24 the page set WSF Evolution's extent against GHSL's surface, and
+    # read the difference between two products as sprawl (data-evaluation §3).
+    "135 %": "Fuerteventura extent growth 1990-2015, on 30 m squares (analysis 22, docs/figures/data/m0_extent_surface_cadastre.csv)",
+    "167 %": "Fuerteventura built-surface growth over the same years (analysis 22)",
+    "38 %": "Gran Canaria extent growth 1990-2015 (analysis 22)",
+    "59 %": "Gran Canaria built-surface growth (analysis 22)",
+    "65 %": "Lanzarote extent growth 1990-2015 (analysis 22)",
 
     # --- data-evaluation §10/§11: the cadastre's bucketed years ---------------
     "33.8 %": "share of dated buildings on the ten round-year buckets, in our layer, i.e. after the "
@@ -112,8 +107,11 @@ HISTORICAL: dict[str, str] = {
             "2026-12-01, validation.md §6)",
     "52 %": "2015-2024 class with its 22 unsure squares all counted against the map, first reading (M3)",
     "71 %": "the same with all 22 counted for the map (M3)",
-    "54 %": "undated class with its 29 unsure squares all counted against the map, first reading (M3)",
-    "79 %": "the same with all 29 counted for the map (M3)",
+    "54 %": "undated class with its 29 unsure squares all counted against the map, first reading (M3) "
+            "— also, separately, Tenerife's extent growth 1990-2015 (analysis 22)",
+    "79 %": "the same with all 29 counted for the map (M3) — also, separately, Lanzarote's "
+            "built-surface growth 1990-2015 (analysis 22)",
+    "72 %": "Tenerife's built-surface growth 1990-2015 (analysis 22)",
     "228": "squares judged a second time: the 114 undated and 114 new-2015-2024 points, none from the "
            "two 98 % classes (M3, scripts/m3_recheck.py --compare)",
     "74 %": "2015-2024 class in the second reading, 73.8 % (M3, pass 2) — a check, not published as a bound",
