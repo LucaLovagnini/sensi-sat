@@ -868,3 +868,14 @@ def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, c
     monkeypatch.setattr(translation, "check", lambda: 6)
     assert publish.main() == 3
     assert "a Spanish text is not current" in capsys.readouterr().out
+
+
+def test_the_contents_of_the_page_list_every_heading_in_order():
+    """Each heading's text stands twice in the page, so a reworded or added one could
+    leave the contents behind. The numbers are the browser's, by position, in both."""
+    page = (VIEWER / "about-the-data.html").read_text()
+    contents = re.search(r'<nav class="toc".*?</nav>', page, re.S).group(0)
+    headings = re.findall(r'<section id="([^"]+)">\s*<h2>(.*?)</h2>|<h3 id="([^"]+)">(.*?)</h3>', page, re.S)
+    assert len(headings) == len(re.findall(r"<h[23]\b", page)), "a heading without an id"
+    assert (re.findall(r'<a href="#([^"]+)">(.*?)</a>', contents, re.S)
+            == [(a or c, b or d) for a, b, c, d in headings])

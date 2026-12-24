@@ -68,6 +68,18 @@ td a { overflow-wrap: anywhere; }
 td.layer { width: 28%; }
 td.layer a { overflow-wrap: normal; }
 
+/* The contents. Its numbers are the list's own, and match the ones the headings get below. */
+.toc { margin: 24px 0 0; padding: 14px 18px; background: var(--panel); border-radius: 8px; font-size: 15px; }
+#toc-title { margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+.toc ol, .toc ul { margin: 0; padding-left: 1.6em; }
+/* The space is on the item, not the link: a padded inline-block link over two lines puts
+   the item's number beside the second one. */
+.toc li { margin: 0; padding: 4px 0; }
+.toc li ul { padding-top: 4px; }
+.toc li li:last-child { padding-bottom: 0; }
+.toc a { text-decoration: none; }
+.toc a:hover, .toc a:focus-visible { text-decoration: underline; }
+
 .takeaway, .warn, .pending {
   margin: 16px 0; padding: 12px 15px; border-radius: 8px;
   border-left: 3px solid var(--accent); background: rgba(255, 178, 0, .07); font-size: 15px;
