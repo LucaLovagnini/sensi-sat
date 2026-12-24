@@ -215,8 +215,9 @@ Fuerteventura and 34.7 % on Lanzarote are first detected in 1994 or 2000, agains
 on Gran Canaria. The likely cause is the images: DLR's own Input Data Consistency score
 (6 very good, 1 very low) averages 1.31 on Fuerteventura in 1993 and 1.69 in 1999, then
 5.55 in 2000; on Lanzarote 1.15 in 1993 and 1.01 in 1999, then 3.03. It is not proof: the
-images of Gran Canaria and Tenerife were as poor and they show no step, because over
-96 % of what the register had by 1990 there was already detected.
+images of Gran Canaria and Tenerife were as poor and they show no step, because
+over 96 % of those pixels were already detected by 1990 there. (Pixels WSF Evolution never
+detects are in none of these shares.)
 
 ## 4. The 1985 baseline (analysis 1)
 <!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv @ 2026-09-19 -->

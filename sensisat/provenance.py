@@ -64,8 +64,10 @@ HISTORICAL: dict[str, str] = {
     "75.0 %": "El Hierro, same measure (analysis 23)",
     "58.4 %": "Gran Canaria, same measure (analysis 23)",
     "59.3 %": "Tenerife, same measure (analysis 23)",
-    "64.7 %": "Lanzarote, same measure (analysis 23)",
+    "64.2 %": "Lanzarote, same measure (analysis 23)",
     "63.7 %": "Fuerteventura, same measure (analysis 23)",
+    "253": "La Graciosa's buildings dated up to 1980 (analysis 23, same file)",
+    "92.9 %": "the share of those 253 with a round year (analysis 23)",
 
     # --- M0: real loss, which decided the growth-only encoding ---------------
     "0.017–0.052 %": "built-up loss per year, Copernicus change layers 2018-2021 and 2021-2024 (M0, analysis 13)",

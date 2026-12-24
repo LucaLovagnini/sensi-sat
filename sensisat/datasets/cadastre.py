@@ -294,6 +294,24 @@ def build_index(*, rebuild: bool = False) -> dict[str, dict]:
     return index
 
 
+def island_of_each(code: str, outlines) -> np.ndarray:
+    """The island each outline (a GeoSeries) stands on, for counting buildings per island.
+
+    `index[code]["island"]` is one island for the whole municipality, so it counts La
+    Graciosa's buildings as Lanzarote's. Here the outline's centre decides, by the nearest
+    island: the drawn coastline can leave a building on a pier a few metres out to sea.
+    """
+    near = [name for name in ISLAND_BBOX if code in codes_for(name)]
+    if len(near) == 1:
+        return np.full(len(outlines), near[0], dtype=object)
+    from .. import zones  # here, because reading outlines does not need it
+
+    land = zones.islands(near).to_crs("EPSG:3035")
+    centres = outlines.to_crs("EPSG:3035").centroid
+    away = np.stack([centres.distance(polygon).to_numpy() for polygon in land.geometry])
+    return land["name"].to_numpy(dtype=object)[np.argmin(away, axis=0)]
+
+
 def codes_for(island: str) -> list[str]:
     """Municipality codes whose extent overlaps an island's box.
 

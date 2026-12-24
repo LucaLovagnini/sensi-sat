@@ -508,7 +508,7 @@
 58.8 %
 <!--[[[end]]]-->
       </td></tr>
-      <tr><td>Lanzarote</td><td class="num">64.7 %</td><td class="num">
+      <tr><td>Lanzarote</td><td class="num">64.2 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Lanzarote'):.1f} %") ]]]-->
 84.9 %
 <!--[[[end]]]-->
@@ -521,7 +521,10 @@
     </tbody>
   </table></div>
 
-  <p>The satellite dataset, WSF Evolution, misses many buildings on these three islands. They
+  <p>La Graciosa is not in the table because it is too small to compare: it has only 253
+  buildings dated up to 1980, and 92.9 % of them have a round year.</p>
+
+  <p>The satellite dataset, WSF Evolution, misses many buildings on the three small western islands. They
   are scattered, and many stand on steep ground. Both probably make them harder to
   detect.</p>
 
@@ -861,8 +864,10 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   standard method for this kind of check.<sup><a href="#n1">1</a></sup></p>
 
   <p><strong>The margin of error.</strong> The ± says how far off a result could be just
-  because of which squares were picked (a 95 % confidence interval). Nothing can be right
-  more than 100 times in 100, so for the first row the range is really 93.2 % to 99.8 %.</p>
+  because of which squares were picked (a 95 % confidence interval). It comes from a simple
+  formula that stops working well close to the top: for the first row it would go above
+  100 times in 100, which is impossible. A more exact calculation, the Clopper–Pearson
+  method, gives that row 93.2 % to 99.8 %.</p>
 
   <p><strong>The squares that were too hard to call.</strong> Table 5 leaves them out. If
   they all counted against the map, or all in its favour, the first row would be between

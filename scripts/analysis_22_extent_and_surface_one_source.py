@@ -41,7 +41,7 @@ from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW
 from sensisat.datasets import wsf
 from sensisat.download import fetch
 from sensisat.encoding import YEAR_OFFSET
-from sensisat.raster import row_areas_m2
+from sensisat.raster import area_km2
 from sensisat.stats import zone_masks
 
 OUT = FIGURES / "data"
@@ -50,10 +50,6 @@ JUMPS = (1994, 2000)
 UNDATED = 255
 IDC = "https://download.geoservice.dlr.de/WSF_EVO/files/idcscore/IDC_Score_{lon}_{lat}.tif"
 TILE_MARGIN = 0.01        # each tile reaches this far past its 2 degrees
-
-
-def km2_grid(shape, transform) -> np.ndarray:
-    return np.broadcast_to(np.asarray(row_areas_m2(shape, transform)), shape) / 1e6
 
 
 def image_quality(name: str, polygon) -> list[dict]:
@@ -88,7 +84,6 @@ def measure(name: str) -> tuple[dict, dict, list[dict]]:
     polygon = isl[isl["name"] == name]
     evo, transform, crs = wsf.load("wsf_evolution", ISLAND_BBOX[name])
     land = zone_masks(polygon, transform, evo.shape, crs)[name]
-    area = km2_grid(evo.shape, transform)
 
     with rasterio.open(PROCESSED / "buildings-dated" / "archipelago.tif") as src:
         bounds = rasterio.transform.array_bounds(*evo.shape, transform)
@@ -96,7 +91,6 @@ def measure(name: str) -> tuple[dict, dict, list[dict]]:
         codes = src.read(1, window=window, boundless=True, fill_value=0)
         at, code_crs = src.window_transform(window), src.crs
     year = np.where((codes > 0) & (codes < UNDATED), codes.astype(int) + YEAR_OFFSET, 0)
-    ground = km2_grid(codes.shape, at)
     on_land = zone_masks(polygon, at, codes.shape, code_crs)[name]
 
     def extent(y: int) -> np.ndarray:
@@ -108,17 +102,17 @@ def measure(name: str) -> tuple[dict, dict, list[dict]]:
 
     grew = {}
     for y in (FIRST, LAST):
-        grew[f"extent_{y}"] = float(area[extent(y)].sum())
-        grew[f"surface_{y}"] = float(ground[(year > 0) & (year <= y) & on_land].sum())
+        grew[f"extent_{y}"] = area_km2(extent(y), transform)
+        grew[f"surface_{y}"] = area_km2((year > 0) & (year <= y) & on_land, at)
     row = {"island": name, **{k: round(v, 2) for k, v in grew.items()}}
     for q in ("extent", "surface"):
         row[f"{q}_growth_pct"] = round(100 * (grew[f"{q}_{LAST}"] / grew[f"{q}_{FIRST}"] - 1), 1)
 
     known = extent(FIRST) & (evo > 0)
-    total = float(area[known].sum())
+    total = area_km2(known, transform)
     seen = {"island": name, "km2": round(total, 2),
-            f"by_{FIRST}_pct": round(100 * float(area[known & (evo <= FIRST)].sum()) / total, 1),
-            **{f"in_{j}_pct": round(100 * float(area[known & (evo == j)].sum()) / total, 1) for j in JUMPS}}
+            f"by_{FIRST}_pct": round(100 * area_km2(known & (evo <= FIRST), transform) / total, 1),
+            **{f"in_{j}_pct": round(100 * area_km2(known & (evo == j), transform) / total, 1) for j in JUMPS}}
     seen["other_years_pct"] = round(100 - seen[f"by_{FIRST}_pct"] - sum(seen[f"in_{j}_pct"] for j in JUMPS), 1)
     return row, seen, image_quality(name, polygon)
 

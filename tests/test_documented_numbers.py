@@ -639,6 +639,7 @@ def test_no_exception_matches_a_token_carrying_a_unit() -> None:
     ("Table 4 says how often. Figure 1. It grows", set()),   # a table's, a picture's number
     ("Table 12 % and Table 12.5 and Table 3 km²", {"12 %", "12.5", "3 km²"}),   # an amount after it
     ("Table 12 ha, Figure 15 metres, Table 7 years", {"12 ha", "15 m", "7 years"}),
+    ("Table 12\n  km²", {"12"}),                         # a line break before the unit
     ("Epoch 1 is a baseline", set()),                   # an index
     ("projected to EPSG:4326", set()),                  # a coordinate system
     ("recorded with a SHA-256", set()),                 # a hash length
@@ -660,6 +661,11 @@ def test_no_exception_matches_a_token_carrying_a_unit() -> None:
 ])
 def test_structure_is_not_a_figure_and_composites_are_one_token(text: str, kept: set) -> None:
     assert figures_in(text, html=False) == kept
+
+
+def test_a_tag_between_an_amount_and_its_unit_hides_nothing() -> None:
+    assert figures_in("<p>Table 12 <em>%</em></p>", html=True) == {"12"}
+    assert figures_in("<p><a href='#t'>Table 4</a> says</p>", html=True) == set()
 
 
 @pytest.mark.parametrize("text,exempt", [

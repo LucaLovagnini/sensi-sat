@@ -37,15 +37,11 @@ from sensisat import encoding as enc
 from sensisat import zones
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED
 from sensisat.datasets import cadastre, wsf
-from sensisat.raster import row_areas_m2
+from sensisat.raster import area_km2
 from sensisat.stats import zone_masks
 
 OUT = FIGURES / "data"
 ROUND_YEARS = {1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1975, 1980}
-
-
-def km2_grid(shape, transform) -> np.ndarray:
-    return np.broadcast_to(np.asarray(row_areas_m2(shape, transform)), shape) / 1e6
 
 
 def read_layer(name: str, bounds):
@@ -54,9 +50,12 @@ def read_layer(name: str, bounds):
         return src.read(1, window=window, boundless=True, fill_value=0), src.window_transform(window), src.crs
 
 
-def years_of(code: str) -> Counter:
+def years_of(code: str) -> dict[str, Counter]:
+    """How many buildings carry each year, by island."""
     g = cadastre.buildings(code)
-    return Counter(g.loc[g["year"] > 0, "year"].tolist())
+    g = g[g["year"] > 0]
+    years = g["year"].groupby(cadastre.island_of_each(code, g.geometry))
+    return {island: Counter(y.tolist()) for island, y in years}
 
 
 def seam(name: str) -> dict:
@@ -69,10 +68,9 @@ def seam(name: str) -> dict:
     coarse = np.zeros(evo.shape, np.float32)
     reproject(first.astype(np.float32), coarse, src_transform=at, src_crs=code_crs,
               dst_transform=transform, dst_crs=crs, resampling=Resampling.max)
-    area = km2_grid(evo.shape, transform)
-    older = float(area[(evo > 0) & land].sum())
-    row = {"island": name, "older_30m_km2": older, "newer_10m_km2": float(km2_grid(codes.shape, at)[first].sum()),
-           "newer_on_30m_km2": float(area[(coarse > 0) & land].sum())}
+    older = area_km2((evo > 0) & land, transform)
+    row = {"island": name, "older_30m_km2": older, "newer_10m_km2": area_km2(first, at),
+           "newer_on_30m_km2": area_km2((coarse > 0) & land, transform)}
     row = {k: round(v, 2) if k != "island" else v for k, v in row.items()}
     row["own_squares_pct"] = round(100 * (row["newer_10m_km2"] / older - 1), 1)
     row["same_squares_pct"] = round(100 * (row["newer_on_30m_km2"] / older - 1), 1)
@@ -80,14 +78,15 @@ def seam(name: str) -> dict:
 
 
 def main() -> None:
-    index = cadastre.build_index()
+    codes = sorted(cadastre.build_index())
     with ProcessPoolExecutor(max_workers=4) as pool:
-        per_code = dict(zip(sorted(index), pool.map(years_of, sorted(index)), strict=True))
+        per_code = list(pool.map(years_of, codes))
         seams = pd.DataFrame(pool.map(seam, [n for n in ISLAND_BBOX if n != "La Graciosa"]))
 
     islands: dict[str, Counter] = {}
-    for code, years in per_code.items():
-        islands.setdefault(index[code]["island"], Counter()).update(years)
+    for by_name in per_code:
+        for name, years in by_name.items():
+            islands.setdefault(name, Counter()).update(years)
     rows = []
     for name, years in islands.items():
         old = {y: n for y, n in years.items() if y <= 1980}
@@ -106,7 +105,7 @@ def main() -> None:
     codes, at, _ = read_layer("buildings-dated", lava.total_bounds)
     inside = ~geometry_mask(list(lava.geometry), codes.shape, at)
     print(f"\n4. buildings still drawn inside the lava: "
-          f"{float(km2_grid(codes.shape, at)[inside & (codes != enc.NOT_BUILT)].sum()):.3f} km2")
+          f"{area_km2(inside & (codes != enc.NOT_BUILT), at):.3f} km2")
 
     by_island.to_csv(OUT / "m0_round_years_to_1980.csv", index=False)
     seams.to_csv(OUT / "m0_seam_same_squares.csv", index=False)
