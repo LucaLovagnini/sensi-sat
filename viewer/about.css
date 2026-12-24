@@ -93,6 +93,7 @@ td p:last-child { margin-bottom: 0; }
 figure { margin: 18px 0; padding: 14px 16px; background: var(--panel); border-radius: 8px; }
 figcaption { margin-top: 12px; font-size: 14px; color: var(--muted); }
 .panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.panels.two { grid-template-columns: repeat(2, 1fr); }
 .panel { font-size: 14px; line-height: 1.45; }
 .panel p { margin: 0 0 8px; }
 .panel > svg { display: block; width: 100%; margin-bottom: 10px; }
@@ -103,6 +104,9 @@ figure .empty { fill: #26313c; }
 figure .extent { fill: #7a5c17; }
 figure .surface { fill: var(--accent); }
 figure .lines { fill: none; stroke: var(--bg); stroke-width: 1; }
+.two .lines { stroke: #5a6b7c; stroke-width: .3; }
+figure .dots { fill: #fff; }
+figure .missed { fill: none; stroke: var(--warn); stroke-width: .8; stroke-dasharray: 2 1.2; }
 
 .takeaway, .warn, .pending {
   margin: 16px 0; padding: 12px 15px; border-radius: 8px;
@@ -118,7 +122,7 @@ footer {
 }
 
 @media (max-width: 640px) {
-  .panels { grid-template-columns: 1fr; }
+  .panels, .panels.two { grid-template-columns: 1fr; }
   td.layer img { width: 118px; }
   .panel > svg { max-width: 220px; }
   article { padding: 28px 16px 56px; }

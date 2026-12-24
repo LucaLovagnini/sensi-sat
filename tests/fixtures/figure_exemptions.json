@@ -12,8 +12,8 @@
     "regulation": 1,
     "version": 1,
     "comment": 0,
-    "reference": 56,
-    "year": 160,
+    "reference": 58,
+    "year": 159,
     "list_marker": 0
   },
   "README.md": {
@@ -45,7 +45,7 @@
     "version": 0,
     "comment": 0,
     "reference": 1,
-    "year": 3,
+    "year": 2,
     "list_marker": 0
   },
   "viewer/count.js": {

@@ -116,7 +116,7 @@ const GHSL_UNRELIABLE_FROM = Number(FACTS.ghsl_unreliable_from);
  */
 const LAYERS = {
   'buildings-dated': {
-    about: 'before-1980',
+    about: 'buildings',
     // Opens on the newest year, so the first frame shows every building the note
     // promises. It opened on 2020 by accident (the same commit set max to 2026).
     // Parked alternative: open on the last COMPLETE year, which would hide the
