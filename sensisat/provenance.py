@@ -102,6 +102,14 @@ HISTORICAL: dict[str, str] = {
            "share (32.6 %), first reading (M3)",
     "95 %": "the confidence level of every ± on the page: 1.96 standard errors (scripts/m3_score.py)",
     "1.96": "the standard-error multiplier for that 95 % interval (scripts/m3_score.py)",
+    "89.5 %": "pre-2015 class with its unsure squares all counted against the map, first reading (M3, "
+              "validation.md §7)",
+    "98.2 %": "the same with all of them counted for the map (M3)",
+    "96.0 %": "not-built class with its unsure squares all counted against the map, first reading (M3)",
+    "98.1 %": "the same with all of them counted for the map (M3) — it coincides with the pre-2015 "
+              "class's own accuracy, 98.1 %",
+    "97 %": "undated cadastral outlines with no attributes at all, 4,948 of 5,103 (pre-launch review, "
+            "2026-12-01, validation.md §6)",
     "52 %": "2015-2024 class with its 22 unsure squares all counted against the map, first reading (M3)",
     "71 %": "the same with all 22 counted for the map (M3)",
     "54 %": "undated class with its 29 unsure squares all counted against the map, first reading (M3)",

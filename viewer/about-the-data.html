@@ -47,19 +47,20 @@
   <div class="table-wrap" role="region" tabindex="0" aria-label="Built-up area as each product measures it"><table>
     <thead><tr><th>source</th><th>what it counts</th><th class="num">km²</th></tr></thead>
     <tbody>
-      <tr><td>CORINE 2018</td><td>“artificial surfaces”: also quarries, dumps and sports grounds</td><td class="num">469.5</td></tr>
-      <tr><td>WSF Evolution</td><td>30 m squares with <em>any</em> settlement in them</td><td class="num">376.9</td></tr>
-      <tr><td>Copernicus Imperviousness</td><td>m² of ground covered by buildings, roads, car parks or paving</td><td class="num">341.5</td></tr>
-      <tr><td>Copernicus Impervious Built-Up</td><td>10 m squares with buildings in them</td><td class="num">259.3</td></tr>
-      <tr><td>GHSL</td><td>m² of ground covered by buildings</td><td class="num">152.9</td></tr>
+      <tr><td>CORINE 2018 (satellite, EU)</td><td>“artificial surfaces”: also quarries, dumps and sports grounds</td><td class="num">469.5</td></tr>
+      <tr><td>WSF Evolution (satellite, German Aerospace Center)</td><td>30 m squares with <em>any</em> settlement in them</td><td class="num">376.9</td></tr>
+      <tr><td>Copernicus Imperviousness (satellite, EU)</td><td>m² of ground covered by buildings, roads, car parks or paving</td><td class="num">341.5</td></tr>
+      <tr><td>Copernicus Impervious Built-Up (satellite, EU)</td><td>10 m squares with buildings in them</td><td class="num">259.3</td></tr>
+      <tr><td>GHSL (satellite, European Commission)</td><td>m² of ground covered by buildings</td><td class="num">152.9</td></tr>
       <tr><td>Cadastre (Spain’s property register), as summarised by HISDAC-ES (Uhl et&nbsp;al. 2023)</td><td>the outlines of registered buildings, and nothing else</td><td class="num">100.3</td></tr>
     </tbody>
   </table></div>
 
   <p><strong>None of them is wrong.</strong> They count different things. A road covers
   the ground, but it is not a building. A quarry is made by people, but it is neither
-  covered ground nor a building. The 4.7× gap comes from these definitions, not from
-  mistakes.</p>
+  covered ground nor a building. The 4.7× gap comes mostly from these
+  definitions, and also from how finely each dataset looks and which year it covers. It
+  does not come from mistakes.</p>
 
   <p class="takeaway">So always say which layer a number comes from. This map shows
   <!--[[[cog cog.out(km2(area("buildings-dated"))) ]]]-->
@@ -70,7 +71,8 @@
   320.95
   <!--[[[end]]]-->
   km² of <em>sealed surface</em>: ground covered by anything water cannot pass through,
-  such as buildings, roads and paving. Both are true for the same islands.</p>
+  such as buildings, roads and paving. Both are true: they measure different things, and the buildings run to 2026 while the
+  sealed surface is for 2024.</p>
 
   <p>These two totals differ a little from the matching rows of the table, because the
   table describes the original datasets. We measured the satellite ones ourselves in
@@ -92,13 +94,13 @@
 
   <ul>
     <li><strong>Extent</strong>: how much <em>land</em> has something built on it. A
-    pixel, one small square of the map, counts in full as soon as it holds one house. A
-    second house in the same pixel changes nothing.</li>
+    pixel, one small square of the map, counts in full as soon as the satellite
+    detects something built in it. A second house in the same pixel changes nothing.</li>
     <li><strong>Surface</strong>: how many square metres are actually covered. It keeps
     growing as the gaps between buildings fill in.</li>
   </ul>
 
-  <p><strong>The two can tell opposite stories.</strong> This is the growth from 1990 to
+  <p><strong>The two can grow at very different speeds.</strong> This is the growth from 1990 to
   2015 in two of the original datasets, extent from WSF Evolution and surface from
   GHSL:</p>
 
@@ -133,16 +135,17 @@
   on Fuerteventura, with the same two jumps. It takes its years from WSF Evolution, but
   its outline from a more detailed 10 m dataset.</p>
 
-  <p class="takeaway">Never compare an extent number with a surface number. Both are in
-  km², but they measure different things.</p>
+  <p class="takeaway">Never compare the km² of an extent with the km² of a surface: they
+  measure different things. Only their growth can be set side by side.</p>
 </section>
 
 <section>
   <h2>The method changes in 2016</h2>
 
   <p>The two settlement layers, one up to 2015 and one from 2016, come from different
-  satellite datasets, with different detail and different definitions. We compared those
-  two datasets on the five main islands, without greenhouses. The newer one sees
+  satellite datasets, with different detail and different definitions. We compared
+  those two datasets on the five main islands. The newer one, with greenhouses taken out,
+  sees
   <strong><!--[[[cog
   lo, hi, n = f.seam_drop_range()
   assert n == 5, f"the prose says 'five main islands' but the criterion selects {n}"
@@ -181,7 +184,8 @@
 <section>
   <h2>When we do not know the year, the map says so</h2>
 
-  <p>Some places are built, but no source says since when. In the layer <em>Settlement
+  <p>Some places are built, but the satellite record does not show since when. In the
+  layer <em>Settlement
   extent to 2015</em>, that is
   <strong><!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
   37 %
@@ -226,12 +230,13 @@
     (1.9–2.4×). A year after 1980 is rarely a guess, but it can be the year of a rebuild
     (section 9).</li>
     <li><strong>Many older years are exact.</strong> For 37 % of the buildings dated
-    before 1981, the register gives a real year, not one of the ten.</li>
+    before 1981, the register gives what looks like
+    a real year, not a rounded one.</li>
   </ul>
 
   <p>The register also has two limits of its own. It lists only <em>what still
-  stands</em>, so buildings demolished before today are missing. And its year is often
-  that of the last major renovation, not of the first construction. So this layer shows
+  stands</em>, so buildings demolished before today are missing. And its year can
+  be that of a major renovation, not of the first construction. So this layer shows
   <strong>the least that was there in the past</strong>, not everything. We cannot say
   yet how complete it is even for today (section 9).</p>
 
@@ -252,8 +257,9 @@
     <ul>
       <li><strong>Before 1980:</strong> to about a decade. The map reminds you of this,
       and warns you when you land on one of the ten round years.</li>
-      <li><strong>Before 2005:</strong> not checked. Spain’s national aerial photographs
-      do not go back further, and we have not used the older regional ones yet.</li>
+      <li><strong>Before 2015:</strong> not checked. Spain’s national aerial photographs
+      could test the years from 2005, but we have not done it yet. For older years we would
+      need the regional photographs, which we have not used either.</li>
       <li><strong>From 2015 to 2024:</strong> about a third (32.6 ± 9.6 %) of the squares
       the map shows as new already had a building in 2015 (section 9).</li>
       <li><strong>The newest years:</strong> incomplete.</li>
@@ -272,15 +278,20 @@
   forty years, that puts roughly 2 % of the built pixels in the wrong state.</p>
 
   <p>One layer is different. <em>Built-up gained and lost</em>, from Copernicus, records
-  both gain and loss between two dates. It shows what the Tajogaite eruption did when it
-  buried the village of Todoque on La Palma in 2021. Between 2021 and 2024,
+  both gain and loss between two dates. It records part of what
+  the Tajogaite eruption buried on La Palma in 2021, including in the village of Todoque.
+  Between 2021 and 2024,
   <strong>0.060 km²</strong> of built-up land was lost inside the lava flow, most of the
   0.094 km² lost in all the islands in those years.</p>
 
+  <p><strong>Do not read this as the size of the disaster.</strong> The real loss was
+  larger. Copernicus’s own map for 2021 already lacks much of the village, but this layer
+  shows no loss on La Palma for 2018–2021.</p>
+
   <p>No other layer shows this. The satellite settlement layers still show the buried
-  village. The building layer has the opposite problem: the register lists only what
-  still stands, so most of the village is missing from every year, even the years when it
-  was there.</p>
+  village. The building layer has the opposite problem: the register lists only
+  what still stands, so the buildings that the lava destroyed are missing from every year,
+  even the years when they were there.</p>
 
   <p class="warn">Copernicus also publishes maps of what is built in a single year, and
   the 2018 one shows 0.909 km² inside the lava flow. Do not subtract a later map from it
@@ -315,9 +326,9 @@
   42.8
   <!--[[[end]]]-->
   km² to that of all the islands. If we deleted them, we would hide ground that really is
-  covered, which matters if you study habitats. So we <strong>take them out of the urban
-  layers and publish them separately</strong>. If you prefer to count them, you can add
-  them back.</p>
+  covered, which matters if you study habitats. So we <strong>take them out
+  of the settlement and sealed-surface layers and publish them separately</strong>, where
+  you can study them on their own.</p>
 </section>
 
 <section>
@@ -410,8 +421,9 @@
   It does not cover two other doubts:</p>
   <ul>
     <li><strong>Some squares were too hard to call.</strong> The table leaves them out.
-    If they all counted against the map, or all in its favour, the third row would be
-    between 52 % and 71 %, and the fourth between 54 % and 79 %.</li>
+    If they all counted against the map, or all in its favour, the first row would be
+    between 89.5 % and 98.2 %, the second between 96.0 % and 98.1 %, the third between
+    52 % and 71 %, and the fourth between 54 % and 79 %.</li>
     <li><strong>Only one person looked.</strong> The first two rows were judged once. The
     228 squares of the last two rows were judged a second time, by the same person on the
     same day, already knowing the first result. That gave 74 % for the third row and 67 %
@@ -452,16 +464,16 @@
   <p><strong>We do not know yet how many buildings the map misses.</strong> The table says
   how often the map is right when it claims something. How many real buildings it leaves
   out depends mostly on a few squares where the map shows nothing and a building was
-  recorded. When we looked at their photographs again, most showed no building at all. So
+  recorded. When we looked at their photographs again, most of them showed no building at all. So
   we have withdrawn that estimate, and the corrected total area based on it, until those
-  squares are judged again. If the second look is right, the second row is better than
-  the table says.</p>
+  squares are judged again. If that review is right, “nothing is
+  built here” is right more often than the table says.</p>
 
   <p><strong>About a quarter (28 %) of the “age unknown” squares have no
   building.</strong> These are the few outlines in the building layer that have no usable
   year, not the much larger area without a year in the satellite layer (section 4). In
   28 % of their squares, neither photograph showed a building (33 % in the second check).
-  Most of these outlines have no information at all in the register: no date, no
+  Most of these outlines (97 %) have no information at all in the register: no date, no
   condition, no use. Some are public land such as roads, which probably explains much of
   the result. We did not test whether greenhouses explain the undated land in the
   <em>satellite</em> layer.</p>
@@ -473,17 +485,18 @@
   <!--[[[cog cog.out(f"{100 * area_by('buildings-dated', 2004) / f.prop_sum('buildings-dated', 'dated by the source'):.0f} %") ]]]-->
   85 %
   <!--[[[end]]]-->
-  of the dated area in this layer, and 90 % of its dated buildings, has a year that
-  nobody has checked against a photograph. The only date we have tested is 2015, with the
-  result above, and the years before 1980 are often rounded (section 5).</p>
+  of the dated area in this layer, and 90 % of its dated buildings, has a year that those photographs are too recent to check. The years from 2005 to 2014
+  could be checked with them, but so far we have tested only one date, 2015, with the
+  result above. We also know that the years before 1980 are often rounded (section 5).</p>
 
-  <p>Older years can be checked, and we have not done it yet. The Canary government’s
+  <p>The years before 2005 can be checked in other ways, which we have not tried yet. The
+  Canary government’s
   GRAFCAN archive has aerial photographs going back to the 1950s, and the cadastre
   publishes a set from 1987–1999 that covers most of the islands.</p>
 
-  <p class="takeaway">So: where the register has a building, trust the map on
-  <em>where</em> it is, to within a 30-metre square. Treat any year before 2005 as an
-  estimate that nobody has checked against a photograph yet.</p>
+  <p class="takeaway">So: where the map shows a building with a year, trust it on
+  <em>where</em> the building is, to within a 30-metre square. Treat any year before 2015
+  as an estimate that nobody has checked against a photograph yet.</p>
 </section>
 
 <section>
@@ -511,7 +524,9 @@
   <p>Every number on this page comes from these datasets, or from the accuracy check in
   section 9. The code, the tables behind each number and our working notes are at
   <a href="https://github.com/LucaLovagnini/sensi-sat">github.com/LucaLovagnini/sensi-sat</a>.
-  An automatic test stops us from publishing a number whose origin is not recorded.</p>
+  An automatic test stops us from publishing a number whose origin is not recorded. The
+  counts of buildings in section 5 and in section 8 were made in September 2026 and are not
+  recalculated when the map is updated.</p>
 
   <h3 id="data">Get the data</h3>
   <p>Every layer on the map can be downloaded, free and without an account. Each one is a <strong>GeoTIFF</strong>: an image file that also records where on Earth it sits,
@@ -654,12 +669,11 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
       temáticos, información estadística</cite>, §5 “Fecha de construcción o reforma
       integral”:
       <a href="https://www.catastro.hacienda.gob.es/ayuda/METODOLOGIA_MAPAS%20TEMATICOS_DEF.pdf">catastro.hacienda.gob.es</a>.
-      The field’s structure — one date pair per building, spanning its oldest and
-      newest construction units — is defined in
+      The register gives each building two dates, for its oldest and its newest part, as
+      defined in
       <cite>Conjunto de datos INSPIRE de la Dirección General del Catastro</cite>:
       <a href="https://www.catastro.hacienda.gob.es/webinspire/documentos/Conjuntos%20de%20datos_en.pdf">English edition</a>.
-      SensiSat reads the <em>oldest</em> of the pair, which is the least
-      renovation-affected date the register holds.</li>
+      SensiSat uses the <em>older</em> one, because it is the less affected by renovation.</li>
     <li id="n2">Accuracy assessed by the method of Olofsson et&nbsp;al. (2014),
       <cite>Good practices for estimating area and assessing accuracy of land
       change</cite>, <a href="https://doi.org/10.1016/j.rse.2014.02.015">doi:10.1016/j.rse.2014.02.015</a>.
