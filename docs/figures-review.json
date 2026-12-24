@@ -2868,7 +2868,7 @@
  "fingerprint": "575dae843a18190b8a30ff2c432c61f650524a445803b920dadc09d185e5b224",
  "judgements": {
   "declarations_plausible": "Checked the seven sections whose figures changed against their sources: analyses 17, 22, 23 and 24 were run today and their CSV files hold the numbers quoted.",
-  "generated_from_right_fact": "Read all 30 generated regions of the page and the map's 12 bindings beside their sentences: each fact fits its sentence, unit and rounding. New ones are GHSL and cadastre growth 2010-2020, the share of land per layer, and the share of dated settlement land from 1985.",
+  "generated_from_right_fact": "Read every generated region of the page and the map's 12 bindings beside their sentences: each fact fits its sentence, unit and rounding. New ones are GHSL and cadastre growth 2010-2020, the share of land per layer, and the share of dated settlement land from 1985. The regions in docs/ were not read again; only their count of registry entries changed.",
   "registry_holds_no_live_claim": "Read every entry. One new entry described our own layer (87 % and 94 %) and is generated now. The rest are dated measurements, or shares of the register as read on 2026-09-19; entries with two meanings name both."
  },
  "reviewed": "2026-12-24",
