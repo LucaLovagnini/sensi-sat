@@ -83,6 +83,21 @@ td.layer a { overflow-wrap: normal; }
 .toc a { text-decoration: none; }
 .toc a:hover, .toc a:focus-visible { text-decoration: underline; }
 
+/* A drawn figure: panels side by side, one under the other on a phone. */
+figure { margin: 18px 0; padding: 14px 16px; background: var(--panel); border-radius: 8px; }
+figcaption { margin-top: 12px; font-size: 14px; color: var(--muted); }
+.panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.panel { font-size: 14px; line-height: 1.45; }
+.panel p { margin: 0 0 8px; }
+.panel > svg { display: block; width: 100%; margin-bottom: 10px; }
+.bar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+.bar span { flex: 0 0 3.6em; }
+.bar svg { flex: 1; min-width: 0; height: 8px; }
+figure .empty { fill: #26313c; }
+figure .extent { fill: #7a5c17; }
+figure .surface { fill: var(--accent); }
+figure .lines { fill: none; stroke: var(--bg); stroke-width: 1; }
+
 .takeaway, .warn, .pending {
   margin: 16px 0; padding: 12px 15px; border-radius: 8px;
   border-left: 3px solid var(--accent); background: rgba(255, 178, 0, .07); font-size: 15px;
@@ -97,6 +112,8 @@ footer {
 }
 
 @media (max-width: 640px) {
+  .panels { grid-template-columns: 1fr; }
+  .panel > svg { max-width: 220px; }
   article { padding: 28px 16px 56px; }
   table { font-size: 13.5px; }
   th, td { padding: 8px 9px; hyphens: auto; }

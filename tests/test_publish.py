@@ -891,11 +891,13 @@ def test_every_section_table_and_appendix_is_cited_by_its_own_number():
     assert [name for _, name in tables] == [f"Table {n}" for n in range(1, page.count("<table>") + 1)]
     appendices = re.findall(r'<section id="([^"]+)" class="appendix">\s*<h2>(Appendix [A-Z])\. ', page)
     assert [name for _, name in appendices] == [f"Appendix {c}" for c in "ABCDEFGH"[:len(appendices)]]
-    place |= dict(tables) | dict(appendices)
+    pictures = re.findall(r'<figure id="([^"]+)">.*?<figcaption>(Figure \d+)\. ', page, re.S)
+    assert [name for _, name in pictures] == [f"Figure {n}" for n in range(1, page.count("<figure") + 1)]
+    place |= dict(tables) | dict(appendices) | dict(pictures)
 
-    cited = re.findall(r'<a href="#([^"]+)">((?:Section|Table) \d+|Appendix [A-Z])</a>', page)
+    cited = re.findall(r'<a href="#([^"]+)">((?:Section|Table|Figure) \d+|Appendix [A-Z])</a>', page)
     assert cited and [(i, text) for i, text in cited if place.get(i) != text] == []
-    assert {name for _, name in tables + appendices} <= {text for _, text in cited}, "one is never cited"
+    assert {name for _, name in tables + appendices + pictures} <= {text for _, text in cited}, "one is never cited"
     unlinked = re.sub(r"<a [^>]*>.*?</a>|<h2>.*?</h2>", "", page, flags=re.S)
     assert re.findall(r"(?i)\bsection\s+\d+|\bAppendix\s+[A-Z]\b", unlinked) == []
     assert {int(n) for n in re.findall(r"\bTable\s+(\d+)", page)} <= set(range(1, len(tables) + 1))

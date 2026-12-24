@@ -124,7 +124,7 @@
 <section id="extent-surface">
   <h2>Extent and surface are not the same</h2>
 
-  <p>There are two ways to measure growth:</p>
+  <p>There are two ways to measure growth (<a href="#figure-1">Figure 1</a>):</p>
 
   <ul>
     <li><strong>Extent</strong>: how much <em>land</em> has something built on it. A
@@ -133,6 +133,35 @@
     <li><strong>Surface</strong>: how many square metres are actually covered. It keeps
     growing as the gaps between buildings fill in.</li>
   </ul>
+
+  <figure id="figure-1">
+    <div class="panels">
+    <div class="panel">
+      <p><strong>A few houses</strong></p>
+      <svg viewBox="0 0 90 90" aria-hidden="true"><path class="empty" d="M0 0h90v90h-90z"></path><path class="extent" d="M0 60h30v30h-30zM30 0h30v30h-30zM60 30h30v30h-30z"></path><path class="surface" d="M16 64h11v8h-11zM47 17h11v8h-11zM63 33h11v8h-11z"></path><path class="lines" d="M30 0v90M60 0v90M0 30h90M0 60h90"></path></svg>
+      <div class="bar"><span>Extent</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="extent" d="M0 0h33v8h-33z"></path></svg></div>
+      <div class="bar"><span>Surface</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="surface" d="M0 0h3v8h-3z"></path></svg></div>
+      <p>Three squares have a house. All three count in full as extent.</p>
+    </div>
+    <div class="panel">
+      <p><strong>New houses on empty land</strong></p>
+      <svg viewBox="0 0 90 90" aria-hidden="true"><path class="empty" d="M0 0h90v90h-90z"></path><path class="extent" d="M0 0h30v30h-30zM30 0h30v30h-30zM60 0h30v30h-30zM0 30h30v30h-30zM30 30h30v30h-30zM60 30h30v30h-30zM0 60h30v30h-30zM30 60h30v30h-30zM60 60h30v30h-30z"></path><path class="surface" d="M3 3h11v8h-11zM47 17h11v8h-11zM76 4h11v8h-11zM17 47h11v8h-11zM34 48h11v8h-11zM63 33h11v8h-11zM16 64h11v8h-11zM33 63h11v8h-11zM64 78h11v8h-11z"></path><path class="lines" d="M30 0v90M60 0v90M0 30h90M0 60h90"></path></svg>
+      <div class="bar"><span>Extent</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="extent" d="M0 0h100v8h-100z"></path></svg></div>
+      <div class="bar"><span>Surface</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="surface" d="M0 0h10v8h-10z"></path></svg></div>
+      <p>Every square now has a house. Extent and surface both grow.</p>
+    </div>
+    <div class="panel">
+      <p><strong>New houses between them</strong></p>
+      <svg viewBox="0 0 90 90" aria-hidden="true"><path class="empty" d="M0 0h90v90h-90z"></path><path class="extent" d="M0 0h30v30h-30zM30 0h30v30h-30zM60 0h30v30h-30zM0 30h30v30h-30zM30 30h30v30h-30zM60 30h30v30h-30zM0 60h30v30h-30zM30 60h30v30h-30zM60 60h30v30h-30z"></path><path class="surface" d="M3 3h11v8h-11zM16 4h11v8h-11zM4 18h11v8h-11zM17 17h11v8h-11zM3 33h11v8h-11zM16 34h11v8h-11zM4 48h11v8h-11zM17 47h11v8h-11zM3 63h11v8h-11zM16 64h11v8h-11zM4 78h11v8h-11zM17 77h11v8h-11zM33 3h11v8h-11zM46 4h11v8h-11zM34 18h11v8h-11zM47 17h11v8h-11zM33 33h11v8h-11zM46 34h11v8h-11zM34 48h11v8h-11zM47 47h11v8h-11zM33 63h11v8h-11zM46 64h11v8h-11zM34 78h11v8h-11zM47 77h11v8h-11zM63 3h11v8h-11zM76 4h11v8h-11zM64 18h11v8h-11zM77 17h11v8h-11zM63 33h11v8h-11zM76 34h11v8h-11zM64 48h11v8h-11zM77 47h11v8h-11zM63 63h11v8h-11zM76 64h11v8h-11zM64 78h11v8h-11zM77 77h11v8h-11z"></path><path class="lines" d="M30 0v90M60 0v90M0 30h90M0 60h90"></path></svg>
+      <div class="bar"><span>Extent</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="extent" d="M0 0h100v8h-100z"></path></svg></div>
+      <div class="bar"><span>Surface</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="surface" d="M0 0h39v8h-39z"></path></svg></div>
+      <p>Only surface grows. Extent cannot: every square already counts.</p>
+    </div>
+    </div>
+    <figcaption>Figure 1. The same neighbourhood as it grows (an invented example). The coloured
+    squares are the extent, and the bright blocks are the houses, which are the
+    surface.</figcaption>
+  </figure>
 
   <p><strong>The two can grow at very different speeds.</strong> This is the growth from 1990 to
   2015 in two of the original datasets, extent from WSF Evolution and surface from

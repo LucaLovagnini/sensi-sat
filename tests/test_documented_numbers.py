@@ -635,7 +635,7 @@ def test_no_exception_matches_a_token_carrying_a_unit() -> None:
 
 @pytest.mark.parametrize("text,kept", [
     ("see section 7 for the numbers", set()),          # cross-reference
-    ("Table 4 says how often. Table 1. Built-up area", set()),   # a table's number
+    ("Table 4 says how often. Figure 1. It grows", set()),   # a table's, a picture's number
     ("Table 12 % and Table 12.5 and Table 3 km²", {"12 %", "12.5", "3 km²"}),   # an amount after it
     ("Epoch 1 is a baseline", set()),                   # an index
     ("projected to EPSG:4326", set()),                  # a coordinate system
