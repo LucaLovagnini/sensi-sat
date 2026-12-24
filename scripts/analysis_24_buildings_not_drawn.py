@@ -25,16 +25,19 @@ from rasterio.windows import transform as window_transform
 
 from sensisat.config import FIGURES, PROCESSED
 from sensisat.datasets import cadastre
+from sensisat.facts import stats
 
 
-def count(code: str) -> tuple[int, int]:
-    """(buildings with an outline, those that cover no pixel centre) in one municipality."""
+def count(code: str) -> tuple[int, int, np.ndarray]:
+    """(buildings with an outline, those that cover no pixel centre, every outline's m²)."""
     with rasterio.open(PROCESSED / "buildings-dated" / "archipelago.tif") as src:
         grid = src.transform
-    shapes = cadastre.buildings(code).to_crs("EPSG:4326").geometry
+    outlines = cadastre.buildings(code).geometry
+    m2 = outlines.to_crs("EPSG:3035").area.to_numpy()
+    shapes = outlines.to_crs("EPSG:4326")
     shapes = np.array([g for g in shapes if g is not None and not g.is_empty])
     if not len(shapes):
-        return 0, 0
+        return 0, 0, m2
     w = from_bounds(*shapely.total_bounds(shapes), grid)
     window = Window(int(w.col_off) - 1, int(w.row_off) - 1, int(w.width) + 4, int(w.height) + 4)
     at = window_transform(window, grid)
@@ -51,7 +54,7 @@ def count(code: str) -> tuple[int, int]:
         rows = np.arange(int((y1 - at.f) / at.e) - 1, int((y0 - at.f) / at.e) + 2)
         x, y = np.meshgrid(at.c + (cols + .5) * at.a, at.f + (rows + .5) * at.e)
         missing += not shapely.contains_xy(shapes[i], x.ravel(), y.ravel()).any()
-    return len(shapes), int(missing)
+    return len(shapes), int(missing), m2
 
 
 def main() -> None:
@@ -60,10 +63,13 @@ def main() -> None:
     with ProcessPoolExecutor(max_workers=4) as pool:
         counts = list(pool.map(count, codes))
     d = pd.DataFrame([{"island": index[c]["island"], "buildings": n, "not_drawn": m}
-                      for c, (n, m) in zip(codes, counts, strict=True)]).groupby("island", as_index=False).sum()
+                      for c, (n, m, _) in zip(codes, counts, strict=True)]).groupby("island", as_index=False).sum()
     d.loc[len(d)] = ["archipelago", d["buildings"].sum(), d["not_drawn"].sum()]
     d["not_drawn_pct"] = (100 * d["not_drawn"] / d["buildings"]).round(1)
     print(d.to_string(index=False))
+    m2 = np.concatenate([a for _, _, a in counts])
+    drawn = sum(p["headline_km2"] for p in stats()["buildings-dated"].values())
+    print(f"median outline {np.median(m2):.0f} m2; outlines {m2.sum() / 1e6:.2f} km2, drawn {drawn:.2f} km2")
     d.to_csv(FIGURES / "data" / "m0_buildings_not_drawn.csv", index=False)
 
 

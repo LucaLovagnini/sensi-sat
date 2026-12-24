@@ -797,17 +797,24 @@ def test_the_picture_was_drawn_from_the_current_reading_of_the_cadastre():
 
 
 @pytest.mark.parametrize("layer", LAYERS)
-def test_the_picture_of_a_layer_was_drawn_from_the_published_one(layer):
+def test_the_picture_of_a_layer_was_drawn_from_the_published_one(layer, monkeypatch):
     """A rebuild changes the layers and not the pictures of them on the page. The check is
-    on the area that scripts/layer_pictures.py writes into each file."""
+    on the digest of the layer's statistics that scripts/layer_pictures.py writes in each file."""
+    from copy import deepcopy
+
+    import layer_pictures
     from PIL import Image
 
-    from sensisat.facts import area
+    from sensisat import facts
     with Image.open(VIEWER / "pictures" / f"{layer}.png") as im:
-        drawn = im.text["Layer area when drawn"]
-    assert drawn == f"{area(layer):.2f}", (
-        f"viewer/pictures/{layer}.png was drawn when the layer covered {drawn} km². "
+        drawn = im.text[layer_pictures.STATISTICS_KEY]
+    assert drawn == layer_pictures.statistics_digest(layer), (
+        f"viewer/pictures/{layer}.png was drawn from another build of the layer. "
         "Redraw the pictures: python scripts/layer_pictures.py")
+    other = deepcopy(facts.stats())                 # the same total, another number inside
+    other[layer]["Tenerife"]["properties"]["anything"] = 1
+    monkeypatch.setattr(facts, "stats", lambda: other)
+    assert drawn != layer_pictures.statistics_digest(layer)
 
 
 @pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "README.md"])

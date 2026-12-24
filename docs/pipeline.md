@@ -374,10 +374,11 @@ for name, ours, m0 in rows:
 excess = f"{100 * (area_by('buildings-dated', 2020) / 100.3 - 1):.1f} %"
 cog.outl(f"The cadastre's {excess} excess over M0 is not an error in either: M0 used HISDAC-ES, "
          "which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. "
-         "A small building narrower than a pixel still lights the whole pixel. The two measure "
+         "A pixel is built when a building covers its centre, so small buildings are lost and "
+         "large ones gain at their edges. The two measure "
          f"slightly different things and agreeing to {excess} is what should happen.")
 ]]]-->
-The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. A small building narrower than a pixel still lights the whole pixel. The two measure slightly different things and agreeing to 1.7 % is what should happen.
+The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. A pixel is built when a building covers its centre, so small buildings are lost and large ones gain at their edges. The two measure slightly different things and agreeing to 1.7 % is what should happen.
 <!--[[[end]]]-->
 
 The seam factors reproduce `m0_seam_factors.csv` **exactly** — five islands × four

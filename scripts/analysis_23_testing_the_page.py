@@ -64,7 +64,8 @@ def seam(name: str) -> dict:
     evo, transform, crs = wsf.load("wsf_evolution", ISLAND_BBOX[name])
     land = zone_masks(isl[isl["name"] == name], transform, evo.shape, crs)[name]
     codes, at, code_crs = read_layer("settlement-era-b", rasterio.transform.array_bounds(*evo.shape, transform))
-    first = codes == 1                                  # everything standing by 2016-07
+    # Everything standing by 2016-07, on this island only: Lanzarote's box holds La Graciosa too.
+    first = (codes == 1) & zone_masks(isl[isl["name"] == name], at, codes.shape, code_crs)[name]
     coarse = np.zeros(evo.shape, np.float32)
     reproject(first.astype(np.float32), coarse, src_transform=at, src_crs=code_crs,
               dst_transform=transform, dst_crs=crs, resampling=Resampling.max)

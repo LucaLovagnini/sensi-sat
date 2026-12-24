@@ -580,7 +580,8 @@ def test_the_review_notices_a_sentence_of_the_map_that_uses_another_fact() -> No
         assert swapped != js
         assert fact_bindings(rel, {rel: swapped})[note] == [[other, printed]]
         assert fingerprint({rel: swapped}) != base
-    assert fingerprint({rel: js.replace("radar reads plastic", "radar sees plastic")}) == base
+    reworded = js.replace("Removed from the settlement", "Taken out of the settlement")
+    assert reworded != js and fingerprint({rel: reworded}) == base
 
 
 def _facts_out_of_sight(js: str) -> list[str]:
@@ -637,6 +638,7 @@ def test_no_exception_matches_a_token_carrying_a_unit() -> None:
     ("see section 7 for the numbers", set()),          # cross-reference
     ("Table 4 says how often. Figure 1. It grows", set()),   # a table's, a picture's number
     ("Table 12 % and Table 12.5 and Table 3 km²", {"12 %", "12.5", "3 km²"}),   # an amount after it
+    ("Table 12 ha, Figure 15 metres, Table 7 years", {"12 ha", "15 m", "7 years"}),
     ("Epoch 1 is a baseline", set()),                   # an index
     ("projected to EPSG:4326", set()),                  # a coordinate system
     ("recorded with a SHA-256", set()),                 # a hash length

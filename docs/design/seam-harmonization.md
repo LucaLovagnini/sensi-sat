@@ -177,7 +177,7 @@ adapter pattern keeps era-a a plug-in so swapping it is one module, not a rewrit
    mainland Spain).
 
 ## 7. Open technical items (ours to resolve, not decisions)
-<!-- figures: scripts/analysis_11_undated_roads.py; scripts/analysis_12_undated_vs_crops.py; scripts/analysis_16_copernicus_status.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv @ 2026-09-19 -->
+<!-- figures: scripts/analysis_11_undated_roads.py; scripts/analysis_12_undated_vs_crops.py; scripts/analysis_16_copernicus_status.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv; scripts/analysis_23_testing_the_page.py; docs/figures/data/m0_seam_same_squares.csv @ 2026-12-24 -->
 
 - ~~Test the "roads" hypothesis~~ **Tested, not supported** (analysis 11, Gran
   Canaria, 60,603 OSM highway ways, 15 m buffer): 28.7 % of undated pixels lie within

@@ -113,8 +113,10 @@
 <section id="definitions">
   <h2>How much is built depends on what you count</h2>
 
-  <p><a href="#layers">Section 1</a> lists our layers. This section is about the original datasets that we make them from.
-  Six respected ones measure built-up land in the Canary Islands. The largest
+  <p><a href="#layers">Section 1</a> lists our layers. This section compares six
+  original datasets that measure built-up land in the Canary Islands. Five of them are behind
+  our layers. The other two datasets that we use, WSF Tracker and the greenhouse survey, are
+  not in the comparison. The largest
   total is <strong>4.7</strong> times the smallest (<a href="#table-2">Table 2</a>):</p>
 
   <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-2"><table>
@@ -175,7 +177,8 @@
   <ul>
     <li><strong>Extent</strong>: how much <em>land</em> has something built on it. A pixel counts in full as soon as the satellite
     detects something built in it. A second house in the same pixel changes nothing.
-    The two settlement layers and <em>Built-up gained and lost</em> measure extent.</li>
+    The two settlement layers, the
+    greenhouses and <em>Built-up gained and lost</em> measure extent.</li>
     <li><strong>Surface</strong>: how many square metres are actually covered. It keeps
     growing as the gaps between buildings fill in. <em>Buildings, dated</em>, <em>Sealed surface,
     2024</em> and <em>Built surface trend</em> measure surface.</li>
@@ -319,8 +322,8 @@
   <strong><!--[[[cog cog.out(f"{f.dated_share():.1f} %") ]]]-->
   98.8 %
   <!--[[[end]]]--></strong>
-  has a construction year. In the satellite layer to 2015 the share is much smaller. For the rest, the register gives an outline
-  but no year. The map draws those outlines in violet. Most of them are buildings, but in
+  has a construction year. For the other buildings, the register gives an outline but no
+  year. The map draws those outlines in violet. Most of them are buildings, but in
   about a quarter (28 %) of the squares that we checked there was no building
   (<a href="#accuracy">Section 10</a>).</p>
 
@@ -398,7 +401,7 @@
     <ul>
       <li><strong>Before 1980:</strong> only roughly. The map reminds you of this, and warns you
       when you land on one of the ten round years.</li>
-      <li><strong>Before 2015:</strong> not checked. Spain’s national aerial photographs
+      <li><strong>Before 2015:</strong> the exact year is not checked. Spain’s national aerial photographs
       could test the years from 2005, but we have not done it yet. For older years we would
       need the regional photographs, which we have not used either.</li>
       <li><strong>From 2015 to 2024:</strong> about a third (32.6 ± 9.6 %) of the squares
@@ -524,8 +527,8 @@
 
   <p class="takeaway">Having a year does not make it the right year. On Fuerteventura and
   Lanzarote most of the settled land has one, but many places got it too late
-  (<a href="#extent-surface">Section 3</a>). On the other islands of Table 4, nearly all
-  of those years are 1985, the first year of the dataset, which means “1985 or earlier”.</p>
+  (<a href="#extent-surface">Section 3</a>). On the other islands of Table 4, 87 % to 94 % of
+  that land has the year 1985, the first of the dataset, which means “1985 or earlier”.</p>
 </section>
 
 <section id="accuracy">
@@ -645,7 +648,7 @@
       <tr><td>Protected areas (ENP)</td><td><a href="https://opendata.sitcan.es/">Gobierno de Canarias</a>; credit “Fuente: Gobierno de Canarias”</td><td>CC BY 4.0</td></tr>
       <tr><td>Island boundaries — every layer is cut to them</td><td>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></td><td>Open Database Licence (ODbL): attribution, and share-alike for derived databases (explained in <a href="#cite">How to cite</a>)</td></tr>
       <tr><td>PNOA aerial photographs — the reference for <a href="#accuracy">Section 10</a>, and two of the map’s backgrounds</td><td><a href="https://pnoa.ign.es/">Instituto Geográfico Nacional de España</a></td><td>CC BY 4.0 scne.es</td></tr>
-      <tr><td>Dynamic World — quoted in <a href="#definitions">Section 2</a>, used in no layer</td><td><a href="https://dynamicworld.app/">Google</a>, with the National Geographic Society and the World Resources Institute</td><td>CC BY 4.0</td></tr>
+      <tr><td>Dynamic World — quoted in <a href="#appendix-rejected">Appendix B</a>, used in no layer</td><td><a href="https://dynamicworld.app/">Google</a>, with the National Geographic Society and the World Resources Institute</td><td>CC BY 4.0</td></tr>
     </tbody>
   </table></div>
   <p>The map’s backgrounds (basemaps) come from Esri and from IGN, and the map shows
@@ -673,7 +676,7 @@
     <tbody>
       <tr><td class="layer"><a href="https://data.sensisat.org/buildings-dated/archipelago.tif">Buildings, dated (cadastre)</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("buildings-dated")) ]]]-->
-0 = no building. 1 to 127 = the year it was built or comprehensively rebuilt: add 1899, so 1 is 1900 or earlier and 127 is 2026. 255 = a building whose year is unknown. A second band only says whether the year is known: 1 = yes, 2 = no, 0 = no building. Pixel size: about 10 m.
+0 = no building drawn. 1 to 127 = the year it was built or comprehensively rebuilt: add 1899, so 1 is 1900 or earlier and 127 is 2026. 255 = a registered outline without a year, which may not be a building. A second band only says whether the year is known: 1 = yes, 2 = no, 0 = no building drawn. Pixel size: about 10 m.
 <!--[[[end]]]-->
       </td></tr>
       <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-a/archipelago.tif">Settlement extent to 2015</a></td><td>
@@ -920,7 +923,7 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   <!--[[[cog cog.out(km2(f.recent_growth_cadastre(), 0) + " km²") ]]]-->
   3 km²
   <!--[[[end]]]-->
-  of new buildings.</p>
+  of buildings built or comprehensively rebuilt.</p>
 
   <p>For those years we trust the cadastre more. It shows how building collapsed after the
   2008 crash, and this layer does not. So use this layer for the long trend, and use

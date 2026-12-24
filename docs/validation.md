@@ -260,7 +260,7 @@ reader, once the labelling tool's auto-advance is fixed (issue #7), and re-score
 ---
 
 ## 5. Finding: about a third (32.6 %) of "new construction" was already standing
-<!-- figures: scripts/m3_score.py; scripts/m3_diagnose.py; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json; measured:pre-launch review — registered buildings inside each disputed square in the raw INSPIRE feed, and their PNOA photographs (issue #23) @ 2026-12-01 -->
+<!-- figures: scripts/m3_score.py; scripts/m3_diagnose.py; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json; measured:pre-launch review — registered buildings inside each disputed square in the raw INSPIRE feed, and their PNOA photographs (issue #23); measured:independent re-reading of the 30 disputed squares, 2026-12-24 @ 2026-12-24 -->
 
 Of the cells the map calls new building 2015–2024 (first reading):
 

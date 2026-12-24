@@ -176,7 +176,8 @@ def per_zone(spec, island, built) -> pd.DataFrame | None:
     if kind == "binary":
         data = (data > 0).astype("uint8")
     return zonal(data, built.transform, built.crs, zone_gdf,
-                 kind=kind, scale=scale, label=spec.name.replace("-", "_"))
+                 kind=kind, scale=scale, label=spec.name.replace("-", "_"),
+                 measure=spec.measure)
 
 
 def write_statistics(records: list[dict]) -> dict:

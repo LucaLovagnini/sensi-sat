@@ -259,9 +259,12 @@ test('the caption says what the picture on screen can make a reader believe', ()
   }
   // These two are averaged, not "coloured if anything is".
   for (const layer of ['density-current', 'density-trend']) assert.equal(caption({layer}, 1), '', layer);
+  assert.match(caption({layer: 'loss-events'}, 1), /much more change than there is/);
+  assert.equal(caption({layer: 'loss-events'}, 0), '');
   const since = (sinceYear) => caption({layer: 'buildings-dated', mode: 'since', sinceYear}, 0);
   assert.match(since(2015), /already had a building in 2015/);
   assert.equal(since(2000), '', 'the check against photographs was of 2015 to 2024');
+  assert.equal(since(2024), '', 'nothing on screen is from the years that were checked');
 });
 
 test('a half-yearly date is named in the legend, not written as 2016.5', () => {

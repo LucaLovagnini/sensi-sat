@@ -95,6 +95,12 @@ def area_by(layer: str, year: int, island: str | None = None) -> float:
     return sum(built_by(v["properties"]["extent_by_year"], year) for v in rows)
 
 
+def evidence_files() -> int:
+    """How many measurements docs/figures/data/ keeps, without its own list of them."""
+    from .config import FIGURES
+    return sum(1 for p in (FIGURES / "data").iterdir() if p.suffix in {".csv", ".json"}) - 1
+
+
 def land_share(layer: str) -> float:
     """% of the archipelago's land that the layer really covers: what a zoomed-out map,
     where a coarse pixel is coloured if anything in it is, makes look many times larger."""
@@ -396,8 +402,8 @@ def _codes(layer: str) -> str:
         first, last = min(years), max(years)
         nothing, year, undated = {
             "buildings-dated": (
-                "no building", "the year it was built or comprehensively rebuilt",
-                "a building whose year is unknown"),
+                "no building drawn", "the year it was built or comprehensively rebuilt",
+                "a registered outline without a year, which may not be a building"),
             "settlement-era-a": (
                 "no settlement", "the year the satellite record first shows settlement there",
                 f"settled by {_epoch_labels()[1]}, year unknown"),

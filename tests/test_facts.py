@@ -153,7 +153,7 @@ def test_each_sentence_states_the_codes_its_source_defines():
         assert int(size.group(1)) == layers.LAYERS[layer].resolution_m, layer
 
     for layer in ("buildings-dated", "settlement-era-a"):
-        flag = re.search(r"whether the year is known: (\d) = yes, (\d) = no, (\d) = no \w+\.", said[layer])
+        flag = re.search(r"whether the year is known: (\d) = yes, (\d) = no, (\d) = no [\w ]+\.", said[layer])
         assert tuple(map(int, flag.groups())) == (enc.P_DATED, enc.P_UNDATED, enc.P_NOT_BUILT)
         assert said[layer].startswith(f"{enc.NOT_BUILT} = no ")
 

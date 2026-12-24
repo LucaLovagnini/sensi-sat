@@ -12,8 +12,9 @@ by averaging so that a half-covered picture pixel comes out at half strength, an
 to metres so that the town is not stretched. The colours are the map's own (viewer/app.js),
 on the page's dark background. No number is drawn: the figure gate cannot read a picture.
 
-Run it again after any rebuild. Each file carries the area of its layer at the time it was
-drawn, and tests/test_publish.py fails when that is no longer the published one.
+Run it again after any rebuild. Each file carries a digest of its layer's published
+statistics (every area, by island and year) at the time it was drawn, and
+tests/test_publish.py fails when those are no longer the published ones.
 
 The photograph is PNOA, by the Instituto Geográfico Nacional (CC BY 4.0 scne.es), fetched
 from its public map service. It is kept, not redrawn: it shows the place, not our data.
@@ -22,7 +23,9 @@ from its public map service. It is kept, not redrawn: it shows the place, not ou
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
+import json
 import sys
 from pathlib import Path
 
@@ -39,7 +42,7 @@ CENTRE = (-15.445, 27.845)       # lon, lat
 SIDE_M = 5000.0
 SIZE = 360                       # shown at half this size, so it stays sharp on a phone
 SUPERSAMPLE = 4
-AREA_KEY = "Layer area when drawn"
+STATISTICS_KEY = "Layer statistics when drawn"
 
 BACKGROUND = (38, 49, 60)        # about.css: figure .empty
 BUILT, UNDATED, GREENHOUSE = (255, 178, 0), (150, 110, 220), (80, 210, 140)   # app.js C
@@ -49,6 +52,11 @@ SURFACE = [(0, BACKGROUND), (1, (255, 245, 200)), (1500, (255, 180, 70)), (4000,
            (8500, (140, 20, 20))]
 LAYERS = ["buildings-dated", "settlement-era-a", "settlement-era-b", "covered-agriculture",
           "density-current", "density-trend", "loss-events"]
+
+
+def statistics_digest(layer: str) -> str:
+    """Of every published number of the layer: its total alone would miss a change of year."""
+    return hashlib.sha256(json.dumps(facts.stats()[layer], sort_keys=True).encode()).hexdigest()[:16]
 
 
 def paint(layer: str, values: np.ndarray) -> np.ndarray:
@@ -126,7 +134,7 @@ def main() -> int:
     for name in LAYERS:
         meta = PngInfo()
         meta.add_itxt("Copyright", "SensiSat, CC BY 4.0, https://sensisat.org")
-        meta.add_itxt(AREA_KEY, f"{facts.area(name):.2f}")
+        meta.add_itxt(STATISTICS_KEY, statistics_digest(name))
         im = Image.fromarray(np.rint(picture(name, PROCESSED / name / "archipelago.tif")).astype("uint8"))
         im.quantize(64).save(OUT / f"{name}.png", optimize=True, pnginfo=meta)
     if args.photograph:

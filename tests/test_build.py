@@ -367,3 +367,27 @@ def test_an_incomplete_seam_file_is_a_clear_error(monkeypatch, left_out):
     monkeypatch.setattr(facts, "seam", lambda: records)
     with pytest.raises(ValueError, match=rf"seam\.json has {len(records)} records for 8 islands"):
         facts.seam_drop_range()
+
+
+def test_the_build_checks_empty_ground_for_exactly_the_layers_that_claim_buildings(monkeypatch):
+    """Which layers reach the check is decided in `run_gates`. It once asked for measure
+    "extent", so renaming a measure dropped a layer from the check without a word (#71)."""
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from sensisat import layers
+
+    asked = []
+    for name in dir(build.qa):
+        if callable(getattr(build.qa, name)) and not name.startswith("_") and name.islower():
+            monkeypatch.setattr(build.qa, name, lambda *a, **k: None)
+    monkeypatch.setattr(build.qa, "negative_control", lambda layer, *a: asked.append(layer))
+    built = SimpleNamespace(data=np.zeros((2, 2), "uint8"), transform=None, nodata=0, companions=[],
+                            properties={"change_km2": {label: {} for _, label in layers.LOSS_PERIODS}})
+    for spec in layers.LAYERS.values():
+        try:
+            build.run_gates(spec, "Tenerife", built, None, 0.0)
+        except (KeyError, TypeError, IndexError):
+            pass                                  # a later gate that needs real data
+    assert asked == ["buildings-dated", "settlement-era-a", "settlement-era-b"]

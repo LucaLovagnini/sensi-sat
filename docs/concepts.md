@@ -46,7 +46,7 @@ Analysis 1 clips both products to the same island land polygons and gives **376.
 figures in the ladder of definitions in `data-evaluation.md` §6f — and the same lesson: 64 % apart.)
 
 **Our own building layer uses a different rule: a pixel is built only if a building covers its
-centre** (analysis 24). The total area comes out right, within 0.2 % of the exact outlines, but a small building may cover no centre and then it is not drawn: 15.1 % of all registered
+centre** (analysis 24). The total area comes out right, within 0.2 % of the exact outlines (analysis 24), but a small building may cover no centre and then it is not drawn: 15.1 % of all registered
 buildings, 28.0 % on La Gomera, 23.6 % on El Hierro. So the layer measures ground covered (surface),
 and is not a way to count buildings.
 

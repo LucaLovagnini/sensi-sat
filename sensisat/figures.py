@@ -74,7 +74,7 @@ LIST_MARKER_AT_LINE_START = re.compile(r"(?:^|\n)\s{0,3}(?:#{1,6}\s+)?(\d{1,2}\.
 REFERENCE = re.compile(
     r"(?:[Ss]ection|§|[Ee]poch|EPSG:?|SHA-|analysis[ _]|[Dd]ecisions?\s?(?:M\d\.)?|[Gg]uardrail G)\s?\d+\.?"
     # a table's or a picture's number, never an amount after the word: "Table 4", not "Table 12 %"
-    r"|\b(?:Table|Figure)\s\d{1,2}\b(?![.,]?\d|\s?(?:%|×|±|k?m²|k?m\b))")
+    r"|\b(?:Table|Figure)\s\d{1,2}\b(?![.,]?\d|\s?±|\s?" + _UNIT + ")")
 #: Structure a reader never sees as a number: identifiers, DOIs, URLs, HTML
 #: entities, footnote superscripts, CSS colour tuples and angles, and code inside a
 #: template literal's `${…}`. Removed before tokenising.

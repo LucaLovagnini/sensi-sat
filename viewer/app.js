@@ -698,7 +698,10 @@ const zoomedOut = () => map.getView().getResolution() >= 4 * LAYER_PIXEL_DEG;
 function caption() {
   const {landShare} = T.layers[state.layer];
   if (landShare && zoomedOut()) return T.caption.zoomedOut(landShare);
-  if (state.layer === 'buildings-dated' && state.mode === 'since' && state.sinceYear >= 2014) {
+  if (LAYERS[state.layer].kind === 'change' && zoomedOut()) return T.caption.zoomedOutChange;
+  // The check was of what is dated 2015 to 2024, so it says nothing of a view that starts later.
+  if (state.layer === 'buildings-dated' && state.mode === 'since'
+      && state.sinceYear >= 2014 && state.sinceYear < 2024) {
     return T.caption.recentBuildings;
   }
   return '';

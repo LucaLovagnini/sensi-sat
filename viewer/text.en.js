@@ -61,7 +61,7 @@ export default {
     'buildings-dated': {
       title: 'Buildings, dated (cadastre)',
       landShare: `${FACTS.land_share_buildings_pct}`,
-      note: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Small buildings can be missing: 15 % of them all are too small to be drawn. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
+      note: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Small buildings can be missing: 15 % of all registered buildings are too small to be drawn. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
       // The cadastre resets a building's year when it is comprehensively rebuilt (a
       // "reforma integral"), so wherever the map names this layer's year it says "built
       // OR comprehensively rebuilt": docs/data-evaluation.md §11, and the page's accuracy
@@ -120,12 +120,12 @@ export default {
     },
     'density-current': {
       title: 'Sealed surface, 2024',
-      note: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. About ${FACTS.sealed_vs_built}× GHSL’s built surface; the gap is the roads.`,
+      note: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`,
       area: areaOf('sealed surface, 2024'),
     },
     'density-trend': {
       title: 'Built surface trend (GHSL)',
-      note: `Square metres of built surface per ~92 m cell. The only source measuring density consistently across the 2015/2016 seam. Do not use it to date recent growth: from ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} it grows by ${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² of new buildings.`,
+      note: `Square metres of built surface per ~92 m cell. The only source measuring density consistently across the 2015/2016 seam. Do not use it to date recent growth: from ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} it grows by ${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`,
       // `growth` has its sign; `observed` is one of the words below.
       areaBy: ({year, where, growth, since, observed}) => clauses(
         `built surface in ${year}, ${where}`, growth && `${growth} % since ${since}`, observed),
@@ -160,7 +160,8 @@ export default {
 
   /** Under the legend: what the picture on screen can make a reader believe. */
   caption: {
-    zoomedOut: (share) => `Zoomed out, the islands look much fuller than they are: a square is coloured if anything in it is. Really, this layer covers ${share} % of the land. Zoom in to see it.`,
+    zoomedOut: (share) => `Zoomed out, the islands look much fuller than they are: a square is coloured if anything in it is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`,
+    zoomedOutChange: 'Zoomed out, there seems to be much more change than there is: a square is coloured if anything in it is. Zoom in to see it.',
     recentBuildings: 'Checked against photographs: about a third (32.6 ± 9.6 %) of the places shown as new from 2015 to 2024 already had a building in 2015.',
   },
 
@@ -194,7 +195,7 @@ export default {
     decade: (until) => `Before ${until} the cadastre rounded many unknown dates onto `
       + 'whole decades, so read this frame as approximate.',
     ghsl: `⚠ Do not read this as a building boom. From ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} this layer grows by `
-      + `${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² of new buildings.`,
+      + `${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`,
   },
 
   /** The basemap buttons, by their name in BASEMAPS (app.js). */
