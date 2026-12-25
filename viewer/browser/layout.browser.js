@@ -497,6 +497,7 @@ for (const [name, control] of Object.entries({'a basemap button': '#basemaps [da
                                              'the link in a note': '#mode-note a', 'the decades': '#growth summary'})) {
   test(`turning a tablet, or resizing a window, leaves the keyboard on ${name}, in sight`, () => openMap(TABLET.across, async (page) => {
     await page.click('#viewmodes [data-mode=since]');
+    await page.keyboard.press('Tab');         // from here on a visitor with a keyboard
     await page.focus(control);
     for (const screen of [TABLET.upright, TABLET.across]) {
       // From the top, where some of these controls are out of sight.
@@ -510,6 +511,14 @@ for (const [name, control] of Object.entries({'a basemap button': '#basemaps [da
     }
   }));
 }
+
+test('turning a tablet after a tap on a basemap leaves the panel at its top', () => openMap(TABLET.across, async (page) => {
+  await page.tap('#basemaps [data-base=satellite]');
+  await page.setViewportSize(TABLET.upright);
+  await page.waitForFunction(() => document.querySelector('#basemap-field').nextElementSibling?.tagName === 'FOOTER');
+  assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'satellite');
+}));
 
 test('the slider changes the year in the note, and leaves the keyboard on its link', () => openMap(DESKTOP, async (page) => {
   await page.click('#viewmodes [data-mode=since]');

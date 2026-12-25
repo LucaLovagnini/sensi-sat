@@ -1175,6 +1175,8 @@ function arrangePanel() {
   const blocks = (...ids) => ids.map(el).filter(Boolean);
   const footer = el('panel').querySelector('footer'), yearRow = document.querySelector('.year-row');
   const focused = document.activeElement;
+  // A tap or a click leaves the focus on a button too. Only the keyboard needs it in sight.
+  const byKeyboard = focused?.matches(':focus-visible');
   if (arrangedForSmall) {
     footer.before(...blocks('readout', 'precision-note', 'legend', 'caption', 'growth', 'mode-note',
                             'seam-note', 'basemap-field'));
@@ -1184,7 +1186,9 @@ function arrangePanel() {
     yearRow.after(el('precision-note'), el('seam-note'));
     footer.before(...blocks('legend', 'readout', 'caption', 'growth'));
   }
-  if (document.activeElement !== focused && focused?.getClientRects().length) focused.focus();
+  if (document.activeElement !== focused && focused?.getClientRects().length) {
+    focused.focus({preventScroll: !byKeyboard});
+  }
 }
 
 /* ------------------------------------------------------------------- wiring */
