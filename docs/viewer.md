@@ -561,6 +561,10 @@ not assemble the site. How it works is explained in `sensisat/translation.py`.
 in `ENGLISH_ONLY` in `sensisat/translation.py`, and a page that is in neither list fails the
 tests.
 
+The words come from [the glossary](spanish-glossary.md), which was settled first: which Spanish
+word stands for each term, and which words have a legal meaning in the cadastre or in the
+planning law and must be avoided. Use its word every time.
+
 A Spanish text looks like this. The comment is written by the tool, never by hand:
 
 ```html

@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from sensisat import translation
 from sensisat.config import PROCESSED, ROOT
 from sensisat.facts import cadastre_read_date
 from sensisat.layers import LAYERS
@@ -757,8 +758,6 @@ def test_the_pages_in_spanish_are_shipped_and_checked_like_the_others(tmp_path, 
     """With Spanish pages made from the real ones, in a copy of viewer/: publish.py puts
     them in dist/site/es/, and the checks here follow their links from that folder."""
     import publish
-
-    from sensisat import translation
     viewer = tmp_path / "viewer"
     viewer.mkdir()
     (viewer / "pictures").mkdir()
@@ -798,6 +797,14 @@ def test_a_shared_link_has_a_title_a_sentence_and_a_picture(page):
     assert meta["og:url"] == URLS[page]
     assert meta["og:description"] == meta["description"]
     assert f"<title>{meta['og:title']}</title>" in html
+    other = URLS.get(page.removeprefix("es/") if page.startswith("es/") else f"es/{page}")
+    if page.removeprefix("es/") in translation.PAGES and (VIEWER / "es" / page.removeprefix("es/")).exists():
+        # Search engines believe a pair only when each page names itself and the other.
+        english, spanish = sorted((URLS[page], other), key=lambda url: "/es/" in url)
+        assert re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">', html) == [
+            ("en", english), ("es", spanish), ("x-default", english)]
+        locales = ["en_GB", "es_ES"][::-1 if page.startswith("es/") else 1]
+        assert [meta["og:locale"], meta["og:locale:alternate"]] == locales
     assert meta["twitter:card"] == "summary_large_image" and meta["og:image:alt"]
     assert meta["og:image"] == "https://sensisat.org/social-preview.png"
     with Image.open(VIEWER / "social-preview.png") as im:
@@ -853,7 +860,8 @@ def test_the_pictures_of_the_village_were_drawn_from_the_published_layers(name):
         "Redraw the pictures: python scripts/layer_pictures.py")
 
 
-@pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "viewer/how-it-works.html", "README.md"])
+@pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "viewer/how-it-works.html", "README.md",
+                                  *(f"viewer/{name}" for name in PAGES if name.startswith("es/"))])
 def test_the_report_link_opens_a_form_that_exists(page):
     """GitHub opens the form by its file name, and falls back to an empty issue without
     a word when no such file is there."""
@@ -930,14 +938,24 @@ def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, c
 
 
 #: The pages to read, with sections, tables and figures that cite each other.
-READING_PAGES = ["about-the-data.html", "how-it-works.html"]
+READING_PAGES = ["about-the-data.html", "how-it-works.html", "es/about-the-data.html"]
+
+
+def _reading_page(name: str) -> str:
+    """The page without its comments. A Spanish one with the words of a citation, and only
+    those, as in English: the same rules then read both."""
+    page = re.sub(r"<!--.*?-->", "", (VIEWER / name).read_text(), flags=re.S)
+    if name.startswith("es/"):
+        for spanish, english in (("sección", "Section"), ("tabla", "Table"), ("figura", "Figure"), ("anexo", "Appendix")):
+            page = re.sub(rf"\b{spanish}(?=\s(?:\d|[A-Z]\b))", english, page, flags=re.I)
+    return page
 
 
 @pytest.mark.parametrize("name", READING_PAGES)
 def test_the_contents_of_the_page_list_every_heading_in_order(name):
     """Each heading's text stands twice in the page, so a reworded or added one could
     leave the contents behind. The numbers are the browser's, by position, in both."""
-    page = (VIEWER / name).read_text()
+    page = _reading_page(name)
     contents = re.search(r'<nav class="toc".*?</nav>', page, re.S).group(0)
     headings = re.findall(r'<section id="([^"]+)"[^>]*>\s*<h2>(.*?)</h2>|<h3 id="([^"]+)">(.*?)</h3>', page, re.S)
     assert len(headings) == len(re.findall(r"<h[23]\b", page)), "a heading without an id"
@@ -950,7 +968,7 @@ def test_every_section_table_and_appendix_is_cited_by_its_own_number(name):
     """A section moved or a table added renumbers the rest, and "Section 7" would then
     send a reader to another subject. So the number in a citation is checked against the
     place it links to, and a section or an appendix is never cited without a link."""
-    page = re.sub(r"<!--.*?-->", "", (VIEWER / name).read_text(), flags=re.S)
+    page = _reading_page(name)
     place = {i: f"Section {n}" for n, i in enumerate(re.findall(r'<section id="([^"]+)">', page), 1)}
     tables = re.findall(r'<caption id="([^"]+)">(Table \d+)\. ', page)
     assert [name for _, name in tables] == [f"Table {n}" for n in range(1, len(re.findall(r"<table\b", page)) + 1)]
@@ -984,7 +1002,7 @@ def test_every_link_from_one_page_into_the_repository_or_another_page_has_a_targ
         return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
     for name in READING_PAGES:
-        page = re.sub(r"<!--.*?-->", "", (VIEWER / name).read_text(), flags=re.S)
+        page = _reading_page(name)
         ids = set(re.findall(r'\bid="([^"]+)"', page))
         assert {h for h in re.findall(r'href="#([^"]+)"', page)} <= ids, name
         for other, place in re.findall(r'href="([\w-]+\.html)#([^"]+)"', page):

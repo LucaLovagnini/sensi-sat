@@ -112,8 +112,8 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 | `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `README.md` | every token | 10 declared tokens |
 | `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |
-| `docs/**/*.md` and `CLAUDE.md` | the section | 84 sections carrying figures, 90 declarations |
-| generated regions, all prose | `cog` from `facts.py` | 79 |
+| `docs/**/*.md` and `CLAUDE.md` | the section | 85 sections carrying figures, 92 declarations |
+| generated regions, all prose | `cog` from `facts.py` | 118 |
 | `sensisat/provenance.HISTORICAL` | the registry | 93 entries |
 | `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |
 | `docs/figures/data/` | a script that names the file, or the manifest | 53 files, 13 in the manifest |

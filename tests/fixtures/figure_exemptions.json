@@ -51,6 +51,24 @@
     "year": 7,
     "list_marker": 0
   },
+  "viewer/es/about-the-data.html": {
+    "generated": 39,
+    "superscript": 3,
+    "citation": 36,
+    "doi": 3,
+    "url": 0,
+    "entity": 0,
+    "css": 0,
+    "interpolation": 0,
+    "licence": 12,
+    "issue": 0,
+    "regulation": 1,
+    "version": 1,
+    "comment": 0,
+    "reference": 26,
+    "year": 173,
+    "list_marker": 0
+  },
   "viewer/app.js": {
     "generated": 0,
     "doi": 0,

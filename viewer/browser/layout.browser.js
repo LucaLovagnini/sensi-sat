@@ -308,7 +308,7 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESK
 }
 
 for (const [name, screen] of Object.entries(SCREENS)) {
-  for (const path of ['/about-the-data.html', '/how-it-works.html']) {
+  for (const path of ['/about-the-data.html', '/how-it-works.html', '/es/about-the-data.html']) {
     test(`${name}: nothing runs off the side of ${path}`, () => open(path, screen, async (page) => {
       assert.deepEqual(await tooWide(page), []);
     }));
@@ -316,14 +316,16 @@ for (const [name, screen] of Object.entries(SCREENS)) {
 }
 
 for (const [name, screen] of Object.entries({'a phone': PHONE, 'a small phone': SMALL_PHONE, 'a desktop': DESKTOP})) {
-  test(`${name}: Tables 1 and 2 can be read, and are tables for a screen reader`, () =>
-    open('/about-the-data.html', screen, async (page) => {
+  for (const [path, caption, source] of [['/about-the-data.html', /^Table/, 'Cadastre. 1900 to 2026.'],
+                                         ['/es/about-the-data.html', /^Tabla/, 'Catastro. De 1900 a 2026.']]) test(
+    `${name}: Tables 1 and 2 of ${path} can be read, and are tables for a screen reader`, () =>
+    open(path, screen, async (page) => {
       for (const [id, columns, rows] of [['table-1', 3, 8], ['table-2', 4, 7]]) {
-        const table = page.getByRole('region', {name: /^Table/}).and(page.locator(`[aria-labelledby=${id}]`)).getByRole('table');
+        const table = page.getByRole('region', {name: caption}).and(page.locator(`[aria-labelledby=${id}]`)).getByRole('table');
         assert.equal(await table.getByRole('columnheader').count(), columns, id);
         assert.equal(await table.getByRole('row').count(), rows + 1, id);
         assert.equal(await table.getByRole('cell').count(), rows * columns, id);
-        if (id === 'table-1') assert.equal(await table.getByRole('cell', {name: 'Cadastre. 1900 to 2026.', exact: true}).count(), 1, 'the source and its years');
+        if (id === 'table-1') assert.equal(await table.getByRole('cell', {name: source, exact: true}).count(), 1, 'the source and its years');
         const cells = await table.locator('tbody tr').nth(1).locator('td').evaluateAll((all) => all.map((cell) => {
           const {top, bottom, width} = cell.getBoundingClientRect();
           return {top, bottom, width};
