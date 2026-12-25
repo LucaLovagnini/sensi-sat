@@ -31,6 +31,8 @@ article { max-width: 62rem; margin: 0 auto; padding: 40px 24px 72px; }
    browser's #0000EE — 1.92:1 against --bg, where WCAG AA asks 4.5:1. The accent
    gives 9.97:1, visited or not; underlined so a link never depends on colour alone. */
 article a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+/* A DOI is one long word, wider than the narrowest phones in some fonts. */
+article a { overflow-wrap: break-word; }
 .eyebrow a, footer a { color: var(--accent); text-decoration: none; }
 .eyebrow a:hover, footer a:hover { text-decoration: underline; }
 
@@ -162,6 +164,24 @@ footer {
   article { padding: 28px 16px 56px; }
   table { font-size: 13.5px; }
   th, td { padding: 8px 9px; hyphens: auto; }
+
+  /* A table whose cells hold sentences: its columns would be two or three words wide, so
+     each row becomes a block, with its cells one under the other. The header does the same,
+     and so shows what each line of a row is. */
+  .stack, .stack caption, .stack thead, .stack tbody { display: block; }
+  .stack tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .stack tbody tr:last-child { border-bottom: none; }
+  .stack th, .stack td, .stack td.layer { grid-column: 1 / -1; width: auto; padding: 0; border: none; hyphens: manual; }
+  .stack th:first-child, .stack td:first-child { grid-column: 1; color: #fff; font-weight: 600; }
+  .stack .num { grid-area: 1 / 2; }
+  .stack td:nth-child(3) { color: var(--muted); }
+
+  /* The layers: the picture as large as it was drawn. Nobody needs a header to tell a name,
+     a picture and a text apart, so it is only read aloud. */
+  .layers thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .layers td:first-child { grid-column: 1 / -1; }
+  .layers td.layer img { width: 180px; margin-bottom: 4px; }
+  .layers td:nth-child(3) p { display: inline; }
 }
 
 /* Section numbers are rendered, not typed. The figure gate reads every digit in the
