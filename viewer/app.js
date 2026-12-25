@@ -1092,6 +1092,33 @@ function syncTimeControls() {
     ? epochLabel(toEpoch(sliderYear())) : sliderYear();
 }
 
+/* ------------------------------------------------------------- small screens */
+/** Whether style.css draws the panel in its order for small screens. Only it knows the sizes. */
+const smallScreen = () => getComputedStyle(el('panel')).getPropertyValue('--small-screen').trim() === 'yes';
+let arrangedForSmall = false;
+
+/**
+ * Put the controls in the order they are seen in, for the keyboard and for screen readers.
+ *
+ * style.css alone decides where each block is drawn. But `order` moves only the picture:
+ * the Tab key would still go to the basemap first, which a small screen shows last. Only
+ * the two blocks that hold something to press, and that are drawn elsewhere, have to move.
+ * Not on every resize, because a control that moves loses the keyboard focus.
+ */
+function arrangeControls() {
+  if (smallScreen() === arrangedForSmall) return;
+  arrangedForSmall = !arrangedForSmall;
+  const basemap = el('basemap-field'), note = el('mode-note');
+  const yearRow = document.querySelector('.year-row');
+  if (arrangedForSmall) {
+    el('panel').querySelector('footer').before(basemap);
+    yearRow.after(note);
+  } else {
+    el('layer-field').before(basemap);
+    yearRow.before(note);
+  }
+}
+
 /* ------------------------------------------------------------------- wiring */
 function setLayer(name) {
   state.layer = name;
@@ -1150,6 +1177,11 @@ function init(catalog) {
   });
 
   layerSel.onchange = () => setLayer(layerSel.value);
+
+  arrangeControls();
+  window.addEventListener('resize', arrangeControls);
+  el('notes-toggle').onclick = ({currentTarget: b}) =>
+    b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
 
   // Scoped to #viewmodes, NOT to `.modes button`. The basemap switcher reuses the
   // `.modes` class for its styling, so the broad selector matched those buttons too
