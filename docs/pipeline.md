@@ -323,8 +323,8 @@ old ones, it draws them again, and the map and its statistics change.
 
 **A build that stops halfway** can leave statistics that do not match the files, and a survey
 year from the build before. `publish.py` refuses a map whose areas are not those of its
-statistics, but it cannot see a wrong survey year. Run such a build again in full, without
-`--skip-existing`.
+statistics, but it cannot see a wrong survey year. Repeat the same command for the layers it was
+building (`--layer`), without `--skip-existing`; not `--all`, while issue #58 is open.
 
 The first run of anything cadastral downloads 88 municipality archives from the
 Spanish Catastro. That is the one slow step, it is cached, and only the building
