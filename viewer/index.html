@@ -51,8 +51,8 @@
     <span>Layer</span>
     <select id="layer"></select>
   </label>
-  <!-- The button is there on a small screen only, where it folds the note away. -->
-  <button type="button" id="notes-toggle" aria-expanded="false" aria-controls="layer-notes">&#9888; What this layer shows, and its limits</button>
+  <!-- app.js shows the button once it can answer it. See style.css. -->
+  <button type="button" id="notes-toggle" hidden aria-expanded="false" aria-controls="layer-notes">&#9888; What this layer shows, and its limits</button>
   <div id="layer-notes">
     <p id="layer-note" class="note"></p>
     <p class="attrib"><a id="layer-about" href="about-the-data.html">More about this layer &rarr;</a></p>

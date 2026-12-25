@@ -182,6 +182,7 @@ footer {
   .layers td:first-child { grid-column: 1 / -1; }
   .layers td.layer img { width: 180px; margin-bottom: 4px; }
   .layers td:nth-child(3) p { display: inline; }
+  .layers td:nth-child(3) p + p::before { content: " "; }     /* on one line now, so a space between them */
 }
 
 /* Section numbers are rendered, not typed. The figure gate reads every digit in the

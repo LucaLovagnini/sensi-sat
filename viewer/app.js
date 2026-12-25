@@ -1180,8 +1180,6 @@ function init(catalog) {
 
   arrangeControls();
   window.addEventListener('resize', arrangeControls);
-  el('notes-toggle').onclick = ({currentTarget: b}) =>
-    b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
 
   // Scoped to #viewmodes, NOT to `.modes button`. The basemap switcher reuses the
   // `.modes` class for its styling, so the broad selector matched those buttons too
@@ -1244,6 +1242,12 @@ function init(catalog) {
 // The script is running, so the "map has not started" message (index.html, style.css)
 // must not appear: from here on status() says what is wrong.
 el('stalled')?.remove();
+
+// The fold of the layer's note. Here and not in init(), so that it works without a catalogue:
+// the note holds the link to the page about the data.
+el('notes-toggle').onclick = ({currentTarget: button}) =>
+  button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+el('notes-toggle').hidden = false;
 
 (async () => {
   try {

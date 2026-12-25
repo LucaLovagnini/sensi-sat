@@ -34,10 +34,26 @@ select {
 .note:empty { display: none; }
 .note a { color: var(--accent); }
 
-/* The fold of the layer's note: on a small screen only (below). Elsewhere the wrapper
-   is as if it were not there, and the note always shows. */
+/* The layer's note is long, so it is folded behind a button, except on a screen high enough
+   for the note and the number together. The button is `hidden` until app.js can answer it:
+   without the script the note, and the link in it, are simply there. The wrapper is as if it
+   were not there. */
 #notes-toggle { display: none; }
 #layer-notes { display: contents; }
+@media (max-width: 760px), (max-height: 1079px) {
+  #panel { gap: 11px; }
+  #notes-toggle:not([hidden]) {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none;
+    min-height: 32px; padding: 0 12px; text-align: left; font: inherit; font-size: 13px; cursor: pointer;
+    background: none; color: #ffcf6b; border: 1px solid var(--line); border-radius: 7px;
+  }
+  #notes-toggle::after {
+    content: ""; flex: none; width: 8px; height: 8px; margin-top: -4px;
+    border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  #notes-toggle[aria-expanded=true]::after { margin-top: 4px; transform: rotate(225deg); }
+  #notes-toggle:not([hidden])[aria-expanded=false] + #layer-notes { display: none; }
+}
 
 #period-control[hidden] { display: none; }
 
@@ -90,26 +106,31 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
 
 /* A finger needs about 44 px. For small screens, and for any screen used by touch. */
 @media (max-width: 760px), (max-height: 500px), (pointer: coarse) {
-  select, .modes button, #notes-toggle { min-height: 44px; }
-  select {
-    font-size: 16px;               /* under 16 px an iPhone zooms the page in when it is touched */
-    /* Safari draws its own menu, 23 px high whatever we ask for, unless told not to. Then the
-       arrow is ours to draw. */
-    -webkit-appearance: none; appearance: none; padding-right: 34px; text-overflow: ellipsis;
-    background: #0e141a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23e7edf3' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") right 12px center / 12px no-repeat;
-  }
+  select, .modes button, #notes-toggle:not([hidden]) { min-height: 44px; }
+  select { font-size: 16px; }      /* under 16 px an iPhone zooms the page in when it is touched */
   #play { width: 44px; height: 44px; }
   #map .ol-zoom button, #map .ol-rotate button { width: 44px; height: 44px; }
 
   /* The box that answers the finger is 44 px high, the line drawn in it is thin. */
-  input[type=range] { -webkit-appearance: none; appearance: none; display: block; height: 44px; margin: 0; background: none; }
-  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #46566a; }
-  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: #46566a; }
-  input[type=range]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px;
-    border: none; border-radius: 50%; background: var(--accent);
+  input[type=range] { display: block; height: 44px; margin: 0; }
+  /* Forced colours (high contrast) replace every background, and this slider is made of
+     nothing else: there the browser keeps its own, and its own arrow in the menu too. */
+  @media (forced-colors: none) {
+    /* Safari draws its own menu, 23 px high whatever we ask for, unless told not to. Then the
+       arrow is ours to draw. */
+    select {
+      -webkit-appearance: none; appearance: none; padding-right: 34px; text-overflow: ellipsis;
+      background: #0e141a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23e7edf3' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") right 12px center / 12px no-repeat;
+    }
+    input[type=range] { -webkit-appearance: none; appearance: none; background: none; }
+    input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #46566a; }
+    input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: #46566a; }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px;
+      border: none; border-radius: 50%; background: var(--accent);
+    }
+    input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border: none; border-radius: 50%; background: var(--accent); }
   }
-  input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border: none; border-radius: 50%; background: var(--accent); }
   .ticks { margin-top: -10px; pointer-events: none; }
 
   .attrib { font-size: 12px; }
@@ -159,23 +180,12 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #layer-field > span, #period-control > span, #view-field > span { flex: 0 0 48px; }
   #layer-field select, #period-control .modes, #view-field .modes { flex: 1; min-width: 0; }
 
-  #notes-toggle {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none;
-    padding: 0 12px; text-align: left; font: inherit; font-size: 13px; cursor: pointer;
-    background: none; color: #ffcf6b; border: 1px solid var(--line); border-radius: 7px;
-  }
-  #notes-toggle::after {
-    content: ""; flex: none; width: 8px; height: 8px; margin-top: -4px;
-    border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg);
-  }
-  #notes-toggle[aria-expanded=true]::after { margin-top: 4px; transform: rotate(225deg); }
-  #layer-notes { display: none; }
-  #notes-toggle[aria-expanded=true] + #layer-notes { display: block; }
+  #layer-notes { display: block; }     /* a box again, to have a place in the order */
 
-  .year-row { flex-wrap: nowrap; align-items: center; }
+  .year-row { align-items: center; }
   #year-out { font-size: 22px; }
   #play { margin-left: 0; flex: none; }
-  .slider { flex: 1; min-width: 0; }
+  .slider { flex: 1 1 120px; }         /* on a line of its own where that does not fit */
 
   #readout { border-top: none; padding-top: 0; }
   #readout .cap { font-size: 12px; }
@@ -184,10 +194,11 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
 }
 
 /* Upright, or a narrow window: the map above, the panel below. */
-@media (max-width: 760px) and (min-height: 501px) {
+@media (max-width: 760px) and (min-height: 501px), (max-width: 760px) and (orientation: portrait) {
   html, body { height: 100dvh; }   /* what is left between the browser's own bars */
   body { flex-direction: column; }
   #map { min-height: 0; }
-  /* Never less than what the slider and the number need, on the shortest phones. */
-  #panel { width: 100%; height: max(58dvh, 360px); border-left: none; border-top: 1px solid var(--line); }
+  /* Never less than what the slider and the number need on a short phone, and never so much
+     that no map is left. The first height is for a browser that does not know dvh. */
+  #panel { width: 100%; height: min(max(58vh, 360px), 75vh); height: min(max(58dvh, 360px), 75dvh); border-left: none; border-top: 1px solid var(--line); }
 }
