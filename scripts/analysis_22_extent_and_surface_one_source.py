@@ -16,12 +16,16 @@ the cadastre alone, and asks what the jumps are.
 3. The producer's own Input Data Consistency score: how good the Landsat images of each
    place and year are, 6 (very good) to 1 (very low). Mean over the island's land.
 
-Outputs
-  docs/figures/data/m0_extent_surface_cadastre.csv
-  docs/figures/data/m0_wsf_first_seen.csv
+Outputs, 1 and 2 with the pixel size of the building layer in the name, because they
+read it. m0_extent_surface_cadastre.csv and m0_wsf_first_seen.csv, without a size, are
+the measurement on the 10 m layer, published until the layer went to 5 m (issue #86);
+they are kept as they were.
+  docs/figures/data/m0_extent_surface_cadastre_5m.csv
+  docs/figures/data/m0_wsf_first_seen_5m.csv
   docs/figures/data/m0_wsf_image_quality.csv
 
     python scripts/analysis_22_extent_and_surface_one_source.py [--islands "Lanzarote"]
+    python scripts/analysis_22_extent_and_surface_one_source.py --growth-only    # 1 and 2: no download
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW
 from sensisat.datasets import wsf
 from sensisat.download import fetch
 from sensisat.encoding import YEAR_OFFSET
+from sensisat.layers import LAYERS
 from sensisat.raster import area_km2
 from sensisat.stats import zone_masks
 
@@ -79,7 +84,12 @@ def image_quality(name: str, polygon) -> list[dict]:
     return rows
 
 
-def measure(name: str) -> tuple[dict, dict, list[dict]]:
+def quality_of(name: str) -> list[dict]:
+    isl = zones.islands()
+    return image_quality(name, isl[isl["name"] == name])
+
+
+def measure(name: str) -> tuple[dict, dict]:
     isl = zones.islands()
     polygon = isl[isl["name"] == name]
     evo, transform, crs = wsf.load("wsf_evolution", ISLAND_BBOX[name])
@@ -114,23 +124,29 @@ def measure(name: str) -> tuple[dict, dict, list[dict]]:
             f"by_{FIRST}_pct": round(100 * area_km2(known & (evo <= FIRST), transform) / total, 1),
             **{f"in_{j}_pct": round(100 * area_km2(known & (evo == j), transform) / total, 1) for j in JUMPS}}
     seen["other_years_pct"] = round(100 - seen[f"by_{FIRST}_pct"] - sum(seen[f"in_{j}_pct"] for j in JUMPS), 1)
-    return row, seen, image_quality(name, polygon)
+    return row, seen
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--islands", help="comma-separated; the default is every island")
-    names = ap.parse_args().islands
-    names = [n.strip() for n in names.split(",")] if names else list(ISLAND_BBOX)
+    ap.add_argument("--growth-only", action="store_true",
+                    help="skip the image quality scores, which do not depend on our layers")
+    args = ap.parse_args()
+    names = [n.strip() for n in args.islands.split(",")] if args.islands else list(ISLAND_BBOX)
+    every, size = len(names) == len(ISLAND_BBOX), f"{LAYERS['buildings-dated'].resolution_m}m"
     with ProcessPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(measure, names))
-    grew, seen = pd.DataFrame([r[0] for r in results]), pd.DataFrame([r[1] for r in results])
-    quality = pd.DataFrame([q for r in results for q in r[2]])
-    print(grew.to_string(index=False), "\n\n", seen.to_string(index=False), "\n", sep="")
+        grew, seen = pd.DataFrame([r[0] for r in results]), pd.DataFrame([r[1] for r in results])
+        print(grew.to_string(index=False), "\n\n", seen.to_string(index=False), "\n", sep="")
+        if every:
+            grew.to_csv(OUT / f"m0_extent_surface_cadastre_{size}.csv", index=False)
+            seen.to_csv(OUT / f"m0_wsf_first_seen_{size}.csv", index=False)
+        if args.growth_only:
+            return
+        quality = pd.DataFrame([q for rows in pool.map(quality_of, names) for q in rows])
     print(quality.pivot(index="year", columns="island", values="mean_score").to_string())
-    if len(names) == len(ISLAND_BBOX):
-        grew.to_csv(OUT / "m0_extent_surface_cadastre.csv", index=False)
-        seen.to_csv(OUT / "m0_wsf_first_seen.csv", index=False)
+    if every:
         quality.to_csv(OUT / "m0_wsf_image_quality.csv", index=False)
 
 

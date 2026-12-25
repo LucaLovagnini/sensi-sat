@@ -1,12 +1,17 @@
 """Analysis 24 — how many registered buildings the building layer does not draw.
 
-The layer colours a 10 m pixel only if a building covers the pixel's CENTRE. The total
+The layer colours a pixel only if a building covers the pixel's CENTRE. The total
 area comes out right, because what is lost on small buildings is gained at the edges of
 large ones, but a small building may cover no centre and then it is not on the map at all.
 This counts those, per island, against the published grid: a building is drawn if its
 outline covers at least one pixel centre.
 
-Output: docs/figures/data/m0_buildings_not_drawn.csv
+This is the count that moved the layer from 10 m pixels to 5 m (issue #86): 71,382 of
+474,292 buildings were not drawn at 10 m (15.1 %), 4,776 are not at 5 m (1.0 %).
+
+Output, with the pixel size of the layer it read in the name. m0_buildings_not_drawn.csv,
+without a size, is the measurement on the 10 m layer, kept as it was.
+  docs/figures/data/m0_buildings_not_drawn_5m.csv
 
     python scripts/analysis_24_buildings_not_drawn.py
 """
@@ -26,6 +31,7 @@ from rasterio.windows import transform as window_transform
 from sensisat.config import FIGURES, PROCESSED
 from sensisat.datasets import cadastre
 from sensisat.facts import stats
+from sensisat.layers import LAYERS
 
 
 def count(code: str) -> tuple[pd.DataFrame, np.ndarray]:
@@ -71,7 +77,7 @@ def main() -> None:
     m2 = np.concatenate([a for _, a in counts])
     drawn = sum(p["headline_km2"] for p in stats()["buildings-dated"].values())
     print(f"median outline {np.median(m2):.0f} m2; outlines {m2.sum() / 1e6:.2f} km2, drawn {drawn:.2f} km2")
-    d.to_csv(FIGURES / "data" / "m0_buildings_not_drawn.csv", index=False)
+    d.to_csv(FIGURES / "data" / f"m0_buildings_not_drawn_{LAYERS['buildings-dated'].resolution_m}m.csv", index=False)
 
 
 if __name__ == "__main__":
