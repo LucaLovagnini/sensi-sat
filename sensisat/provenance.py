@@ -162,12 +162,13 @@ HISTORICAL: dict[str, str] = {
              "repeated by analysis 17, which gets 469.7)",
     "376.9": "WSF Evolution 2015 extent, archipelago (M0, analysis 01)",
     "341.5": "Copernicus Imperviousness 2024 sealed surface (M0, analysis 18)",
+    "305.2": "WSF Tracker, everything detected by January 2026, greenhouses included, 305.23 (M0, analysis 10)",
     "259.3": "Copernicus Impervious Built-Up 2024 (M0, analysis 16)",
     "152.9": "GHSL built surface 2020 (M0, analysis 01)",
     "100.3": "HISDAC-ES cadastral footprint (Uhl et al. 2023, CC BY 4.0) — the published "
              "derivative, credited as such on the page, not our 10 m rasterisation, which "
              "reads higher (M0, analysis 08)",
-    "4.7": "the spread across those six products, 469.5 / 100.3 (M0)",
+    "4.7": "the spread across those seven products, 469.5 / 100.3 (M0)",
     "4.7×": "the same spread, written as a factor (M0)",
 
     # --- the cadastre's own counts -------------------------------------------

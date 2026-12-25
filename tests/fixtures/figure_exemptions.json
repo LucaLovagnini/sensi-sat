@@ -1,8 +1,8 @@
 {
   "viewer/about-the-data.html": {
-    "generated": 37,
+    "generated": 39,
     "superscript": 3,
-    "citation": 33,
+    "citation": 34,
     "doi": 3,
     "url": 0,
     "entity": 0,
@@ -14,7 +14,7 @@
     "version": 1,
     "comment": 0,
     "reference": 25,
-    "year": 170,
+    "year": 174,
     "list_marker": 0
   },
   "viewer/how-it-works.html": {

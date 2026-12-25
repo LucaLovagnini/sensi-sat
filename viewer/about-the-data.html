@@ -113,10 +113,10 @@
 <section id="definitions">
   <h2>How much is built depends on what you count</h2>
 
-  <p><a href="#layers">Section 1</a> lists our layers. This section compares six
-  original datasets that measure built-up land in the Canary Islands. Five of them are behind
-  our layers. The other two datasets that we use, WSF Tracker and the greenhouse survey, are
-  not in the comparison. The largest
+  <p><a href="#layers">Section 1</a> lists our layers. This section compares seven
+  original datasets that measure built-up land in the Canary Islands. Six of them are behind
+  our layers, and we use CORINE only to check our totals. The greenhouse survey is not in the
+  comparison, because it maps crops and not built-up land. The largest
   total is <strong>4.7</strong> times the smallest (<a href="#table-2">Table 2</a>):</p>
 
   <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-2"><table>
@@ -126,6 +126,7 @@
       <tr><td>CORINE 2018 (satellite, EU)</td><td>“artificial surfaces”: also quarries, dumps and sports grounds</td><td>none: we only use it to check our totals</td><td class="num">469.5</td></tr>
       <tr><td>WSF Evolution (satellite, German Aerospace Center)</td><td>30 m squares with <em>any</em> settlement in them</td><td><em>Settlement extent to 2015</em>, for the years</td><td class="num">376.9</td></tr>
       <tr><td>Copernicus Imperviousness (satellite, EU)</td><td>m² of ground covered by buildings, roads, car parks or paving</td><td><em>Sealed surface, 2024</em></td><td class="num">341.5</td></tr>
+      <tr><td>WSF Tracker (satellite, German Aerospace Center and MindEarth)</td><td>10 m squares with any settlement in them, up to January 2026. Many greenhouses are counted too</td><td><em>Settlement extent 2016 →</em>, and <em>Settlement extent to 2015</em> for the places</td><td class="num">305.2</td></tr>
       <tr><td>Copernicus Impervious Built-Up (satellite, EU)</td><td>10 m squares with buildings in them</td><td><em>Built-up gained and lost</em>, in the version that records change</td><td class="num">259.3</td></tr>
       <tr><td>GHSL (satellite, European Commission)</td><td>m² of ground covered by buildings</td><td><em>Built surface trend (GHSL)</em></td><td class="num">152.9</td></tr>
       <tr><td>Cadastre, as summarised by <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a> (Uhl et&nbsp;al. 2023)</td><td>the outlines of registered buildings, and nothing else</td><td><em>Buildings, dated (cadastre)</em>, directly from the register</td><td class="num">100.3</td></tr>
@@ -163,6 +164,16 @@
     <li><strong>Sealed surface: a bit less than in <a href="#table-2">Table 2</a></strong> (the Copernicus
     Imperviousness row). We take the greenhouses out and show them as a separate layer
     (<a href="#greenhouses">Section 8</a>).</li>
+    <li><strong>Settlement: less than in <a href="#table-2">Table 2</a></strong> (the WSF Tracker row), for the
+    same reason. The layer <em>Settlement extent 2016 →</em> has
+    <!--[[[cog cog.out(km2(area("settlement-era-b"), 1)) ]]]-->
+    262.5
+    <!--[[[end]]]-->
+    km², because we take out
+    <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1)) ]]]-->
+    42.8
+    <!--[[[end]]]-->
+    km² of greenhouses.</li>
   </ul>
 
   <p><a href="#appendix-rejected">Appendix B</a> describes the datasets we rejected.</p>
@@ -822,10 +833,11 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
 <section id="appendix-area" class="appendix">
   <h2>Appendix A. How we measured built-up area and its growth</h2>
 
-  <p><strong>Built-up area by dataset</strong> (<a href="#table-2">Table 2</a>). We measured the five satellite datasets in the same
+  <p><strong>Built-up area by dataset</strong> (<a href="#table-2">Table 2</a>). We measured the six satellite datasets in the same
   way, in September 2026:</p>
   <ol>
-    <li>We downloaded each dataset from the organisation that makes it.</li>
+    <li>We downloaded each dataset from the organisation that makes it. Of WSF Tracker, which covers
+    the whole world, we read only the parts with the islands.</li>
     <li>We kept only the part inside the outlines of the islands.</li>
     <li>We added up the area it marks as built. Where a dataset says how much of each
     square is covered, we added up only the covered part.</li>
