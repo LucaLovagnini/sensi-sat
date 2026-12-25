@@ -460,17 +460,18 @@ for (const colours of ['none', 'active']) {
 }
 
 for (const [name, screen] of Object.entries({'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE,
-                                             'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP})) {
+                                             'a desktop': DESKTOP, 'a desktop with wide letters': {...DESKTOP, wide: true},
+                                             'a large desktop': LARGE_DESKTOP})) {
   test(`${name}: the warning that the picture looks too full is in sight as the map opens`, () => openMap(screen, async (page) => {
     assert.match(await page.locator('#caption').innerText(), /^Zoomed out, the islands look much fuller than they are/);
     assert.deepEqual(await hidden(page, ['#caption', '#year', '#readout', '#legend']), []);
-    // With a line to spare on a phone: the letters of the next one can be wider still.
-    if (screen.touch) {
-      const [room, line] = await page.evaluate(() => [
-        document.querySelector('#panel').getBoundingClientRect().bottom - document.querySelector('#caption').getBoundingClientRect().bottom,
-        parseFloat(getComputedStyle(document.querySelector('#caption')).lineHeight)]);
-      assert.ok(room >= line, `only ${room} px are left under the warning, and a line has ${line}`);
-    }
+    // With room to spare, because Spanish needs more lines: two under the warning on a phone,
+    // and one under the curve on a desktop.
+    const [block, lines] = screen.touch ? ['#caption', 2] : ['#growth-curve', 1];
+    const [room, line] = await page.evaluate((last) => [
+      document.querySelector('#panel').getBoundingClientRect().bottom - document.querySelector(last).getBoundingClientRect().bottom,
+      parseFloat(getComputedStyle(document.querySelector('#caption')).lineHeight)], block);
+    assert.ok(room >= lines * line, `only ${room} px are left under ${block}, and a line has ${line}`);
   }));
 }
 
