@@ -23,6 +23,11 @@ import pandas as pd
 
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat import zones  # noqa: E402
 from sensisat.config import CANARIES_LAND_KM2, FIGURES, ISLAND_AREA_KM2, ISLAND_BBOX  # noqa: E402
 from sensisat.datasets import ghsl, wsf  # noqa: E402

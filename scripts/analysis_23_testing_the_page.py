@@ -31,6 +31,11 @@ import rasterio
 from rasterio.features import geometry_mask
 from rasterio.windows import Window, from_bounds
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat import encoding as enc
 from sensisat import zones
 from sensisat.catalog import mosaic_path

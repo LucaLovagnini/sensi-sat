@@ -28,6 +28,11 @@ from __future__ import annotations
 import warnings
 import numpy as np, pandas as pd
 warnings.filterwarnings("ignore")
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat.config import CANARIES_BBOX, FIGURES, INTERIM, ISLAND_BBOX
 from sensisat.datasets import ghsl, wsf, wsf_tracker as wt
 from sensisat.download import manifest_table
