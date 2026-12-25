@@ -289,3 +289,10 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
      that no map is left. The first height is for a browser that does not know dvh. */
   #panel { width: 100%; height: min(max(58vh, 360px), 75vh); height: min(max(58dvh, 360px), 75dvh); border-left: none; border-top: 1px solid var(--line); }
 }
+
+/* A page enlarged on a phone: "2018-2021" does not break at its hyphen in every browser, so the
+   two periods go one under the other. */
+@media (max-width: 300px) {
+  #periods { flex-wrap: wrap; }
+  #periods button { flex-basis: 100%; }
+}

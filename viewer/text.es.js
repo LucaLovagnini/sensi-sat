@@ -200,7 +200,7 @@ export default {
     upTo: (year) => `Hasta ${year}`,
     // en 69d70cfb 9b81ed47: ({from, to}) => `${from}–${to},<br>unfinished`
     unfinished: ({from, to}) => `${from}-${to},<br>década incompleta`,
-    // en 70ff12dc 5fa0a818: (until) => `Up to ${until} the register rounded many years. So there the curve is a band and the bars are pale: read them as approximate.`
+    // en 3eba1b7a 5fa0a818: (until) => `The register rounded many of the years up to ${until}. So there the curve is a band and the bars are pale: read them as approximate.`
     rounded: (until) => `El Catastro redondeó muchos de los años hasta ${until}. Por eso, en esa parte la curva es una banda y las barras se ven apagadas: son aproximadas.`,
     // en 88b290b5 0915c8d1: (km2) => `Not in the chart: ${km2} km² of outlines without a year.`
     undated: (km2) => `No están en el gráfico: ${km2} km² de contornos sin año.`,
@@ -241,7 +241,7 @@ export default {
     roundYear: (year) => `⚠ ${year} es uno de los diez años redondos con demasiados edificios, probablemente porque no se sabía el año exacto. `
       + 'Juntos reúnen un tercio (33,8 %) de todos los edificios con año, así que tome esta imagen como '
       + `«hacia ${year} o antes», y no como ${year} exactamente.`,
-    // en b64fc1b6 bd92703c: (until) => `Before ${until} the cadastre rounded many unknown dates onto ` + 'whole decades, so read this frame as approximate.'
+    // en 6b3d3cd9 bd92703c: (until) => `The register rounded many unknown dates before ${until} to whole decades, ` + 'so read this picture as approximate.'
     decade: (until) => `El Catastro redondeó a décadas enteras muchas fechas desconocidas anteriores a ${until}, `
       + 'así que tome esta imagen como aproximada.',
     // en 4c9bb9a4 bb5c9bda: `⚠ Do not read this as a building boom. From ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} this layer grows by ` + `${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`

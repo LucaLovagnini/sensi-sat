@@ -376,7 +376,7 @@ test('the chart says what it shows, of the same area as the number, on the build
   const rows = decades.split(/\n(?=\d{4}–)/).map((row) => row.replace('\n', ' | '));
   assert.deepEqual([rows[0], rows[1], rows[5]], ['Up to 19004.00', '1901–19100.00 | 4.00', '1941–19506.00 | 10.00']);
   assert.deepEqual(rows.slice(-2), ['2011–2020500.50 | 2,500.50', '2021–2026,unfinishedunder 0.01 | 2,500.50']);
-  assert.match(rounded, /^Up to 1980 the register rounded many years\./);
+  assert.match(rounded, /^The register rounded many of the years up to 1980\./);
   assert.equal(undated, 'Not in the chart: 1.25 km² of outlines without a year.');
   assert.equal(on('buildings-dated', {undated_km2: 0.001})[5], '', 'an amount that would print as 0');
 

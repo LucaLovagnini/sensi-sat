@@ -189,7 +189,7 @@ export default {
     upTo: (year) => `Up to ${year}`,
     // The last row: a decade that is not over.
     unfinished: ({from, to}) => `${from}–${to},<br>unfinished`,
-    rounded: (until) => `Up to ${until} the register rounded many years. So there the curve is a band and the bars are pale: read them as approximate.`,
+    rounded: (until) => `The register rounded many of the years up to ${until}. So there the curve is a band and the bars are pale: read them as approximate.`,
     undated: (km2) => `Not in the chart: ${km2} km² of outlines without a year.`,
   },
 
@@ -220,8 +220,8 @@ export default {
     roundYear: (year) => `⚠ ${year} is one of the ten round years with too many buildings, probably because the exact year was not known. `
       + 'Together they hold a third (33.8 %) of all dated buildings, so read this frame as '
       + `"by about ${year}" rather than as ${year} exactly.`,
-    decade: (until) => `Before ${until} the cadastre rounded many unknown dates onto `
-      + 'whole decades, so read this frame as approximate.',
+    decade: (until) => `The register rounded many unknown dates before ${until} to whole decades, `
+      + 'so read this picture as approximate.',
     ghsl: `⚠ Do not read this as a building boom. From ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} this layer grows by `
       + `${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`,
   },

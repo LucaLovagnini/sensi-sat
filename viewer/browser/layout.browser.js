@@ -508,6 +508,7 @@ for (const [name, control] of Object.entries({'a basemap button': '#basemaps [da
                                              'the link in a note': '#mode-note a', 'the decades': '#growth summary'})) {
   test(`turning a tablet, or resizing a window, leaves the keyboard on ${name}, in sight`, () => openMap(TABLET.across, async (page) => {
     await page.click('#viewmodes [data-mode=since]');
+    await page.keyboard.press('Tab');         // from here on a visitor with a keyboard
     await page.focus(control);
     for (const screen of [TABLET.upright, TABLET.across]) {
       // From the top, where some of these controls are out of sight.
@@ -521,6 +522,15 @@ for (const [name, control] of Object.entries({'a basemap button': '#basemaps [da
     }
   }));
 }
+
+test('turning a tablet after a tap on a basemap leaves the panel at its top', () => openMap(TABLET.across, async (page) => {
+  await page.tap('#basemaps [data-base=satellite]');
+  await page.setViewportSize(TABLET.upright);
+  await page.waitForFunction(() => document.querySelector('#basemap-field').nextElementSibling?.tagName === 'FOOTER');
+  assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0);
+  // Safari gives no button the focus when it is tapped, so there is none to keep.
+  if (ENGINE !== 'webkit') assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'satellite');
+}));
 
 test('the slider changes the year in the note, and leaves the keyboard on its link', () => openMap(DESKTOP, async (page) => {
   await page.click('#viewmodes [data-mode=since]');
@@ -608,13 +618,19 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a phone on its s
     for (const [english, spanish] of [['/', '/es/'], ['/about-the-data.html', '/es/about-the-data.html']]) {
       await open(english, screen, async (page) => {
         const link = (words) => page.getByRole('link', {name: words, exact: true});
+        // Leaving a map while its files are on their way is an error in the console of Safari
+        // and Firefox, and none of the page's.
+        const arrived = () => (english === '/' ? drawn(page, 'buildings-dated') : page.waitForLoadState());
+        await arrived();
         const {x, y, width, height} = await link('Español').boundingBox();
         assert.ok(x >= 0 && y >= 0 && x + width <= screen.width && y + height <= screen.height, `${english}: not in sight`);
         await link('Español').click({timeout: 5000});
         assert.equal(new URL(page.url()).pathname, spanish);
         assert.equal(await page.locator('html').getAttribute('lang'), 'es');
+        await arrived();
         await link('English').click({timeout: 5000});
         assert.equal(new URL(page.url()).pathname, english);
+        await arrived();
       });
     }
   });
