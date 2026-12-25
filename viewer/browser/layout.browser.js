@@ -514,10 +514,15 @@ for (const [name, control] of Object.entries({'a basemap button': '#basemaps [da
 
 test('turning a tablet after a tap on a basemap leaves the panel at its top', () => openMap(TABLET.across, async (page) => {
   await page.tap('#basemaps [data-base=satellite]');
-  await page.setViewportSize(TABLET.upright);
-  await page.waitForFunction(() => document.querySelector('#basemap-field').nextElementSibling?.tagName === 'FOOTER');
-  assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0);
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'satellite');
+  // More than once: the focus given back by the script must not count as the keyboard's.
+  for (const screen of [TABLET.upright, TABLET.across, TABLET.upright]) {
+    await page.setViewportSize(screen);
+    await page.waitForFunction((small) => (document.querySelector('#basemap-field').nextElementSibling?.tagName === 'FOOTER') === small,
+                               screen === TABLET.upright);
+    assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0);
+    // Safari does not give the focus to a button that is tapped.
+    if (ENGINE !== 'webkit') assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'satellite');
+  }
 }));
 
 test('the slider changes the year in the note, and leaves the keyboard on its link', () => openMap(DESKTOP, async (page) => {

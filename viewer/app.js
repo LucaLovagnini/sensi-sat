@@ -1187,7 +1187,7 @@ function arrangePanel() {
     footer.before(...blocks('legend', 'readout', 'caption', 'growth'));
   }
   if (document.activeElement !== focused && focused?.getClientRects().length) {
-    focused.focus({preventScroll: !byKeyboard});
+    focused.focus({preventScroll: !byKeyboard, focusVisible: byKeyboard});
   }
 }
 
