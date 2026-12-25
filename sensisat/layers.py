@@ -139,8 +139,8 @@ class LayerSpec:
     # decodes the whole tile, and density-trend's ten uint16 epochs would mean a
     # 20 MB decode to answer a question about one of them. See sensisat/mosaic.py.
     mosaic_blocksize: int = 1024
-    # The published file's name, without its folder or ending. A raster whose pixels or
-    # layout change gets a NEW name, and the old object stays on the server for a while.
+    # The published file's name, without its folder or ending. A map file that
+    # changes in any way gets a NEW name, and the old one stays on the server for a while.
     # Browsers cache index.json and the start of a raster, so under one name an older map
     # can read a newer file: reproduced with the 5 m building layer, it reported four
     # times the buildings, and a map left open while the file was replaced lost them

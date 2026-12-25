@@ -30,14 +30,14 @@ import numpy as np
 import pandas as pd
 import rasterio
 from rasterio.features import geometry_mask
-from rasterio.warp import Resampling, reproject
-from rasterio.windows import from_bounds
+from rasterio.windows import Window, from_bounds
 
 from sensisat import encoding as enc
 from sensisat import zones
 from sensisat.catalog import mosaic_path
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED
 from sensisat.datasets import cadastre, wsf
+from sensisat.grid import PIXEL_DEG, snap, split
 from sensisat.raster import area_km2
 from sensisat.stats import zone_masks
 
@@ -60,35 +60,36 @@ def years_of(code: str) -> dict[str, Counter]:
 
 
 def seam(name: str) -> dict:
+    """Both datasets on WSF Evolution's own 30 m squares, in their true position. Each holds
+    exactly nine 10 m squares of ours (3 x 3), so nothing is resampled: they are counted.
+
+    Until 2026-12-25 this read WSF Evolution through `wsf.load`, whose squares are up to 30 m
+    out of place (issue #69). There a 10 m square could touch a 30 m one without having its
+    centre in it, which gave a second rule and a second set of figures. Here they are the same.
+    """
     isl = zones.islands()
-    evo, transform, crs = wsf.load("wsf_evolution", ISLAND_BBOX[name])
-    land = zone_masks(isl[isl["name"] == name], transform, evo.shape, crs)[name]
-    codes, at, code_crs = read_layer("settlement-era-b", rasterio.transform.array_bounds(*evo.shape, transform))
+    transform, shape = snap(ISLAND_BBOX[name], 3 * PIXEL_DEG)
+    evo = wsf.evolution_on_grid(transform, shape)
+    land = zone_masks(isl[isl["name"] == name], transform, shape, "EPSG:4326")[name]
+    at, fine = split(transform, shape, 3)
+    with rasterio.open(mosaic_path(PROCESSED, "settlement-era-b")) as src:
+        col, row_ = (round(v) for v in ~src.transform * (at.c, at.f))
+        codes = src.read(1, window=Window(col, row_, fine[1], fine[0]), boundless=True, fill_value=0)
     # Everything standing by 2016-07, on this island only: Lanzarote's box holds La Graciosa too.
-    first = (codes == 1) & zone_masks(isl[isl["name"] == name], at, codes.shape, code_crs)[name]
-    coarse = np.zeros(evo.shape, np.float32)
-    reproject(first.astype(np.float32), coarse, src_transform=at, src_crs=code_crs,
-              dst_transform=transform, dst_crs=crs, resampling=Resampling.max)
-    # The answer depends on when a 30 m square counts: as soon as a 10 m one touches it (above),
-    # when the centre of one is in it, or when at least half of it is covered.
-    r, c = np.nonzero(first)
-    col = np.floor((at.c + (c + .5) * at.a - transform.c) / transform.a).astype(int)
-    row_ = np.floor((at.f + (r + .5) * at.e - transform.f) / transform.e).astype(int)
-    inside = (row_ >= 0) & (row_ < evo.shape[0]) & (col >= 0) & (col < evo.shape[1])
-    centred = np.zeros(evo.shape, bool)
-    centred[row_[inside], col[inside]] = True
-    half = np.zeros(evo.shape, np.float32)
-    reproject(first.astype(np.float32), half, src_transform=at, src_crs=code_crs,
-              dst_transform=transform, dst_crs=crs, resampling=Resampling.average)
-    older = area_km2((evo > 0) & land, transform)
+    first = (codes == 1) & zone_masks(isl[isl["name"] == name], at, fine, "EPSG:4326")[name]
+    inside = first.reshape(shape[0], 3, shape[1], 3).sum(axis=(1, 3))
+    older = area_km2((evo > 0) & (evo <= 2015) & land, transform)
     row = {"island": name, "older_30m_km2": older, "newer_10m_km2": area_km2(first, at),
-           "newer_on_30m_km2": area_km2((coarse > 0) & land, transform)}
-    row = {k: round(v, 2) if k != "island" else v for k, v in row.items()}
-    row["own_squares_pct"] = round(100 * (row["newer_10m_km2"] / older - 1), 1)
-    row["same_squares_pct"] = round(100 * (row["newer_on_30m_km2"] / older - 1), 1)
-    row["same_squares_centre_pct"] = round(100 * (area_km2(centred & land, transform) / older - 1), 1)
-    row["same_squares_half_pct"] = round(100 * (area_km2((half >= .5) & land, transform) / older - 1), 1)
-    return row
+           "newer_on_30m_km2": area_km2((inside > 0) & land, transform)}
+
+    def against_older(km2: float) -> float:
+        return round(100 * (km2 / older - 1), 1)
+    # The answer depends on when a 30 m square counts: as soon as one 10 m square in it is
+    # settled, or when at least half of it is (five of the nine).
+    row |= {"own_squares_pct": against_older(row["newer_10m_km2"]),
+            "same_squares_pct": against_older(row["newer_on_30m_km2"]),
+            "same_squares_half_pct": against_older(area_km2((inside >= 5) & land, transform))}
+    return {k: round(v, 2) if k.endswith("km2") else v for k, v in row.items()}
 
 
 def main() -> None:

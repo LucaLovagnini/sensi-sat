@@ -170,7 +170,7 @@ These each cost real time to find. Read before touching the data code.
    (issue #86). Read a file's transform; count in 10 m pixels with `grid.parts_of`; make
    a finer grid with `grid.split`, never with `for_island(island, PIXEL_DEG / 2)`, which
    does not line up on every island. In the viewer, `entry.pixelDeg` and `rowAreas()`.
-   **A raster that changes gets a new file name** (`LayerSpec.mosaic_name`,
+   **A map file that changes in any way gets a new name** (`LayerSpec.mosaic_name`,
    `catalog.mosaic_path`; never type `archipelago.tif`), and the old file stays on the
    server, because maps and indexes already in browsers go on reading it.
 3. **Extent and surface are different quantities.** Extent = pixels *containing*

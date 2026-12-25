@@ -424,7 +424,9 @@ viewer that reads the new one is deployed with it. It sends the rasters first, t
 catalogue and the statistics, then `index.json`. If a file fails, what comes after it waits,
 and the same command run again sends only what is missing.
 
-**A raster that changes gets a new file name, and the old file stays.** The files are read
+**A map file that changes in any way gets a new name, and the old file stays.** Even one
+changed value counts: the blocks are compressed, so it moves the ones behind it, and a map
+that has read the old file's list of blocks would look for them in the wrong place. The files are read
 by pages we no longer control: a map somebody opened before the release, and an `index.json`
 or the first bytes of a raster kept by a browser. Under one name those mix with the new
 file. Both failures were reproduced with the 5 m building layer (issue #86): an old viewer

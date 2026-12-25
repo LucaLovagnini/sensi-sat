@@ -203,10 +203,12 @@ edges of ours. The places are the same, square by square. The year changed on 22
 | La Graciosa | 0.16 | 0.01 | 0.00 | 0.05 | 8.8 → 7.7 % |
 | all islands | 239.06 | 6.15 | 5.43 | 11.26 | 36.6 → 36.3 % |
 
-**How we know that they are in place now.** Each tile was put on the grid a second time by
-GDAL's own reprojection, and the published years compared with it at every shift of up to
-six squares. In the old file the best match is one to three squares away, on every island. In
-the new one it is at no shift, and there all of them match (100 %).
+**How we know that they are in place now.** Since every 10 m square lies inside one WSF
+Evolution square, there is one right answer for each, and it can be read in the original
+file. Each tile was put on the grid a second time by GDAL's own reprojection, which our code
+does not use here. In the new file every settled square carries the value of the WSF
+Evolution square around it (100 %). In the old one 9.6 % did not, and they matched best
+one to three squares away, on every island.
 
 **What this does not repair.** WSF Evolution is itself out of line with what stands on the
 ground. In its true position it fits the places of WSF Tracker best when it is moved, and
