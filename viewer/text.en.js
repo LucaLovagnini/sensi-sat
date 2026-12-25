@@ -159,7 +159,7 @@ export default {
     sealed: '1 % → 100 % of the pixel sealed',
     surface: (year) => `m² built per cell, ${year}`,
     changeIn: (period) => `Change in ${period}`,
-    changeNote: 'The number below counts new and lost cover only. Zoom in: '
+    changeNote: 'The km² count new and lost cover only. Zoom in: '
       + 'single losses inside towns can disappear when zoomed out. Do not read a '
       + 'difference in the grey between the periods as growth: each was mapped separately, '
       + 'and the two disagree about what was already built in the year they share.',

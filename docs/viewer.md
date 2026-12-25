@@ -637,3 +637,74 @@ when it was last recorded.
 What the check cannot see is listed in `docs/design/figure-provenance.md` §7. Above all, it
 does not read Spanish: that a sentence says what the English says is judged by the person
 who reviews the pull request.
+
+## 9. On a phone, and the test in a real browser
+<!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25 -->
+
+On a phone the panel used to open on the basemap buttons, the layer menu and a long note.
+The slider, the number and the legend came after them, so nobody saw them without scrolling.
+On a small screen the order is now: layer, year, number, legend, warnings, basemap, links. A
+small screen is one up to 760 px wide or 500 px high, so a phone on its side counts too. On a
+larger screen the order is the old one.
+
+- **The map keeps 42 % of an upright screen** and the panel takes 58 %, or 360 px if that is
+  more: a short phone needs that much to show the number. The panel never takes more than 75 %,
+  so that a page enlarged to twice its size still has a map.
+- **The layer's note is folded** behind a button that says it holds the layer's limits, on every
+  screen lower than 1080 px. On a laptop, 1280 × 800, the number was 144 px below the edge of
+  the panel, and now it is in sight when a layer opens. In "Added since", the notes of that mode
+  stand between the slider and the number and can still push it down. From 1080 px up the note
+  is open and there is no button.
+- **The button is hidden until `app.js` can answer it.** Without the script, the note and the
+  link in it are simply there.
+- **Warnings that depend on the year or the zoom are never folded.** When there is more below,
+  the bottom edge of the panel is lighter on a small screen, because phones show no scroll bar.
+- **With forced colours** (high contrast, where the system replaces the colours of the page) the
+  slider and the menu are the browser's own. Ours are made of backgrounds, which are taken away.
+- **Everything you press is at least 44 px high**, on small screens and on any screen used by
+  touch.
+- **`order` in `style.css` moves the picture, not the Tab key or a screen reader.** So
+  `arrangePanel` in `app.js` puts the blocks in the same order. It asks `style.css` whether
+  the screen is small (`--small-screen`), so the sizes are written in one place.
+- **There is room for the small chart of issue #83** between the number and the legend. As the
+  map opens at 390 × 844, about 120 px are free below the legend; only the "zoomed out" warning
+  stands there.
+
+On "About the data", Tables 1 and 2 become blocks, one per row, up to 640 px. Their tags carry
+`role` attributes that repeat what the tags already say: a table that is drawn as something else
+stops being a table for some screen readers.
+
+**The test.** `viewer/browser/` opens the real pages in Chromium with Playwright, a library that
+drives a browser:
+
+```bash
+cd viewer
+npx playwright-core install --only-shell chromium     # once, and after a Playwright update
+npm run test:browser
+```
+
+It checks what no test of the source can: that the slider and the number are in sight on every
+layer, that nothing runs off the side, that another year or layer changes the number to the
+published one, and that everything is large enough for a finger. On every page it also fails for
+an error in the console, and for a request to another machine: the two basemap providers are
+answered with a grey picture, and the browser cannot look up any other name. The pages come with
+the same Content Security Policy as on the site. The rasters are invented (`site.mjs`), and the
+statistics are the published ones.
+
+It is not part of `npm test`, so `pytest` and the publishing scripts do not need a browser. In CI
+it is a step of the `tests` job. A missing browser fails it, and so does a skipped test or fewer
+tests than `run.mjs` records.
+
+CI runs Chromium only. To run the same tests in the engines of Safari and Firefox, by hand:
+
+```bash
+npx playwright-core install webkit firefox
+SENSISAT_BROWSER=webkit npm run test:browser
+SENSISAT_BROWSER=firefox npm run test:browser
+```
+
+In Safari's engine they press Option and Tab together. Safari's Tab key alone goes only to fields
+and menus, unless the visitor has changed that in the settings.
+
+What the tests do not see: a real finger, a real screen reader, and the browser's own bars, which
+take part of a phone's screen.

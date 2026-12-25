@@ -39,18 +39,24 @@
   <noscript><p class="note">This map needs JavaScript, which is switched off or blocked in
     your browser. The page about the data, linked below, works without it.</p></noscript>
 
-  <div class="field">
+  <!-- On a small screen style.css puts these blocks in another order: the layer, the year
+       and the number first, the basemap last. app.js moves the controls to match. -->
+  <div class="field" id="basemap-field">
     <span>Basemap</span>
     <div class="modes modes-wrap" id="basemaps"></div>
     <p id="basemap-note" class="note"></p>
   </div>
 
-  <label class="field">
+  <label class="field" id="layer-field">
     <span>Layer</span>
     <select id="layer"></select>
   </label>
-  <p id="layer-note" class="note"></p>
-  <p class="attrib"><a id="layer-about" href="about-the-data.html">More about this layer &rarr;</a></p>
+  <!-- app.js shows the button once it can answer it. See style.css. -->
+  <button type="button" id="notes-toggle" hidden aria-expanded="false" aria-controls="layer-notes">&#9888; What this layer shows, and its limits</button>
+  <div id="layer-notes">
+    <p id="layer-note" class="note"></p>
+    <p class="attrib"><a id="layer-about" href="about-the-data.html">More about this layer &rarr;</a></p>
+  </div>
 
   <div class="field" id="period-control" role="group" aria-labelledby="period-label" hidden>
     <span id="period-label">Period</span>
@@ -58,7 +64,7 @@
   </div>
 
   <div id="time-controls">
-    <div class="field">
+    <div class="field" id="view-field">
       <span>View</span>
       <div class="modes" id="viewmodes">
         <button data-mode="state" class="on">State at year</button>
@@ -70,9 +76,11 @@
     <div class="year-row">
       <output id="year-out"></output>
       <button id="play" title="Play through the years">&#9658;</button>
+      <div class="slider">
+        <input type="range" id="year" aria-label="Year" min="1900" max="2020" value="2020" step="1">
+        <div class="ticks"><span id="tick-min"></span><span id="tick-max"></span></div>
+      </div>
     </div>
-    <input type="range" id="year" aria-label="Year" min="1900" max="2020" value="2020" step="1">
-    <div class="ticks"><span id="tick-min"></span><span id="tick-max"></span></div>
     <p id="precision-note" class="warn"></p>
     <p id="seam-note" class="seam"></p>
   </div>

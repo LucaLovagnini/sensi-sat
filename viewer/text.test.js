@@ -42,6 +42,14 @@ test('the page\'s own language is used, and English when we do not have it', () 
   assert.ok(!/navigator\.|toLocale|Intl\./.test(CODE), 'app.js formats something by itself');
 });
 
+test('no text says where another one stands', () => {
+  // The panel has one order on a small screen and another on a large one. "The number below"
+  // was above the sentence on a phone.
+  const texts = readFileSync(new URL('./text.en.js', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.deepEqual(texts.match(/.*\b(below|above|beside|on the (left|right))\b.*/gi), null);
+});
+
 /* ---------------------------------------------------------------- numbers */
 
 test('English numbers', () => {
