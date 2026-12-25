@@ -91,6 +91,64 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 #readout .big { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #readout .cap { color: var(--muted); font-size: 11.5px; }
 
+/* Three lines, the most it needs: with one line less over the next view, all that follows
+   would jump. */
+#readout.steady .cap { min-height: 3lh; }
+
+/* The chart of the area on screen. The numbers and years are HTML, so that they keep their
+   shape in a picture that is stretched to the width of the panel. */
+#growth { font-size: 12px; }
+#growth[hidden] { display: none; }
+#growth h2 { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; }
+.plot { position: relative; height: 54px; border: solid var(--line); border-width: 1px 0; }
+.plot b { position: absolute; top: 1px; left: 0; font-weight: 400; font-size: 11px; line-height: 1.3; color: var(--muted); }
+.plot svg { position: absolute; width: 100%; height: 100%; overflow: visible; }
+.plot path { fill: none; vector-effect: non-scaling-stroke; }
+.plot .until { fill: rgba(255, 178, 0, .38); }       /* the colours of the map in each view */
+.plot .since { fill: rgba(255, 90, 60, .5); }
+.plot .band { fill: #92a2b3; stroke: #92a2b3; stroke-width: 1; stroke-linejoin: round; }
+.plot .line { stroke: #92a2b3; stroke-width: 2; stroke-linejoin: round; }
+.plot .year { stroke: var(--text); stroke-width: 1; }
+.plot .dot { stroke: var(--text); stroke-width: 8; stroke-linecap: round; }
+.years { position: relative; height: 15px; font-size: 11px; line-height: 15px; color: var(--muted); }
+.years span { position: absolute; transform: translateX(-50%); }
+.years span:first-child { transform: none; }
+.years span:last-child { transform: translateX(-100%); }
+#growth-half { margin: 3px 0 0; }
+#growth summary { padding: 6px 0; color: var(--accent); cursor: pointer; }
+#growth table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; line-height: 1.6; }
+#growth th { padding: 0 8px 0 0; font-weight: 400; text-align: left; }
+#growth thead th { color: var(--muted); white-space: nowrap; }
+#growth thead th:nth-child(2) { padding-right: 8px; text-align: right; }
+#growth td:last-child, #growth thead th:last-child { padding: 0; text-align: right; }
+#growth tbody th, #growth td:last-child { white-space: nowrap; }
+#growth td:nth-child(2) { width: 100%; padding-right: 8px; }
+/* The amount takes the same room in every row, or a bar beside a longer one would be shorter
+   than it should be. */
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) 5.8em; align-items: center; gap: 6px; }
+.bar i { height: 11px; background: var(--accent); border: 1px solid var(--accent); border-radius: 0 3px 3px 0; }
+.bar i.rounded { background: rgba(255, 178, 0, .3); }
+.bar i.none { width: 0; border: none; }
+.bar span { text-align: right; }
+#growth ul { margin: 8px 0 0; padding: 0 0 0 16px; color: var(--muted); }
+#growth li:empty { display: none; }
+/* A page enlarged on a phone: the bar goes over its amount. */
+@media (max-width: 300px) {
+  .bar { grid-template-columns: 1fr; gap: 0; }
+  #growth :is(th, td, thead th:nth-child(2)) { padding-right: 4px; white-space: normal; }
+  #growth td:nth-child(2) { width: 40%; }
+  .years span:nth-child(3) { display: none; }
+}
+/* High contrast: the system's own colours, which it does not give to a picture by itself. */
+@media (forced-colors: active) {
+  .plot .until, .plot .since { fill: Highlight; }
+  .plot .band { fill: GrayText; stroke: GrayText; }
+  .plot .line { stroke: GrayText; }
+  .plot .year, .plot .dot { stroke: CanvasText; }
+  .bar i { forced-color-adjust: none; background: CanvasText; border-color: CanvasText; }
+  .bar i.rounded { background: Canvas; }
+}
+
 footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; }
 #status { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
 #status.error { color: #ff8f7a; }
@@ -133,6 +191,7 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   }
   .ticks { margin-top: -10px; pointer-events: none; }
 
+  #growth summary { padding: 13px 0; }
   .attrib { font-size: 12px; }
   .attrib a { display: inline-block; padding: 13px 0; font-size: 13px; }
   /* Inside a sentence: more room to touch, without moving the lines apart. */
@@ -169,11 +228,12 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #readout { order: 7; }
   #precision-note { order: 8; }    /* it warns about the number, so it is right below it */
   #legend { order: 9; }
-  #mode-note { order: 10; }
-  #caption { order: 11; }
-  #seam-note { order: 12; }
-  #basemap-field { order: 13; }
-  footer { order: 14; }
+  #growth { order: 10; }
+  #mode-note { order: 11; }
+  #caption { order: 12; }
+  #seam-note { order: 13; }
+  #basemap-field { order: 14; }
+  footer { order: 15; }
 
   /* The name of a control beside it, not above. */
   #layer-field, #period-control, #view-field { flex-direction: row; align-items: center; }

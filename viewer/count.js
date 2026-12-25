@@ -478,14 +478,21 @@ export function sumStats(entries) {
  * negative result can only be floating-point noise.
  */
 export function addedSince(series, from) {
+  if (!Object.keys(series || {}).length) return 0;
+  return Math.max(0, round6(totalAt(series, Infinity) - totalAt(series, from)));
+}
+
+/**
+ * The running total of a cumulative series AT a year: the value of the last key at or before
+ * it, or the first value for a year before them all.
+ *
+ * An exact-key lookup would return undefined — and NaN km² — for any year the series happens
+ * not to list; carrying forward is right because the series is cumulative. The number on
+ * screen, "Added since" and the chart (growth.js) all read a series through this function.
+ */
+export function totalAt(series, year) {
   const keys = Object.keys(series || {}).map(Number).sort((a, b) => a - b);
-  if (!keys.length) return 0;
-  // The running total AT a year is the value of the last key at or before it. An
-  // exact-key lookup would return undefined — and NaN km² — for any year the series
-  // happens not to list; carrying forward is right because the series is cumulative.
-  const at = (v) => series[String(keys.filter((k) => k <= v).pop() ?? keys[0])];
-  const total = series[String(keys[keys.length - 1])];
-  return Math.max(0, round6(total - at(from)));
+  return series?.[String(keys.filter((k) => k <= year).pop() ?? keys[0])];
 }
 
 /* ---------------------------------------------------------------- captions */

@@ -24,14 +24,19 @@
  */
 const THOUSANDS = {es: '\u202f'};
 
-/** A function that writes a number in this language; "—" for a number we do not have. */
-export function numberFormat(language) {
-  const format = new Intl.NumberFormat(language, {maximumFractionDigits: 2});
+/**
+ * A function that writes a number in this language; "—" for a number we do not have.
+ * With `decimals` it always writes that many, for a column whose decimal points line up.
+ */
+export function numberFormat(language, decimals) {
+  const format = new Intl.NumberFormat(language,
+    {minimumFractionDigits: decimals ?? 0, maximumFractionDigits: decimals ?? 2});
+  const nothing = 0.5 * 10 ** -(decimals ?? 2);
   const thousands = THOUSANDS[language];
   return (n) => {
     if (n == null || !isFinite(n)) return '—';
     // Anything that rounds to nothing is a plain 0: "-0" would read as a loss.
-    return format.formatToParts(Math.abs(n) < 0.005 ? 0 : n)
+    return format.formatToParts(Math.abs(n) < nothing ? 0 : n)
       .map(({type, value}) => (type === 'group' && thousands ? thousands : value)).join('');
   };
 }

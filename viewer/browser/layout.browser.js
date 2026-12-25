@@ -25,7 +25,7 @@ const PHONES = {'a phone': PHONE, 'a small phone': SMALL_PHONE, 'a phone on its 
 const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP};
 const LAYERS = Object.keys(textsOf('en').layers);
 const UNTIMED = ['covered-agriculture', 'density-current', 'loss-events'];
-const number = numberFormat('en');
+const number = numberFormat('en'), hundredths = numberFormat('en', 2);
 // Safari's Tab key goes only to fields and menus, unless its settings say otherwise. Option
 // and Tab together go to every control.
 const TAB = ENGINE === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -52,7 +52,8 @@ const hidden = (page, selectors) => page.evaluate(([all, screen]) => all.filter(
 const tooWide = (page) => page.evaluate(({width}) => {
   const out = [];
   if (document.documentElement.scrollWidth > width) out.push(`the page is ${document.documentElement.scrollWidth} px wide`);
-  for (const element of document.querySelectorAll('#map, #panel, #panel *, article > *, section > *')) {
+  // A picture is measured whole: Firefox gives the lines inside one a box wider than it draws.
+  for (const element of document.querySelectorAll('#map, #panel, #panel *:not(svg *), article > *, section > *')) {
     const box = element.getBoundingClientRect();
     if (box.width && (box.right > width + 0.5 || box.left < -0.5)) out.push(element.id || element.className || element.tagName);
   }
@@ -78,7 +79,7 @@ const picture = async (page, selector) => {
 
 /** The blocks of the panel that are on show, in the order of the page, and where each is drawn. */
 const blocks = (page) => page.evaluate(() => [...document.querySelectorAll('#panel :is(header, #layer-field, '
-  + '#notes-toggle, #period-control, #view-field, .year-row, #readout, #precision-note, #legend, #mode-note, '
+  + '#notes-toggle, #period-control, #view-field, .year-row, #readout, #precision-note, #legend, #growth, #mode-note, '
   + '#caption, #seam-note, #basemap-field, footer)')].map((e) => [e.id || e.className || e.tagName, e.getBoundingClientRect()])
   .filter(([, box]) => box.height).map(([block, box]) => ({block, top: box.top})));
 const names = (read) => read.map(({block}) => block);
@@ -86,6 +87,27 @@ const names = (read) => read.map(({block}) => block);
 const chooseLayer = async (page, id) => {
   await page.selectOption('#layer', id);
   await drawn(page, id);
+};
+/**
+ * Move the map to a place, `width` degrees wide, and wait until the number is `regime`: 'near',
+ * counted in the view, or 'far', added up. On a slow machine a view that is counted shows the
+ * sum of its islands first.
+ */
+const moveTo = async (page, center, width, regime) => {
+  await page.evaluate(([to, degrees]) => {
+    const {map, state} = window.sensisat;
+    state.scope = null;
+    map.getView().setCenter(to);
+    map.getView().setResolution(degrees / map.getSize()[0]);
+  }, [center, width]);
+  await page.waitForFunction((wanted) => window.sensisat.state.scope?.regime === wanted, regime);
+  await page.waitForTimeout(300);
+};
+const TENERIFE = [-16.5, 28.3], SEA = [-15.98, 27.6];
+/** The height of the chart's dot, from 0 at the bottom to 1 at the end of the curve. */
+const dot = async (page) => {
+  const [, x, y] = (await page.locator('#growth .dot').getAttribute('d')).match(/^M([\d.]+),([\d.-]+)L/).map(Number);
+  return {x: x / 100, y: 1 - y / 100};
 };
 const shownNumber = (page) => page.locator('#readout .big').innerText();
 
@@ -142,12 +164,12 @@ for (const [name, screen] of Object.entries(SCREENS)) {
   test(`${name}: the Tab key goes through the controls in the order they are seen`, () =>
     openMap(screen, async (page) => {
       await page.click('#viewmodes [data-mode=since]');      // its note holds a link
-      const order = await page.evaluate(() => [...document.querySelectorAll('#panel :is(a, button, select, input)')]
+      const order = await page.evaluate(() => [...document.querySelectorAll('#panel :is(a, button, select, input, summary)')]
         .filter((e) => e.checkVisibility()).map((e) => {
           const box = e.getBoundingClientRect();
           return {name: e.id || e.textContent.trim(), top: box.top, bottom: box.bottom, left: box.left};
         }));
-      assert.ok(order.length >= 11, `only ${order.length} controls`);
+      assert.ok(order.length >= 12, `only ${order.length} controls`);
       for (const [i, next] of order.entries()) {
         const last = order[i - 1];
         if (!last) continue;
@@ -190,7 +212,7 @@ for (const [name, screen] of Object.entries(PHONES)) {
     await page.click('#viewmodes [data-mode=since]');
     await page.click('#notes-toggle');
     const small = await page.evaluate(() => [...document.querySelectorAll(
-      '#panel :is(a, button, select, input), .ol-zoom button')].filter((e) => e.checkVisibility()).map((e) => {
+      '#panel :is(a, button, select, input, summary), .ol-zoom button')].filter((e) => e.checkVisibility()).map((e) => {
       const {width, height} = e.getBoundingClientRect();
       return `${e.id || e.textContent.trim()}: ${width.toFixed()} x ${height.toFixed()}`;
     }).filter((line) => line.match(/(\d+) x (\d+)$/).slice(1).some((side) => side < 44)));
@@ -232,6 +254,7 @@ for (const [name, screen] of Object.entries({'an enlarged page': ENLARGED, 'a sh
     if (screen === SHORT_PHONE) assert.deepEqual(await hidden(page, ['#layer', '#year', '#readout .big']), []);
     const map = await page.locator('#map').boundingBox();
     assert.ok(map.width === screen.width && map.height >= 100, `the map has ${map.width} x ${map.height} px`);
+    await page.click('#growth summary');
     for (const id of LAYERS) {
       await chooseLayer(page, id);
       assert.deepEqual(await tooWide(page), [], id);
@@ -277,6 +300,131 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESK
       await page.locator('#notes-toggle').click({timeout: 5000});
       assert.equal(await page.locator('#layer-about').isVisible(), true);
     }));
+}
+
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: the chart is in sight as the map opens, and its dot is the number`, () => openMap(screen, async (page) => {
+    assert.deepEqual(await hidden(page, ['#growth-title', '#growth-curve']), []);
+    const last = Number(await page.locator('#year-out').innerText());
+    const total = publishedTotal('buildings-dated', 'extent_by_year', last);
+    const set = (year) => page.locator('#year').evaluate((slider, value) => {
+      slider.value = value; slider.dispatchEvent(new Event('input'));
+    }, year);
+    for (const mode of ['state', 'since']) {
+      await page.click(`#viewmodes [data-mode=${mode}]`);
+      for (const year of [1900, 1955, 1960, 1987, 2010, last]) {
+        await set(year);
+        const {x, y} = await dot(page);
+        const drawn = total * (mode === 'state' ? y : 1 - y);
+        assert.ok(Math.abs(x - (year - 1900) / (last - 1900)) < 1e-4, `${mode}, ${year}: at ${x}`);
+        // The number is printed with two decimals.
+        assert.ok(Math.abs(drawn - Number((await shownNumber(page)).replace(/ km²|,/g, ''))) < 0.007, `${mode}, ${year}: ${drawn}`);
+      }
+    }
+  }));
+
+  test(`${name}: nothing moves when the map does, or while it counts, and there is no empty chart`, () => openMap(screen, async (page) => {
+    const places = () => page.evaluate(() => Object.fromEntries(['.year-row', '#readout', '#legend', '#growth', '#growth details']
+      .map((s) => [s, document.querySelector(s).getBoundingClientRect().top])));
+    const before = await places();
+    // Every step of a move is looked at, not only the end: the number of the whole islands is
+    // there first, if the count takes long.
+    await page.evaluate(() => {
+      window.moved = [];
+      const top = () => document.querySelector('#growth details').getBoundingClientRect().top;
+      const first = top();
+      new MutationObserver(() => { if (Math.abs(top() - first) > 0.5) window.moved.push(document.querySelector('#readout').innerText); })
+        .observe(document.querySelector('#readout'), {childList: true, subtree: true});
+    });
+    await moveTo(page, TENERIFE, 0.05, 'near');
+    assert.match(await page.locator('#growth-title').innerText(), /in view/);
+    assert.deepEqual(await places(), before, 'a town');
+    // Everything in the invented rasters is of 1900, so here no decade has a bar.
+    const bars = await page.evaluate(() => {
+      const details = document.querySelector('#growth details');
+      details.open = true;                        // not by a press, which would scroll the panel
+      const widths = [...details.querySelectorAll('i')].map((bar) => bar.getBoundingClientRect().width);
+      details.open = false;
+      return widths;
+    });
+    assert.deepEqual(bars, Array(13).fill(0), 'a decade with nothing new has a bar');
+    await moveTo(page, [-14.2, 28.8], 1.2, 'far');       // three islands with long names
+    assert.match(await page.locator('#growth-title').innerText(), /Lanzarote/);
+    assert.deepEqual(await places(), before, 'three islands');
+    assert.deepEqual(await page.evaluate(() => window.moved), []);
+
+    await moveTo(page, SEA, 0.05, 'near');
+    assert.equal(await shownNumber(page), '0 km²');
+    assert.equal(await page.locator('#growth').isVisible(), false);
+    const {'#growth': _, '#growth details': __, ...others} = before;
+    for (const [selector, top] of Object.entries(others)) assert.equal((await places())[selector], top, `${selector}, at sea`);
+    for (const id of LAYERS.slice(1)) {
+      await chooseLayer(page, id);
+      assert.equal(await page.locator('#growth').isVisible(), false, id);
+    }
+  }));
+}
+
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: with an older index.html, without the chart, the map and the number still work`, () =>
+    openMap({...screen, without: 'chart'}, async (page) => {
+      assert.equal(await page.locator('#growth').count(), 0);
+      const opened = await shownNumber(page);
+      assert.equal(opened, `${number(publishedTotal('buildings-dated', 'extent_by_year', 2026))} km²`);
+      await page.click('#viewmodes [data-mode=since]');
+      assert.notEqual(await shownNumber(page), opened);
+      assert.equal(await page.locator('#mode-note').isVisible(), true);
+      assert.doesNotMatch(await page.locator('#panel').innerText(), /null|undefined/);
+      await chooseLayer(page, 'density-trend');
+    }));
+}
+
+for (const [name, screen] of Object.entries(SCREENS)) {
+  test(`${name}: the decades open by keyboard, are a table, and each bar is as long as its amount`, () => openMap(screen, async (page) => {
+    await page.focus('#growth summary');
+    await page.keyboard.press('Enter');
+    const table = page.locator('#growth').getByRole('table');
+    assert.equal(await table.getByRole('columnheader').count(), 3);
+    assert.equal(await table.getByRole('rowheader').count(), 14);
+    assert.deepEqual(await tooWide(page), []);
+
+    const total = (year) => publishedTotal('buildings-dated', 'extent_by_year', year);
+    const added = [2010, 2000, 1990, 1980, 1970, 1960, 1950].map((year) => [year, total(year) - total(year - 10)]);
+    // All in one step: the table is written again when the first count arrives.
+    const rows = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#growth-decades tr')].map((row) =>
+      [row.querySelector('th').innerText, {cells: [...row.querySelectorAll('td')].map((cell) => cell.innerText.trim()),
+                                           bar: row.querySelector('i')?.getBoundingClientRect().width}])));
+    // The decimal points of each column stand under each other.
+    const points = await page.evaluate(() => [':nth-child(2)', ':last-child'].map((column) =>
+      [...document.querySelectorAll(`#growth-decades td${column}`)].flatMap((cell) => {
+        const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT).nextNode();
+        if (!text) return [];
+        const range = document.createRange(), at = text.data.indexOf('.');
+        range.setStart(text, at); range.setEnd(text, at + 1);
+        return [range.getBoundingClientRect().left];
+      })));
+    assert.deepEqual(points.map((all) => all.length), [13, 14]);
+    for (const all of points) assert.ok(Math.max(...all) - Math.min(...all) < 0.6, `the points are at ${all}`);
+
+    const longest = rows['2001–2010'].bar;
+    assert.ok(longest > 35, `the longest bar is ${longest} px`);
+    for (const [year, km2] of added) {
+      const {cells, bar} = rows[`${year - 9}–${year}`];
+      assert.deepEqual(cells, [hundredths(km2), hundredths(total(year))]);
+      assert.ok(Math.abs(bar - longest * km2 / added[0][1]) < 1.1, `${year}: ${bar} px of ${longest}`);
+    }
+  }));
+}
+
+for (const colours of ['none', 'active']) {
+  test(`the chart is drawn, with forced colours: ${colours}`, () => openMap(DESKTOP, async (page) => {
+    await page.emulateMedia({forcedColors: colours});
+    await page.click('#growth summary');
+    const curve = await picture(page, '#growth-curve .plot');
+    assert.ok(curve.others > 3000, `only ${curve.others} pixels of the curve differ from what is behind it`);
+    const bar = await picture(page, '#growth tr:nth-child(12) .bar');
+    assert.ok(bar.others > 500, `only ${bar.others} pixels of the bar and its number differ`);
+  }));
 }
 
 test('turning a tablet, or resizing a window, puts the blocks in order both ways', () => openMap(DESKTOP, async (page) => {

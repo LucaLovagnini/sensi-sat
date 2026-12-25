@@ -17,7 +17,7 @@ body:
     id: layer
     attributes:
       label: Which layer were you looking at?
-      description: The name shown in the "Layer" menu, beside the map.
+      description: The name shown in the "Layer" menu, in the map's panel.
       options:
         - Buildings, dated (cadastre)
         - Settlement extent to 2015
