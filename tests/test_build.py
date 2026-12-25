@@ -340,14 +340,13 @@ def test_the_recorded_sizes_survive_a_run_without_every_raster(
 
 def test_missing_rasters_names_each_published_file_that_is_not_there(seam, tmp_path):
     wanted = [f"{name}/{spec.mosaic_name}.tif" for name, spec in build.layers.LAYERS.items()]
-    wanted += [f"density-current/{i.lower().replace(' ', '-')}.confidence.tif" for i in ISLANDS]
     assert sorted(build._missing_rasters()) == sorted(wanted)
     for name in wanted:
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).touch()
     assert build._missing_rasters() == []
-    (tmp_path / "density-current" / "tenerife.confidence.tif").unlink()
-    assert build._missing_rasters() == ["density-current/tenerife.confidence.tif"]
+    (tmp_path / "density-current" / "archipelago.tif").unlink()
+    assert build._missing_rasters() == ["density-current/archipelago.tif"]
 
 
 def test_a_document_sync_that_returns_an_error_is_reported(seam, monkeypatch, tmp_path, capsys):
@@ -407,7 +406,7 @@ def test_the_build_checks_empty_ground_for_exactly_the_layers_that_claim_buildin
         if callable(getattr(build.qa, name)) and not name.startswith("_") and name.islower():
             monkeypatch.setattr(build.qa, name, lambda *a, **k: None)
     monkeypatch.setattr(build.qa, "negative_control", lambda layer, *a: asked.append(layer))
-    built = SimpleNamespace(data=np.zeros((2, 2), "uint8"), transform=None, nodata=0, companions=[],
+    built = SimpleNamespace(data=np.zeros((2, 2), "uint8"), transform=None, nodata=0,
                             properties={"change_km2": {label: {} for _, label in layers.LOSS_PERIODS}})
     for spec in layers.LAYERS.values():
         try:

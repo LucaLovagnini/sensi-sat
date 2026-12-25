@@ -254,8 +254,7 @@ def test_density_current_rounds_the_bilinear_percentage(monkeypatch, tiny_transf
 def test_the_density_layers_declare_no_nodata(monkeypatch, tiny_transform):
     """Issue #18. In both density layers 0 is a measurement (0 % sealed, 0 m2 built).
     Declared as nodata, every empty pixel dropped out of the averaged overviews and
-    the zoomed-out map drew about twice (2.15x) the real sealing. The confidence companion
-    keeps nodata 0: there, 0 means no confidence value at all."""
+    the zoomed-out map drew about twice (2.15x) the real sealing."""
     import numpy as np
 
     from sensisat import derive
@@ -264,7 +263,6 @@ def test_the_density_layers_declare_no_nodata(monkeypatch, tiny_transform):
     _fake_density_sources(monkeypatch, tiny_transform, np.zeros((2, 3), "float32"))
     current = layers.build("density-current", "Gran Canaria")
     assert current.nodata is None
-    assert [c.nodata for c in current.companions] == [0]
 
     monkeypatch.setattr(ghsl, "load", lambda epoch, bbox: (
         np.zeros((2, 3), "uint16"), tiny_transform, "EPSG:4326"))

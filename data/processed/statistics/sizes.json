@@ -1,5 +1,4 @@
 {
-  "confidence_bytes": 26778809,
   "mosaic_bytes": {
     "buildings-dated": 13966206,
     "covered-agriculture": 1895546,
@@ -9,5 +8,5 @@
     "settlement-era-a": 6921481,
     "settlement-era-b": 4936388
   },
-  "published_bytes": 76833700
+  "published_bytes": 50051009
 }

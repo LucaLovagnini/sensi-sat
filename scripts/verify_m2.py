@@ -82,10 +82,8 @@ def main() -> int:
 
     # 6. Size. Reported, not asserted — see the note below.
     total_mib = sum(f.stat().st_size for f in PROCESSED.rglob("*") if f.is_file()) / 1048576
-    viewer_mib = sum(f.stat().st_size for f in PROCESSED.rglob("*.tif")
-                     if ".confidence." not in f.name) / 1048576
-    print(f"\n  published {total_mib:.1f} MiB total; {viewer_mib:.1f} MiB excluding the "
-          f"confidence companions")
+    published = json.loads((PROCESSED / "statistics" / "sizes.json").read_text())["published_bytes"] / 1048576
+    print(f"\n  {total_mib:.1f} MiB on disk, {published:.1f} MiB of it published")
 
     passed = sum(1 for _, ok, _ in CHECKS if ok)
     print(f"\n  {passed}/{len(CHECKS)} acceptance checks passed")

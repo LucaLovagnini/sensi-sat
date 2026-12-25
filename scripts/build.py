@@ -95,40 +95,23 @@ def build_one(layer: str, island: str, *, skip_existing: bool = False) -> dict |
         tags={"sensisat_layer": layer, "sensisat_island": island,
               "sensisat_measure": spec.measure, "sensisat_encoding": spec.encoding},
     )
-    companion_paths = {}
-    for companion in built.companions:
-        companion_path = out_path.with_name(f"{out_path.stem}.{companion.key}.tif")
-        write_cog(companion_path, companion.data, built.transform, built.crs,
-                  nodata=companion.nodata, band_descriptions=companion.band_descriptions,
-                  resampling=companion.resampling,
-                  tags={"sensisat_layer": layer, "sensisat_island": island,
-                        "sensisat_asset": companion.key})
-        companion_paths[companion.key] = companion_path
-
     size_mib = out_path.stat().st_size / 1048576
     total = headline_km2(spec, built)
     print(f"  {layer:20s} {island:14s} {size_mib:6.2f} MiB  {total:8.2f} km2  {time.time()-t0:5.1f}s")
 
-    gates = run_gates(spec, island, built, out_path, total, companion_paths)
+    gates = run_gates(spec, island, built, out_path, total)
     stats = per_zone(spec, island, built)
     return {"layer": layer, "island": island, "path": out_path, "built": built,
-            "companions": companion_paths,
             "gates": gates, "statistics": stats, "MiB": round(size_mib, 3),
             "headline_km2": round(total, 3)}
 
 
-def run_gates(spec, island, built, path, total, companion_paths=None) -> list[qa.Gate]:
+def run_gates(spec, island, built, path, total) -> list[qa.Gate]:
     gates = [qa.totals_in_band(spec.name, island, total), qa.cog_valid(path, spec.name, island),
              # Every statistic and every other gate here measures the array in memory.
              # This one reopens the file the array was written to and compares every
              # value, because a writer once changed them on the way out (issue #32).
              qa.readback(path, built.data, spec.name, island, nodata=built.nodata)]
-    for companion in built.companions:
-        companion_path = (companion_paths or {}).get(companion.key)
-        name = f"{spec.name}.{companion.key}"
-        gates += [qa.cog_valid(companion_path, name, island),
-                  qa.readback(companion_path, companion.data, name, island,
-                              nodata=companion.nodata)]
     data = built.data if built.data.ndim == 2 else built.data[0]
 
     if spec.says_built_or_not and spec.commission_risk:
@@ -375,11 +358,9 @@ def write_catalog(stats: dict) -> Path:
             if not path.exists():
                 continue
             entry = stats.get(name, {}).get(island, {})
-            companions = {p.name.split(".")[-2]: p
-                          for p in path.parent.glob(f"{path.stem}.*.tif")}
             by_layer.setdefault(name, []).append(
                 catalog.item_for(spec, island, entry.get("properties", {}), path,
-                                 base_dir=PROCESSED, companions=companions, stats=stats))
+                                 base_dir=PROCESSED, stats=stats))
 
     collections = [catalog.collection_for(layers.LAYERS[name], items, stats=stats)
                    for name, items in by_layer.items()]
@@ -418,11 +399,8 @@ def write_sizes(processed: Path = PROCESSED, index_bytes: int | None = None) -> 
 
 
 def _missing_rasters() -> list[str]:
-    """The published rasters that are not on disk: every layer's mosaic, and the
-    per-island confidence companions of density-current."""
+    """The published rasters that are not on disk: one per layer."""
     wanted = [catalog.mosaic_path(PROCESSED, name) for name in sorted(layers.LAYERS)]
-    wanted += [PROCESSED / "density-current" / f"{catalog._slug(island)}.confidence.tif"
-               for island in sorted(ISLAND_BBOX)]
     return [str(path.relative_to(PROCESSED)) for path in wanted if not path.exists()]
 
 

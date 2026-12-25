@@ -145,12 +145,6 @@ def size_six_layers() -> float:
     return sum(size_mib(x) for x in SIX)
 
 
-def size_confidence() -> float:
-    """The per-pixel confidence companion, the largest object in the project. It is
-    a separate STAC asset, so it is not in any layer's file_MiB."""
-    return sizes()["confidence_bytes"] / 2**20
-
-
 def size_published() -> float:
     """What a host would actually serve.
 

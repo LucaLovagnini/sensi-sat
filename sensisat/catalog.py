@@ -204,7 +204,7 @@ def is_build_intermediate(name: str, layer: str) -> bool:
     too: whatever is in the folder, one raster per layer ships.
     """
     published = layer in LAYERS and name == mosaic_file(layer)
-    return name.endswith(".tif") and not published and not name.endswith(".confidence.tif")
+    return name.endswith(".tif") and not published
 
 
 #: Names a machine leaves behind in a folder, which no build writes. A list rather than
@@ -249,8 +249,6 @@ def published_sizes(processed: Path, index_bytes: int) -> dict:
     here, once, and records them beside the statistics, which are tracked.
 
     - `mosaic_bytes`: per layer, its archipelago COG, the one file the viewer reads.
-    - `confidence_bytes`: the per-island confidence companions of density-current,
-      published as STAC assets of their own, so inside no layer's mosaic.
     - `published_bytes`: every file `publish.py` copies into dist/data/, which is
       every file under `processed` that is neither a build intermediate nor local
       clutter (`is_local_clutter`), measured as it will be served. Two files are
@@ -270,13 +268,10 @@ def published_sizes(processed: Path, index_bytes: int) -> dict:
         return not any(is_local_clutter(part) for part in path.relative_to(processed).parts)
 
     mosaics = {name: p.stat().st_size for name in sorted(LAYERS) if (p := mosaic_path(processed, name)).exists()}
-    confidence = sum(p.stat().st_size for p in (processed / "density-current").glob("*.confidence.tif")
-                     if wanted(p))
     counted_apart = {processed / RUNTIME_INDEX, processed / "statistics" / SIZES}
     on_disk = sum(f.stat().st_size for f in processed.rglob("*")
                   if f.is_file() and wanted(f) and f not in counted_apart and not is_build_intermediate(f.name, f.parent.name))
-    return {"mosaic_bytes": mosaics, "confidence_bytes": confidence,
-            "published_bytes": on_disk + index_bytes}
+    return {"mosaic_bytes": mosaics, "published_bytes": on_disk + index_bytes}
 
 
 def mosaic_path(base_dir: Path, layer: str) -> Path:
@@ -355,25 +350,19 @@ def _description_values(spec, props: dict, stats: dict | None,
     return out
 
 
-def _describe_grid(item: pystac.Item, key: str, source: Path) -> None:
-    """State one asset's own shape and transform, read from the file it points at.
+def _describe_grid(asset: pystac.Asset, source: Path) -> None:
+    """State the asset's own shape and transform, read from the file it points at.
 
-    Needed because the assets of an item no longer share a grid: `data` is the
-    archipelago mosaic and a confidence companion covers one island. Item-level
-    projection values apply to every asset that does not override them, so leaving
-    these at item level would tell a client the confidence raster is 53991 pixels
-    wide when it is 3897.
+    On the asset and not on the item, because they are about different ground: the item
+    is one island, and its file holds all eight.
     """
-    if not source.exists():                 # assets-resolve reports the missing file
-        return
     with rasterio.open(source) as src:
-        asset_proj = ProjectionExtension.ext(item.assets[key])
+        asset_proj = ProjectionExtension.ext(asset)
         asset_proj.shape = [src.height, src.width]
         asset_proj.transform = list(src.transform)[:6]
 
 
 def item_for(spec, island: str, properties: dict, path: Path, *, base_dir: Path,
-             companions: dict[str, Path] | None = None,
              stats: dict | None = None) -> pystac.Item:
     """One STAC item: a single layer for a single island, plus everything about it.
 
@@ -433,12 +422,9 @@ def item_for(spec, island: str, properties: dict, path: Path, *, base_dir: Path,
     item.stac_extensions.append(PROCESSING_EXT)
 
     # The projection extension says an ITEM-level value applies to every asset that
-    # does not override it. Since 2026-10-07 the assets of one item do not share a
-    # grid: `data` is the archipelago mosaic, while a confidence companion is its
-    # own island (3341 x 3897 against 19148 x 53991 for density-current/El Hierro).
-    # So only what is genuinely common lives at item level — the CRS, and the bbox,
-    # which is this island's extent and the thing the item is actually about — and
-    # shape and transform are stated per asset, where they are true.
+    # does not override it. So only what is true of the item lives there: the CRS, and
+    # the bbox, which is this island's extent and the thing the item is about. Shape and
+    # transform are the archipelago file's, and are stated on the asset.
     proj = ProjectionExtension.ext(item, add_if_missing=True)
     proj.code = f"EPSG:{epsg}" if epsg else None
     proj.bbox = list(bounds)
@@ -450,20 +436,7 @@ def item_for(spec, island: str, properties: dict, path: Path, *, base_dir: Path,
         title=spec.title,
     )
     item.add_asset("data", asset)
-    _describe_grid(item, "data", mosaic if mosaic.exists() else path)
-
-    # Companions are published beside the layer and belong in the same item, so a
-    # reader can find them without knowing our file-naming convention.
-    for key, companion_path in (companions or {}).items():
-        item.add_asset(key, pystac.Asset(
-            href=str(Path(companion_path).resolve()),
-            media_type=pystac.MediaType.COG,
-            roles=["metadata"],
-            title=f"{spec.title} — {key}",
-        ))
-        # Its own island's grid, not the mosaic's — a confidence companion for
-        # El Hierro is 3341 x 3897 where the mosaic is 19148 x 53991.
-        _describe_grid(item, key, Path(companion_path))
+    _describe_grid(asset, mosaic if mosaic.exists() else path)
 
     unit = UNITS.get(spec.encoding, "")
     bands = []

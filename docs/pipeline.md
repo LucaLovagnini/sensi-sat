@@ -423,7 +423,7 @@ folder in a state every gate calls healthy.
 **A per-island STAC item is only rewritten while that island's intermediate COG is on
 disk.** `write_catalog` (`build.py`) walks `PROCESSED/<layer>/<island>.tif` and skips
 any island whose file is absent. Since C2 those per-island COGs are intermediates —
-the published asset is the shared `archipelago.tif` — so on a cleaned tree the walk
+the published asset is the layer's one archipelago file — so on a cleaned tree the walk
 finds nothing and the items on disk are silently kept as they were. Changing one
 island's build therefore left **1 item describing the new band description and 7 still
 describing the old one**. `assets-resolve` cannot see it, because that gate asks only
@@ -530,8 +530,7 @@ came from the per-island path instead.
 covers Tenerife gets Tenerife's extent and Tenerife's statistics — while `proj:shape`,
 `proj:transform` and the asset href now describe the file the asset *is*. Tenerife's
 item reads `../archipelago.tif` with `proj:shape` 19148 x 53991 and its own bbox.
-The per-island confidence companions are unaffected: they are published, so naming
-them is correct.
+The per-island confidence files, published until 2026-12-25, were unaffected.
 
 **Why no gate caught it, and this is the transferable part.** `assets-resolve` runs
 inside `build.py` against `data/processed/`, where the intermediates are present by
@@ -551,7 +550,7 @@ assembled, and moves automatically if that predicate ever changes.
 M2's plan asked for the published output to stay in **single-digit MiB**. The total is
 
 <!--[[[cog cog.out("**" + km2(f.size_published(), 1) + " MiB**") ]]]-->
-**73.3 MiB**
+**47.7 MiB**
 <!--[[[end]]]-->
 
 That target was set before the sealing layer had been measured, and it is worth
@@ -563,15 +562,13 @@ cog.outl("|---|---|")
 cog.outl(f"| six layers (buildings, both settlement eras, greenhouses, trend, loss) "
          f"| **{km2(f.size_six_layers(), 1)}** |")
 cog.outl(f"| `density-current` — the sealing map itself | {km2(f.size_mib('density-current'), 1)} |")
-cog.outl(f"| `density-current` — the per-pixel confidence companion | {km2(f.size_confidence(), 1)} |")
 cog.outl(f"| **total published** | **{km2(f.size_published(), 1)}** |")
 ]]]-->
 | | MiB |
 |---|---|
 | six layers (buildings, both settlement eras, greenhouses, trend, loss) | **34.4** |
 | `density-current` — the sealing map itself | 12.5 |
-| `density-current` — the per-pixel confidence companion | 25.5 |
-| **total published** | **73.3** |
+| **total published** | **47.7** |
 <!--[[[end]]]-->
 
 **It was 54.1 MiB when M2 closed and 60.2 MiB when the figure gate shipped.** Two
@@ -594,17 +591,31 @@ they are no longer published, or the same pixels would ship twice.
 The third change is the 5 m building layer, on 2026-12-25. Its file was 7.5 MiB, and for
 four times the pixels it is under twice that; with the second band it would be 22.8 MiB.
 
+The fourth is a removal, the same day: the confidence files, 25.5 MiB, a third (35 %) of
+everything published until then. They are described below.
+
 Correctness and reach bought with bytes, in a project whose per-visitor download is
 what actually matters — and that is unchanged, because a COG is read by range
 request whatever its extent.
 
-The confidence grid is the single largest object in the project, larger than every
-map layer combined. It is 52 distinct values scattered across tens of millions of
-pixels, which is close to incompressible. Originally it was a second band of the
-sealing layer, which tripled that layer's download for every visitor to carry
-something almost none of them would open. It is now a **separate STAC asset**:
-present, documented, fetched only when asked for. Tenerife's sealing layer went
-from 13.7 MB to 4.3 MB as a result.
+**The confidence files, split off and then dropped.** Copernicus ships, with its sealing
+percentage, a second map saying how confident it is in each value. It is 52 distinct
+values scattered across tens of millions of pixels, which is close to incompressible.
+Originally it was a second band of the sealing layer, which tripled that layer's download
+for every visitor to carry something almost none of them would open. So it was split off
+into one file per island, listed in the catalogue beside the layer, and Tenerife's sealing
+layer went from 13.7 MB to 4.3 MB. The eight files were then the largest object in the
+project, larger than any map layer. The map never read them and the page never mentioned
+them, so since 2026-12-25 they are not built, published or catalogued (issue #86). Two
+numbers per island stay in the statistics: the mean confidence and the share of land below
+80 %. The copies already on the server were left there.
+
+**To make them again** from the Copernicus originals (order 110282, "Imperviousness Density
+Confidence Layer 2024", in `data/raw/hrl/`): for each island,
+`conf, transform, crs = copernicus.on_grid("imdcl_2024", island)`, then
+`conf = np.where(derive.island_mask(island, transform, conf.shape) & (conf <= 100), conf, 0).astype("uint8")`,
+then `raster.write_cog(path, conf, transform, crs, nodata=0)`. That gives back the pixels
+of the old files exactly (checked on all eight).
 
 **The number that actually decides the architecture** is not the total but what one
 visitor downloads. For all five layers that had 10 m pixels when M2 closed, of one island:

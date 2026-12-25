@@ -373,8 +373,7 @@ def _not_published(directory: str, names: list[str]) -> set[str]:
     gated and still the thing statistics are computed from — but every STAC item now
     names the archipelago mosaic, and the viewer reads that one file. Shipping both
     would put dist/ at roughly 101 MiB against the 100 MiB budget (G6), to publish
-    the same pixels twice. The confidence companions stay: they are per-island by
-    nature, they are separate STAC assets, and nothing fetches them until asked.
+    the same pixels twice.
 
     And anything a machine left behind (`.DS_Store`, editor backups): the same rule
     keeps them out of the published total (`catalog.published_sizes`), so what is

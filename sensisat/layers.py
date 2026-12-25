@@ -9,7 +9,7 @@ operations in `derive.py`. `scripts/build.py` is only a command line over this.
     settlement-era-a      WSF Evolution      10 m   year first built    + provenance
     settlement-era-b      WSF Tracker        10 m   epoch first built
     covered-agriculture   Mapa de Cultivos   10 m   binary
-    density-current       Copernicus IMD     10 m   % sealed            + confidence
+    density-current       Copernicus IMD     10 m   % sealed
     density-trend         GHSL               ~92 m  m2 built per cell, 10 epochs
     loss-events           Copernicus IBUC    20 m   change classes,     2 periods
 
@@ -58,32 +58,6 @@ from .raster import area_km2, row_areas_m2, weighted_km2
 
 
 @dataclass(frozen=True)
-class Companion:
-    """A file published beside a layer, for readers who want it.
-
-    Not every useful raster belongs in the layer everyone downloads. The
-    imperviousness confidence grid is the case that forced this: it is genuinely
-    useful to an analyst asking how far to trust a pixel, and it is also 52
-    distinct values scattered over 23 million pixels, which compresses badly
-    enough to cost 9.5 MB against the 4.2 MB of the data it annotates. Folded in
-    as a second band it tripled the download for every visitor to buy something
-    almost none of them would open. As its own asset it costs nothing until asked
-    for, and STAC has exactly this concept, so nothing is lost and nothing is hidden.
-    """
-
-    key: str
-    data: np.ndarray
-    band_descriptions: list[str]
-    title: str
-    roles: list[str] = field(default_factory=lambda: ["metadata"])
-    resampling: Resampling = Resampling.nearest
-    # Its own, not the layer's: the confidence grid's 0 means "no confidence value
-    # here" (sea, or a pixel IMD does not cover), so it keeps nodata 0 while the
-    # sealing layer it annotates has none.
-    nodata: float | None = 0
-
-
-@dataclass(frozen=True)
 class Built:
     """One finished layer for one island, ready to be written and catalogued.
 
@@ -126,7 +100,6 @@ class Built:
     properties: dict = field(default_factory=dict)
     nodata: float | None = 0
     resampling: Resampling = Resampling.mode
-    companions: list[Companion] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -459,18 +432,15 @@ def _density_current(island: str) -> Built:
     # came out about 1 % low (issue #33).
     sealed_all = np.rint(np.where(land, sealed, 0)).astype("uint8")
     sealed_urban = np.rint(np.where(land & ~gh.astype(bool), sealed, 0)).astype("uint8")
-    # Nearest-neighbour keeps the confidence product's own whole numbers; nothing to round.
+    # Copernicus's own confidence in each value, for the two statistics below only. It was
+    # published as a raster per island until 2026-12-25: docs/pipeline.md, "Size", says why
+    # not any more and how to make one again. Nearest-neighbour keeps its whole numbers.
     conf = np.where(land & (conf <= 100), conf, 0).astype("uint8")
 
     return Built(
         data=sealed_urban,
         transform=transform, crs="EPSG:4326",
         band_descriptions=["% of pixel sealed, 2024 (greenhouses removed)"],
-        companions=[Companion(
-            key="confidence", data=conf,
-            band_descriptions=["confidence %, Copernicus Imperviousness Density 2024"],
-            title="Imperviousness confidence",
-        )],
         # The sealed areas are measured on the rounded layer, the bytes a reader
         # downloads, and not on the unrounded blend. The two differ by 0.009 km2 in
         # about 321 for the archipelago (rounding, unlike truncation, errs both

@@ -136,7 +136,8 @@ than proxying more load onto IGN. **Status: done.**
 
 **G6 — A published-size budget. Status: DONE.** `scripts/publish.py` fails above
 100 MiB. Currently 60.6 MiB, of which the sealing layer and its confidence
-companion are more than half — this was never hypothetical.
+companion are more than half — this was never hypothetical. (The companion is no longer
+published, `docs/pipeline.md`, "Size".)
 
 **G7 — Billing alerts, not just free tiers.** Whatever the host, set an alert at a
 figure that would be surprising (say $5). Free tiers end; alerts notice.
