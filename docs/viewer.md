@@ -758,7 +758,8 @@ stood. If one year holds so much that less than 45 % came after it, the sentence
 built by that year instead.
 
 **What moves when the map does.** The slider, the number and the legend never do. The chart moves
-only when the warning about a zoomed-out picture comes or goes above it. It has a fixed height,
+only when a warning comes or goes above it: the one about a zoomed-out picture, or, in "Added
+since", the one about recent buildings, from 2014 to 2023. The warnings matter more. It has a fixed height,
 and on this layer the number's caption keeps room for the most lines it needs: three, or four in
 a narrow panel. With no building in view there is no chart.
 

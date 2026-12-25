@@ -442,7 +442,7 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESK
 
 for (const [name, screen] of Object.entries({'a very small phone': {width: 320, height: 568, touch: true},
                                              'a very small phone on its side': {width: 568, height: 320, touch: true}})) {
-  test(`${name}: the longest caption has room, and the chart does not jump`, () => openMap(screen, async (page) => {
+  test(`${name}: the longest caption has room, and the caption keeps its height`, () => openMap(screen, async (page) => {
     await page.click('#viewmodes [data-mode=since]');
     const measure = () => page.evaluate(() => {
       const caption = document.querySelector('#readout .cap'), half = document.querySelector('#growth-half');
