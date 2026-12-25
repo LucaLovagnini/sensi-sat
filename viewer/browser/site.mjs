@@ -83,6 +83,8 @@ const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
                '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
                '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.tif': 'image/tiff'};
 const policy = read(new URL('_headers', viewer)).toString().match(/^\s+Content-Security-Policy: (.+)$/m)[1];
+/** What every file is sent with, on the site and here, an older copy of it too. */
+const headersFor = (path) => ({'Content-Type': TYPES[extname(path)], 'Content-Security-Policy': policy});
 
 function find(path) {
   if (files.has(path)) return files.get(path);
@@ -96,7 +98,7 @@ const server = http.createServer((request, response) => {
   const path = pathname === '/' ? '/index.html' : pathname;
   const body = find(path);
   if (!body) { response.writeHead(404).end(); return; }
-  const headers = {'Content-Type': TYPES[extname(path)], 'Content-Security-Policy': policy, 'Accept-Ranges': 'bytes'};
+  const headers = {...headersFor(path), 'Accept-Ranges': 'bytes'};
   // Rasters are read in pieces: the browser names the bytes it wants.
   const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
   if (!range) { response.writeHead(200, {...headers, 'Content-Length': body.length}).end(body); return; }
@@ -183,7 +185,7 @@ export async function open(path, {width, height, touch = false, without, old = [
     for (const name of old) {
       const body = execFileSync('git', ['show', `${BEFORE}:viewer/${name}`], {cwd: fileURLToPath(viewer)});
       await context.route(name === 'index.html' ? `${origin}/` : `${origin}/${name}`,
-                          (route) => route.fulfill({contentType: TYPES[extname(name)], body}));
+                          (route) => route.fulfill({headers: headersFor(name), body}));
     }
     const page = await context.newPage();
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()} (${m.location().url})`); });

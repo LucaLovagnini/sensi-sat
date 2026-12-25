@@ -88,15 +88,19 @@ const chooseLayer = async (page, id) => {
   await page.selectOption('#layer', id);
   await drawn(page, id);
 };
-/** Move the map to a place, `width` degrees wide, and wait until its number has settled. */
-const moveTo = async (page, center, width) => {
+/**
+ * Move the map to a place, `width` degrees wide, and wait until the number is `regime`: 'near',
+ * counted in the view, or 'far', added up. On a slow machine a view that is counted shows the
+ * sum of its islands first.
+ */
+const moveTo = async (page, center, width, regime) => {
   await page.evaluate(([to, degrees]) => {
     const {map, state} = window.sensisat;
     state.scope = null;
     map.getView().setCenter(to);
     map.getView().setResolution(degrees / map.getSize()[0]);
   }, [center, width]);
-  await page.waitForFunction(() => window.sensisat.state.scope);
+  await page.waitForFunction((wanted) => window.sensisat.state.scope?.regime === wanted, regime);
   await page.waitForTimeout(300);
 };
 const TENERIFE = [-16.5, 28.3], SEA = [-15.98, 27.6];
@@ -332,7 +336,7 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESK
       new MutationObserver(() => { if (Math.abs(top() - first) > 0.5) window.moved.push(document.querySelector('#readout').innerText); })
         .observe(document.querySelector('#readout'), {childList: true, subtree: true});
     });
-    await moveTo(page, TENERIFE, 0.05);
+    await moveTo(page, TENERIFE, 0.05, 'near');
     assert.match(await page.locator('#growth-title').innerText(), /in view/);
     assert.deepEqual(await places(), before, 'a town');
     // Everything in the invented rasters is of 1900, so here no decade has a bar.
@@ -344,12 +348,12 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESK
       return widths;
     });
     assert.deepEqual(bars, Array(13).fill(0), 'a decade with nothing new has a bar');
-    await moveTo(page, [-14.2, 28.8], 1.2);       // three islands with long names
+    await moveTo(page, [-14.2, 28.8], 1.2, 'far');       // three islands with long names
     assert.match(await page.locator('#growth-title').innerText(), /Lanzarote/);
     assert.deepEqual(await places(), before, 'three islands');
     assert.deepEqual(await page.evaluate(() => window.moved), []);
 
-    await moveTo(page, SEA, 0.05);
+    await moveTo(page, SEA, 0.05, 'near');
     assert.equal(await shownNumber(page), '0 km²');
     assert.equal(await page.locator('#growth').isVisible(), false);
     const {'#growth': _, '#growth details': __, ...others} = before;

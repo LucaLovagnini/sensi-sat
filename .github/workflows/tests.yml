@@ -47,7 +47,8 @@ jobs:
         with:
           # The whole history. facts.data_version() dates the published data by the last
           # commit that touched data/processed/statistics/layers.json; in a shallow clone
-          # that would be the newest commit, and the figure gate would fail.
+          # that would be the newest commit, and the figure gate would fail. The browser test
+          # of a release needs it too: it serves an older page, taken from its commit.
           fetch-depth: 0
           # Do not leave the token in .git/config, where the code under test could read it.
           persist-credentials: false

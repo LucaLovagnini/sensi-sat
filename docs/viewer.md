@@ -643,8 +643,8 @@ who reviews the pull request.
 
 On a phone the panel used to open on the basemap buttons, the layer menu and a long note.
 The slider, the number and the legend came after them, so nobody saw them without scrolling.
-On a small screen the order is now: layer, year, number, legend, chart, warnings, basemap,
-links. A small screen is one up to 760 px wide or 500 px high, so a phone on its side counts
+On a small screen the order is now: layer, year, number, the warning about the year if there is
+one, legend, chart, the other notes and warnings, basemap, links. A small screen is one up to 760 px wide or 500 px high, so a phone on its side counts
 too. A larger screen keeps the old order, with one change: the warning about a zoomed-out
 picture comes after the number and the chart. It comes and goes with the zoom, and above them it
 moved them every time.
@@ -695,7 +695,8 @@ statistics are the published ones.
 
 It is not part of `npm test`, so `pytest` and the publishing scripts do not need a browser. In CI
 it is a step of the `tests` job. A missing browser fails it, and so does a skipped test or fewer
-tests than `run.mjs` records.
+tests than `run.mjs` records. The clone must have the whole history of git: the test of a release,
+when a visitor can get the new script with the old page, takes that page from its commit.
 
 CI runs Chromium only. To run the same tests in the engines of Safari and Firefox, by hand:
 
