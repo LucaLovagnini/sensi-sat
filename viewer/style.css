@@ -32,6 +32,28 @@ select {
 }
 .note { margin: 0; font-size: 12px; color: var(--muted); }
 .note:empty { display: none; }
+.note a { color: var(--accent); }
+
+/* The layer's note is long, so it is folded behind a button, except on a screen high enough
+   for the note and the number together. The button is `hidden` until app.js can answer it:
+   without the script the note, and the link in it, are simply there. The wrapper is as if it
+   were not there. */
+#notes-toggle { display: none; }
+#layer-notes { display: contents; }
+@media (max-width: 760px), (max-height: 1079px) {
+  #panel { gap: 8px; padding-top: 14px; }
+  #notes-toggle:not([hidden]) {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none;
+    min-height: 32px; padding: 0 12px; text-align: left; font: inherit; font-size: 13px; cursor: pointer;
+    background: none; color: #ffcf6b; border: 1px solid var(--line); border-radius: 7px;
+  }
+  #notes-toggle::after {
+    content: ""; flex: none; width: 8px; height: 8px; margin-top: -4px;
+    border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  #notes-toggle[aria-expanded=true]::after { margin-top: 4px; transform: rotate(225deg); }
+  #notes-toggle:not([hidden])[aria-expanded=false] + #layer-notes { display: none; }
+}
 
 #period-control[hidden] { display: none; }
 
@@ -44,7 +66,8 @@ select {
 }
 .modes button.on { background: var(--accent); color: #12181f; border-color: var(--accent); font-weight: 600; }
 
-.year-row { display: flex; align-items: baseline; gap: 10px; }
+.year-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.slider { flex: 0 0 100%; }
 #year-out { font-size: 30px; font-variant-numeric: tabular-nums; font-weight: 600; }
 #play {
   margin-left: auto; width: 34px; height: 30px; border-radius: 7px; cursor: pointer;
@@ -65,8 +88,72 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .ramp { height: 11px; border-radius: 3px; flex: 1; }
 
 #readout { border-top: 1px solid var(--line); padding-top: 11px; font-size: 12.5px; }
-#readout .big { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#readout .big { font-size: 21px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
 #readout .cap { color: var(--muted); font-size: 11.5px; }
+
+/* The most lines they need: with one line less over the next view, all that follows would
+   jump. A narrow panel needs one more for each. */
+#readout.steady .cap { min-height: 3lh; }
+#growth-half { min-height: 2lh; }
+@media (max-width: 350px), (max-height: 500px) {
+  #readout.steady .cap { min-height: 4lh; }
+  #growth-half { min-height: 3lh; }
+}
+
+/* The chart of the area on screen. The numbers and years are HTML, so that they keep their
+   shape in a picture that is stretched to the width of the panel. */
+#caption { margin-top: 0; }
+#growth { font-size: 12px; }
+#growth[hidden] { display: none; }
+#growth h2 { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; }
+.plot { position: relative; height: 54px; border: solid var(--line); border-width: 1px 0; }
+.plot b { position: absolute; top: 1px; left: 0; font-weight: 400; font-size: 11px; line-height: 1.3; color: var(--muted); }
+.plot svg { position: absolute; width: 100%; height: 100%; overflow: visible; }
+.plot path { fill: none; vector-effect: non-scaling-stroke; }
+.plot .until { fill: rgba(255, 178, 0, .38); }       /* the colours of the map in each view */
+.plot .since { fill: rgba(255, 90, 60, .5); }
+.plot .band { fill: #92a2b3; stroke: #92a2b3; stroke-width: 1; stroke-linejoin: round; }
+.plot .line { stroke: #92a2b3; stroke-width: 2; stroke-linejoin: round; }
+.plot .year { stroke: var(--text); stroke-width: 1; }
+.plot .dot { stroke: var(--text); stroke-width: 8; stroke-linecap: round; }
+.years { position: relative; height: 15px; font-size: 11px; line-height: 15px; color: var(--muted); }
+.years span { position: absolute; transform: translateX(-50%); }
+.years span:first-child { transform: none; }
+.years span:last-child { transform: translateX(-100%); }
+#growth-half { margin: 3px 0 0; }
+#growth summary { padding: 6px 0; color: var(--accent); cursor: pointer; }
+#growth table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; line-height: 1.6; }
+#growth th { padding: 0 8px 0 0; font-weight: 400; text-align: left; }
+#growth thead th { color: var(--muted); white-space: nowrap; }
+#growth thead th:nth-child(2) { padding-right: 8px; text-align: right; }
+#growth td:last-child, #growth thead th:last-child { padding: 0; text-align: right; }
+#growth tbody th, #growth td:last-child { white-space: nowrap; }
+#growth td:nth-child(2) { width: 100%; padding-right: 8px; }
+/* The amount takes the same room in every row, or a bar beside a longer one would be shorter
+   than it should be. */
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) 5.8em; align-items: center; gap: 6px; }
+.bar i { height: 11px; background: var(--accent); border: 1px solid var(--accent); border-radius: 0 3px 3px 0; }
+.bar i.rounded { background: rgba(255, 178, 0, .3); }
+.bar i.none { width: 0; border: none; }
+.bar span { text-align: right; }
+#growth ul { margin: 8px 0 0; padding: 0 0 0 16px; color: var(--muted); }
+#growth li:empty { display: none; }
+/* A page enlarged on a phone: the bar goes over its amount. */
+@media (max-width: 300px) {
+  .bar { grid-template-columns: 1fr; gap: 0; }
+  #growth :is(th, td, thead th:nth-child(2)) { padding-right: 4px; white-space: normal; }
+  #growth td:nth-child(2) { width: 40%; }
+  .years span:nth-child(3) { display: none; }
+}
+/* High contrast: the system's own colours, which it does not give to a picture by itself. */
+@media (forced-colors: active) {
+  .plot .until, .plot .since { fill: Highlight; }
+  .plot .band { fill: GrayText; stroke: GrayText; }
+  .plot .line { stroke: GrayText; }
+  .plot .year, .plot .dot { stroke: CanvasText; }
+  .bar i { forced-color-adjust: none; background: CanvasText; border-color: CanvasText; }
+  .bar i.rounded { background: Canvas; }
+}
 
 footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; }
 #status { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
@@ -81,7 +168,107 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
 .attrib a { color: var(--accent); text-decoration: none; font-size: 11.5px; }
 .attrib a:hover { text-decoration: underline; }
 
-@media (max-width: 760px) {
+/* A finger needs about 44 px. For small screens, and for any screen that can be touched. On a
+   low laptop that has a mouse too, the room goes to the warning about the picture instead. */
+@media (max-width: 760px), (max-height: 500px), (pointer: coarse), (any-pointer: coarse) and (min-height: 800px) {
+  select, .modes button, #notes-toggle:not([hidden]) { min-height: 44px; }
+  select { font-size: 16px; }      /* under 16 px an iPhone zooms the page in when it is touched */
+  #play { width: 44px; height: 44px; }
+  #map .ol-zoom button, #map .ol-rotate button { width: 44px; height: 44px; }
+
+  /* The box that answers the finger is 44 px high, the line drawn in it is thin. */
+  input[type=range] { display: block; height: 44px; margin: 0; }
+  /* Forced colours (high contrast) replace every background, and this slider is made of
+     nothing else: there the browser keeps its own, and its own arrow in the menu too. */
+  @media (forced-colors: none) {
+    /* Safari draws its own menu, 23 px high whatever we ask for, unless told not to. Then the
+       arrow is ours to draw. */
+    select {
+      -webkit-appearance: none; appearance: none; padding-right: 34px; text-overflow: ellipsis;
+      background: #0e141a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23e7edf3' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") right 12px center / 12px no-repeat;
+    }
+    input[type=range] { -webkit-appearance: none; appearance: none; background: none; }
+    input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #46566a; }
+    input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: #46566a; }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px;
+      border: none; border-radius: 50%; background: var(--accent);
+    }
+    input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border: none; border-radius: 50%; background: var(--accent); }
+  }
+  .ticks { margin-top: -10px; pointer-events: none; }
+
+  #growth summary { padding: 13px 0; }
+  .attrib { font-size: 12px; }
+  .attrib a { display: inline-block; padding: 13px 0; font-size: 13px; }
+  /* Inside a sentence: more room to touch, without moving the lines apart. */
+  .note a { padding: 15px 6px; margin: 0 -6px; }
+}
+
+/* A small screen: a phone, upright or on its side. --small-screen tells app.js.
+   First what a visitor came for, in this order: the layer, the year, the number, the
+   legend. #time-controls gives up its box so that the number can stand between the slider
+   and the warnings. */
+@media (max-width: 760px), (max-height: 500px) {
+  #panel {
+    --small-screen: yes;
+    gap: 4px; padding: 6px 14px 14px; width: min(340px, 52vw);
+    /* A lighter bottom edge while there is more below, such as a warning: phones show no
+       scroll bar. The first gradient scrolls with the content and covers the second one
+       when the end is reached. */
+    background:
+      linear-gradient(var(--panel), var(--panel)) bottom / 100% 36px no-repeat local,
+      linear-gradient(transparent, #41556a) bottom / 100% 36px no-repeat scroll,
+      var(--panel);
+  }
+  /* One line. Where the subtitle does not fit beside the name it goes under it, out of sight:
+     the legend needs that room more. A screen reader still says it. */
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 16px; height: 24px; height: 1lh; flex: none; overflow: hidden; }
+  header h1 { font-size: 16px; }
+  header .sub { margin: 0; font-size: 12px; }
+
+  #time-controls { display: contents; }
+  #layer-field { order: 1; }
+  #notes-toggle { order: 2; }
+  #layer-notes { order: 3; }
+  #period-control { order: 4; }
+  #view-field { order: 5; }
+  .year-row { order: 6; }
+  #readout { order: 7; }
+  #precision-note { order: 8; }    /* it warns about the number, so it is right below it */
+  #legend { order: 9; }
+  #caption { order: 10; }          /* it warns about the picture: seen before the chart */
+  #growth { order: 11; }
+  #mode-note { order: 12; }
+  #seam-note { order: 13; }
+  #basemap-field { order: 14; }
+  footer { order: 15; }
+
+  /* The name of a control beside it, not above. */
+  #layer-field, #period-control, #view-field { flex-direction: row; align-items: center; }
+  #layer-field > span, #period-control > span, #view-field > span { flex: 0 0 48px; }
+  #layer-field select, #period-control .modes, #view-field .modes { flex: 1; min-width: 0; }
+
+  #layer-notes { display: block; }     /* a box again, to have a place in the order */
+
+  .year-row { align-items: center; }
+  #year-out { font-size: 22px; }
+  #play { margin-left: 0; flex: none; }
+  .slider { flex: 1 1 120px; }         /* on a line of its own where that does not fit */
+
+  #readout { border-top: none; padding-top: 0; }
+  #legend { gap: 4px; }
+  #readout .cap { font-size: 12px; }
+  .warn, .seam { margin-top: 0; }
+  footer { margin-top: 0; }
+}
+
+/* Upright, or a narrow window: the map above, the panel below. */
+@media (max-width: 760px) and (min-height: 501px), (max-width: 760px) and (orientation: portrait) {
+  html, body { height: 100dvh; }   /* what is left between the browser's own bars */
   body { flex-direction: column; }
-  #panel { width: 100%; border-left: none; border-top: 1px solid var(--line); max-height: 52vh; }
+  #map { min-height: 0; }
+  /* Never less than what the slider and the number need on a short phone, and never so much
+     that no map is left. The first height is for a browser that does not know dvh. */
+  #panel { width: 100%; height: min(max(60vh, 360px), 75vh); height: min(max(60dvh, 360px), 75dvh); border-left: none; border-top: 1px solid var(--line); }
 }

@@ -81,9 +81,10 @@ export function changeColour(bandCount) {
  * `format` rounds to hundredths of a square kilometre. An amount too small to survive
  * that must not print as nothing, because the map does draw it (La Palma gained a
  * dozen pixels in the first period, and read "+0"), so it reads "under" the smallest
- * amount that would print. `under` says that in the page's language.
+ * amount that would print. `under` says that in the page's language, and `smallest` is that
+ * amount where `format` does not round to hundredths.
  */
-export function signedChange(sign, km2, format, under) {
+export function signedChange(sign, km2, format, under, smallest = 0.01) {
   if (!(km2 > 0)) return format(km2);
-  return km2 < 0.005 ? under(format(0.01)) : sign + format(km2);
+  return km2 < smallest / 2 ? under(format(smallest)) : sign + format(km2);
 }

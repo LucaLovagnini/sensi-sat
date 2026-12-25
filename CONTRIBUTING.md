@@ -24,8 +24,8 @@ convenience, but cog executes whatever Python a block contains — so reading th
 is the protection, not the convention.
 
 **Continuous integration** (CI: GitHub running the checks on its own machines) runs
-`ruff`, the whole `pytest` suite, the coverage reports and the viewer bundle build on
-every pull request and every merge to `main`, and checks that the figure review is
+`ruff`, the whole `pytest` suite, the coverage reports, the viewer bundle build and the
+browser tests on every pull request and every merge to `main`, and checks that the figure review is
 current (`.github/workflows/tests.yml`). Because the tests execute
 the branch's code, cog blocks included, the workflow is triggered by `pull_request`,
 never `pull_request_target`: a pull request from a fork runs with a read-only token
@@ -73,6 +73,8 @@ python -m pytest -q && ruff check .        # includes the figure gate
 python scripts/review_figures.py --list    # what a reviewer still judges by eye
 python -m pytest -q --cov                  # the same tests, counting the lines they ran
 (cd viewer && npm run coverage)            # the viewer's tests, counted the same way
+(cd viewer && npx playwright-core install --only-shell chromium)   # once: the browser of the next line
+(cd viewer && npm run test:browser)        # the pages at phone and desktop size (docs/viewer.md §9)
 python scripts/coverage_summary.py         # both reports summed up, and combined
 ```
 

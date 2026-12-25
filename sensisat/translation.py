@@ -208,7 +208,7 @@ TEXT_ATTRIBUTES = frozenset("title alt placeholder label summary aria-label aria
 #: Attributes a visitor never reads, which must be equal but for `_in_spanish`.
 MARKUP_ATTRIBUTES = frozenset(
     "charset name property rel type id class for href src hreflang lang tabindex role hidden target "
-    "data-mode aria-labelledby aria-describedby aria-hidden aria-live min max step value width height "
+    "data-mode aria-labelledby aria-describedby aria-hidden aria-live aria-expanded aria-controls min max step value width height "
     "colspan rowspan scope content sizes media datetime loading "
     "viewbox preserveaspectratio d".split())          # a drawing's: its shapes, never its words
 TEXT_METAS = frozenset("description og:title og:description og:image:alt twitter:title "
@@ -469,7 +469,7 @@ def read_page(src: str, page: str, *, spanish: bool) -> Page:
 # ---------------------------------------------------------------------------
 
 #: The entries that text.en.js says are shown as plain text: there a tag is not a tag.
-PLAIN_ENTRIES = re.compile(r"\.(?:title|note|seam)$|^(?:precision|basemaps|basemapNotes|controls|status)\.")
+PLAIN_ENTRIES = re.compile(r"^layers\..*\.(?:title|note|seam)$|^growth\.curve(?:Since)?$|^(?:precision|basemaps|basemapNotes|controls|status)\.")
 
 
 def _js_until(js: str, i: int, stops: str) -> int:

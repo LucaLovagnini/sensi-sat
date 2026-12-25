@@ -2,7 +2,8 @@
 #
 # CI ("continuous integration") means a GitHub machine checks out the branch and runs
 # the commands a contributor runs locally: ruff, pytest (which also runs the viewer's
-# own `node --test` suite), the coverage reports and the viewer bundle build.
+# own `node --test` suite), the coverage reports, the viewer bundle build and the
+# browser tests.
 # CONTRIBUTING.md says why the suite refuses network access and what a pull request
 # from a fork can see.
 #
@@ -46,7 +47,8 @@ jobs:
         with:
           # The whole history. facts.data_version() dates the published data by the last
           # commit that touched data/processed/statistics/layers.json; in a shallow clone
-          # that would be the newest commit, and the figure gate would fail.
+          # that would be the newest commit, and the figure gate would fail. The browser test
+          # of a release needs it too: it serves an older page, taken from its commit.
           fetch-depth: 0
           # Do not leave the token in .git/config, where the code under test could read it.
           persist-credentials: false
@@ -123,6 +125,23 @@ jobs:
       - name: Build the viewer bundle
         if: ${{ !cancelled() && steps.npm.outcome == 'success' }}
         run: npm run build
+        working-directory: viewer
+
+      # The pages in a real browser, at the size of a phone and of a desktop (issue #84):
+      # viewer/browser/. Playwright drives the browser; its version is pinned in
+      # package-lock.json, and each version downloads one exact build of Chromium.
+      # --only-shell is the build without windows, --with-deps the system libraries it needs.
+      - name: Download the browser
+        id: browser
+        if: ${{ !cancelled() && steps.npm.outcome == 'success' }}
+        run: npx playwright-core install --with-deps --only-shell chromium
+        working-directory: viewer
+
+      # The pages load nothing from outside: the test answers for the basemap providers and
+      # fails on any other request. A skipped test fails the step (viewer/browser/run.mjs).
+      - name: Browser tests
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: npm run test:browser
         working-directory: viewer
 
       # Last, the coverage reports, which are for information: placed after every

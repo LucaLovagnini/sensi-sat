@@ -1,0 +1,645 @@
+/**
+ * The pages in a real browser, at the size of a phone and of a desktop (issue #84).
+ *
+ * Run with `npm run test:browser`, not with `npm test`: it needs Playwright's browser, which
+ * CONTRIBUTING.md says how to download. Without it these tests fail; they never skip.
+ * site.mjs serves the pages and says what a page may not do: print an error in the console,
+ * or ask another machine for anything.
+ */
+import test, {after, before} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {ENGINE, drawn, open, openMap, publishedTotal, start, stop} from './site.mjs';
+import {numberFormat} from '../number.js';
+import {textsOf} from '../text.js';
+
+const PHONE = {width: 390, height: 844, touch: true};
+const SMALL_PHONE = {width: 360, height: 640, touch: true};
+const ON_ITS_SIDE = {width: 844, height: 390, touch: true};
+const DESKTOP = {width: 1280, height: 800};
+const TOUCH_LAPTOP = {...DESKTOP, touch: true};
+const TABLET = {upright: {width: 744, height: 1133}, across: {width: 1133, height: 744, touch: true}};
+const LARGE_DESKTOP = {width: 1920, height: 1080};      // high enough for the layer's note too
+// What is left of an upright phone when the page is enlarged to twice its size, and of a very
+// small one between the bars of its browser. Upright, and lower than a phone on its side.
+const ENLARGED = {width: 195, height: 422, touch: true};
+const SHORT_PHONE = {width: 320, height: 454, touch: true};
+const WIDE_PHONE = {...PHONE, wide: true}, WIDE_SMALL_PHONE = {...SMALL_PHONE, wide: true};
+const PHONES = {'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE, 'a small phone': SMALL_PHONE,
+                'a small phone with wide letters': WIDE_SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE};
+const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a laptop with a touch screen': TOUCH_LAPTOP, 'a large desktop': LARGE_DESKTOP};
+const LAYERS = Object.keys(textsOf('en').layers);
+const UNTIMED = ['covered-agriculture', 'density-current', 'loss-events'];
+const number = numberFormat('en'), hundredths = numberFormat('en', 2);
+// Safari's Tab key goes only to fields and menus, unless its settings say otherwise. Option
+// and Tab together go to every control.
+const TAB = ENGINE === 'webkit' ? 'Alt+Tab' : 'Tab';
+
+before(start);
+after(stop);
+
+// Both take the size of the screen from the test, never from the page's own innerWidth: on a
+// phone that one grows with whatever is too wide, so nothing would ever stick out of it.
+
+/** Which of these elements are not wholly on screen, as the page stands: nothing scrolls. */
+const hidden = (page, selectors) => page.evaluate(([all, screen]) => all.filter((selector) => {
+  const element = document.querySelector(selector), box = element.getBoundingClientRect();
+  const panel = document.querySelector('#panel').getBoundingClientRect();
+  const inside = box.width > 0 && box.height > 0
+    // Half a pixel, because a panel scrolls by whole ones.
+    && box.top >= Math.max(0, panel.top) - 0.5 && box.bottom <= Math.min(screen.height, panel.bottom) + 0.5
+    && box.left >= 0 && box.right <= screen.width;
+  // ...and nothing lies over it.
+  const top = inside && document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+  return !(top && (element.contains(top) || top.contains(element)));
+}), [selectors, page.viewportSize()]);
+
+/** What is wider than the screen, or than the panel. */
+const tooWide = (page) => page.evaluate(({width}) => {
+  const out = [];
+  if (document.documentElement.scrollWidth > width) out.push(`the page is ${document.documentElement.scrollWidth} px wide`);
+  // A picture is measured whole: Firefox gives the lines inside one a box wider than it draws.
+  for (const element of document.querySelectorAll('#map, #panel, #panel *:not(svg *), article > *, section > *')) {
+    const box = element.getBoundingClientRect();
+    if (box.width && (box.right > width + 0.5 || box.left < -0.5)) out.push(element.id || element.className || element.tagName);
+  }
+  const panel = document.querySelector('#panel');
+  if (panel && panel.scrollWidth > panel.clientWidth) out.push('the panel scrolls sideways');
+  return out;
+}, page.viewportSize());
+
+/** What an element looks like: the colour of its corner, and how many pixels differ from it. */
+const picture = async (page, selector) => {
+  // Once more if the element was written again in between, as the table of the chart is when the
+  // view has been measured.
+  const take = () => page.locator(selector).screenshot();
+  const png = (await take().catch(take)).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    context.drawImage(image, 0, 0);
+    const {data: pixels} = context.getImageData(0, 0, image.width, image.height);
+    const corner = [...pixels.slice(0, 3)];
+    let others = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (corner.some((v, k) => Math.abs(v - pixels[i + k]) > 40)) others += 1;
+    return {corner, others};
+  }, png);
+};
+
+/** The blocks of the panel that are on show, in the order of the page, and where each is drawn. */
+const blocks = (page) => page.evaluate(() => [...document.querySelectorAll('#panel :is(header, #layer-field, '
+  + '#notes-toggle, #period-control, #view-field, .year-row, #readout, #precision-note, #legend, #growth, #mode-note, '
+  + '#caption, #seam-note, #basemap-field, footer)')].map((e) => [e.id || e.className || e.tagName, e.getBoundingClientRect()])
+  .filter(([, box]) => box.height).map(([block, box]) => ({block, top: box.top})));
+const names = (read) => read.map(({block}) => block);
+
+const chooseLayer = async (page, id) => {
+  await page.selectOption('#layer', id);
+  await drawn(page, id);
+};
+/**
+ * Move the map to a place, `width` degrees wide, and wait until the number is `regime`: 'near',
+ * counted in the view, or 'far', added up. On a slow machine a view that is counted shows the
+ * sum of its islands first.
+ */
+const moveTo = async (page, center, width, regime) => {
+  await page.evaluate(([to, degrees]) => {
+    const {map, state} = window.sensisat;
+    state.scope = null;
+    map.getView().setCenter(to);
+    map.getView().setResolution(degrees / map.getSize()[0]);
+  }, [center, width]);
+  await page.waitForFunction((wanted) => window.sensisat.state.scope?.regime === wanted, regime);
+  await page.waitForTimeout(300);
+};
+const TENERIFE = [-16.5, 28.3], SEA = [-15.98, 27.6];
+/** The height of the chart's dot, from 0 at the bottom to 1 at the end of the curve. */
+const dot = async (page) => {
+  const [, x, y] = (await page.locator('#growth .dot').getAttribute('d')).match(/^M([\d.]+),([\d.-]+)L/).map(Number);
+  return {x: x / 100, y: 1 - y / 100};
+};
+const shownNumber = (page) => page.locator('#readout .big').innerText();
+
+for (const [name, screen] of Object.entries(SCREENS)) {
+  test(`${name}: the year and the number are in sight, on every layer, and nothing runs off the side`, () =>
+    openMap(screen, async (page) => {
+      const seen = ['#layer', '#year', '#year-out', '#play', '#readout'];
+      assert.deepEqual(await hidden(page, seen), [], 'as the map opens');
+      assert.deepEqual(await tooWide(page), []);
+      const {width, height} = await page.locator('#map').boundingBox();
+      assert.ok(width * height >= 0.4 * screen.width * screen.height, `the map has ${width} x ${height} px`);
+      for (const id of LAYERS) {
+        await chooseLayer(page, id);
+        const wanted = UNTIMED.includes(id) ? ['#layer', '#readout'] : seen;
+        // The legend of the change layer ends in a long note, so it is not asked for whole.
+        const legend = screen.touch && screen.height > screen.width && id !== 'loss-events' ? ['#legend'] : [];
+        assert.deepEqual(await hidden(page, [...wanted, ...legend]), [], id);
+        assert.deepEqual(await tooWide(page), [], id);
+        if (UNTIMED.includes(id) || id === 'density-trend') continue;
+        // On a desktop the notes of this mode stand between the slider and the number, and
+        // can push it below the edge.
+        if (!screen.touch || screen === TOUCH_LAPTOP) continue;
+        await page.click('#viewmodes [data-mode=since]');
+        assert.deepEqual(await hidden(page, screen.height === PHONE.height ? [...wanted, '#legend'] : wanted), [], `${id}, Added since`);
+      }
+    }));
+
+  test(`${name}: another year and another layer change the number`, () => openMap(screen, async (page) => {
+    const yearAndNumber = async () => [Number(await page.locator('#year-out').innerText()), await shownNumber(page)];
+    const buildings = (year) => `${number(publishedTotal('buildings-dated', 'extent_by_year', year))} km²`;
+    const [last, opened] = await yearAndNumber();
+    assert.equal(opened, buildings(last));
+
+    // A press in the middle of the slider, with the finger or the mouse.
+    const box = await page.locator('#year').boundingBox();
+    const middle = [box.x + box.width / 2, box.y + box.height / 2];
+    await (screen.touch ? page.touchscreen.tap(...middle) : page.mouse.click(...middle));
+    const [year, then] = await yearAndNumber();
+    assert.ok(year > 1950 && year < 1976, `the middle of the slider is ${year}`);
+    assert.equal(then, buildings(year));
+    assert.notEqual(then, opened);
+
+    await page.click('#viewmodes [data-mode=since]');
+    const [since, added] = await yearAndNumber();
+    const difference = publishedTotal('buildings-dated', 'extent_by_year', last)
+      - publishedTotal('buildings-dated', 'extent_by_year', since);
+    assert.equal(added, `${number(difference)} km²`);
+
+    await chooseLayer(page, 'density-trend');
+    const [epoch, surface] = await yearAndNumber();
+    assert.equal(surface, `${number(publishedTotal('density-trend', 'surface_km2', epoch))} km²`);
+  }));
+
+  test(`${name}: the Tab key goes through the controls in the order they are seen`, () =>
+    openMap(screen, async (page) => {
+      await page.click('#viewmodes [data-mode=since]');      // its note holds a link
+      const order = await page.evaluate(() => (window.controls = [...document.querySelectorAll('#panel :is(a, button, select, input, summary)')]
+        .filter((e) => e.checkVisibility())).map((e) => {
+          const box = e.getBoundingClientRect();
+          return {name: e.id || e.textContent.trim(), top: box.top, bottom: box.bottom, left: box.left};
+        }));
+      assert.ok(order.length >= 12, `only ${order.length} controls`);
+      for (const [i, next] of order.entries()) {
+        const last = order[i - 1];
+        if (!last) continue;
+        const sameRow = next.top < last.bottom && last.top < next.bottom;
+        assert.ok(sameRow ? next.left > last.left : next.top > last.top, `${next.name} comes after ${last.name}, and is drawn before it`);
+      }
+      // And the key itself: every control is reached, one press after the one before.
+      await page.evaluate(() => window.controls[0].focus());
+      const reached = [order[0].name];
+      while (reached.length < order.length) {
+        await page.keyboard.press(TAB);
+        reached.push(await page.evaluate(() => {
+          const e = document.activeElement;
+          return window.controls.includes(e) ? e.id || e.textContent.trim() : `not a control of the panel: ${e.tagName}`;
+        }));
+      }
+      assert.deepEqual(reached, order.map(({name: control}) => control));
+      assert.ok(reached.includes('play'));
+    }));
+}
+
+for (const [name, screen] of Object.entries(SCREENS)) {
+  test(`${name}: a screen reader meets the blocks of the panel in the order they are drawn`, () =>
+    openMap(screen, async (page) => {
+      // Between them, these show every block there is.
+      for (const [id, mode] of [['buildings-dated', 'since'], ['settlement-era-a', 'since'], ['loss-events', null]]) {
+        await chooseLayer(page, id);
+        if (mode) await page.click(`#viewmodes [data-mode=${mode}]`);
+        const read = await blocks(page);
+        assert.ok(read.some(({block}) => block === 'readout') && read.length >= 7, `${id}: only ${read.length} blocks`);
+        assert.deepEqual(names(read), names(read.toSorted((a, b) => a.top - b.top)), id);
+      }
+    }));
+}
+
+for (const old of [['index.html', 'style.css'], ['index.html']]) {
+  test(`during a release: the new script starts with the old ${old.join(' and ')}`, () =>
+    openMap({...PHONE, old}, async (page) => {
+      assert.equal(await page.locator('#notes-toggle').count(), 0, 'this is not the old page');
+      assert.match(await page.locator('#status').textContent(), /Canary Islands$/);
+      assert.match(await shownNumber(page), /^[\d.]+ km²$/);
+      for (const screen of [DESKTOP, PHONE]) {
+        await page.setViewportSize(screen);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        assert.doesNotMatch(await page.locator('#panel').innerText(), /null|undefined/);
+      }
+    }));
+}
+
+for (const [name, screen] of Object.entries(PHONES)) {
+  test(`${name}: every control is large enough for a finger`, () => openMap(screen, async (page) => {
+    await page.click('#viewmodes [data-mode=since]');
+    await page.click('#notes-toggle');
+    const small = await page.evaluate(() => [...document.querySelectorAll(
+      '#panel :is(a, button, select, input, summary), .ol-zoom button')].filter((e) => e.checkVisibility()).map((e) => {
+      const {width, height} = e.getBoundingClientRect();
+      return `${e.id || e.textContent.trim()}: ${width.toFixed()} x ${height.toFixed()}`;
+    }).filter((line) => line.match(/(\d+) x (\d+)$/).slice(1).some((side) => side < 44)));
+    assert.deepEqual(small, []);
+  }));
+
+}
+
+for (const [name, screen] of Object.entries({...PHONES, 'a desktop': DESKTOP})) {
+  test(`${name}: the layer's note is one press away, and says that it holds limits`, () => openMap(screen, async (page) => {
+    const note = page.locator('#layer-note');
+    const button = (expanded) => page.getByRole('button', {name: 'its limits', expanded});
+    assert.deepEqual(await hidden(page, ['#notes-toggle']), []);
+    assert.equal(await note.isVisible(), false);
+
+    await button(false).click({timeout: 5000});
+    assert.equal(await note.isVisible(), true);
+    assert.match(await note.innerText(), /Do not use it to count houses/);
+    await button(true).click({timeout: 5000});
+    assert.equal(await note.isVisible(), false);
+
+    // By keyboard: from the menu to the button, open it, and on to the link inside.
+    await page.focus('#layer');
+    await page.keyboard.press(TAB);
+    await page.keyboard.press('Enter');
+    assert.equal(await note.isVisible(), true);
+    await page.keyboard.press(TAB);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'layer-about');
+  }));
+}
+
+test('a large desktop: the note is always there, with no button to fold it', () => openMap(LARGE_DESKTOP, async (page) => {
+  assert.equal(await page.locator('#layer-note').isVisible(), true);
+  assert.equal(await page.locator('#notes-toggle').isVisible(), false);
+}));
+
+for (const [name, screen] of Object.entries({'an enlarged page': ENLARGED, 'a short phone': SHORT_PHONE})) {
+  test(`${name}: the slider can be used, and there is still a map`, () => openMap(screen, async (page) => {
+    if (screen === SHORT_PHONE) assert.deepEqual(await hidden(page, ['#layer', '#year', '#readout .big']), []);
+    const map = await page.locator('#map').boundingBox();
+    assert.ok(map.width === screen.width && map.height >= 100, `the map has ${map.width} x ${map.height} px`);
+    await page.click('#growth summary');
+    for (const id of LAYERS) {
+      await chooseLayer(page, id);
+      assert.deepEqual(await tooWide(page), [], id);
+      if (UNTIMED.includes(id)) continue;
+      const year = page.locator('#year');
+      await year.scrollIntoViewIfNeeded();
+      const box = await year.boundingBox(), before = await shownNumber(page);
+      assert.ok(box.width >= 120, `${id}: the slider is ${box.width} px wide`);
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      assert.notEqual(await shownNumber(page), before, id);
+    }
+  }));
+}
+
+test('a browser that does not know the unit dvh still shows the map and the number', () =>
+  openMap({...PHONE, without: 'dvh'}, async (page) => {
+    assert.ok((await page.locator('#map').boundingBox()).height >= 0.4 * PHONE.height);
+    assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), []);
+  }));
+
+test('a browser that does not know :focus-visible still starts the map', () =>
+  openMap({...PHONE, without: 'focus-visible'}, async (page) => {
+    assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), []);
+  }));
+
+for (const colours of ['none', 'active']) {
+  test(`the slider and the basemap are drawn, with forced colours: ${colours}`, () => openMap(PHONE, async (page) => {
+    await page.emulateMedia({forcedColors: colours});
+    await page.waitForTimeout(300);
+    const {others} = await picture(page, '#year');
+    assert.ok(others > 500, `only ${others} pixels of the slider differ from what is behind it`);
+    const {corner} = await picture(page, '#map');
+    assert.ok(corner.every((v) => v > 150), `the map's corner is ${corner}, not the grey of the basemap`);
+  }));
+}
+
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: without the script, the link in the note is there and no button is`, () =>
+    open('/', {...screen, without: 'script'}, async (page) => {
+      assert.equal(await page.locator('#notes-toggle').isVisible(), false);
+      assert.equal(await page.locator('#layer-about').isVisible(), true);
+    }));
+
+  test(`${name}: without the data, the button still opens the note`, () =>
+    open('/', {...screen, without: 'data'}, async (page) => {
+      await page.locator('#status.error').waitFor({state: 'attached', timeout: 10000});
+      assert.equal(await page.locator('#layer-about').isVisible(), false);
+      await page.locator('#notes-toggle').click({timeout: 5000});
+      assert.equal(await page.locator('#layer-about').isVisible(), true);
+    }));
+}
+
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: the dot of the chart is the number`, () => openMap(screen, async (page) => {
+    // On a phone the warning about the picture comes first, and takes the room.
+    if (screen === DESKTOP) assert.deepEqual(await hidden(page, ['#growth-title', '#growth .plot']), []);
+    const last = Number(await page.locator('#year-out').innerText());
+    const total = publishedTotal('buildings-dated', 'extent_by_year', last);
+    const set = (year) => page.locator('#year').evaluate((slider, value) => {
+      slider.value = value; slider.dispatchEvent(new Event('input'));
+    }, year);
+    for (const mode of ['state', 'since']) {
+      await page.click(`#viewmodes [data-mode=${mode}]`);
+      for (const year of [1900, 1955, 1960, 1987, 2010, last]) {
+        await set(year);
+        const {x, y} = await dot(page);
+        const drawn = total * (mode === 'state' ? y : 1 - y);
+        assert.ok(Math.abs(x - (year - 1900) / (last - 1900)) < 1e-4, `${mode}, ${year}: at ${x}`);
+        // The number is printed with two decimals.
+        assert.ok(Math.abs(drawn - Number((await shownNumber(page)).replace(/ km²|,/g, ''))) < 0.007, `${mode}, ${year}: ${drawn}`);
+      }
+    }
+  }));
+
+  test(`${name}: nothing moves when the map does, or while it counts, and there is no empty chart`, () => openMap(screen, async (page) => {
+    const places = () => page.evaluate(() => Object.fromEntries(['.year-row', '#readout', '#legend', '#growth', '#growth details']
+      .map((s) => [s, document.querySelector(s).getBoundingClientRect().top])));
+    // The chart comes after the warning about a zoomed-out picture, and moves when that goes.
+    const opened = await places();
+    await moveTo(page, TENERIFE, 0.05, 'near');
+    assert.equal(await page.locator('#caption').isVisible(), false);
+    const before = await places();
+    for (const block of ['.year-row', '#readout', '#legend']) assert.equal(before[block], opened[block], block);
+    // Every step of a move is looked at, not only the end: the number of the whole islands is
+    // there first, if the count takes long.
+    await page.evaluate(() => {
+      window.moved = [];
+      const top = () => document.querySelector('#growth details').getBoundingClientRect().top;
+      const first = top();
+      new MutationObserver(() => { if (Math.abs(top() - first) > 0.5) window.moved.push(document.querySelector('#readout').innerText); })
+        .observe(document.querySelector('#readout'), {childList: true, subtree: true});
+    });
+    await moveTo(page, [-15.6, 28], 0.05, 'near');
+    assert.match(await page.locator('#growth-title').innerText(), /in view/);
+    assert.deepEqual(await places(), before, 'another town');
+    // Everything in the invented rasters is of 1900, so here no decade has a bar.
+    const bars = await page.evaluate(() => {
+      const details = document.querySelector('#growth details');
+      details.open = true;                        // not by a press, which would scroll the panel
+      const widths = [...details.querySelectorAll('i')].map((bar) => bar.getBoundingClientRect().width);
+      details.open = false;
+      return widths;
+    });
+    assert.deepEqual(bars, Array(13).fill(0), 'a decade with nothing new has a bar');
+    await moveTo(page, [-14.2, 28.8], 1.2, 'far');       // three islands with long names
+    assert.match(await page.locator('#growth-title').innerText(), /Lanzarote/);
+    assert.deepEqual(await places(), before, 'three islands');
+    assert.deepEqual(await page.evaluate(() => window.moved), []);
+
+    await moveTo(page, SEA, 0.05, 'near');
+    assert.equal(await shownNumber(page), '0 km²');
+    assert.equal(await page.locator('#growth').isVisible(), false);
+    const {'#growth': _, '#growth details': __, ...others} = before;
+    for (const [selector, top] of Object.entries(others)) assert.equal((await places())[selector], top, `${selector}, at sea`);
+    for (const id of LAYERS.slice(1)) {
+      await chooseLayer(page, id);
+      assert.equal(await page.locator('#growth').isVisible(), false, id);
+    }
+  }));
+}
+
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: with an older index.html, without the chart, the map and the number still work`, () =>
+    openMap({...screen, without: 'chart'}, async (page) => {
+      assert.equal(await page.locator('#growth').count(), 0);
+      const opened = await shownNumber(page);
+      assert.equal(opened, `${number(publishedTotal('buildings-dated', 'extent_by_year', 2026))} km²`);
+      await page.click('#viewmodes [data-mode=since]');
+      assert.notEqual(await shownNumber(page), opened);
+      assert.equal(await page.locator('#mode-note').isVisible(), true);
+      assert.doesNotMatch(await page.locator('#panel').innerText(), /null|undefined/);
+      await chooseLayer(page, 'density-trend');
+    }));
+}
+
+for (const [name, screen] of Object.entries(SCREENS)) {
+  test(`${name}: the decades open by keyboard, are a table, and each bar is as long as its amount`, () => openMap(screen, async (page) => {
+    await page.focus('#growth summary');
+    await page.keyboard.press('Enter');
+    const table = page.locator('#growth').getByRole('table');
+    assert.equal(await table.getByRole('columnheader').count(), 3);
+    assert.equal(await table.getByRole('rowheader').count(), 14);
+    assert.deepEqual(await tooWide(page), []);
+
+    const total = (year) => publishedTotal('buildings-dated', 'extent_by_year', year);
+    const added = [2010, 2000, 1990, 1980, 1970, 1960, 1950].map((year) => [year, total(year) - total(year - 10)]);
+    // All in one step: the table is written again when the first count arrives.
+    const rows = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#growth-decades tr')].map((row) =>
+      [row.querySelector('th').innerText, {cells: [...row.querySelectorAll('td')].map((cell) => cell.innerText.trim()),
+                                           bar: row.querySelector('i')?.getBoundingClientRect().width}])));
+    // The decimal points of each column stand under each other.
+    const points = await page.evaluate(() => [':nth-child(2)', ':last-child'].map((column) =>
+      [...document.querySelectorAll(`#growth-decades td${column}`)].flatMap((cell) => {
+        const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT).nextNode();
+        if (!text) return [];
+        const range = document.createRange(), at = text.data.indexOf('.');
+        range.setStart(text, at); range.setEnd(text, at + 1);
+        return [range.getBoundingClientRect().left];
+      })));
+    assert.deepEqual(points.map((all) => all.length), [13, 14]);
+    for (const all of points) assert.ok(Math.max(...all) - Math.min(...all) < 0.6, `the points are at ${all}`);
+
+    const longest = rows['2001–2010'].bar;
+    assert.ok(longest > 35, `the longest bar is ${longest} px`);
+    for (const [year, km2] of added) {
+      const {cells, bar} = rows[`${year - 9}–${year}`];
+      assert.deepEqual(cells, [hundredths(km2), hundredths(total(year))]);
+      assert.ok(Math.abs(bar - longest * km2 / added[0][1]) < 1.1, `${year}: ${bar} px of ${longest}`);
+    }
+  }));
+}
+
+for (const colours of ['none', 'active']) {
+  test(`the chart is drawn, with forced colours: ${colours}`, () => openMap(DESKTOP, async (page) => {
+    await page.emulateMedia({forcedColors: colours});
+    await page.click('#growth summary');
+    const curve = await picture(page, '#growth-curve .plot');
+    assert.ok(curve.others > 3000, `only ${curve.others} pixels of the curve differ from what is behind it`);
+    const bar = await picture(page, '#growth tr:nth-child(12) .bar');
+    assert.ok(bar.others > 500, `only ${bar.others} pixels of the bar and its number differ`);
+  }));
+}
+
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE,
+                                             'a desktop': DESKTOP, 'a desktop with wide letters': {...DESKTOP, wide: true},
+                                             'a large desktop': LARGE_DESKTOP})) {
+  test(`${name}: the warning that the picture looks too full is in sight as the map opens`, () => openMap(screen, async (page) => {
+    assert.match(await page.locator('#caption').innerText(), /^Zoomed out, the islands look much fuller than they are/);
+    assert.deepEqual(await hidden(page, ['#caption', '#year', '#readout', '#legend']), []);
+    // With room to spare, because Spanish needs more lines: two under the warning on a phone,
+    // and one under the curve on a desktop.
+    const [block, lines] = screen.touch ? ['#caption', 2] : ['#growth-curve', 1];
+    const [room, line] = await page.evaluate((last) => [
+      document.querySelector('#panel').getBoundingClientRect().bottom - document.querySelector(last).getBoundingClientRect().bottom,
+      parseFloat(getComputedStyle(document.querySelector('#caption')).lineHeight)], block);
+    assert.ok(room >= lines * line, `only ${room} px are left under ${block}, and a line has ${line}`);
+  }));
+}
+
+test('with only the text enlarged, the name of the site is whole', () => openMap(PHONE, async (page) => {
+  // What such a browser does: every size of letters twice as large, and nothing else.
+  await page.addStyleTag({content: 'header { font-size: 32px !important; } header h1 { font-size: 32px !important; }'});
+  const [header, name] = await page.evaluate(() => ['header', 'header h1'].map((q) => document.querySelector(q).getBoundingClientRect().height));
+  assert.ok(header >= name && name >= 40, `the name has ${name} px and the header ${header}`);
+}));
+
+test('the wide letters are wide', () => openMap(PHONE, async (page) => {
+  // A machine without either font would test the usual letters twice.
+  const [usual, wide] = await page.evaluate(() => {
+    const pen = document.createElement('canvas').getContext('2d');
+    return [getComputedStyle(document.body).fontFamily, 'Verdana, "DejaVu Sans"'].map((family) => {
+      pen.font = `100px ${family}`;
+      return pen.measureText('buildings built or comprehensively rebuilt').width;
+    });
+  });
+  assert.ok(wide > 2000 && wide >= usual, `${wide} px, and the usual letters ${usual}`);
+}));
+
+for (const [name, screen] of Object.entries({'a very small phone': {width: 320, height: 568, touch: true},
+                                             'a very small phone on its side': {width: 568, height: 320, touch: true},
+                                             'a phone on its side with wide letters': {...ON_ITS_SIDE, wide: true}})) {
+  test(`${name}: the longest caption has room, and the caption keeps its height`, () => openMap(screen, async (page) => {
+    await page.click('#viewmodes [data-mode=since]');
+    const measure = () => page.evaluate(() => {
+      const caption = document.querySelector('#readout .cap'), half = document.querySelector('#growth-half');
+      const text = document.createRange();
+      return [caption, half].map((e) => {
+        text.selectNodeContents(e);
+        return {room: e.getBoundingClientRect().height, text: text.getBoundingClientRect().height};
+      });
+    });
+    await moveTo(page, TENERIFE, 0.05, 'near');
+    const short = await measure();
+    await moveTo(page, [-13.85, 29.0], 1.1, 'far');
+    assert.match(await page.locator('#readout').innerText(), /Fuerteventura, Lanzarote and La Graciosa|Fuerteventura, La Graciosa and Lanzarote/);
+    const long = await measure();
+    assert.ok(long[0].text > short[0].text, 'the longer caption has no more lines, so this test sees nothing');
+    assert.deepEqual(long.map(({room}) => room), short.map(({room}) => room));
+  }));
+}
+
+test('turning a tablet, or resizing a window, puts the blocks in order both ways', () => openMap(DESKTOP, async (page) => {
+  await page.click('#viewmodes [data-mode=since]');
+  const firstControl = (id) => page.waitForFunction((wanted) =>
+    document.querySelector('#panel :is(button, select)').closest('.field')?.id === wanted, id, {timeout: 5000});
+  // Every element of the panel, shown or not, and what it is inside.
+  const all = () => page.evaluate(() => [...document.querySelectorAll('#panel [id]')].map((e) => `${e.parentElement.id} > ${e.id}`));
+  const opened = await all();
+  await page.setViewportSize(PHONE);
+  await firstControl('layer-field');
+  const read = await blocks(page);
+  assert.deepEqual(names(read), names(read.toSorted((a, b) => a.top - b.top)));
+  await page.setViewportSize(DESKTOP);
+  await firstControl('basemap-field');
+  assert.deepEqual(await all(), opened);
+}));
+
+for (const [name, control] of Object.entries({'a basemap button': '#basemaps [data-base=satellite]',
+                                             'the link in a note': '#mode-note a', 'the decades': '#growth summary'})) {
+  test(`turning a tablet, or resizing a window, leaves the keyboard on ${name}, in sight`, () => openMap(TABLET.across, async (page) => {
+    await page.click('#viewmodes [data-mode=since]');
+    await page.keyboard.press('Tab');         // from here on a visitor with a keyboard
+    await page.focus(control);
+    for (const screen of [TABLET.upright, TABLET.across]) {
+      // From the top, where some of these controls are out of sight.
+      await page.locator('#panel').evaluate((panel) => { panel.scrollTop = 0; });
+      await page.setViewportSize(screen);
+      await page.waitForFunction((small) => (document.querySelector('#basemap-field').nextElementSibling?.tagName === 'FOOTER') === small,
+                                 screen === TABLET.upright);
+      assert.equal(await page.evaluate((wanted) => document.activeElement === document.querySelector(wanted), control), true,
+                   `${screen.width} px wide: the focus is on ${await page.evaluate(() => document.activeElement.tagName)}`);
+      assert.deepEqual(await hidden(page, [control]), [], `${screen.width} px wide`);
+    }
+  }));
+}
+
+test('turning a tablet after a tap on a basemap leaves the panel at its top', () => openMap(TABLET.across, async (page) => {
+  await page.tap('#basemaps [data-base=satellite]');
+  // More than once: the focus given back by the script must not count as the keyboard's.
+  for (const screen of [TABLET.upright, TABLET.across, TABLET.upright]) {
+    await page.setViewportSize(screen);
+    await page.waitForFunction((small) => (document.querySelector('#basemap-field').nextElementSibling?.tagName === 'FOOTER') === small,
+                               screen === TABLET.upright);
+    assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0);
+    // Safari does not give the focus to a button that is tapped.
+    if (ENGINE !== 'webkit') assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'satellite');
+  }
+}));
+
+test('the slider changes the year in the note, and leaves the keyboard on its link', () => openMap(DESKTOP, async (page) => {
+  await page.click('#viewmodes [data-mode=since]');
+  await page.focus('#mode-note a');
+  await page.evaluate(() => {
+    const slider = document.querySelector('#year');
+    slider.value = 1999; slider.dispatchEvent(new Event('input'));      // as Play does
+  });
+  assert.match(await page.locator('#mode-note').innerText(), /after 1999\. Some of it is renovation/);
+  assert.equal(await page.evaluate(() => document.activeElement.closest('#mode-note')?.id), 'mode-note');
+}));
+
+test('what must fail does, on a page without the data too', async () => {
+  const visit = (use) => open('/', {...PHONE, without: 'data'}, async (page) => {
+    await page.locator('#status.error').waitFor({state: 'attached'});
+    await use(page);
+  });
+  // The page's own policy allows this address, so only the test can notice the request.
+  await assert.rejects(visit((page) => page.evaluate(() => fetch('https://data.sensisat.org/another.json').catch(() => {}))),
+                       /another machine: https:\/\/data\.sensisat\.org\/another\.json/);
+  await assert.rejects(visit(async (page) => {
+    await page.evaluate(() => { setTimeout(() => { throw new Error('made up'); }); });
+    await page.waitForTimeout(200);
+  }), /uncaught: made up/);
+  await assert.rejects(visit((page) => page.evaluate(() => console.error('index.json was read, and is wrong'))),
+                       /console: index\.json was read, and is wrong/);
+});
+
+test('a laptop that can be touched has the large controls too, where there is room', () => {
+  // A laptop with a mouse and a touch screen. No browser can be told to be one: with touch,
+  // Playwright makes the finger the first pointer too. So the rule is read.
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.match(css, /\(pointer: coarse\), \(any-pointer: coarse\) and \(min-height: 800px\) \{/);
+});
+
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: a link in a note has the colour of the site`, () => openMap(screen, async (page) => {
+    await page.click('#viewmodes [data-mode=since]');
+    const [link, accent] = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.color = 'var(--accent)';
+      return [document.querySelector('#mode-note a'), probe].map((e) => getComputedStyle(e).color);
+    });
+    assert.equal(link, accent);
+  }));
+}
+
+for (const [name, screen] of Object.entries(SCREENS)) {
+  for (const path of ['/about-the-data.html', '/how-it-works.html']) {
+    test(`${name}: nothing runs off the side of ${path}`, () => open(path, screen, async (page) => {
+      assert.deepEqual(await tooWide(page), []);
+    }));
+  }
+}
+
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a small phone': SMALL_PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: Tables 1 and 2 can be read, and are tables for a screen reader`, () =>
+    open('/about-the-data.html', screen, async (page) => {
+      for (const [id, columns, rows] of [['table-1', 3, 8], ['table-2', 4, 7]]) {
+        const table = page.getByRole('region', {name: /^Table/}).and(page.locator(`[aria-labelledby=${id}]`)).getByRole('table');
+        assert.equal(await table.getByRole('columnheader').count(), columns, id);
+        assert.equal(await table.getByRole('row').count(), rows + 1, id);
+        assert.equal(await table.getByRole('cell').count(), rows * columns, id);
+        if (id === 'table-1') assert.equal(await table.getByRole('cell', {name: 'Cadastre. 1900 to 2026.', exact: true}).count(), 1, 'the source and its years');
+        const cells = await table.locator('tbody tr').nth(1).locator('td').evaluateAll((all) => all.map((cell) => {
+          const {top, bottom, width} = cell.getBoundingClientRect();
+          return {top, bottom, width};
+        }));
+        if (screen === DESKTOP) {
+          assert.ok(cells.every(({top}) => top === cells[0].top), `${id}: the cells of a row are side by side`);
+          continue;
+        }
+        for (const [i, cell] of cells.slice(0, 3).entries()) {
+          assert.ok(i === 0 || cell.top >= cells[i - 1].bottom, `${id}: cell ${i + 1} is not under the one before`);
+          assert.ok(cell.width >= 240, `${id}: cell ${i + 1} is ${cell.width} px wide`);
+        }
+      }
+    }));
+}

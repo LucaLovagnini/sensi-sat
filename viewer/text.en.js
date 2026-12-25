@@ -14,11 +14,12 @@
  *     STAC descriptions. The figure gate (sensisat/figures.py) reads this file.
  *   - Links are relative, so each language reaches its own page.
  *   - Some texts are inserted as HTML, so a tag works there and a bare "<" or "&" does
- *     not: everything in `legend`, `changeClasses`, `where` and `observed`; `under`; the
- *     names in `basemaps`; and in `layers`, all but `note` and `seam`. The titles of the
- *     layers and the names of the basemaps are also shown as plain text, in the status
- *     line and the basemap note, so they can hold neither. All the rest is plain text:
- *     `note`, `seam`, `precision`, `basemapNotes`, `controls` and `status`.
+ *     not: everything in `legend`, `changeClasses`, `where` and `observed`; `under`; in
+ *     `growth`, all but the two curves; the names in `basemaps`; and in `layers`, all but `note`
+ *     and `seam`. The titles of the layers and the names of the basemaps are also shown as
+ *     plain text, in the status line and the basemap note, so they can hold neither. All the
+ *     rest is plain text: `note`, `seam`, `growth.curve`, `growth.curveSince`,
+ *     `precision`, `basemapNotes`, `controls` and `status`.
  */
 import { FACTS } from './facts.generated.js';
 
@@ -159,7 +160,7 @@ export default {
     sealed: '1 % → 100 % of the pixel sealed',
     surface: (year) => `m² built per cell, ${year}`,
     changeIn: (period) => `Change in ${period}`,
-    changeNote: 'The number below counts new and lost cover only. Zoom in: '
+    changeNote: 'The km² count new and lost cover only. Zoom in: '
       + 'single losses inside towns can disappear when zoomed out. Do not read a '
       + 'difference in the grey between the periods as growth: each was mapped separately, '
       + 'and the two disagree about what was already built in the year they share.',
@@ -170,6 +171,26 @@ export default {
     zoomedOut: (share) => `Zoomed out, the islands look much fuller than they are: each point on the screen stands for many squares, and is coloured if any of them is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`,
     zoomedOutChange: 'Zoomed out, there seems to be much more change than there is: each point on the screen stands for many squares, and is coloured if any of them is. Zoom in to see it.',
     recentBuildings: 'We checked a sample of the places shown as new from 2015 to 2024. About a quarter (25.9 ± 9.6 %) already had a building in 2015. The sample stands for 75 % of these places, and the rest is unchecked.',
+  },
+
+  /**
+   * The chart of the area on screen (growth.js). `rounded`: that year is one the register may
+   * have rounded, so it is not exact. The headings of its table are in index.html.
+   */
+  growth: {
+    title: (where) => `Growth, ${where}`,
+    // What the curve shows, for a screen reader.
+    curve: ({from, first, year, now, to, total}) => `Curve of the area of the buildings with a year: ${first} km² up to ${from}, ${now} km² up to ${year}, ${total} km² up to ${to}.`,
+    curveSince: ({from, first, year, now, to, total, added}) => `Curve of the area of the buildings with a year: ${first} km² up to ${from}, ${now} km² up to ${year}, ${total} km² up to ${to}. Added after ${year}: ${added} km².`,
+    // Of the area WITH a year: in some places many outlines have none.
+    half: ({share, year, rounded}) => `Of the building area with a year, half (${share} %) was built or comprehensively rebuilt after ${rounded ? 'about ' : ''}${year}.`,
+    // Instead of `half`, where so much carries one single year that no year splits it in two.
+    most: ({share, year, rounded}) => `Of the building area with a year, ${share} % was built or comprehensively rebuilt by ${rounded ? 'about ' : ''}${year}.`,
+    upTo: (year) => `Up to ${year}`,
+    // The last row: a decade that is not over.
+    unfinished: ({from, to}) => `${from}–${to},<br>unfinished`,
+    rounded: (until) => `Up to ${until} the register rounded many years. So there the curve is a band and the bars are pale: read them as approximate.`,
+    undated: (km2) => `Not in the chart: ${km2} km² of outlines without a year.`,
   },
 
   /** The classes of the change layer, by their code in CHANGE_CLASSES (change.js). */
