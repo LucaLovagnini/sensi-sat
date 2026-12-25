@@ -162,7 +162,8 @@ const NO_DATA = [
  * Open a page on a screen, hand it to `use`, and then require that nothing went wrong on it:
  * no error in the console, and no request to another machine.
  *
- * `without` takes something away from the visitor: 'script', the 'data', a CSS unit, 'dvh', or
+ * `without` takes something away from the visitor: 'script', the 'data', a CSS unit, 'dvh',
+ * the selector 'focus-visible', or
  * the 'chart' from index.html, as in a copy older than the script.
  * Without the data some problems must come, and only those are not counted: NO_DATA.
  * `old` names files to serve as they were at BEFORE, for a visitor who loads the page during
@@ -192,6 +193,16 @@ export async function open(path, {width, height, touch = false, without, old = [
         const older = page.replace(/<section id="growth"[\s\S]*?<\/section>/, '');
         if (older === page) throw new Error('index.html has no chart to take away');
         await route.fulfill({response, body: older});
+      });
+    }
+    if (without === 'focus-visible') {
+      await context.addInitScript(() => {
+        const {matches} = Element.prototype, {supports} = CSS;
+        Element.prototype.matches = function (selector) {
+          if (selector.includes(':focus-visible')) throw new SyntaxError(`${selector} is not a valid selector`);
+          return matches.call(this, selector);
+        };
+        CSS.supports = (...asked) => !asked[0].includes(':focus-visible') && supports.call(CSS, ...asked);
       });
     }
     if (without === 'dvh') {

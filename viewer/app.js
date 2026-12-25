@@ -1176,7 +1176,8 @@ function arrangePanel() {
   const footer = el('panel').querySelector('footer'), yearRow = document.querySelector('.year-row');
   const focused = document.activeElement;
   // A tap or a click leaves the focus on a button too. Only the keyboard needs it in sight.
-  const byKeyboard = focused?.matches(':focus-visible');
+  // An older browser does not know the selector, and `matches` would throw.
+  const byKeyboard = CSS.supports('selector(:focus-visible)') && Boolean(focused?.matches(':focus-visible'));
   if (arrangedForSmall) {
     footer.before(...blocks('readout', 'precision-note', 'legend', 'caption', 'growth', 'mode-note',
                             'seam-note', 'basemap-field'));
