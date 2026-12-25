@@ -719,7 +719,8 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a phone on its s
   });
 }
 
-for (const [name, screen] of both({...PHONES, 'an enlarged page': ENLARGED, 'an enlarged page with wide letters': {...ENLARGED, wide: true}, 'a desktop': DESKTOP})) {
+for (const [name, screen] of both({...PHONES, 'an enlarged page': ENLARGED, 'an enlarged page with wide letters': {...ENLARGED, wide: true},
+                                                  'an enlarged page on a small phone': {width: 180, height: 320, touch: true}, 'a desktop': DESKTOP})) {
   test(`${name}: a turned map can be put straight, and the language link is not in the way`, () => openMap(screen, async (page) => {
     // As two fingers do. The button is there only while the map is turned.
     await page.evaluate(() => window.sensisat.map.getView().setRotation(0.5));
