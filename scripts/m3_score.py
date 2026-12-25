@@ -29,9 +29,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from sensisat.config import PROCESSED  # noqa: E402
-
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # What the pair of photo judgements implies about the ground.
 #
@@ -95,22 +93,20 @@ def main() -> int:
     # strict run is the lower bound. The honest statement is the pair.
     nearby: dict[str, set[str]] = {}
     if args.tolerance_px:
-        import rasterio
+        # The 10 m map the sample was drawn from, drawn again: not the published layer,
+        # which has had 5 m pixels since 2026-12-25.
+        from m3_old_map import ten_metre_map
         from rasterio.windows import Window
 
         from sensisat import encoding as enc2
         pts_f = Path(args.claims).parent / "points.json"
         coords = {p["id"]: p for p in json.loads(pts_f.read_text())["points"]}
-        opened: dict[str, object] = {}
         k = args.tolerance_px
         for c in claims.values():
             p = coords.get(c["id"])
             if not p:
                 continue
-            slug = c["island"].lower().replace(" ", "-")
-            if slug not in opened:
-                opened[slug] = rasterio.open(PROCESSED / "buildings-dated" / f"{slug}.tif")
-            src = opened[slug]
+            src = ten_metre_map(c["island"])
             r, col = src.index(p["lon"], p["lat"])
             a = src.read(1, window=Window(col - k, r - k, 2 * k + 1, 2 * k + 1),
                          boundless=True, fill_value=0)

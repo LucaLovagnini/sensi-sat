@@ -125,7 +125,9 @@ being up. Built with esbuild via `npm run build` in `viewer/`.
 **G4 — Immutable caching.** Serve the published layers with
 `Cache-Control: public, max-age=31536000, immutable` on versioned paths, so the
 CDN answers essentially every request and the origin is touched once per edge per
-version. **Status: not done — the dev server deliberately sends `no-cache`.**
+version. **Status: not done — the dev server deliberately sends `no-cache`.** The first
+versioned name exists since the building layer changed its pixels: `LayerSpec.mosaic_name`,
+with the old file left in place (`docs/viewer.md` §7).
 
 **G5 — Do not default to someone else's aerial imagery.** The default basemap
 stays the light map; PNOA and Esri are opt-in per session, which is already how the
@@ -134,7 +136,8 @@ than proxying more load onto IGN. **Status: done.**
 
 **G6 — A published-size budget. Status: DONE.** `scripts/publish.py` fails above
 100 MiB. Currently 60.6 MiB, of which the sealing layer and its confidence
-companion are more than half — this was never hypothetical.
+companion are more than half — this was never hypothetical. (The companion is no longer
+published, `docs/pipeline.md`, "Size".)
 
 **G7 — Billing alerts, not just free tiers.** Whatever the host, set an alert at a
 figure that would be surprising (say $5). Free tiers end; alerts notice.

@@ -17,7 +17,7 @@ import {readFileSync} from 'node:fs';
 
 import {
   YEAR_OFFSET, UNDATED, NEAR_MAX_BLOCKS, FAR_ONLY_KINDS,
-  regimeFor, blockSpan, pixelAreaM2, rowAreas, areaHistogram, statsFromHistogram,
+  regimeFor, blockSpan, budgetBlock, pixelAreaM2, rowAreas, areaHistogram, statsFromHistogram,
   intersects, islandsInView, sumStats, describe, emptyStats, addedSince,
   isExtensive, CLASS_AREA_KEYS,
 } from './count.js';
@@ -75,9 +75,20 @@ test('block counting follows the file\'s own tile size, not an assumed one', () 
   assert.equal(blockSpan(win, {width: 256, height: 256}), 16);
 });
 
+test('a file with finer pixels is counted for the same views, not for smaller ones', () => {
+  // A view of 2,500 x 1,500 table pixels, on a file with those pixels and on one with
+  // pixels half as wide, which holds the view in twice as many each way.
+  const table = {pixel_deg: 1.0}, coarse = {width: 2500, height: 1500}, fine = {width: 5000, height: 3000};
+  assert.deepEqual(budgetBlock(1024, 1.0, table), {width: 1024, height: 1024});
+  assert.deepEqual(budgetBlock(1024, 0.5, table), {width: 2048, height: 2048});
+  assert.equal(blockSpan(coarse, budgetBlock(1024, 1.0, table)), 6);
+  assert.equal(blockSpan(fine, budgetBlock(1024, 0.5, table)), 6);
+});
+
 /* --------------------------------------------------------------- the area */
 
-const TABLE = {lat0: 27.0, step: 1.0, values: [90, 80, 70]};   // 27, 28, 29 degN
+// 27, 28, 29 degN, for pixels one degree wide.
+const TABLE = {lat0: 27.0, step: 1.0, pixel_deg: 1.0, values: [90, 80, 70]};
 
 test('a sampled latitude reads its own value', () => {
   close(pixelAreaM2(TABLE, 27.0), 90);
@@ -104,6 +115,24 @@ test('row areas are sampled at row CENTRES, not at the top edge', () => {
   const areas = rowAreas(TABLE, {north: 29.0, pixelDeg: 1.0, height: 2});
   close(areas[0], pixelAreaM2(TABLE, 28.5));
   close(areas[1], pixelAreaM2(TABLE, 27.5));
+});
+
+test('pixels half as wide as the table\'s cover a quarter of the ground each', () => {
+  // The building layer has 5 m pixels beside a table made for 10 m ones. Taking the
+  // table's area as it stands counts every building four times.
+  const [wide] = rowAreas(TABLE, {north: 28.5, pixelDeg: 1.0, height: 1});         // centre 28.0
+  const [narrow] = rowAreas(TABLE, {north: 28.25, pixelDeg: 0.5, height: 1});      // centre 28.0
+  close(wide, 80);
+  close(narrow, 20);
+  // Four small pixels in two rows cover what one large one does. Not exactly 80: each
+  // row has the area of its own latitude, 27.75 and 28.25, and they average out here.
+  const rows = rowAreas(TABLE, {north: 28.5, pixelDeg: 0.5, height: 2});
+  close(2 * rows[0] + 2 * rows[1], 80);
+});
+
+test('a table that does not say what size of pixel it is for is refused', () => {
+  const {pixel_deg: _, ...unsized} = TABLE;
+  assert.throws(() => rowAreas(unsized, {north: 28.5, pixelDeg: 1.0, height: 1}), /size of pixel/);
 });
 
 test('the module never works out a pixel area for itself', () => {

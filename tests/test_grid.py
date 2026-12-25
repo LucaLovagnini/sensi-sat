@@ -35,6 +35,34 @@ def test_coarse_grid_nests_inside_the_fine_one():
         assert abs(pixels - round(pixels)) < 1e-6
 
 
+def test_a_finer_layer_nests_in_the_shared_pixels_on_every_island():
+    """The building layer's 5 m pixels, four in each shared one, from the same corner."""
+    for island in ISLAND_BBOX:
+        coarse = grid.for_island(island)
+        fine = grid.split(*coarse, 2)
+        assert grid.nests(fine, coarse, 2), island
+        assert fine[1] == (coarse[1][0] * 2, coarse[1][1] * 2)
+        assert grid.bounds_of(*fine) == pytest.approx(grid.bounds_of(*coarse), abs=1e-12)
+
+
+def test_asking_for_smaller_pixels_directly_does_not_nest():
+    """Why `split` exists. Rounding an island's box outward to small pixels can start half
+    a shared pixel further in. The first test files of the 5 m layer were made this way,
+    and on El Hierro they were off by one small pixel, 5 m."""
+    off = [i for i in ISLAND_BBOX
+           if not grid.nests(grid.for_island(i, grid.PIXEL_DEG / 2), grid.for_island(i), 2)]
+    assert "El Hierro" in off
+
+
+def test_a_raster_says_how_many_of_its_pixels_make_a_shared_one():
+    transform, shape = grid.for_island("El Hierro")
+    assert grid.parts_of(transform) == 1
+    assert grid.parts_of(grid.split(transform, shape, 2)[0]) == 2
+    for size in (grid.PIXEL_DEG * 2, grid.PIXEL_DEG / 1.5):
+        with pytest.raises(ValueError, match="does not divide"):
+            grid.parts_of(transform.__class__(size, 0, 0, 0, -size, 0))
+
+
 def test_same_grid_detects_a_half_pixel_slip():
     from rasterio.transform import Affine
 

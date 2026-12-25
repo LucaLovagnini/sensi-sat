@@ -123,20 +123,38 @@ def main() -> int:
         print("  nothing changed — the rasters are immutable, so this is the normal case.")
         return 0
 
-    failed = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for i, (path, ok, msg) in enumerate(pool.map(lambda f: put(f, args.bucket, args.prefix), todo), 1):
-            key = path.relative_to(DATA).as_posix()
-            print(f"  [{i:3d}/{len(todo)}] {'ok  ' if ok else 'FAIL'} {key}"
-                  + ("" if ok else f"  — {msg}"))
-            if not ok:
-                failed.append(key)
-                now.pop(key, None)          # never record an object that did not land
+    # In the order things point at each other: the rasters, then the catalogue and the
+    # statistics, then index.json, which is what sends a map to the rest. When something
+    # fails, what comes after it waits, so nothing public names a file that is not there.
+    index = DATA / "index.json"
+    steps = [[f for f in todo if f.suffix == ".tif"],
+             [f for f in todo if f.suffix != ".tif" and f != index],
+             [f for f in todo if f == index]]
+    failed: list[str] = []
+    held: list[str] = []
+    done = 0
+    for step in steps:
+        if failed:
+            for f in step:
+                held.append(f.relative_to(DATA).as_posix())
+                now.pop(held[-1], None)
+            continue
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            for path, ok, msg in pool.map(lambda f: put(f, args.bucket, args.prefix), step):
+                key = path.relative_to(DATA).as_posix()
+                done += 1
+                print(f"  [{done:3d}/{len(todo)}] {'ok  ' if ok else 'FAIL'} {key}"
+                      + ("" if ok else f"  — {msg}"))
+                if not ok:
+                    failed.append(key)
+                    now.pop(key, None)          # never record an object that did not land
 
     if not args.prefix:
         MANIFEST.write_text(json.dumps(now, indent=1, sort_keys=True))
     if failed:
-        print(f"\n  {len(failed)} failed; re-run to retry only those.")
+        waiting = f", and {len(held)} that point at them were not sent" if held else ""
+        print(f"\n  {len(failed)} failed{waiting}. Run the same command again, --allow-index "
+              "included, to send only what is missing.")
         return 2
     print(f"\n  uploaded {len(todo)} objects to {args.bucket}.")
     print("  verify a range before trusting it:  "

@@ -23,7 +23,8 @@ only the one that chose the code:
   0  everything asked for was produced, and no gate failed. With --skip-existing, a
      raster already on disk counts as produced however old it is: nothing checks it,
      and its statistics are not computed again
-  1  something asked for was not produced: a layer build or a seam measurement
+  1  something asked for was not produced: an island file on disk is from an earlier
+     version of its layer (nothing is written then), a layer build or a seam measurement
      failed, or nothing was built. What is on disk for a failed layer can come from
      an earlier run or partly from this one, because `build_one` writes the raster
      before it runs the gates and computes the statistics
@@ -50,6 +51,7 @@ import pandas as pd  # noqa: E402
 
 from sensisat import catalog, derive, layers, qa  # noqa: E402
 from sensisat.config import ISLAND_BBOX, PROCESSED  # noqa: E402
+from sensisat.grid import for_island  # noqa: E402
 from sensisat.raster import area_km2, weighted_km2, write_cog  # noqa: E402
 from sensisat.stats import zonal  # noqa: E402
 
@@ -94,40 +96,23 @@ def build_one(layer: str, island: str, *, skip_existing: bool = False) -> dict |
         tags={"sensisat_layer": layer, "sensisat_island": island,
               "sensisat_measure": spec.measure, "sensisat_encoding": spec.encoding},
     )
-    companion_paths = {}
-    for companion in built.companions:
-        companion_path = out_path.with_name(f"{out_path.stem}.{companion.key}.tif")
-        write_cog(companion_path, companion.data, built.transform, built.crs,
-                  nodata=companion.nodata, band_descriptions=companion.band_descriptions,
-                  resampling=companion.resampling,
-                  tags={"sensisat_layer": layer, "sensisat_island": island,
-                        "sensisat_asset": companion.key})
-        companion_paths[companion.key] = companion_path
-
     size_mib = out_path.stat().st_size / 1048576
     total = headline_km2(spec, built)
     print(f"  {layer:20s} {island:14s} {size_mib:6.2f} MiB  {total:8.2f} km2  {time.time()-t0:5.1f}s")
 
-    gates = run_gates(spec, island, built, out_path, total, companion_paths)
+    gates = run_gates(spec, island, built, out_path, total)
     stats = per_zone(spec, island, built)
     return {"layer": layer, "island": island, "path": out_path, "built": built,
-            "companions": companion_paths,
             "gates": gates, "statistics": stats, "MiB": round(size_mib, 3),
             "headline_km2": round(total, 3)}
 
 
-def run_gates(spec, island, built, path, total, companion_paths=None) -> list[qa.Gate]:
+def run_gates(spec, island, built, path, total) -> list[qa.Gate]:
     gates = [qa.totals_in_band(spec.name, island, total), qa.cog_valid(path, spec.name, island),
              # Every statistic and every other gate here measures the array in memory.
              # This one reopens the file the array was written to and compares every
              # value, because a writer once changed them on the way out (issue #32).
              qa.readback(path, built.data, spec.name, island, nodata=built.nodata)]
-    for companion in built.companions:
-        companion_path = (companion_paths or {}).get(companion.key)
-        name = f"{spec.name}.{companion.key}"
-        gates += [qa.cog_valid(companion_path, name, island),
-                  qa.readback(companion_path, companion.data, name, island,
-                              nodata=companion.nodata)]
     data = built.data if built.data.ndim == 2 else built.data[0]
 
     if spec.says_built_or_not and spec.commission_risk:
@@ -328,7 +313,6 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
     It happens after a partial rebuild that changed what a layer declares: the
     islands then disagree on nodata, and the fix is to rebuild every island.
     """
-    from sensisat.catalog import MOSAIC
     from sensisat.mosaic import mosaic
 
     names = sorted({r["layer"] for r in records}) if records else sorted(layers.LAYERS)
@@ -336,14 +320,18 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
     written, gates = [], []
     for name in names:
         folder = PROCESSED / name
-        paths = sorted(p for p in folder.glob("*.tif")
-                       if not p.name.endswith(".confidence.tif") and p.stem != MOSAIC)
+        # By island name, not "every other .tif": the folder can hold a mosaic from
+        # before the published file was renamed, and that is not an island.
+        paths = [p for island in sorted(ISLAND_BBOX) if (p := folder / f"{catalog._slug(island)}.tif").exists()]
         if not paths:
             continue
         t0 = time.time()
         try:
-            out = mosaic(paths, folder / f"{MOSAIC}.tif",
-                         blocksize=layers.LAYERS[name].mosaic_blocksize)
+            if old := [why for p in paths if (why := qa.fits_layer(p, layers.LAYERS[name]))]:
+                raise ValueError(old[0])
+            out = mosaic(paths, catalog.mosaic_path(PROCESSED, name),
+                         blocksize=layers.LAYERS[name].mosaic_blocksize,
+                         predictor=layers.LAYERS[name].mosaic_predictor)
         except Exception as exc:
             print(f"  {name:22s} FAILED {type(exc).__name__}: {exc}")
             gates.append(qa.Gate("read-back", name, "archipelago", False, None,
@@ -356,6 +344,29 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
                   qa.mosaic_statistics(out, name, layers.LAYERS[name].encoding,
                                        stats.get(name, {}))]
     return written, gates
+
+
+def files_of_another_version(rebuilding: set[tuple[str, str]]) -> list[str]:
+    """What is wrong with the island files this run would keep and catalogue.
+
+    `rebuilding` holds the (layer, island) pairs the run writes again. Asked before
+    anything is written: a run that met an old file halfway would leave new statistics and
+    a catalogue describing two versions of the layer at once.
+    """
+    return [why for name, spec in layers.LAYERS.items() for island in sorted(ISLAND_BBOX)
+            if (name, island) not in rebuilding
+            and (path := PROCESSED / name / f"{catalog._slug(island)}.tif").exists()
+            and (why := qa.fits_layer(path, spec))]
+
+
+def refuse_old_files(rebuilding: set[tuple[str, str]]) -> bool:
+    """Say which files stop the run, one line a layer. True if there are any."""
+    old = files_of_another_version(rebuilding)
+    for why in {w.split("/")[0]: w for w in reversed(old)}.values():
+        print(f"  REFUSED: {why}")
+    if old:
+        print(f"  {len(old)} island file(s) are from an earlier version of their layer. Nothing was written.")
+    return bool(old)
 
 
 def write_catalog(stats: dict) -> Path:
@@ -373,11 +384,9 @@ def write_catalog(stats: dict) -> Path:
             if not path.exists():
                 continue
             entry = stats.get(name, {}).get(island, {})
-            companions = {p.name.split(".")[-2]: p
-                          for p in path.parent.glob(f"{path.stem}.*.tif")}
             by_layer.setdefault(name, []).append(
                 catalog.item_for(spec, island, entry.get("properties", {}), path,
-                                 base_dir=PROCESSED, companions=companions, stats=stats))
+                                 base_dir=PROCESSED, stats=stats))
 
     collections = [catalog.collection_for(layers.LAYERS[name], items, stats=stats)
                    for name, items in by_layer.items()]
@@ -416,11 +425,8 @@ def write_sizes(processed: Path = PROCESSED, index_bytes: int | None = None) -> 
 
 
 def _missing_rasters() -> list[str]:
-    """The published rasters that are not on disk: every layer's mosaic, and the
-    per-island confidence companions of density-current."""
+    """The published rasters that are not on disk: one per layer."""
     wanted = [catalog.mosaic_path(PROCESSED, name) for name in sorted(layers.LAYERS)]
-    wanted += [PROCESSED / "density-current" / f"{catalog._slug(island)}.confidence.tif"
-               for island in sorted(ISLAND_BBOX)]
     return [str(path.relative_to(PROCESSED)) for path in wanted if not path.exists()]
 
 
@@ -473,6 +479,8 @@ def main() -> int:
     if args.catalog_only:
         # The catalogue is assembled from disk anyway (CLAUDE.md #15); this is that
         # step alone, for changes to what the catalogue SAYS about unchanged files.
+        if refuse_old_files(set()):
+            return 1
         stats = json.loads((STATS_DIR / "layers.json").read_text())
         # Mosaics first: every item's asset href names one, so assets-resolve would
         # fail against a file that does not exist yet. Rebuilt from the island COGs
@@ -493,6 +501,10 @@ def main() -> int:
 
     chosen_layers = sorted(layers.LAYERS) if args.all else args.layer
     chosen_islands = args.island or sorted(ISLAND_BBOX)
+    # --skip-existing keeps every file it finds, so all of them are asked.
+    rewritten = {(a, b) for a in chosen_layers for b in chosen_islands} if not args.skip_existing else set()
+    if refuse_old_files(rewritten):
+        return 1
 
     print(f"Building {len(chosen_layers)} layer(s) x {len(chosen_islands)} island(s) -> {PROCESSED}\n")
     records, all_gates, failed_builds = [], [], []
@@ -550,8 +562,14 @@ def main() -> int:
 
     grids: dict[str, dict] = {}
     for r in records:
-        if layers.LAYERS[r["layer"]].resolution_m == 10:
-            grids.setdefault(r["island"], {})[r["layer"]] = (r["built"].transform, r["built"].data.shape[-2:])
+        parts = layers.LAYERS[r["layer"]].parts
+        if not parts:                                   # not on the shared grid: GHSL, or 20 m
+            continue
+        its_grid = (r["built"].transform, r["built"].data.shape[-2:])
+        if parts == 1:
+            grids.setdefault(r["island"], {})[r["layer"]] = its_grid
+        else:
+            all_gates.append(qa.grid_nesting(r["layer"], r["island"], its_grid, for_island(r["island"]), parts))
     for island, g in grids.items():
         all_gates.extend(qa.grid_alignment(island, g))
     all_gates.append(qa.stac_valid(catalog_path))

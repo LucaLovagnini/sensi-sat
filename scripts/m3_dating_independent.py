@@ -27,6 +27,9 @@ says is empty -- what a pixel that was genuinely empty in 2015 looks like -- and
 built should resemble the second. f is the share resembling the second.
 
 This is the project's standing rule applied to itself: never compare unlike things.
+
+It reads the 10 m map that was assessed (`m3_old_map.py`), not the published layer, whose
+pixels have been 5 m since 2026-12-25.
 """
 
 from __future__ import annotations
@@ -42,9 +45,12 @@ from scipy.ndimage import uniform_filter
 
 warnings.filterwarnings("ignore")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from m3_old_map import ten_metre_map  # noqa: E402
 
 from sensisat import encoding as enc  # noqa: E402
-from sensisat.config import PROCESSED, RAW  # noqa: E402
+from sensisat.config import RAW  # noqa: E402
 from sensisat.derive import island_mask  # noqa: E402
 
 ISLANDS = ["Gran Canaria", "Tenerife", "Fuerteventura", "Lanzarote",
@@ -74,12 +80,8 @@ def main() -> None:
     grand = {"new": [0, 0], "old": [0, 0], "empty": [0, 0]}
 
     for island in ISLANDS:
-        slug = island.lower().replace(" ", "-")
-        path = PROCESSED / "buildings-dated" / f"{slug}.tif"
-        if not path.exists():
-            continue
-        with rasterio.open(path) as src:
-            cad, transform, shape, crs = src.read(1), src.transform, src.shape, src.crs
+        src = ten_metre_map(island)
+        cad, transform, shape, crs = src.read(1), src.transform, src.shape, src.crs
         land = island_mask(island, transform, shape, crs)
         wsf = wsf2015_on_grid(transform, shape, crs)
 

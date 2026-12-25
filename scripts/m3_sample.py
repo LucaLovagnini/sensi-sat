@@ -27,6 +27,10 @@ trial, two of three "new built" points came back "unsure" — the class the
 assessment exists to measure is also the hardest to read from a photograph. The
 sample is inflated to allow for that, or the usable count lands under the design.
 
+The sample in use was drawn on 2026-09-20 from the building layer as it was then, with
+10 m pixels. The layer now has 5 m pixels; `scripts/m3_rescore.py` scores the same
+judgements against it. Running this again draws a new sample, from the layer on disk.
+
     python scripts/m3_sample.py --plan            # show the design, draw nothing
     python scripts/m3_sample.py --out data/processed/m3
 """
@@ -100,7 +104,10 @@ def strata_masks(year: np.ndarray, land: np.ndarray) -> dict[str, np.ndarray]:
 
 
 def coarsen(year: np.ndarray, land: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
-    """Reduce the 10 m year grid to k x k cells, keeping the OLDEST claim in each.
+    """Reduce the year grid to cells of k x k pixels, keeping the OLDEST claim in each.
+
+    k counts the raster's own pixels: a 30 m cell is k=3 on a 10 m layer and k=6 on the
+    5 m one. Both start at the same corner (`grid.split`), so they are the same cells.
 
     Why a coarser unit at all. The median Canary cadastral building is 121 m2
     against a 100 m2 pixel, and 81 % are two pixels or smaller, so a built pixel has
@@ -138,8 +145,13 @@ def coarsen(year: np.ndarray, land: np.ndarray, k: int) -> tuple[np.ndarray, np.
 
 
 def survey(islands: list[str], unit_px: int = 1) -> tuple[dict[str, float], dict[str, list]]:
-    """Area per stratum, and the pixels available to sample, across every island."""
+    """Area per stratum, and the pixels available to sample, across every island.
+
+    `unit_px` counts shared 10 m pixels whatever the layer's own pixel size, so 3 is
+    always a 30 m square.
+    """
     from sensisat.derive import island_mask
+    from sensisat.grid import parts_of
 
     areas: dict[str, float] = {s: 0.0 for s in STRATA}
     pools: dict[str, list] = {s: [] for s in STRATA}
@@ -149,9 +161,9 @@ def survey(islands: list[str], unit_px: int = 1) -> tuple[dict[str, float], dict
         with rasterio.open(path) as src:
             year, transform, crs = src.read(1), src.transform, src.crs
             land = island_mask(island, transform, year.shape, crs)
-        if unit_px > 1:
-            year, land = coarsen(year, land, unit_px)
-            transform = transform * Affine.scale(unit_px, unit_px)
+        if (k := unit_px * parts_of(transform)) > 1:
+            year, land = coarsen(year, land, k)
+            transform = transform * Affine.scale(k, k)
         cell = row_areas_m2(year.shape, transform)
         for name, mask in strata_masks(year, land).items():
             areas[name] += float((mask * cell).sum() / 1e6)

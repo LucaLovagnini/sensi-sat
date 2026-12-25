@@ -38,5 +38,20 @@
     "file": "docs/design/seam-harmonization.md",
     "figure": "67.6 %",
     "why": "share of Tenerife's undated Tracker footprint lying outside every agricultural parcel (analysis 12, M0); coincides with the archipelago's greenhouse_flagged_share(), added 2026-12-01 — a different quantity on a different denominator"
+  },
+  {
+    "file": "docs/data-evaluation.md",
+    "figure": "10.4 %",
+    "why": "La Gomera's 100 m cells with a building dated up to 1985 where WSF Evolution also has a pixel by 1985 (analysis 08); coincides with the construction rate after 2008 as a share of the rate before"
+  },
+  {
+    "file": "docs/validation.md",
+    "figure": "10.4 %",
+    "why": "squares the interpreter could not call in the discarded 10 m run (M3); coincides with the construction rate after 2008 as a share of the rate before"
+  },
+  {
+    "file": "docs/data-evaluation.md",
+    "figure": "152.9 km²",
+    "why": "GHSL's built surface in 2020 as M0 measured it on the original files (analysis 01); our density-trend layer holds the same dataset, so the two agree by construction"
   }
 ]

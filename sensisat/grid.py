@@ -1,4 +1,4 @@
-"""The one grid every published 10 m layer lands on.
+"""The one grid every published 10 m layer lands on, and how a finer layer fits in it.
 
 Why a *shared* grid matters. Seven layers come from five producers in three
 coordinate systems: WSF is EPSG:4326, Copernicus is EPSG:3035 (a metre-based
@@ -7,9 +7,17 @@ published on its own grid, the viewer could not stack them and the QA gates coul
 not compare them without resampling on every comparison — and every resampling of
 categorical data is a chance to invent a value that was never measured.
 
-So everything is put on ONE grid, once, at build time. Two layers of the same
+So everything is put on ONE grid, once, at build time. Two 10 m layers of the same
 island then have byte-identical transforms and shapes, and `a & b` is a valid
 question about the same piece of ground.
+
+**One layer is finer.** `buildings-dated` is drawn from the outlines of the property
+register, which are far more precise than 10 m, and at 10 m 15.1 % of the registered
+buildings cover no pixel centre and vanish (1.0 % at 5 m, issue #86). So it splits
+every shared pixel into 2 x 2 (`split`). Its pixels then nest: each belongs to exactly
+one 10 m pixel, and a comparison with another layer is made by joining the four back
+together, never by resampling. Nothing may assume that two layers have the same shape:
+read the transform of the file.
 
 **Which grid.** WSF Tracker's native grid, unchanged:
 
@@ -80,6 +88,18 @@ def for_island(island: str, pixel_deg: float = PIXEL_DEG) -> tuple[Affine, tuple
     return snap(ISLAND_BBOX[island], pixel_deg)
 
 
+def split(transform: Affine, shape: tuple[int, int], parts: int) -> tuple[Affine, tuple[int, int]]:
+    """The same ground with every pixel cut into `parts` x `parts`.
+
+    Not the same as `for_island(island, PIXEL_DEG / parts)`. That rounds the island's box
+    outward to the nearest SMALL pixel, which can start half a large pixel further in, and
+    the two grids then line up only sometimes. Splitting keeps the corner, so the first
+    `parts` rows and columns are always the first large pixel.
+    """
+    height, width = shape
+    return transform * Affine.scale(1 / parts), (height * parts, width * parts)
+
+
 def bounds_of(transform: Affine, shape: tuple[int, int]) -> BBox:
     """(lon_min, lat_min, lon_max, lat_max) actually covered by a grid."""
     height, width = shape
@@ -99,6 +119,25 @@ def same_grid(a: tuple[Affine, tuple[int, int]], b: tuple[Affine, tuple[int, int
     if sa != sb:
         return False
     return all(abs(x - y) < tol for x, y in zip(ta[:6], tb[:6], strict=True))
+
+
+def parts_of(transform: Affine) -> int:
+    """How many pixels of this raster lie along one side of a shared 10 m pixel.
+
+    For code that counts in 10 m pixels and reads a layer that may be finer: 1 for a
+    10 m layer, 2 for the 5 m building layer. Anything that does not divide the shared
+    pixel evenly is refused, because no whole number of its pixels means "10 m".
+    """
+    parts = PIXEL_DEG / abs(transform.a)
+    if round(parts) < 1 or abs(parts - round(parts)) > 1e-6:
+        raise ValueError(f"a pixel of {abs(transform.a)} degrees does not divide the shared {NOMINAL_M} m pixel")
+    return round(parts)
+
+
+def nests(fine: tuple[Affine, tuple[int, int]], coarse: tuple[Affine, tuple[int, int]],
+          parts: int) -> bool:
+    """Is `fine` exactly `coarse` with every pixel cut into `parts` x `parts`?"""
+    return same_grid(fine, split(*coarse, parts))
 
 
 def describe(island: str | None = None) -> dict:

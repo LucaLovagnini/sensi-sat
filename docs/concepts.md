@@ -31,7 +31,7 @@ just a threshold applied in the browser ("show values ≤ 1995"): panels B and C
 is downloaded when the slider moves.
 
 ## 2. Pixels and resolution — the same city has different areas at 30 m and at 10 m
-<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; measured:first archipelago totals of WSF Evolution and WSF 2019, 2026-09-19, before analysis 1 — scope not recorded, no script survives; scripts/analysis_24_buildings_not_drawn.py; docs/figures/data/m0_buildings_not_drawn.csv @ 2026-12-24 -->
+<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; measured:first archipelago totals of WSF Evolution and WSF 2019, 2026-09-19, before analysis 1 — scope not recorded, no script survives; scripts/analysis_24_buildings_not_drawn.py; docs/figures/data/m0_buildings_not_drawn.csv; docs/figures/data/m0_buildings_not_drawn_5m.csv; scripts/analysis_25_finer_building_pixels.py; docs/figures/data/m5_pixel_size_area_by_island.csv; docs/figures/data/m5_pixel_size_extent.csv @ 2026-12-25 -->
 
 A raster is a grid of pixels; the **resolution** is the ground size of one pixel. A 30 m pixel is
 "built" if it contains *any* building, so it contributes its full 900 m² to the total even when one house
@@ -46,9 +46,17 @@ Analysis 1 clips both products to the same island land polygons and gives **376.
 figures in the ladder of definitions in `data-evaluation.md` §6f — and the same lesson: 64 % apart.)
 
 **Our own building layer uses a different rule: a pixel is built only if a building covers its
-centre** (analysis 24). The total area comes out right, within 0.2 % of the exact outlines (analysis 24), but a small building may cover no centre and then it is not drawn: 15.1 % of all registered
-buildings, 28.0 % on La Gomera, 23.6 % on El Hierro. So the layer measures ground covered (surface),
-and is not a way to count buildings.
+centre.** The total area comes out right whatever the size of the pixels: the exact outlines cover
+104.33 km², pixels of 10 m give 104.33 and pixels of 5 m give 104.32 (analysis 25). But a small building
+may cover no centre, and then it is not drawn. With 10 m pixels that was 15.1 % of all registered buildings,
+28.0 % on La Gomera and 23.6 % on El Hierro. The layer has had 5 m pixels since 2026-12-25, and it is
+1.0 %, 2.5 % and 2.1 % (analysis 24). So it measures ground covered (surface), and it is still not a way to
+count buildings, because neighbours that touch become one shape.
+
+The same change shows what pixel size does to **extent**, on squares of 30 m that are "built" if any centre
+inside them is. With 9 centres in a square (10 m pixels) they came to 324.4 km² in 2015, with 36 centres
+(5 m) to 408.7, and every square that an outline enters at all comes to 477.2 (analysis 25). Nothing was
+built between one figure and the next.
 
 A subtlety: WSF Evolution pixels are 0.00026949° on both axes — ~30 m north–south but only ~26.5 m
 east–west at 28° N, so ~793 m² each, not 900. We use 793 m² when converting pixel counts to km².
@@ -199,8 +207,9 @@ every comparison — recomputing a raster's values onto a different grid, which 
 invent a value wherever the new cell does not line up with an old one. And
 **resampling a category is how a date nothing happened gets invented**
 (CLAUDE.md #5). So everything is converted **once**, at build time, onto one shared
-grid. Afterwards two layers have byte-identical shapes and `a & b` is a real question
-about one piece of ground.
+grid. Afterwards two 10 m layers have byte-identical shapes and `a & b` is a real question
+about one piece of ground. The building layer cuts each pixel of that grid into four, so
+its small pixels still belong to exactly one large pixel each (`docs/pipeline.md` §1).
 
 **Which grid, and what it cost.** WSF Tracker's own grid, unchanged: it is EPSG:4326,
 which four of the seven layers already use, and it is the native grid of era-b, the

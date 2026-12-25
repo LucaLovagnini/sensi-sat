@@ -8,23 +8,21 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from rasterio.transform import from_origin
 
 from sensisat import catalog, layers
-from sensisat.grid import PIXEL_DEG
+from sensisat.grid import PIXEL_DEG, for_island, split
 from sensisat.raster import write_cog
 
 
 @pytest.fixture
 def built_layer(tmp_path):
     """A minimal buildings-dated layer, written to disk like a real build would."""
-    transform = from_origin(-15.5, 28.1, PIXEL_DEG, PIXEL_DEG)
-    data = np.zeros((2, 256, 256), "uint8")
-    data[0, 10:50, 10:50] = 116           # 2015
-    data[1, 10:50, 10:50] = 1             # dated
+    transform, shape = split(for_island("Gran Canaria")[0], (128, 128), 2)     # 5 m, nested
+    data = np.zeros(shape, "uint8")
+    data[10:50, 10:50] = 116              # 2015
     built = layers.Built(
         data=data, transform=transform, crs="EPSG:4326",
-        band_descriptions=["year first built", "provenance"],
+        band_descriptions=["year built or comprehensively rebuilt"],
         # extent_by_year because the cadastre's time span ends where its series does
         # (layers.temporal_end): a cadastre item with no years has no end to state.
         properties={"footprint_km2": 0.14, "caveat": "demolished buildings vanish",
@@ -39,7 +37,7 @@ def built_layer(tmp_path):
     layer_dir.mkdir(exist_ok=True)
     path = write_cog(layer_dir / "gran-canaria.tif", data, transform, "EPSG:4326",
                      band_descriptions=built.band_descriptions)
-    write_cog(layer_dir / "archipelago.tif", data, transform, "EPSG:4326",
+    write_cog(layer_dir / "archipelago-5m.tif", data, transform, "EPSG:4326",
               band_descriptions=built.band_descriptions)
     return built, path, tmp_path
 
@@ -49,17 +47,20 @@ def test_item_declares_its_grid_and_bands(built_layer):
     item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria",
                             built.properties, path, base_dir=base)
     assert item.properties["proj:code"] == "EPSG:4326"
-    # Shape and transform live on the ASSET, not the item: since 2026-10-07 one
-    # item's assets do not share a grid — `data` is the archipelago mosaic while a
-    # confidence companion is one island — and an item-level value would silently
-    # apply to both. The item keeps proj:bbox, which IS this island's.
+    # Shape and transform live on the ASSET, not the item: the file holds the whole
+    # archipelago and the item is one island. The item keeps proj:bbox, which IS this
+    # island's.
     assert "proj:shape" not in item.properties, (
         "an item-level shape applies to every asset that does not override it")
     assert item.assets["data"].extra_fields["proj:shape"] == [256, 256]
     assert item.properties["proj:bbox"] == list(item.bbox)
     bands = item.assets["data"].extra_fields["raster:bands"]
-    assert len(bands) == 2
-    assert bands[1]["description"] == "provenance"
+    assert [b["description"] for b in bands] == ["year built or comprehensively rebuilt"]
+    assert bands[0]["spatial_resolution"] == 5
+    # The step the catalogue publishes is the file's, and it is the 5 m one it declares.
+    step = item.assets["data"].extra_fields["proj:transform"]
+    assert (step[0], step[4]) == pytest.approx((PIXEL_DEG / 2, -PIXEL_DEG / 2))
+    assert "10 m grid, each square cut into 2 x 2 (5 m)" in item.properties["processing:lineage"]
 
 
 def test_item_carries_the_caveat_into_the_lineage(built_layer):
@@ -71,14 +72,27 @@ def test_item_carries_the_caveat_into_the_lineage(built_layer):
     assert catalog.PROCESSING_EXT in item.stac_extensions
 
 
-def test_year_layers_publish_their_provenance_classes(built_layer):
-    """A reader must be able to learn what 'undated' means without reading our code."""
+def _classes(layer: str, island: str, properties: dict, path, base) -> dict[int, str]:
+    item = catalog.item_for(layers.LAYERS[layer], island, properties, path, base_dir=base)
+    return {c["value"]: c["description"] for c in item.assets["data"].extra_fields["classification:classes"]}
+
+
+def test_year_layers_publish_what_their_codes_mean(built_layer):
+    """A reader must be able to learn what 'undated' means without reading our code. The
+    building layer has one band, of years, so the classes are the two values that are not
+    years: with the other layer's classes, 1 (the year 1900) would read "dated"."""
     built, path, base = built_layer
-    item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria",
-                            built.properties, path, base_dir=base)
-    classes = item.assets["data"].extra_fields["classification:classes"]
-    described = {c["description"] for c in classes}
-    assert "pre-2016, undated" in described
+    assert _classes("buildings-dated", "Gran Canaria", built.properties, path, base) == {
+        0: "no building drawn", 255: "a registered outline without a year"}
+
+    era_a = base / "settlement-era-a"
+    era_a.mkdir()
+    data = np.stack([built.data, (built.data > 0).astype("uint8")])
+    for name in ("gran-canaria.tif", "archipelago.tif"):
+        path = write_cog(era_a / name, data, built.transform, "EPSG:4326",
+                         band_descriptions=["year first built", "provenance"])
+    assert _classes("settlement-era-a", "Gran Canaria", {**built.properties, "pre-2016, undated": 0.0}, path, base) == {
+        0: "not built", 1: "dated by the source", 2: "pre-2016, undated"}
 
 
 def test_statistics_survive_json_serialisation(built_layer):
@@ -130,19 +144,6 @@ def test_asset_hrefs_resolve_from_the_item_that_carries_them(built_layer, tmp_pa
                 assert (item_dir / asset.href).resolve().exists(), asset.href
                 checked += 1
     assert checked
-
-
-def test_companion_files_are_published_as_their_own_asset(built_layer, tmp_path):
-    """The confidence grid is on disk; it has to be findable without guessing names."""
-    built, path, base = built_layer
-    companion = base / "buildings-dated" / "gran-canaria.confidence.tif"
-    companion.write_bytes(path.read_bytes())
-
-    item = catalog.item_for(layers.LAYERS["density-current"], "Gran Canaria",
-                            built.properties, path, base_dir=base,
-                            companions={"confidence": companion})
-    assert "confidence" in item.assets
-    assert item.assets["confidence"].roles == ["metadata"]
 
 
 def test_a_partial_build_does_not_erase_the_other_layers(built_layer, tmp_path, monkeypatch):
@@ -205,8 +206,8 @@ def test_the_data_asset_names_the_published_mosaic_not_the_intermediate(built_la
     written = pystac.Catalog.from_file(str(base / "catalog.json"))
     (only,) = [i for c in written.get_children() for i in c.get_items()]
     target = (Path(only.get_self_href()).parent / only.assets["data"].href).resolve()
-    assert target.name == "archipelago.tif", f"data asset names {target.name}"
-    assert not is_build_intermediate(target.name), (
+    assert target.name == "archipelago-5m.tif", f"data asset names {target.name}"
+    assert not is_build_intermediate(target.name, target.parent.name), (
         f"the published item links to {target.name}, which publish.py does not ship")
     # The item is still about one island: its bbox is the island's, not the mosaic's.
     assert only.properties["island"] == "Gran Canaria"
@@ -339,14 +340,14 @@ def test_published_sizes_count_what_publish_ships(tmp_path):
     _file(tmp_path / ".DS_Store", 6000)                                    # Finder's, not ours
     _file(tmp_path / "statistics" / "layers.json~", 7000)                 # an editor's backup
     _file(tmp_path / ".ipynb_checkpoints" / "points.json", 8000)          # Jupyter's checkpoints
-    _file(tmp_path / "density-current" / "._tenerife.confidence.tif", 9000)  # a macOS companion
+    _file(tmp_path / "density-current" / "._archipelago.tif", 9000)  # macOS's own file
     _file(tmp_path / "trend.zarr" / ".zattrs", 13)                       # hidden, but data: counted
-    _file(tmp_path / "buildings-dated" / "archipelago.tif", 100)
+    _file(tmp_path / "buildings-dated" / "archipelago-5m.tif", 100)
+    _file(tmp_path / "buildings-dated" / "archipelago.tif", 3000)        # the name before 5 m: left over
     _file(tmp_path / "buildings-dated" / "gran-canaria.tif", 1000)       # intermediate, not shipped
     _file(tmp_path / "density-current" / "archipelago.tif", 50)
     _file(tmp_path / "density-current" / "tenerife.tif", 2000)           # intermediate, not shipped
-    _file(tmp_path / "density-current" / "gran-canaria.confidence.tif", 30)
-    _file(tmp_path / "density-current" / "tenerife.confidence.tif", 20)
+    _file(tmp_path / "density-current" / "gran-canaria.confidence.tif", 5000)  # published until 2026-12-25
     _file(tmp_path / "catalog.json", 7)
     _file(tmp_path / "statistics" / "layers.json", 11)
     _file(tmp_path / "statistics" / catalog.SIZES, 500)                 # the record itself
@@ -356,10 +357,9 @@ def test_published_sizes_count_what_publish_ships(tmp_path):
     sizes = catalog.published_sizes(tmp_path, index_bytes=40)
 
     assert sizes["mosaic_bytes"] == {"buildings-dated": 100, "density-current": 50}
-    assert sizes["confidence_bytes"] == 30 + 20
-    # mosaics 150, companions 50, catalogue 7, statistics 11, M3 3, Zarr metadata 13,
+    # mosaics 150, catalogue 7, statistics 11, M3 3, Zarr metadata 13,
     # the index as written 40
-    assert sizes["published_bytes"] == 274
+    assert sizes["published_bytes"] == 224
 
 
 def test_what_publish_copies_is_what_the_record_counts(tmp_path):
@@ -377,11 +377,13 @@ def test_what_publish_copies_is_what_the_record_counts(tmp_path):
     import publish
 
     tree = tmp_path / "processed"
-    _file(tree / "buildings-dated" / "archipelago.tif", 100)
+    _file(tree / "buildings-dated" / "archipelago-5m.tif", 100)
+    _file(tree / "buildings-dated" / "archipelago.tif", 3000)
     _file(tree / "buildings-dated" / "tenerife.tif", 1000)
     _file(tree / "buildings-dated" / ".DS_Store", 6000)
-    _file(tree / "density-current" / "tenerife.confidence.tif", 20)
-    _file(tree / "density-current" / "._tenerife.confidence.tif", 9000)
+    _file(tree / "density-current" / "archipelago.tif", 20)
+    _file(tree / "density-current" / "tenerife.confidence.tif", 5000)
+    _file(tree / "density-current" / "._archipelago.tif", 9000)
     _file(tree / "statistics" / "layers.json", 11)
     _file(tree / "statistics" / "layers.json~", 7000)
     _file(tree / "#notes#", 5)
@@ -391,7 +393,7 @@ def test_what_publish_copies_is_what_the_record_counts(tmp_path):
 
     shutil.copytree(tree, tmp_path / "dist", ignore=publish._not_published)
     shipped = sorted(str(f.relative_to(tmp_path / "dist")) for f in (tmp_path / "dist").rglob("*") if f.is_file())
-    assert shipped == ["buildings-dated/archipelago.tif", "density-current/tenerife.confidence.tif",
+    assert shipped == ["buildings-dated/archipelago-5m.tif", "density-current/archipelago.tif",
                        "statistics/layers.json", "trend.zarr/.zarray"]
     weight = sum((tmp_path / "dist" / f).stat().st_size for f in shipped)
     assert catalog.published_sizes(tree, index_bytes=0)["published_bytes"] == weight == 148
@@ -411,9 +413,8 @@ def test_the_build_writes_the_sizes_the_facts_read(tmp_path, monkeypatch):
     import build
 
     mib = 2**20
-    _file(tmp_path / "buildings-dated" / "archipelago.tif", 3 * mib)
+    _file(tmp_path / "buildings-dated" / "archipelago-5m.tif", 3 * mib)
     _file(tmp_path / "density-current" / "archipelago.tif", mib // 2)
-    _file(tmp_path / "density-current" / "tenerife.confidence.tif", mib // 4)
     path = build.write_sizes(tmp_path, index_bytes=mib // 8)
 
     assert facts.SIZES == PROCESSED / path.relative_to(tmp_path), "facts reads another file than the build writes"
@@ -422,8 +423,7 @@ def test_the_build_writes_the_sizes_the_facts_read(tmp_path, monkeypatch):
     try:
         assert facts.size_mib("buildings-dated") == 3.0
         assert facts.size_mib("density-current") == 0.5
-        assert facts.size_confidence() == 0.25
-        assert facts.size_published() == 3 + 0.5 + 0.25 + 0.125
+        assert facts.size_published() == 3 + 0.5 + 0.125
     finally:
         facts.sizes.cache_clear()
 

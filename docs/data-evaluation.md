@@ -142,7 +142,7 @@ polygon, WSF Evolution at 30 m reports 4.8× the extent that WSF 2015 reports at
 whole coarse pixel. **measured**
 
 ## 3. Extent vs surface: the direction of the gap depends on density (analysis 1)
-<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; data/processed/statistics/layers.json; scripts/analysis_22_extent_and_surface_one_source.py; docs/figures/data/m0_extent_surface_cadastre.csv; docs/figures/data/m0_wsf_first_seen.csv; docs/figures/data/m0_wsf_image_quality.csv @ 2026-12-24 -->
+<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; data/processed/statistics/layers.json; scripts/analysis_22_extent_and_surface_one_source.py; docs/figures/data/m0_extent_surface_cadastre.csv; docs/figures/data/m0_wsf_first_seen.csv; docs/figures/data/m0_wsf_image_quality.csv; docs/figures/data/m0_extent_surface_cadastre_5m.csv; scripts/analysis_25_finer_building_pixels.py; docs/figures/data/m5_pixel_size_extent.csv @ 2026-12-25 -->
 
 Growth 1990 → 2015, same island polygon, extent (WSF Evolution) vs surface (GHSL):
 
@@ -205,6 +205,14 @@ on the same 30 m pixels:
 | La Gomera | +30.5 % | +42.8 % |
 | El Hierro | +57.5 % | +55.3 % |
 | La Graciosa | +34.2 % | +48.3 % |
+
+*Measured again on 2026-12-25, when the layer went to 5 m pixels (issue #86):* the same
+script now gives +132.0 % and +167.1 % for Fuerteventura, +63.3 % and +78.8 % for
+Lanzarote, +37.6 % and +58.8 % for Gran Canaria, +53.9 % and +72.2 % for Tenerife, and
+on no island does the faster of the two change (`m0_extent_surface_cadastre_5m.csv`). Surface moved by less
+than 1 percentage point. Extent moved more because finer pixels miss fewer of the squares a building
+only just enters, in both years; analysis 25 shows both versions sitting below the extent
+of the outlines themselves, and the finer one nearer.
 
 Surface grows faster on every island but El Hierro, where they are about equal. "Extent
 outruns surface where building is sparse" was an artefact, and the page no longer says it.
@@ -1044,7 +1052,11 @@ begins in 2005, so **85 % of the building layer's dated area carries a date M3 c
 not check** (`validation.md` §7b; *corrected 2026-12-01: older regional orthophotos
 exist and were not used, so this is unchecked, not uncheckable*). GHSL is the only
 independent source used so far that reaches further back — its **1975, 1990 and 2000
-epochs are observed Landsat**, not interpolation.
+epochs are observed Landsat**, not interpolation. (*Checked again 2026-12-25 in the producer's
+own dataset record:* it names five sets of images, Landsat for 1975, 1990, 2000 and 2014 and
+Sentinel-2 for 2018, and the published dates are interpolated from them. So 2015 and 2020 are
+estimates close to an image, which our statistics call "near-observed", and the map and the
+page now say so in words.)
 
 The two measure different quantities (GHSL = built *surface* m² per ~93 m cell;
 cadastre = building *footprint* area), so levels are not comparable. Shapes are.

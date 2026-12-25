@@ -705,8 +705,7 @@ def live_values() -> list[tuple[str, float, str]]:
     for layer in f.stats():
         out += [(f"area({layer})", f.area(layer), "km2"), (f"size_mib({layer})", f.size_mib(layer), "mib")]
         out += [(f"area({layer}, {isl})", f.area(layer, isl), "km2") for isl in f.stats()[layer]]
-    out += [("size_six_layers()", f.size_six_layers(), "mib"), ("size_confidence()", f.size_confidence(), "mib"),
-            ("size_published()", f.size_published(), "mib"), ("dated_share()", f.dated_share(), "pct"),
+    out += [("size_six_layers()", f.size_six_layers(), "mib"), ("size_published()", f.size_published(), "mib"), ("dated_share()", f.dated_share(), "pct"),
             ("undated_share()", f.undated_share(), "pct"), ("sealed_vs_built_ratio()", f.sealed_vs_built_ratio(), "x"),
             ("crash_pct()", f.crash_pct(), "pct"),
             ("greenhouse_flagged_share()", f.greenhouse_flagged_share(), "pct"),
@@ -733,7 +732,9 @@ def live_figures_in(text: str) -> dict[str, list[str]]:
     (`scripts/plan_review.py`).
     """
     from sensisat.provenance import HISTORICAL
-    declared = {re.sub(r"\s?(km²|%|×|MiB)$", "", k) for k in HISTORICAL}
+    # With its unit: "2.1 %", a measurement in the registry, says nothing about a "2.1×"
+    # typed in a document. Compared without units until 2026-12-25, one hid the other.
+    declared = {re.sub(r"\s", "", k) for k in HISTORICAL}
     body = strip_generated(text)
     hits: dict[str, list[str]] = {}
     for name, v, u in live_values():
@@ -741,7 +742,7 @@ def live_figures_in(text: str) -> dict[str, list[str]]:
             continue
         unit, unit_rx = _UNIT_TEXT[u]
         for s in {f"{v:,.2f}", f"{v:,.1f}"}:
-            if s in declared:
+            if f"{s}{unit}" in declared:
                 continue
             if re.search(rf"(?<![\d.]){re.escape(s)}{unit_rx}", body):
                 hits.setdefault(f"{s} {unit}", []).append(name)
