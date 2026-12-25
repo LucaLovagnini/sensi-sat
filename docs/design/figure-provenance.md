@@ -111,7 +111,7 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 | `docs/**/*.md` and `CLAUDE.md` | the section | 82 sections carrying figures, 87 declarations |
 | generated regions, all prose | `cog` from `facts.py` | 48 |
 | `sensisat/provenance.HISTORICAL` | the registry | 79 entries |
-| `docs/figures/data/` | a script that names the file, or the manifest | 41 files, 13 in the manifest |
+| `docs/figures/data/` | a script that names the file, or the manifest | 49 files, 13 in the manifest |
 <!--[[[end]]]-->
 
 Token-level everywhere would have been about 1,400 registry entries and would have

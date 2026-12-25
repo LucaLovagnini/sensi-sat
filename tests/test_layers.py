@@ -83,11 +83,62 @@ def test_the_cadastre_time_span_ends_where_its_data_does():
 
 
 def test_the_ten_metre_layers_are_the_ones_that_stack():
-    """Only layers on the shared grid can be compared pixel by pixel in the viewer."""
+    """Only layers with the shared grid's own pixels can be compared pixel by pixel."""
     assert set(layers.TEN_METRE_LAYERS) == {
-        "buildings-dated", "settlement-era-a", "settlement-era-b",
-        "covered-agriculture", "density-current",
+        "settlement-era-a", "settlement-era-b", "covered-agriculture", "density-current",
     }
+    assert {n: s.parts for n, s in layers.LAYERS.items()} == {
+        **dict.fromkeys(layers.TEN_METRE_LAYERS, 1),
+        "buildings-dated": 2, "density-trend": None, "loss-events": None}
+
+
+def test_the_building_layer_cuts_each_shared_pixel_in_four_and_ships_one_band(monkeypatch, tiny_transform):
+    """5 m pixels, two by two in each shared one, from the outlines and not from a 10 m
+    raster: a building that covers the centre of one small pixel is drawn there alone."""
+    import numpy as np
+
+    from sensisat import derive, grid, qa
+    from sensisat.datasets import cadastre
+
+    shape = (3, 4)
+    monkeypatch.setattr(layers, "for_island", lambda island: (tiny_transform, shape))
+    monkeypatch.setattr(derive, "island_mask", lambda island, t, s, crs: np.ones(s, bool))
+    monkeypatch.setattr(cadastre, "codes_for", lambda island: ["35001"])
+
+    def drawn(island, *, transform, shape):
+        years = np.zeros(shape, "uint8")
+        years[1, 1], years[4, 5] = 116, 255             # 2015, and an outline without a year
+        return years, transform, "EPSG:4326"
+    monkeypatch.setattr(cadastre, "year_first_built", drawn)
+    built = layers.build("buildings-dated", "Gran Canaria")
+
+    assert built.data.shape == (6, 8) and built.data.dtype == "uint8"
+    assert len(built.band_descriptions) == 1
+    assert qa.grid_nesting("buildings-dated", "Gran Canaria", (built.transform, built.data.shape),
+                           (tiny_transform, shape), 2).passed
+    assert built.transform.a == pytest.approx(grid.PIXEL_DEG / 2)
+    quarter = built.properties["footprint_km2"], built.properties["undated_km2"]
+    assert quarter == (0.0, 0.0), "two pixels of 22 m2 are under the third decimal of a km2"
+    assert set(built.properties["extent_by_year"]) == {2015}
+
+
+def test_the_yearly_series_is_the_area_of_each_year_added_up():
+    """The series is computed by counting values row by row. Held against the plain
+    definition, on rows whose pixels differ in area: the area of everything dated so far."""
+    import numpy as np
+
+    from sensisat import encoding as enc
+    from sensisat.raster import area_km2
+
+    rng = np.random.default_rng(5)
+    years = rng.choice(np.array([0, 0, 0, 1, 90, 91, 116, 127, 255], "uint8"), (400, 300))
+    from rasterio.transform import from_origin
+    transform = from_origin(-15.5, 28.1, 5e-3, 5e-3)        # two degrees tall, so the area varies
+    series = layers.extent_by_year(years, transform)
+    assert list(series) == list(range(1900, 2027))
+    for year in (1900, 1950, 1989, 2015, 2026):
+        assert series[year] == round(area_km2(enc.built_by(years, year), transform), 3)
+    assert layers.extent_by_year(np.full((3, 3), 255, "uint8"), transform) == {}
 
 
 def test_density_trend_stays_on_its_own_grid():

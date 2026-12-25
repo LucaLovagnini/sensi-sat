@@ -49,6 +49,7 @@ from pystac.extensions.raster import DataType, RasterBand, RasterExtension
 from shapely.geometry import box, mapping
 
 from . import encoding as enc
+from .grid import NOMINAL_M
 from .layers import crash_pct, series_last_year, temporal_end
 
 PROCESSING_EXT = "https://stac-extensions.github.io/processing/v1.1.0/schema.json"
@@ -154,6 +155,15 @@ def _class_name(label: str) -> str:
 PROVENANCE_CLASSES = [
     Classification.create(value=code, description=label, name=_class_name(label))
     for code, label in enc.PROVENANCE.items()
+]
+
+#: The codes that are not years in a year layer of ONE band. The building layer has no
+#: provenance band (`layers._buildings_dated`), so listing that band's classes for it would
+#: tell a reader that 1, which is the year 1900, means "dated by the source".
+YEAR_BAND_CLASSES = [
+    Classification.create(value=code, description=label, name=_class_name(label))
+    for code, label in ((enc.NOT_BUILT, "no building drawn"),
+                        (enc.UNDATED, "a registered outline without a year"))
 ]
 
 UNITS = {
@@ -469,16 +479,16 @@ def item_for(spec, island: str, properties: dict, path: Path, *, base_dir: Path,
         bands.append(band)
     RasterExtension.ext(asset, add_if_missing=True).bands = bands
 
-    classes = _classes_for(spec, properties)
+    classes = _classes_for(spec, properties, len(bands))
     if classes:
         ClassificationExtension.ext(asset, add_if_missing=True).classes = classes
     return item
 
 
-def _classes_for(spec, properties: dict) -> list[Classification] | None:
+def _classes_for(spec, properties: dict, bands: int) -> list[Classification] | None:
     """Class tables for the layers whose values are codes rather than quantities."""
     if spec.encoding == "year first built":
-        return PROVENANCE_CLASSES
+        return PROVENANCE_CLASSES if bands > 1 else YEAR_BAND_CLASSES
     if spec.encoding == "classes":
         table = properties.get("classes", {})
         return [Classification.create(value=int(v), description=str(d), name=_class_name(str(d)))
@@ -488,8 +498,11 @@ def _classes_for(spec, properties: dict) -> list[Classification] | None:
 
 def _lineage(spec, properties: dict) -> str:
     """A sentence a human can read saying how the file was made, with its caveats."""
-    parts = [f"Built from {', '.join(spec.sources)} on SensiSat's shared "
-             f"{spec.resolution_m} m grid, clipped to the island boundary."]
+    split = spec.parts or 1
+    grid = (f"{spec.resolution_m} m grid" if split == 1 else
+            f"{NOMINAL_M} m grid, each square cut into {split} x {split} ({spec.resolution_m} m)")
+    parts = [f"Built from {', '.join(spec.sources)} on SensiSat's shared {grid}, "
+             f"clipped to the island boundary."]
     for key in ("caveat", "note", "why_native", "never_do", "why_this_layer_exists"):
         if key in properties:
             parts.append(str(properties[key]))

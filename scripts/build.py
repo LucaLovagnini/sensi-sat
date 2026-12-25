@@ -50,6 +50,7 @@ import pandas as pd  # noqa: E402
 
 from sensisat import catalog, derive, layers, qa  # noqa: E402
 from sensisat.config import ISLAND_BBOX, PROCESSED  # noqa: E402
+from sensisat.grid import for_island  # noqa: E402
 from sensisat.raster import area_km2, weighted_km2, write_cog  # noqa: E402
 from sensisat.stats import zonal  # noqa: E402
 
@@ -343,7 +344,8 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
         t0 = time.time()
         try:
             out = mosaic(paths, folder / f"{MOSAIC}.tif",
-                         blocksize=layers.LAYERS[name].mosaic_blocksize)
+                         blocksize=layers.LAYERS[name].mosaic_blocksize,
+                         predictor=layers.LAYERS[name].mosaic_predictor)
         except Exception as exc:
             print(f"  {name:22s} FAILED {type(exc).__name__}: {exc}")
             gates.append(qa.Gate("read-back", name, "archipelago", False, None,
@@ -550,8 +552,14 @@ def main() -> int:
 
     grids: dict[str, dict] = {}
     for r in records:
-        if layers.LAYERS[r["layer"]].resolution_m == 10:
-            grids.setdefault(r["island"], {})[r["layer"]] = (r["built"].transform, r["built"].data.shape[-2:])
+        parts = layers.LAYERS[r["layer"]].parts
+        if not parts:                                   # not on the shared grid: GHSL, or 20 m
+            continue
+        its_grid = (r["built"].transform, r["built"].data.shape[-2:])
+        if parts == 1:
+            grids.setdefault(r["island"], {})[r["layer"]] = its_grid
+        else:
+            all_gates.append(qa.grid_nesting(r["layer"], r["island"], its_grid, for_island(r["island"]), parts))
     for island, g in grids.items():
         all_gates.extend(qa.grid_alignment(island, g))
     all_gates.append(qa.stac_valid(catalog_path))

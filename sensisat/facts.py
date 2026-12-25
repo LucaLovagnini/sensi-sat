@@ -417,14 +417,16 @@ def _codes(layer: str) -> str:
                 "no settlement", "the year the satellite record first shows settlement there",
                 f"settled by {_epoch_labels()[1]}, year unknown"),
         }[layer]
+        # Only era-a's file has the second band: see `layers._buildings_dated`.
+        second = "" if layer == "buildings-dated" else (
+            f" A second band only says whether the year is known: {enc.P_DATED} = yes, "
+            f"{enc.P_UNDATED} = no, {enc.P_NOT_BUILT} = {nothing}.")
         # Both sources fold everything older into their first year: the cadastre
         # adapter clamps to YEAR_MIN, and WSF Evolution's first year is a baseline.
         return (f"{enc.NOT_BUILT} = {nothing}. "
                 f"{first - enc.YEAR_OFFSET} to {last - enc.YEAR_OFFSET} = {year}: add "
                 f"{enc.YEAR_OFFSET}, so {first - enc.YEAR_OFFSET} is {first} or earlier and "
-                f"{last - enc.YEAR_OFFSET} is {last}. {enc.UNDATED} = {undated}. "
-                f"A second band only says whether the year is known: {enc.P_DATED} = yes, "
-                f"{enc.P_UNDATED} = no, {enc.P_NOT_BUILT} = {nothing}.")
+                f"{last - enc.YEAR_OFFSET} is {last}. {enc.UNDATED} = {undated}.{second}")
     if layer == "settlement-era-b":
         labels = _epoch_labels()
         n = max(labels)

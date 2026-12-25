@@ -149,7 +149,7 @@ def test_a_record_for_a_name_that_is_not_an_island_is_dropped(seam, monkeypatch,
 
 def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=False,
               gate_passes=True, figure_gate=0, sync=lambda check: 0, argv=None,
-              layer_steps=None, missing=()) -> int:
+              layer_steps=None, missing=(), build_one=None) -> int:
     """`main()` for one layer on every island, with every step that needs rasters or
     rewrites documents replaced. Each step passes unless a test says otherwise, so only
     the failure under test can make the exit code non-zero. `argv` replaces the whole
@@ -159,7 +159,7 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=Fals
     layer = "density-trend"          # not on the shared 10 m grid, so no alignment gate
     assert build.layers.LAYERS[layer].resolution_m != 10
 
-    def build_one(name, island, *, skip_existing=False):
+    def one(name, island, *, skip_existing=False):
         if island in failing_builds:
             raise OSError("the satellite source is offline")
         return None if skipped else {"layer": name, "island": island, "gates": []}
@@ -172,7 +172,7 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=Fals
         sizes.write_text('{"published_bytes": 0}')
         return sizes
 
-    steps = {"build_one": build_one, "write_statistics": lambda records: {},
+    steps = {"build_one": build_one or one, "write_statistics": lambda records: {},
              "write_mosaics": lambda records, stats: ([], []),
              "write_catalog": lambda stats: tmp_path / "catalog.json"}
     for name, step in steps.items():
@@ -214,6 +214,30 @@ def test_a_failed_layer_build_makes_the_exit_code_non_zero_by_itself(
     out = capsys.readouterr().out
     assert "2/2 gates passed" in out
     assert "INCOMPLETE: 1 layer build(s) FAILED: density-trend / Tenerife." in out
+
+
+@pytest.mark.parametrize("slip, code", [(0, 0), (1, 2)], ids=["nested", "one-pixel-off"])
+def test_the_building_layer_built_alone_is_still_held_to_the_shared_grid(
+        seam, monkeypatch, tmp_path, capsys, slip, code):
+    """The alignment check used to compare the layers built together. The 5 m layer has no
+    other layer like it, and is usually built alone, so it needs a check of its own."""
+    from types import SimpleNamespace
+
+    from rasterio.transform import Affine
+
+    from sensisat.grid import for_island, split
+
+    def build_one(name, island, *, skip_existing=False):
+        transform, shape = split(*for_island(island), 2)
+        built = SimpleNamespace(transform=transform * Affine.translation(slip, 0),
+                                data=SimpleNamespace(shape=shape))
+        return {"layer": name, "island": island, "gates": [], "built": built}
+
+    _measure(monkeypatch)
+    assert _run_main(monkeypatch, tmp_path, argv=["--layer", "buildings-dated"], build_one=build_one) == code
+    out = capsys.readouterr().out
+    assert out.count("grid-alignment     buildings-dated") >= 8
+    assert "grid-alignment 8" in out
 
 
 def test_an_unreadable_seam_file_does_not_stop_the_steps_after_it(seam, monkeypatch, tmp_path, capsys):

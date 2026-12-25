@@ -29,7 +29,7 @@ import rasterio
 from rasterio.transform import Affine
 
 from .config import FIGURES
-from .grid import same_grid
+from .grid import nests, same_grid
 from .raster import area_km2, iou
 
 CORINE_TABLE = FIGURES / "data" / "m0_corine_2018.csv"
@@ -235,6 +235,21 @@ def grid_alignment(island: str, grids: dict[str, tuple[Affine, tuple[int, int]]]
                         f"identical to {reference_name}",
                         "" if ok else f"{g[1]} vs {reference[1]}"))
     return out
+
+
+def grid_nesting(layer: str, island: str, fine: tuple[Affine, tuple[int, int]],
+                 coarse: tuple[Affine, tuple[int, int]], parts: int) -> Gate:
+    """Does a finer layer cut each shared 10 m pixel into exactly `parts` x `parts`?
+
+    `grid_alignment` asks whether layers have identical grids, so it cannot be asked of
+    the 5 m building layer, and leaving that layer out would let a half-pixel slip
+    through unseen. This asks the same thing of it against the shared grid itself, so it
+    runs even when no other layer was built in the run.
+    """
+    ok = nests(fine, coarse, parts)
+    return Gate("grid-alignment", layer, island, ok, None,
+                f"{parts} x {parts} in each shared pixel",
+                "" if ok else f"{fine[1]} at {fine[0][:6]} vs {coarse[1]} at {coarse[0][:6]}")
 
 
 def cog_valid(path: Path, layer: str = "", island: str = "-") -> Gate:

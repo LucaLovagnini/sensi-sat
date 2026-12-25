@@ -54,7 +54,7 @@ def main() -> int:
     ratio = total_2020 / 100.3
     check("cadastre footprint by 2020 ~ 100.3 km2", 0.95 <= ratio <= 1.08,
           f"{total_2020:.2f} km2 = {ratio:.3f}x M0 "
-          f"(10 m rasterisation vs HISDAC-ES exact polygon area)")
+          f"({LAYERS['buildings-dated'].resolution_m} m rasterisation vs HISDAC-ES exact polygon area)")
 
     # 3. The greenhouse mask reproduces analysis 3's definition factor.
     seam = pd.DataFrame(json.loads((PROCESSED / "statistics" / "seam.json").read_text()))

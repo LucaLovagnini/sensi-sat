@@ -5,7 +5,7 @@ entry declares what it measures, at what resolution, in what encoding, and from
 which sources — and then builds itself from the adapters in `datasets/` and the
 operations in `derive.py`. `scripts/build.py` is only a command line over this.
 
-    buildings-dated       cadastre           10 m   year built/rebuilt  + provenance
+    buildings-dated       cadastre            5 m   year built/rebuilt
     settlement-era-a      WSF Evolution      10 m   year first built    + provenance
     settlement-era-b      WSF Tracker        10 m   epoch first built
     covered-agriculture   Mapa de Cultivos   10 m   binary
@@ -53,7 +53,7 @@ from rasterio.warp import Resampling
 from . import derive
 from . import encoding as enc
 from .config import ISLAND_BBOX
-from .grid import PIXEL_DEG, for_island, snap
+from .grid import NOMINAL_M, PIXEL_DEG, for_island, snap, split
 from .raster import area_km2, row_areas_m2, weighted_km2
 
 
@@ -161,6 +161,11 @@ class LayerSpec:
     # decodes the whole tile, and density-trend's ten uint16 epochs would mean a
     # 20 MB decode to answer a question about one of them. See sensisat/mosaic.py.
     mosaic_blocksize: int = 1024
+    # The TIFF "predictor" of the mosaic: 2 stores each pixel as its difference from the
+    # one before, which helps DEFLATE on smooth values and hurts it on scattered ones.
+    # Measured on the building layer at 5 m, one band, 512 blocks: 14.3 MB without it
+    # (1), 15.7 MB with it (2). The others keep 2, the value they were published with.
+    mosaic_predictor: int = 2
     # Can this layer commit a false positive that a negative control would catch?
     # Only for layers a classifier produced. `covered-agriculture` is a
     # rasterised official crop survey, so there is no classifier to be wrong — and
@@ -168,6 +173,12 @@ class LayerSpec:
     # are real. Testing it against a no-settlement control measured 0.333 % on La
     # Palma and read as a failure when it was the gate being misapplied.
     commission_risk: bool = True
+
+    @property
+    def parts(self) -> int | None:
+        """Into how many the layer cuts each side of a shared 10 m pixel: 1 for a 10 m
+        layer, 2 for a 5 m one, None for a layer that is not on that grid or is coarser."""
+        return NOMINAL_M // self.resolution_m if NOMINAL_M % self.resolution_m == 0 else None
 
     @property
     def says_built_or_not(self) -> bool:
@@ -249,9 +260,19 @@ def temporal_end(spec: LayerSpec, per_island: dict[str, dict] | None) -> str:
 # 1. buildings-dated — the primary pre-2016 timeline for Spain (M1.1)
 # ---------------------------------------------------------------------------
 def _buildings_dated(island: str) -> Built:
+    """One band: the year alone says everything a provenance band would.
+
+    `settlement-era-a` carries a second band because its two facts come from two
+    products. Here both come from one row of the register: a pixel with a year is dated
+    and a pixel with 255 is not. The band was checked before it went: on every file of
+    the 10 m layer it equalled that rule at every pixel (issue #86). At 5 m the file is
+    23.9 MB with it and 14.0 MB as published, without it and without the predictor.
+    """
     from .datasets import cadastre
 
-    transform, shape = for_island(island)
+    # The register gives outlines, not pixels, so this layer can be finer than the
+    # satellite ones, and at 10 m it lost one building in seven (15.1 %).
+    transform, shape = split(*for_island(island), LAYERS["buildings-dated"].parts)
     years, _, crs = cadastre.year_first_built(island, transform=transform, shape=shape)
     land = derive.island_mask(island, transform, shape, crs)
     years = np.where(land, years, enc.NOT_BUILT).astype(enc.DTYPE)
@@ -262,10 +283,10 @@ def _buildings_dated(island: str) -> Built:
 
     codes = cadastre.codes_for(island)
     return Built(
-        data=np.stack([years, provenance]),
+        data=years,
         transform=transform, crs=crs,
         band_descriptions=["year built or comprehensively rebuilt "
-                           "(uint8, year-1899; 255 = undated)", "provenance"],
+                           "(uint8, year-1899; 255 = undated)"],
         properties={
             "municipalities": len(codes),
             "footprint_km2": round(area_km2(years > 0, transform), 3),
@@ -293,15 +314,16 @@ def extent_by_year(years: np.ndarray, transform) -> dict[int, float]:
     dated = (years > 0) & (years != enc.UNDATED)
     if not dated.any():
         return {}
-    cell = row_areas_m2(years.shape, transform)
-    yr = years.astype(np.int32) + enc.YEAR_OFFSET
-    lo, hi = int(yr[dated].min()), int(yr[dated].max())
-    # area added in each year, then a running sum — one pass, not one per year
-    added = {y: float(((dated & (yr == y)) * cell).sum() / 1e6) for y in range(lo, hi + 1)}
+    # Count each value row by row, because every pixel of a row has the same area. One
+    # pass, and no array the size of the island in floating point: Tenerife at 5 m is
+    # 312 million pixels, which one pass per year would turn into 2.5 GB each time.
+    counts = np.stack([np.bincount(row, minlength=256) for row in years])
+    added = (counts * row_areas_m2(years.shape, transform)).sum(axis=0) / 1e6
+    lo, hi = int(years[dated].min()), int(years[dated].max())
     out, total = {}, 0.0
-    for y in range(lo, hi + 1):
-        total += added[y]
-        out[y] = round(total, 3)
+    for value in range(lo, hi + 1):
+        total += float(added[value])
+        out[value + enc.YEAR_OFFSET] = round(total, 3)
     return out
 
 
@@ -546,7 +568,7 @@ def _loss_events(island: str) -> Built:
 # ---------------------------------------------------------------------------
 LAYERS: dict[str, LayerSpec] = {
     "buildings-dated": LayerSpec(
-        "buildings-dated", "Buildings, dated by the cadastre", "surface", "year first built", 10,
+        "buildings-dated", "Buildings, dated by the cadastre", "surface", "year first built", 5,
         ["Catastro INSPIRE Buildings"], _buildings_dated,
         "The ground covered by the buildings of the Spanish register, carrying the year each "
         "was built OR COMPREHENSIVELY REBUILT — the Catastro resets the year on a reforma "
@@ -555,8 +577,9 @@ LAYERS: dict[str, LayerSpec] = {
         "records a building some time after it is finished. Sees dispersed rural "
         "buildings satellites miss; blind to roads, ports and anything demolished "
         "before today. A pixel is set only where a building covers its centre: the area "
-        "comes out right, but a small building may not be drawn, so do not count buildings.",
-        start="1900-01-01", end=None, read="2026-09-19",
+        "comes out right, but a very small building may cover none, and neighbours merge, "
+        "so do not count buildings.",
+        start="1900-01-01", end=None, read="2026-09-19", mosaic_predictor=1,
     ),
     "settlement-era-a": LayerSpec(
         "settlement-era-a", "Settlement extent to 2015", "extent", "year first built", 10,

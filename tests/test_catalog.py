@@ -19,12 +19,11 @@ from sensisat.raster import write_cog
 def built_layer(tmp_path):
     """A minimal buildings-dated layer, written to disk like a real build would."""
     transform = from_origin(-15.5, 28.1, PIXEL_DEG, PIXEL_DEG)
-    data = np.zeros((2, 256, 256), "uint8")
-    data[0, 10:50, 10:50] = 116           # 2015
-    data[1, 10:50, 10:50] = 1             # dated
+    data = np.zeros((256, 256), "uint8")
+    data[10:50, 10:50] = 116              # 2015
     built = layers.Built(
         data=data, transform=transform, crs="EPSG:4326",
-        band_descriptions=["year first built", "provenance"],
+        band_descriptions=["year built or comprehensively rebuilt"],
         # extent_by_year because the cadastre's time span ends where its series does
         # (layers.temporal_end): a cadastre item with no years has no end to state.
         properties={"footprint_km2": 0.14, "caveat": "demolished buildings vanish",
@@ -58,8 +57,9 @@ def test_item_declares_its_grid_and_bands(built_layer):
     assert item.assets["data"].extra_fields["proj:shape"] == [256, 256]
     assert item.properties["proj:bbox"] == list(item.bbox)
     bands = item.assets["data"].extra_fields["raster:bands"]
-    assert len(bands) == 2
-    assert bands[1]["description"] == "provenance"
+    assert [b["description"] for b in bands] == ["year built or comprehensively rebuilt"]
+    assert bands[0]["spatial_resolution"] == 5
+    assert "10 m grid, each square cut into 2 x 2 (5 m)" in item.properties["processing:lineage"]
 
 
 def test_item_carries_the_caveat_into_the_lineage(built_layer):
@@ -71,14 +71,27 @@ def test_item_carries_the_caveat_into_the_lineage(built_layer):
     assert catalog.PROCESSING_EXT in item.stac_extensions
 
 
-def test_year_layers_publish_their_provenance_classes(built_layer):
-    """A reader must be able to learn what 'undated' means without reading our code."""
+def _classes(layer: str, island: str, properties: dict, path, base) -> dict[int, str]:
+    item = catalog.item_for(layers.LAYERS[layer], island, properties, path, base_dir=base)
+    return {c["value"]: c["description"] for c in item.assets["data"].extra_fields["classification:classes"]}
+
+
+def test_year_layers_publish_what_their_codes_mean(built_layer):
+    """A reader must be able to learn what 'undated' means without reading our code. The
+    building layer has one band, of years, so the classes are the two values that are not
+    years: with the other layer's classes, 1 (the year 1900) would read "dated"."""
     built, path, base = built_layer
-    item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria",
-                            built.properties, path, base_dir=base)
-    classes = item.assets["data"].extra_fields["classification:classes"]
-    described = {c["description"] for c in classes}
-    assert "pre-2016, undated" in described
+    assert _classes("buildings-dated", "Gran Canaria", built.properties, path, base) == {
+        0: "no building drawn", 255: "a registered outline without a year"}
+
+    era_a = base / "settlement-era-a"
+    era_a.mkdir()
+    data = np.stack([built.data, (built.data > 0).astype("uint8")])
+    for name in ("gran-canaria.tif", "archipelago.tif"):
+        path = write_cog(era_a / name, data, built.transform, "EPSG:4326",
+                         band_descriptions=["year first built", "provenance"])
+    assert _classes("settlement-era-a", "Gran Canaria", {**built.properties, "pre-2016, undated": 0.0}, path, base) == {
+        0: "not built", 1: "dated by the source", 2: "pre-2016, undated"}
 
 
 def test_statistics_survive_json_serialisation(built_layer):

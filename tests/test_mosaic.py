@@ -86,7 +86,7 @@ def test_an_island_inside_another_s_bbox_is_not_blanked(tmp_path):
 
 
 def test_multiband_islands_keep_their_bands(tmp_path):
-    """buildings-dated and settlement-era-a carry a provenance band; density-trend
+    """settlement-era-a carries a provenance band; density-trend
     carries ten epochs. Dropping one would be invisible in a single-band check."""
     a = np.stack([np.full((6, 6), 3, np.uint8), np.full((6, 6), 1, np.uint8)])
     _write(tmp_path / "a.tif", a, 0, 0)

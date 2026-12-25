@@ -152,9 +152,10 @@ def test_each_sentence_states_the_codes_its_source_defines():
         size = re.search(r"(?:Pixel|Cell) size: about (\d+) m\.$", text)
         assert int(size.group(1)) == layers.LAYERS[layer].resolution_m, layer
 
+    flag = re.search(r"whether the year is known: (\d) = yes, (\d) = no, (\d) = no [\w ]+\.", said["settlement-era-a"])
+    assert tuple(map(int, flag.groups())) == (enc.P_DATED, enc.P_UNDATED, enc.P_NOT_BUILT)
+    assert [layer for layer, text in said.items() if "second band" in text] == ["settlement-era-a"]
     for layer in ("buildings-dated", "settlement-era-a"):
-        flag = re.search(r"whether the year is known: (\d) = yes, (\d) = no, (\d) = no [\w ]+\.", said[layer])
-        assert tuple(map(int, flag.groups())) == (enc.P_DATED, enc.P_UNDATED, enc.P_NOT_BUILT)
         assert said[layer].startswith(f"{enc.NOT_BUILT} = no ")
 
     epochs = dict(re.findall(r"\b(\d+)(?: is|, which is) (\d{4}-\d\d)", said["settlement-era-b"]))
@@ -223,11 +224,12 @@ def test_the_stated_codes_are_the_ones_in_the_files():
         str(y) in "1975 1990 2000" for y in range(1975, 2021, 5)]
     assert said["loss-events"] == ("built-up change 2018-2021", "built-up change 2021-2024")
     assert "1 = greenhouse parcel" in said["covered-agriculture"][0]
-    # The second band against the first, over the part of the file that holds Tenerife.
-    for layer in ("buildings-dated", "settlement-era-a"):
-        with rasterio.open(PROCESSED / layer / "tenerife.tif") as src:
-            year, known = src.read()
-        assert (known == np.where(year == 0, 0, np.where(year == 255, 2, 1))).all(), layer
+    # Only one of the two year layers has a second band, and it repeats the first: checked
+    # over the part of the file that holds Tenerife.
+    assert len(said["buildings-dated"]) == 1
+    with rasterio.open(PROCESSED / "settlement-era-a" / "tenerife.tif") as src:
+        year, known = src.read()
+    assert (known == np.where(year == 0, 0, np.where(year == 255, 2, 1))).all()
 
 
 @pytest.mark.needs_rasters
