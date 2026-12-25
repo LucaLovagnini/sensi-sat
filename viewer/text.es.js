@@ -177,10 +177,10 @@ export default {
 
   /** Under the legend: what the picture on screen can make a reader believe. */
   caption: {
-    // en 4a24a2e7 15fb7703: (share) => `Zoomed out, the islands look much fuller than they are: each point on the screen stands for many squares, and is coloured if any of them is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`
-    zoomedOut: (share) => `Con el mapa alejado, las islas parecen mucho más llenas: cada punto de la pantalla representa muchos cuadrados, y se colorea en cuanto lo está uno de ellos. En realidad, la capa entera, con todos los años, cubre el ${share} % del terreno. Acerque el mapa para verlo.`,
-    // en 27f6c969 ba4937aa: 'Zoomed out, there seems to be much more change than there is: each point on the screen stands for many squares, and is coloured if any of them is. Zoom in to see it.'
-    zoomedOutChange: 'Con el mapa alejado, parece que hay mucho más cambio del que hay: cada punto de la pantalla representa muchos cuadrados, y se colorea en cuanto lo está uno de ellos. Acerque el mapa para verlo.',
+    // en 4a24a2e7 cfd0d5b8: (share) => `Zoomed out, the islands look much fuller than they are: each point on the screen stands for many squares, and is coloured if any of them is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`
+    zoomedOut: (share) => `Con el mapa alejado, las islas parecen mucho más llenas: cada punto de la pantalla representa muchos cuadrados, y se colorea en cuanto uno lo está. En realidad, la capa entera (todos los años) cubre el ${share} % del terreno. Acérquelo para verlo.`,
+    // en 27f6c969 551e15c9: 'Zoomed out, there seems to be much more change than there is: each point on the screen stands for many squares, and is coloured if any of them is. Zoom in to see it.'
+    zoomedOutChange: 'Con el mapa alejado, parece que hay mucho más cambio del que hay: cada punto de la pantalla representa muchos cuadrados, y se colorea en cuanto uno lo está. Acerque el mapa para verlo.',
     // en 70676dd7 bf756164: 'We checked a sample of the places shown as new from 2015 to 2024. About a quarter (25.9 ± 9.6 %) already had a building in 2015. The sample stands for 75 % of these places, and the rest is unchecked.'
     recentBuildings: 'Se comprobó una muestra de los lugares que aparecen como nuevos de 2015 a 2024. Cerca de una cuarta parte (25,9 ± 9,6 %) ya tenía un edificio en 2015. La muestra representa el 75 % de estos lugares, y el resto está sin comprobar.',
   },

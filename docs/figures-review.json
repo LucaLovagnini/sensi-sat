@@ -3246,10 +3246,10 @@
      "144",
      "2",
      "360",
-     "42 %",
+     "40 %",
      "44",
      "500",
-     "58 %",
+     "60 %",
      "640",
      "75 %",
      "760",
@@ -3416,9 +3416,9 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "2b59a455452385ad425906fb57a0c6fc7a98fd6165e54e8544ae2f14d696f290",
+ "fingerprint": "cc97e9f1a6ca9863bfedc3201571cc9c825fa9419954e225d3c539611b0c31fe",
  "judgements": {
-  "declarations_plausible": "Read section 10 of viewer.md, new, and the changes in section 9. The amounts of 1959, 1960 and 1961 (0.24, 3.96 and 0.28 km2) were computed again from layers.json; 45 % and 1 km2 are limits set in growth.js; 1.6 KB is the author's measurement of the compressed bundle.",
+  "declarations_plausible": "Read sections 9 and 10 of viewer.md. New since the last review: the map keeps 40 % of an upright screen and the panel takes 60 %, as style.css now says. The amounts of 1959, 1960 and 1961 (0.24, 3.96 and 0.28 km2) were computed again from layers.json; 45 % and 1 km2 are limits set in growth.js; 1.6 KB is the author's measurement.",
   "generated_from_right_fact": "No generated region changed since the review for pull request 93 except the counts in figure-provenance.md. The numbers of the chart are not typed anywhere: they are drawn from the published statistics. Added up again by a separate count: 103.11 km2, half (49 %) after 1987 on all the islands, after 1998 on Fuerteventura and 1975 on La Gomera.",
   "registry_holds_no_live_claim": "No entry changed; the outside prices were not read again."
  },

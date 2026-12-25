@@ -490,21 +490,29 @@ for (const colours of ['none', 'active']) {
 }
 
 for (const [name, screen] of both({'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE,
-                                             'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP})) {
+                                             'a desktop': DESKTOP, 'a desktop with wide letters': {...DESKTOP, wide: true},
+                                             'a large desktop': LARGE_DESKTOP})) {
   test(`${name}: the warning that the picture looks too full is in sight as the map opens`, () => openMap(screen, async (page) => {
     // The whole sentence, which holds the share of the land that the layer really covers.
     const {layers, caption} = textsOf(screen.language ?? 'en');
     assert.equal(await page.locator('#caption').innerText(), caption.zoomedOut(layers['buildings-dated'].landShare));
     assert.deepEqual(await hidden(page, ['#caption', '#year', '#readout', '#legend']), []);
-    // With a line to spare on a phone: the letters of the next one can be wider still.
-    if (screen.touch) {
-      const [room, line] = await page.evaluate(() => [
-        document.querySelector('#panel').getBoundingClientRect().bottom - document.querySelector('#caption').getBoundingClientRect().bottom,
-        parseFloat(getComputedStyle(document.querySelector('#caption')).lineHeight)]);
-      assert.ok(room >= line, `only ${room} px are left under the warning, and a line has ${line}`);
-    }
+    // With room to spare, because Spanish needs more lines: two under the warning on a phone,
+    // and one under the curve on a desktop.
+    const [block, lines] = screen.touch ? ['#caption', 2] : ['#growth-curve', 1];
+    const [room, line] = await page.evaluate((last) => [
+      document.querySelector('#panel').getBoundingClientRect().bottom - document.querySelector(last).getBoundingClientRect().bottom,
+      parseFloat(getComputedStyle(document.querySelector('#caption')).lineHeight)], block);
+    assert.ok(room >= lines * line, `only ${room} px are left under ${block}, and a line has ${line}`);
   }));
 }
+
+test('with only the text enlarged, the name of the site is whole', () => openMap(PHONE, async (page) => {
+  // What such a browser does: every size of letters twice as large, and nothing else.
+  await page.addStyleTag({content: 'header { font-size: 32px !important; } header h1 { font-size: 32px !important; }'});
+  const [header, name] = await page.evaluate(() => ['header', 'header h1'].map((q) => document.querySelector(q).getBoundingClientRect().height));
+  assert.ok(header >= name && name >= 40, `the name has ${name} px and the header ${header}`);
+}));
 
 test('the wide letters are wide', () => openMap(PHONE, async (page) => {
   // A machine without either font would test the usual letters twice.
@@ -519,7 +527,8 @@ test('the wide letters are wide', () => openMap(PHONE, async (page) => {
 }));
 
 for (const [name, screen] of Object.entries({'a very small phone': {width: 320, height: 568, touch: true},
-                                             'a very small phone on its side': {width: 568, height: 320, touch: true}})) {
+                                             'a very small phone on its side': {width: 568, height: 320, touch: true},
+                                             'a phone on its side with wide letters': {...ON_ITS_SIDE, wide: true}})) {
   test(`${name}: the longest caption has room, and the caption keeps its height`, () => openMap(screen, async (page) => {
     await page.click('#viewmodes [data-mode=since]');
     const measure = () => page.evaluate(() => {

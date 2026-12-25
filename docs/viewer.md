@@ -587,8 +587,8 @@ map, because the panel has no line to spare. Things that follow the language of 
 - **where the map looks for its data on a developer's machine**: from the place of the script,
   not of the page, because the Spanish page is one folder deeper.
 
-On a large screen the Spanish panel is a little wider, because the same things take more words; the
-browser test asks for the same blocks in sight in both languages.
+Spanish needs more words, and the panel has the same size in both languages: the browser test asks
+for the same blocks in sight in both. When a Spanish text pushes one out, shorten the text.
 
 **What is still in English for a Spanish reader:** `how-it-works.html`, the form that reports an
 error, the repository, the third-party notices and the credits of the basemaps. The links on the
