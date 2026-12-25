@@ -483,9 +483,11 @@ for (const colours of ['none', 'active']) {
   }));
 }
 
-for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP})) {
+for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP})) {
   test(`${name}: the warning that the picture looks too full is in sight as the map opens`, () => openMap(screen, async (page) => {
-    assert.match(await page.locator('#caption').innerText(), /^Zoomed out, the islands look much fuller than they are/);
+    // The whole sentence, which holds the share of the land that the layer really covers.
+    const {layers, caption} = textsOf(screen.language ?? 'en');
+    assert.equal(await page.locator('#caption').innerText(), caption.zoomedOut(layers['buildings-dated'].landShare));
     assert.deepEqual(await hidden(page, ['#caption', '#year', '#readout', '#legend']), []);
   }));
 }
