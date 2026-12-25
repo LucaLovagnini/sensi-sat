@@ -664,7 +664,7 @@ Not the satellite settlement layers, not density, not loss, and not per-island.
 ---
 
 ## 11. The 5 m layer, scored with the same judgements
-<!-- figures: scripts/m3_rescore.py; docs/figures/data/m3_rescore_areas.csv; docs/figures/data/m3_rescore_counts.csv; docs/figures/data/m3_rescore_reasons.csv; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json; external:Stehman 2014, International Journal of Remote Sensing 35, 4923-4939, through the source of the CRAN package mapaccuracy 0.1.2; measured:an independent recalculation of this section, 2026-12-25 (issue #86) @ 2026-12-25 -->
+<!-- figures: scripts/m3_rescore.py; docs/figures/data/m3_rescore_areas.csv; docs/figures/data/m3_rescore_counts.csv; docs/figures/data/m3_rescore_reasons.csv; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json; external:Stehman 2014, International Journal of Remote Sensing 35, 4923-4939, through the source of the CRAN package mapaccuracy 0.1.2; measured:an independent recalculation of this section, and the registered outlines of 2015 or earlier that touch each of the 21 squares, 2026-12-25 (issue #86) @ 2026-12-25 -->
 
 Everything above is about the building layer with **10 m** pixels, which was the
 published one until 2026-12-25. The layer now has 5 m pixels (issue #86), so many 30 m
@@ -765,6 +765,8 @@ with an edge. **Whether the whole class is better is not known:** a quarter (24.
 is unjudged, and the ranges above contain the old 64.1 %.
 
 Where both maps say new, 21 of 81 squares already held a building in 2015: **25.9 % ± 9.6**.
+Only 1 of those 21 has an older registered outline inside it, even barely, so the first
+reason of §5 hardly applies to what is left, and the public page no longer gives it.
 That is not the old 32.6 % ± 9.6 improved. The two figures describe different sets of
 squares.
 

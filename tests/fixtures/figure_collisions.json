@@ -48,5 +48,10 @@
     "file": "docs/validation.md",
     "figure": "10.4 %",
     "why": "squares the interpreter could not call in the discarded 10 m run (M3); coincides with the construction rate after 2008 as a share of the rate before"
+  },
+  {
+    "file": "docs/data-evaluation.md",
+    "figure": "152.9 km²",
+    "why": "GHSL's built surface in 2020 as M0 measured it on the original files (analysis 01); our density-trend layer holds the same dataset, so the two agree by construction"
   }
 ]
