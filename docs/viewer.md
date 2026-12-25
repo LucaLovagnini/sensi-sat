@@ -628,3 +628,54 @@ when it was last recorded.
 What the check cannot see is listed in `docs/design/figure-provenance.md` §7. Above all, it
 does not read Spanish: that a sentence says what the English says is judged by the person
 who reviews the pull request.
+
+## 9. On a phone, and the test in a real browser
+<!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844 and 360 × 640, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25 -->
+
+On a phone the panel used to open on the basemap buttons, the layer menu and a long note.
+The slider, the number and the legend came after them, so nobody saw them without scrolling.
+On a small screen the order is now: layer, year, number, legend, warnings, basemap, links. A
+small screen is one up to 760 px wide or 500 px high, so a phone on its side counts too. On a
+larger screen nothing moved.
+
+- **The map keeps 42 % of an upright screen** and the panel takes 58 %, or 360 px if that is
+  more: the shortest phones need that much to show the number.
+- **The layer's note is folded** behind a button that says it holds the layer's limits.
+  Warnings that depend on the year or the zoom are never folded. When there is more below, the
+  bottom edge of the panel is lighter, because phones show no scroll bar.
+- **Everything you press is at least 44 px high**, on small screens and on any screen used by
+  touch.
+- **`order` in `style.css` moves the picture, not the Tab key.** So `arrangeControls` in
+  `app.js` also moves the two blocks that hold something to press. It asks `style.css` whether
+  the screen is small (`--small-screen`), so the sizes are written in one place.
+- **There is room for the small chart of issue #83** between the number and the legend. As the
+  map opens at 390 × 844, about 120 px are free below the legend; only the "zoomed out" warning
+  stands there.
+
+On "About the data", Tables 1 and 2 become blocks, one per row, up to 640 px. Their tags carry
+`role` attributes that repeat what the tags already say: a table that is drawn as something else
+stops being a table for some screen readers.
+
+**The test.** `viewer/browser/` opens the real pages in Chromium with Playwright, a library that
+drives a browser:
+
+```bash
+cd viewer
+npx playwright-core install --only-shell chromium     # once, and after a Playwright update
+npm run test:browser
+```
+
+It checks what no test of the source can: that the slider and the number are in sight on every
+layer, that nothing runs off the side, that another year or layer changes the number to the
+published one, and that everything is large enough for a finger. On every page it also fails for
+an error in the console, and for a request to another machine: the two basemap providers are
+answered with a grey picture, and the browser cannot look up any other name. The pages come with
+the same Content Security Policy as on the site. The rasters are invented (`site.mjs`), and the
+statistics are the published ones.
+
+It is not part of `npm test`, so `pytest` and the publishing scripts do not need a browser. In CI
+it is a step of the `tests` job. A missing browser fails it, and so does a skipped test
+(`run.mjs`).
+
+What it does not see: Safari and Firefox, a real finger, and the browser's own bars, which take
+part of a phone's screen.

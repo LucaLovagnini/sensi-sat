@@ -8,6 +8,7 @@
     "build": "esbuild app.js --bundle --minify --format=esm --target=es2022 --outfile=app.bundle.js --legal-comments=none",
     "watch": "esbuild app.js --bundle --format=esm --target=es2022 --outfile=app.bundle.js --sourcemap --watch",
     "test": "node --test",
+    "test:browser": "npm run build && node browser/run.mjs",
     "coverage": "mcr -c mcr.config.mjs -- node --test"
   },
   "dependencies": {
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.24.0",
-    "monocart-coverage-reports": "^3.3.1"
+    "monocart-coverage-reports": "^3.3.1",
+    "playwright-core": "1.66.1"
   }
 }
