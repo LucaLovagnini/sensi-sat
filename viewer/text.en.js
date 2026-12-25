@@ -61,14 +61,14 @@ export default {
     'buildings-dated': {
       title: 'Buildings, dated (cadastre)',
       landShare: `${FACTS.land_share_buildings_pct}`,
-      note: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Small buildings can be missing: 15 % of all registered buildings are too small to be drawn. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
+      note: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Do not use it to count houses: those that touch look like one block, and 1.0 % of all registered buildings are too small to be drawn. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
       // The cadastre resets a building's year when it is comprehensively rebuilt (a
       // "reforma integral"), so wherever the map names this layer's year it says "built
       // OR comprehensively rebuilt": docs/data-evaluation.md §11, and the page's accuracy
       // section, which measured how much of the "new construction" was already standing.
       legendBy: (year) => `Built or comprehensively rebuilt by ${year}`,
-      // Nearly all of these outlines carry no information in the register, and a quarter
-      // (28 %) of the squares checked against photographs held no building: so not "built".
+      // Nearly all of these outlines carry no information in the register, and three in ten
+      // (30 %) of the squares checked against photographs held no building: so not "built".
       legendUndated: 'In the register without a year. Some may not be buildings',
       legendAfter: (year) => `Built or comprehensively rebuilt after ${year}`,
       onlyAfter: (year) => `Showing only what was built or comprehensively rebuilt after ${year}.`,
@@ -162,7 +162,7 @@ export default {
   caption: {
     zoomedOut: (share) => `Zoomed out, the islands look much fuller than they are: a square is coloured if anything in it is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`,
     zoomedOutChange: 'Zoomed out, there seems to be much more change than there is: a square is coloured if anything in it is. Zoom in to see it.',
-    recentBuildings: 'Checked against photographs: about a third (32.6 ± 9.6 %) of the places shown as new from 2015 to 2024 already had a building in 2015.',
+    recentBuildings: 'Our check against photographs covers 75 % of the places shown as new from 2015 to 2024. About a quarter (25.9 ± 9.6 %) of those already had a building in 2015.',
   },
 
   /** The classes of the change layer, by their code in CHANGE_CLASSES (change.js). */

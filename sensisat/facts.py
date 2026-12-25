@@ -351,14 +351,17 @@ def pixel_metres(lat: float) -> tuple[float, float, float]:
     return ns, ew, ns * ew
 
 
-def pixel_area_range() -> tuple[float, float]:
-    """(smallest, largest) pixel area in m2 across the archipelago's latitude span.
+def pixel_area_range(layer: str | None = None) -> tuple[float, float]:
+    """(smallest, largest) pixel area in m2 across the archipelago's latitude span: of a
+    shared 10 m pixel, or of a layer that cuts those into smaller ones.
 
     Smallest in the north, where the east-west side is shortest.
     """
     from .config import CANARIES_BBOX
+    from .layers import LAYERS
     south, north = CANARIES_BBOX[1], CANARIES_BBOX[3]
-    return pixel_metres(north)[2], pixel_metres(south)[2]
+    parts = LAYERS[layer].parts if layer else 1
+    return pixel_metres(north)[2] / parts ** 2, pixel_metres(south)[2] / parts ** 2
 
 
 def pixel_area_overstatement() -> tuple[float, float]:

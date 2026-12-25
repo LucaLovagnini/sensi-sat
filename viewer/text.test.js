@@ -274,7 +274,7 @@ test('a half-yearly date is named in the legend, not written as 2016.5', () => {
 });
 
 test('the building layer does not call its undated outlines built', () => {
-  // A quarter (28 %) of those checked against photographs held no building (issue #71).
+  // Three in ten (30 %) of those checked against photographs held no building (issue #71).
   const legend = (layer) => render({layer, mode: 'state', year: 2015}, {label: '', stats: {extent_by_year: {2015: 1}}}).legend;
   assert.match(legend('buildings-dated'), /without a year\. Some may not be buildings/);
   assert.doesNotMatch(legend('buildings-dated'), /Built, year unknown/);

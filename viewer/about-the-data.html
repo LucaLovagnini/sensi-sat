@@ -82,7 +82,7 @@
       <tr><td class="layer">Aerial photograph, for comparison<img src="pictures/place.jpg" width="180" height="180" loading="lazy" alt="A dense town along a motorway, with greenhouses and dry fields around it, and the sea in one corner."></td><td>What the place looks like from the air: a town, a motorway, and
       greenhouses in the fields around it. Each picture is about five kilometres
       wide.</td><td></td></tr>
-      <tr><td class="layer">Buildings, dated (cadastre)<img src="pictures/buildings-dated.png" width="180" height="180" loading="lazy" alt="Amber blocks in the shape of the town, with thin empty streets between them."></td><td><p>The buildings in Spain’s property register, by the year they were built or comprehensively rebuilt. Each building stands apart, with the streets left empty. Violet outlines have no construction year in the cadastre, and some may not be buildings (<a href="#buildings">Section 6</a>).</p><p><strong>Use it to</strong> see where the buildings are, and roughly when each one was built.</p><p><strong>Do not</strong> use it to count houses, because small ones can be missing (<a href="#buildings">Section 6</a>), or to see what was demolished.</p></td><td><p>Cadastre.</p><p>1900 to 2026.</p></td></tr>
+      <tr><td class="layer">Buildings, dated (cadastre)<img src="pictures/buildings-dated.png" width="180" height="180" loading="lazy" alt="Amber blocks in the shape of the town, with thin empty streets between them."></td><td><p>The buildings in Spain’s property register, by the year they were built or comprehensively rebuilt. Only the buildings are coloured, and the streets between the blocks stay empty. Violet outlines have no construction year in the cadastre, and some may not be buildings (<a href="#buildings">Section 6</a>).</p><p><strong>Use it to</strong> see where the buildings are, and roughly when each one was built.</p><p><strong>Do not</strong> use it to count houses, because houses that touch look like one block (<a href="#buildings">Section 6</a>), or to see what was demolished.</p></td><td><p>Cadastre.</p><p>1900 to 2026.</p></td></tr>
       <tr><td class="layer">Settlement extent to 2015<img src="pictures/settlement-era-a.png" width="180" height="180" loading="lazy" alt="The town almost solid amber, with violet patches around it."></td><td><p>Built-up places (buildings, and often the streets, car parks and yards between them), by the year a satellite first detected them. Violet places were already built by 2016, but we do not know since when (<a href="#year-unknown">Section 5</a>).</p><p><strong>Use it to</strong> see which places were already built up by 1985, and which came later.</p><p><strong>Do not</strong> use it to see when Fuerteventura and Lanzarote were built (<a href="#extent-surface">Section 3</a>).</p></td><td><p>WSF Evolution and WSF Tracker.</p><p>1985 to 2015.</p></td></tr>
       <tr><td class="layer">Settlement extent 2016 →<img src="pictures/settlement-era-b.png" width="180" height="180" loading="lazy" alt="The same shapes as in the layer above, all amber."></td><td><p>The same, in more detail and twice a year. The first date shows everything that was built by July 2016.</p><p><strong>Use it to</strong> see where towns and villages have spread since July 2016.</p><p><strong>Do not</strong> add it to the layer above: both include everything built by 2016.</p></td><td><p>WSF Tracker.</p><p>2016 to 2026.</p></td></tr>
       <tr><td class="layer">Covered agriculture (greenhouses)<img src="pictures/covered-agriculture.png" width="180" height="180" loading="lazy" alt="Large green rectangles in the fields around the town, and nothing in the town itself."></td><td><p>Greenhouses, which are left out of the settlement and sealed-surface layers.</p><p><strong>Use it to</strong> see where the greenhouses are, and how much land they cover.</p><p><strong>Do not</strong> use it to see change over time: there is only one survey per island.</p></td><td><p>Mapa de Cultivos, Government of the Canary Islands.</p><p>2021 to 2025, one survey per island.</p></td></tr>
@@ -223,8 +223,8 @@
     <tbody>
       <tr><td>Tenerife</td><td class="num">+54 %</td><td class="num">+72 %</td></tr>
       <tr><td>Gran Canaria</td><td class="num">+38 %</td><td class="num">+59 %</td></tr>
-      <tr><td>Fuerteventura</td><td class="num">+135 %</td><td class="num">+167 %</td></tr>
-      <tr><td>Lanzarote</td><td class="num">+65 %</td><td class="num">+79 %</td></tr>
+      <tr><td>Fuerteventura</td><td class="num">+132 %</td><td class="num">+167 %</td></tr>
+      <tr><td>Lanzarote</td><td class="num">+63 %</td><td class="num">+79 %</td></tr>
     </tbody>
   </table></div>
 
@@ -324,11 +324,11 @@
   <!--[[[end]]]--></strong>
   has a construction year. For the other buildings, the register gives an outline but no
   year. The map draws those outlines in violet. Most of them are buildings, but in
-  about a quarter (28 %) of the squares that we checked there was no building
+  three in ten (30 %) of the squares that we checked there was no building
   (<a href="#accuracy">Section 10</a>).</p>
 
-    <p><strong>Small buildings can be missing from the map.</strong> The map is made of squares,
-  and a square is coloured only if a building covers its centre
+    <p><strong>The map draws the shape of a building only roughly.</strong> The layer is made of
+  squares 5 m wide, and a square is coloured only if a building covers its centre
   (<a href="#figure-2">Figure 2</a>).</p>
 
   <figure id="figure-2">
@@ -336,22 +336,22 @@
     <div class="panel">
       <p><strong>What is on the ground</strong></p>
       <svg viewBox="0 0 60 40" aria-hidden="true"><path class="empty" d="M0 0h60v40h-60z"></path><path class="lines" d="M10 0v40M20 0v40M30 0v40M40 0v40M50 0v40M0 10h60M0 20h60M0 30h60"></path><path class="surface" d="M11 6h27v21h-27zM41 22h8v8h-8zM46 6h8v8h-8zM6 31h8v8h-8z"></path><path class="dots" d="M4.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0"></path></svg>
-      <p>One large building and three small houses. The dots are the centres of the squares.</p>
+      <p>One house and three garden sheds. The dots are the centres of the squares.</p>
     </div>
     <div class="panel">
       <p><strong>What the map draws</strong></p>
       <svg viewBox="0 0 60 40" aria-hidden="true"><path class="empty" d="M0 0h60v40h-60z"></path><path class="surface" d="M10 10h10v10h-10zM10 20h10v10h-10zM20 10h10v10h-10zM20 20h10v10h-10zM30 10h10v10h-10zM30 20h10v10h-10zM40 20h10v10h-10z"></path><path class="lines" d="M10 0v40M20 0v40M30 0v40M40 0v40M50 0v40M0 10h60M0 20h60M0 30h60"></path><path class="missed" d="M46 6h8v8h-8zM6 31h8v8h-8z"></path><path class="dots" d="M4.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0"></path></svg>
-      <p>Only squares with a building on their dot are coloured. Two of the houses (dashed) cover no dot, so they are missing.</p>
+      <p>Only squares with a building on their dot are coloured. Two of the sheds (dashed) cover no dot, so they are missing.</p>
     </div>
     </div>
-    <figcaption>Figure 2. Why a small house can be missing from the map (an invented example, seen from
-    above). Each square is 10 m wide.</figcaption>
+    <figcaption>Figure 2. How the map draws a building, and why a very small one can be missing (an
+    invented example, seen from above). Each square is 5 m wide.</figcaption>
   </figure>
 
-  <p>This happens to 15 % of the registered buildings, and to more on some islands: 28 % on La
-  Gomera and 24 % on El Hierro. The total area still comes out right, because large buildings
-  colour a little too much at their edges. So use this layer to measure built area, not to
-  count houses.</p>
+  <p>Very few buildings are missing: 1.0 % of those in the register, 2.5 % on La Gomera and
+  2.1 % on El Hierro. The total area comes out right, because some buildings are drawn a
+  little too large and others a little too small. But houses that touch each other look like
+  one block. So use this layer to measure built area, not to count houses.</p>
 
   <p><strong>Before 1980, read the year as “by about then”.</strong> Far too many buildings
   have a round year, especially up to 1980, probably because nobody
@@ -404,8 +404,9 @@
       <li><strong>Before 2015:</strong> the exact year is not checked. Spain’s national aerial photographs
       could test the years from 2005, but we have not done it yet. For older years we would
       need the regional photographs, which we have not used either.</li>
-      <li><strong>From 2015 to 2024:</strong> about a third (32.6 ± 9.6 %) of the squares
-      the map shows as new already had a building in 2015 (<a href="#accuracy">Section 10</a>).</li>
+      <li><strong>From 2015 to 2024:</strong> many of the new buildings are not new. Where we could
+      check, about a quarter (25.9 ± 9.6 %) of the squares that the map shows as new already had
+      a building in 2015 (<a href="#accuracy">Section 10</a>).</li>
       <li><strong>The newest years:</strong> incomplete.</li>
     </ul>
   </div>
@@ -550,37 +551,41 @@
   here?</em> The map’s own answer was hidden. <a href="#appendix-check">Appendix C</a> describes the check in
   detail.</p>
 
+  <p><strong>The squares were picked from an earlier version of the map</strong>, made of
+  larger pixels (10 m). The photographs still say what stands in each square, but the map
+  now shows a building in some squares where it showed none before. Almost none of those
+  squares were checked. So we can only say how often the map is right in the squares where
+  both versions say the same.</p>
+
   <p>The map makes four different claims, and <strong>they are not equally
-  reliable</strong> (<a href="#table-5">Table 5</a>):</p>
+  reliable</strong>. <a href="#table-5">Table 5</a> says how often each one was right, and in how much of
+  the claim we could check it. The rest is unchecked, so three of the claims have no figure for
+  the whole map:</p>
 
   <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-5"><table>
-    <caption id="table-5">Table 5. How often each claim of the map is right</caption>
-    <thead><tr><th>what the map says about a 30 m square</th><th class="num">how often it is right</th></tr></thead>
+    <caption id="table-5">Table 5. How often each claim of the map is right, where we could check it</caption>
+    <thead><tr><th>what the map says about a 30 m square</th><th class="num">how often it is right</th><th class="num">where</th></tr></thead>
     <tbody>
-      <tr><td>“a building stood here before 2015”</td><td class="num"><strong>right 98 times in 100</strong> <span class="pm">± 2.7</span></td></tr>
-      <tr><td>“nothing is built here”</td><td class="num"><strong>right 98 times in 100</strong> <span class="pm">± 1.2</span></td></tr>
-      <tr><td>“a building appeared here, 2015–2024”</td><td class="num"><strong>right 64 times in 100</strong> <span class="pm">± 9.9</span></td></tr>
-      <tr><td>“a building is here, age unknown”</td><td class="num"><strong>right 72 times in 100</strong> <span class="pm">± 9.6</span></td></tr>
+      <tr><td>“nothing is built here”</td><td class="num"><strong>98 times in 100</strong> <span class="pm">± 1.1</span></td><td class="num">everywhere</td></tr>
+      <tr><td>“a building stood here before 2015”</td><td class="num"><strong>98 times in 100</strong> <span class="pm">± 2.7</span></td><td class="num">in 79 %<br>21 % is<br>unchecked</td></tr>
+      <tr><td>“a building appeared here, 2015–2024”</td><td class="num"><strong>70 times in 100</strong> <span class="pm">± 10.0</span></td><td class="num">in 75 %<br>25 % is<br>unchecked</td></tr>
+      <tr><td>“a building is here, age unknown”</td><td class="num"><strong>70 times in 100</strong> <span class="pm">± 10.4</span></td><td class="num">in 69 %<br>31 % is<br>unchecked</td></tr>
     </tbody>
   </table></div>
 
   <p>The <strong>±</strong> is the margin of error, in percentage points. The real
   uncertainty is larger, for two reasons: some squares were too hard to call, and only one
   person judged them. For example, if every unclear square counted against the map, the
-  third row would fall to 52 %. The full ranges are in <a href="#appendix-check">Appendix C</a>.</p>
+  third row would fall to 56 %. The full ranges are in <a href="#appendix-check">Appendix C</a>.</p>
 
   <p>We checked whether a <strong>30-metre square</strong> holds a building, not where in
   the square the building stands.</p>
 
   <p><strong>Before you use the time slider, read the third row of <a href="#table-5">Table 5</a>.</strong> Of the squares
-  the map shows as new between 2015 and 2024, about a third (32.6 ± 9.6 %)
-  already had a building in 2015. We looked at
-  those squares again and found three likely reasons:</p>
+  that we could check and the map shows as new between 2015 and 2024, about a quarter
+  (25.9 ± 9.6 %) already had a building in 2015. We looked at
+  those squares again and found two likely reasons:</p>
   <ul>
-    <li><strong>An older building stands at the edge of the square, or is very small.</strong>
-    A 10-metre pixel is coloured only if a building covers its centre
-    (<a href="#buildings">Section 6</a>). So the map may draw
-    the older building just outside the square, or not at all.</li>
     <li><strong>A building stood unfinished for years</strong>, probably since the 2008
     crash, and was completed later. The register gives it the year it was completed.</li>
     <li><strong>An older building was replaced, or perhaps comprehensively
@@ -594,10 +599,11 @@
   <p class="takeaway">So <strong>read every year in this layer as “built, finished or
   comprehensively rebuilt”</strong>. Recent growth is not
   all new ground: part of it is older buildings that were completed, replaced or renovated
-  later, or that stand at the edge of a square.
+  later.
   This matters if you are measuring habitat loss.</p>
 
-  <p><strong>We do not know yet how many buildings the map misses.</strong> <a href="#table-5">Table 5</a> says how often
+  <p><strong>We do not know yet how many buildings are not in the register, and so not on the
+  map.</strong> <a href="#table-5">Table 5</a> says how often
   the map is right when it claims something. How many real buildings it leaves
   out depends mostly on a few squares where the map shows nothing and a building was
   recorded. When we looked at their photographs again, most of them showed no building at all. So
@@ -606,10 +612,9 @@
   built here” is right more often than <a href="#table-5">Table 5</a> says. But we looked again only at the squares
   that disagreed, so this is not a new measurement.</p>
 
-  <p><strong>About a quarter (28 %) of the “age unknown” squares have no
+  <p><strong>Three in ten (30 %) of the “age unknown” squares that we could check have no
   building.</strong> These are the few outlines in the building layer that have no usable
-  year, not the much larger area without a year in the satellite layer (<a href="#year-unknown">Section 5</a>). In
-  28 % of their squares, neither photograph showed a building.
+  year, not the much larger area without a year in the satellite layer (<a href="#year-unknown">Section 5</a>).
   Most of these outlines (97 %) have no information at all in the register: no date, no
   condition, no use. Most of the empty
   ones are very large outlines, which may be plots of land and not buildings, and some are
@@ -672,8 +677,8 @@
   and whose pixels hold numbers instead of colours. Each covers all eight islands, and
   opens in any mapping program (a GIS, geographic information system) and in R or
   Python. Some files hold several <em>bands</em>: sets of values for the same pixels, one per
-  date for example. <a href="#table-7">Table 7</a> names the layers as the map’s menu does. Every file is called
-  <code>archipelago.tif</code>, so rename each one as you save it.</p>
+  date for example. <a href="#table-7">Table 7</a> names the layers as the map’s menu does. Most of the files
+  have the same name, <code>archipelago.tif</code>, so rename each one as you save it.</p>
 
   <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-7"><table>
     <caption id="table-7">Table 7. The seven layers: files, and what a pixel’s value means</caption>
@@ -732,7 +737,11 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
       <!--[[[cog lo, hi = f.pixel_area_range(); cog.out(f"{lo:.0f}–{hi:.0f} m²") ]]]-->
       87–89 m²
       <!--[[[end]]]-->
-      of ground, so counting full 10 m squares overstates the area by
+      of ground, and one in the building layer, 5 m wide, about
+      <!--[[[cog lo, hi = f.pixel_area_range("buildings-dated"); cog.out(f"{(lo + hi) / 2:.0f} m².") ]]]-->
+      22 m².
+      <!--[[[end]]]-->
+      Counting them as full squares overstates the area by
       <!--[[[cog lo, hi = f.pixel_area_overstatement(); cog.out(f"{lo:.0f}–{hi:.0f} %.") ]]]-->
       13–15 %.
       <!--[[[end]]]-->
@@ -863,33 +872,45 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   knew the result of an earlier, finer check. We compared the answers with the map by the
   standard method for this kind of check.<sup><a href="#n1">1</a></sup></p>
 
+  <p><strong>Two versions of the map.</strong> The squares were picked when the pixels of the
+  building layer were 10 m wide. They are 5 m wide now, and a pixel is coloured only if a
+  building covers its centre. So the map now shows a building in more of the 30 m squares, most
+  often because the edge of a building just enters them. The squares it gained were hardly
+  checked: only six of the 911 are among them, and three of those gave no clear answer. For
+  each claim we therefore used only the squares where both versions say the same. That leaves
+  815 of the 838 clear answers.</p>
+
+  <p>For “nothing is built here” those squares stand for the whole claim. For the other three they
+  stand for 79 %, 75 % and 69 % of the land where the map makes the claim today.</p>
+
   <p><strong>The margin of error.</strong> The ± says how far off a result could be just
   because of which squares were picked (a 95 % confidence interval). It comes from a simple
-  formula that stops working well close to the top: for the first row it would go above
+  formula that stops working well close to the top: for the second row it would go above
   100 times in 100, which is impossible. A more exact calculation, the Clopper–Pearson
   method, gives that row 93.2 % to 99.8 %.</p>
 
   <p><strong>The squares that were too hard to call.</strong> <a href="#table-5">Table 5</a> leaves them out. If
   they all counted against the map, or all in its favour, the first row would be between
-  89.5 % and 98.2 %, the second between 96.0 % and 98.1 %, the third between 52 % and 71 %,
-  and the fourth between 54 % and 79 %.</p>
+  96.8 % and 98.4 %, the second between 89.5 % and 98.2 %, the third between 56 % and 76 %,
+  and the fourth between 52 % and 77 %.</p>
 
   <p><strong>The second look.</strong> The first two rows were judged once. The 228 squares
   of the last two rows were judged a second time, by the same person on the same day,
   already knowing the first result. Knowing a result can influence the second look, so we
   publish the first one and use the second only as a check. We plan to repeat it without
-  that knowledge, for the rows that matter most. The second look gave:</p>
+  that knowledge, for the rows that matter most. In the squares of <a href="#table-5">Table 5</a>, the second
+  look gave:</p>
   <ul>
-    <li>74 % for the third row and 67 % for the fourth;</li>
-    <li>24 % of the “new” squares already had a building in 2015, against 32.6 ± 9.6 % in
+    <li>77 % for the third row and 65 % for the fourth;</li>
+    <li>21 % of the “new” squares already had a building in 2015, against 25.9 ± 9.6 % in
     the first look;</li>
-    <li>33 % of the “age unknown” squares had no building, against 28 % in the first
+    <li>35 % of the “age unknown” squares had no building, against 30 % in the first
     look.</li>
   </ul>
 
   <p><strong>Why squares of 30 metres.</strong> A finer check was not
   reliable, and we had to throw our first one away. A typical building here covers about
-  120 m², little more than one pixel of the map, and in a photograph its <em>roof</em> can
+  120 m², so it is only about 11 m across, and in a photograph its <em>roof</em> can
   appear shifted away from its walls.</p>
 </section>
 
