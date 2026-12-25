@@ -210,7 +210,7 @@ export async function open(path, {width, height, touch = false, wide = false, wi
       });
     }
     if (wide) {
-      await context.route(`${origin}/style.css`, async (route) => {
+      await context.route((url) => ['/style.css', '/about.css'].includes(url.pathname), async (route) => {
         const response = await route.fetch();
         await route.fulfill({response, body: `${await response.text()}\nbody { font-family: Verdana, "DejaVu Sans"; }`});
       });

@@ -10,7 +10,7 @@ import {spec} from 'node:test/reporters';
 import {fileURLToPath} from 'node:url';
 
 /** How many tests there are. Raise it with every new one; lower it only on purpose. */
-const AT_LEAST = 109;
+const AT_LEAST = 111;
 
 const seen = {passed: 0, failed: 0, 'not run': []};
 const tests = run({files: [fileURLToPath(new URL('layout.browser.js', import.meta.url))]});
