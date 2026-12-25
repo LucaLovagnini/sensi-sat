@@ -89,6 +89,8 @@ cog.outl("| surface | unit of accounting | today |")
 cog.outl("|---|---|---|")
 for _rel, _what in zip(g.PAGES, ("the public page", "how SensiSat works, for engineers"), strict=True):
     cog.outl(f"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |")
+for _rel in g.spanish_pages():
+    cog.outl(f"| `{_rel}` — in Spanish, against the same registry | every token | {len(tok[_rel])} declared tokens, plus {len(fs['generated'].get(_rel, []))} generated regions |")
 for _rel in sorted(k for k in tok if k.startswith("viewer/") and k.endswith(".js")):
     cog.outl(f"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |")
 cog.outl(f"| `README.md` | every token | {len(tok['README.md'])} declared tokens |")
@@ -104,6 +106,8 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 |---|---|---|
 | `viewer/about-the-data.html` — the public page | every token | 91 declared tokens, plus generated regions |
 | `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |
+| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 91 declared tokens, plus 39 generated regions |
+| `viewer/es/index.html` — in Spanish, against the same registry | every token | 0 declared tokens, plus 0 generated regions |
 | `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |

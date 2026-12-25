@@ -166,6 +166,8 @@ def main() -> int:
     ap.add_argument("--photograph", action="store_true", help="fetch the aerial photographs again")
     ap.add_argument("--only", choices=LAYERS, help="redraw the picture of one layer, and no other")
     args = ap.parse_args()
+    if args.only and args.photograph:
+        ap.error("--only redraws the picture of one layer, so it fetches no photograph: use one or the other")
 
     from PIL import Image
     from PIL.PngImagePlugin import PngInfo
