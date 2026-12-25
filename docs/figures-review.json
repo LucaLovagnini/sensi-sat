@@ -1,10 +1,10 @@
 {
  "counts": {
   "declarations": 88,
-  "generated_regions": 77,
-  "registry_entries": 121,
+  "generated_regions": 79,
+  "registry_entries": 122,
   "sections_with_figures": 83,
-  "token_level_figures": 136
+  "token_level_figures": 137
  },
  "figures": {
   "bindings": {
@@ -246,7 +246,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\nfor _rel, _what in zip(g.PAGES, (\"the public page\", \"how SensiSat works, for engineers\"), strict=True):\n    cog.outl(f\"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\nfor _rel, _own in fs[\"page_registries\"].items():\n    cog.outl(f\"| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `{_rel}` alone | {len(_own)} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 87 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 88 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 77 |\n| `sensisat/provenance.HISTORICAL` | the registry | 89 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 51 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 88 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 88 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 79 |\n| `sensisat/provenance.HISTORICAL` | the registry | 90 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 51 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -303,6 +303,14 @@
     [
      "cog.out(km2(area(\"density-current\")))",
      "320.95"
+    ],
+    [
+     "cog.out(km2(area(\"settlement-era-b\"), 1))",
+     "262.5"
+    ],
+    [
+     "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\"), 1))",
+     "42.8"
     ],
     [
      "lo, hi, n = f.seam_drop_range()\n  assert n == 5, f\"the prose says 'five main islands' but the criterion selects {n}\"\n  cog.out(f\"{lo:.0f}–{hi:.0f} %\")",
@@ -707,6 +715,7 @@
    "259.3",
    "30 %",
    "30 m",
+   "305.2",
    "308 km²",
    "32 %",
    "33.8 %",
@@ -3181,6 +3190,7 @@
     "259.3",
     "30 %",
     "30 m",
+    "305.2",
     "308 km²",
     "32 %",
     "33.8 %",
@@ -3287,12 +3297,12 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "d54375c68e130b8e369cdb0eb2102e8f34f3ad5d05ad3852c231479102dac917",
+ "fingerprint": "2aff02de7280212027ac0800ad8f3acaec7fc14f3cc1f14b196dc869ae5eaae7",
  "judgements": {
   "declarations_plausible": "No declaration changed since the earlier review, in which section 6 of scaling.md and the Layout section of CLAUDE.md were read.",
-  "generated_from_right_fact": "The only generated region that changed since the review made earlier on 2026-12-25 for this page is the table in figure-provenance.md, which counts the page's declared numbers: 32 instead of 45. In that review the 25 regions of how-it-works.html were read, code beside sentence, and each fact is the one its sentence names.",
-  "registry_holds_no_live_claim": "No entry was added. 13 were removed with the two sections that used them. In the earlier review all were read: the ones measured in this project were traced to their CSV or document, none is a live claim, and the outside prices were not read again."
+  "generated_from_right_fact": "Read the two new regions in about-the-data.html: the area of the settlement layer from 2016 and the greenhouses taken out of it, each beside the sentence that names it; together they give the 305.23 km2 of analysis 10. The 25 regions of how-it-works.html were read in the review made earlier on 2026-12-25 and have not changed. The table in figure-provenance.md counts one more declared number.",
+  "registry_holds_no_live_claim": "One entry was added to the shared list, 305.2: the original dataset with its greenhouses, 305.23 in m0_wsf_tracker.csv, a measurement of September 2026 and not our layer's total, which is generated beside it. The entry of 4.7 now says seven products; 469.5 / 100.3 is unchanged. The entries of how-it-works.html were read in the earlier review; the outside prices were not read again."
  },
  "reviewed": "2026-12-25",
- "reviewer": "Claude Opus 5.6 (session lead; not the author of the page; read every item that is new or changed since the review of 2026-12-25 on main, the rest compared by program and identical)"
+ "reviewer": "Claude Opus 5.6 (session lead; author of the WSF Tracker row and its two generated numbers, not of the rest; read every item that is new or changed since the review of 2026-12-25 on main, the rest compared by program and identical)"
 }
