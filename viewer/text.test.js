@@ -11,7 +11,8 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {LANGUAGES, languageOf, textsOf} from './text.js';
 import {numberFormat} from './number.js';
 import {signedChange, CHANGE_CLASSES, periodLabel} from './change.js';
-import {addedSince} from './count.js';
+import {addedSince, totalAt} from './count.js';
+import {growthOf, curveSvg} from './growth.js';
 
 const T = textsOf('en');
 const CODE = readFileSync(new URL('./app.js', import.meta.url), 'utf8')
@@ -233,23 +234,26 @@ test('a list of basemaps reads as a list, whatever its length', () => {
  * around them replaced.
  */
 function render(state, scope, texts = T, language = 'en', resolution = 0) {
-  const names = ['renderReadout', 'renderLegend', 'modeNote', 'readyText', 'precisionNote', 'caption'];
+  const names = ['renderGrowth', 'renderReadout', 'renderLegend', 'modeNote', 'readyText', 'precisionNote', 'caption'];
   const source = names.map((name) => {
     const start = CODE.indexOf(`function ${name}(`);
     return CODE.slice(start, start + CODE.slice(start).indexOf('\n}') + 2);
   }).join('\n');
-  const seen = {readout: {}, legend: {}, caption: {}};
+  const seen = {};
+  const el = (id) => (seen[id] ??= {innerHTML: '', setAttribute(name, value) { this[name] = value; }});
   const deps = {
-    LAYERS, T: texts, state, number: numberFormat(language), el: (id) => seen[id], signedChange,
-    addedSince, CHANGE_CLASSES, periodLabel, C: {built: [], added: [], undated: [], green: []},
+    LAYERS, T: texts, state, number: numberFormat(language), el, signedChange,
+    addedSince, totalAt, growthOf, curveSvg, decadesShown: null, CHANGE_CLASSES, periodLabel, C: {built: [], added: [], undated: [], green: []},
     toEpoch: (y) => y - 2015, epochLabel: (e) => `epoch ${e}`, sinceLabel: () => state.sinceYear,
     sliderYear: () => state.year, CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010, zoomedOut: () => resolution > 0,
-    CADASTRE_MAJOR_BUCKETS: new Set([1900]), scope,
+    CADASTRE_MAJOR_BUCKETS: new Set([1900, 1960, 1980]), scope,
   };
   const notes = new Function(...Object.keys(deps), `${source}\nrenderReadout(scope); renderLegend();
     return [modeNote(), readyText(), precisionNote(), caption()];`)(...Object.values(deps));
-  const plain = (html) => html.replace(/<\/div>/g, '\n').replace(/<[^>]+>/g, '').trim();
-  return {readout: plain(seen.readout.innerHTML), legend: plain(seen.legend.innerHTML), notes};
+  const plain = (html) => html.replace(/<\/div>|<\/tr>/g, '\n').replace(/<[^>]+>/g, '').trim();
+  const chart = seen.growth.hidden ? null : [seen['growth-curve']['aria-label'],
+    ...['title', 'half', 'decades', 'rounded', 'undated'].map((part) => plain(seen[`growth-${part}`].innerHTML))];
+  return {readout: plain(seen.readout.innerHTML), legend: plain(seen.legend.innerHTML), notes, chart};
 }
 
 test('the GHSL layer warns in the years when it and the cadastre disagree, and only then', () => {
@@ -328,6 +332,30 @@ test('the readout says the whole sentence, on every kind of layer', () => {
     'Built-up change 2018–2021, La Palma\n+1.5 km² new, under 0.01 km² lost');
 });
 
+test('the chart says what it shows, of the same area as the number, on the building layer only', () => {
+  const stats = {extent_by_year: {1900: 4, 1950: 10, 1990: 1000, 2005: 2000, 2020: 2500.5, 2024: 2500.503}, undated_km2: 1.25};
+  const on = (layer, more = {}) => render({layer, mode: 'state', year: 1990, sinceYear: 1950},
+                                          {label: 'La Palma', stats: {...stats, ...more}}).chart;
+  const [curve, title, half, decades, rounded, undated] = on('buildings-dated');
+  assert.equal(curve, 'Curve of the area of the buildings with a year: 4 km² up to 1900, 1,000 km² up to 1990, 2,500.5 km² up to 2026.');
+  assert.equal(title, 'Growth, La Palma');
+  assert.equal(half, '80 % of what stands here was built or comprehensively rebuilt by 2005.');
+  const rows = decades.split(/\n(?=\d{4}–|Since)/).map((row) => row.replace('\n', ' | '));
+  assert.deepEqual([rows[0], rows[1], rows[5]], ['Up to 19004', '1901–19100 | 4', '1941–19506 | 10']);
+  assert.deepEqual(rows.slice(-2), ['2011–2020500.5 | 2,500.5', 'Since 2021under 0.01 | 2,500.5']);
+  assert.match(rounded, /^Up to 1980 the register rounded many years\./);
+  assert.equal(undated, 'Not in the chart: 1.25 km² of outlines without a year.');
+  assert.equal(on('buildings-dated', {undated_km2: 0.001})[5], '', 'an amount that would print as 0');
+
+  const halves = (extent_by_year) => on('buildings-dated', {extent_by_year})[2];
+  assert.equal(halves({1900: 1, 1987: 51, 2020: 100}), 'Half (49 %) of what stands here was built or comprehensively rebuilt after 1987.');
+  assert.equal(halves({1900: 1, 1975: 52, 2020: 100}), 'Half (48 %) of what stands here was built or comprehensively rebuilt after about 1975.');
+  assert.equal(halves({1900: 30, 1960: 70, 2020: 100}), '70 % of what stands here was built or comprehensively rebuilt by about 1960.');
+
+  assert.equal(on('buildings-dated', {extent_by_year: {1900: 0, 2026: 0}}), null, 'no building in view');
+  for (const layer of Object.keys(LAYERS).filter((id) => id !== 'buildings-dated')) assert.equal(on(layer), null, layer);
+});
+
 /**
  * Every sentence of a language, said once with all its values, that has a hole in it.
  * The entries can all be there and still be wrong: a function that reads `period` under
@@ -366,8 +394,8 @@ function holes(language, original) {
         for (const s of [stats[kind] ?? {}, {area_km2: 6, survey_year: 2022},
                          {area_km2: 6, greenhouse_removed_km2: 3},
                          {area_km2: 6, 'pre-2016, undated': 1, dated_share_pct: 24.5}]) {
-          const {readout, legend, notes} = render(state, {label: 'La Palma', stats: s}, texts, language);
-          said[`${layer}, ${mode}, ${year}, ${Object.keys(s)}`] = [readout, legend, ...notes].join('\n');
+          const {readout, legend, notes, chart} = render(state, {label: 'La Palma', stats: s}, texts, language);
+          said[`${layer}, ${mode}, ${year}, ${Object.keys(s)}`] = [readout, legend, ...notes, ...(chart ?? [])].join('\n');
         }
       }
     }

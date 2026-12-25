@@ -349,6 +349,13 @@ test('the cadastre layer says its year means "built or comprehensively rebuilt"'
   }
 });
 
+test('the chart is drawn with every readout, and only for the building layer', () => {
+  assert.match(functionSource('renderReadout'), /^function renderReadout\(entry\) \{\s*renderGrowth\(entry\);/);
+  // The two settlement layers must never be joined into one curve, and have none.
+  assert.equal(CODE.split('growth: true').length - 1, 1);
+  assert.ok(/'buildings-dated': \{[^}]*growth: true/.test(CODE));
+});
+
 test('the cadastre\'s end year comes from the build, not from this file', () => {
   // The note said "1900 to 2020" and the map opened on 2020 for a layer whose
   // series runs to 2026. Both now come from facts.last_year, via the generated module.
