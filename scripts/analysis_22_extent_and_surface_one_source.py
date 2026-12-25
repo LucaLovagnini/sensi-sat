@@ -137,6 +137,9 @@ def main() -> None:
                     help="skip the image quality scores, which do not depend on our layers")
     args = ap.parse_args()
     names = [n.strip() for n in args.islands.split(",")] if args.islands else list(ISLAND_BBOX)
+    # A name given twice would pass for a full run below, and replace the recorded tables.
+    if len(set(names)) < len(names) or not set(names) <= set(ISLAND_BBOX):
+        ap.error(f"--islands takes each name once, from: {', '.join(ISLAND_BBOX)}")
     every, size = len(names) == len(ISLAND_BBOX), f"{LAYERS['buildings-dated'].resolution_m}m"
     with ProcessPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(measure, names))

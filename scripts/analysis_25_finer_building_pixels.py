@@ -56,6 +56,7 @@ from sensisat.raster import row_areas_m2
 OUT = FIGURES / "data"
 PARTS = {10: 1, 5: 2}            # pixel size -> cuts per side of a shared 10 m pixel
 SQUARE = 3                       # shared pixels along a 30 m square
+SHIFTS = 20                      # random grid positions per pixel size, in the recorded tables
 UP_TO = (1990, 2015)             # the years of the growth table (analysis 22)
 SEED = 86
 
@@ -145,7 +146,8 @@ def measure(job: tuple[str, int]) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--shifts", type=int, default=20, help="random grid positions per pixel size")
+    ap.add_argument("--shifts", type=int, default=SHIFTS,
+                    help="random grid positions per pixel size; the tables are written only with the default")
     ap.add_argument("--extent-only", action="store_true", help="part 3 alone")
     args = ap.parse_args()
     if args.shifts < 2:
@@ -183,6 +185,9 @@ def main() -> None:
           f"about {0.05 * len(by_year):.0f} expected from chance; root mean square of z {np.sqrt((by_year['z'] ** 2).mean()):.2f}")
     print(beyond.round(4).to_string(index=False))
 
+    if shifts != SHIFTS:
+        print(f"\ntables not written: they record {SHIFTS} positions, and this run used {shifts}")
+        return
     by_island.round(4).to_csv(OUT / "m5_pixel_size_area_by_island.csv", index=False)
     by_year.round(5).to_csv(OUT / "m5_pixel_size_area_by_year.csv", index=False)
 

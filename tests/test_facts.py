@@ -265,3 +265,16 @@ def test_the_small_counts_of_the_accuracy_check_come_from_its_file():
     assert facts.judged_squares("not_built", "built_before_2015") == 6
     with pytest.raises(KeyError):
         facts.judged_squares("not_built", "no_such_class")
+
+
+def test_the_judged_squares_are_added_up_from_the_file(tmp_path, monkeypatch):
+    """Counts that are not the published ones, so that a remembered number cannot pass; and
+    the second reading, which judged some squares again, stays out of the sum."""
+    from sensisat import config
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "m3_rescore_counts.csv").write_text(
+        "reading,old,new,photographs,squares\n"
+        "first,a,b,a,10\n" "first,a,b,b,4\n" "first,a,a,a,100\n" "second,a,b,b,1000\n")
+    monkeypatch.setattr(config, "FIGURES", tmp_path)
+    assert facts.judged_squares("a", "b") == 14
+    assert facts.judged_squares("a", "b", "b") == 4
