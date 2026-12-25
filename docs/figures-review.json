@@ -1,9 +1,9 @@
 {
  "counts": {
-  "declarations": 90,
+  "declarations": 91,
   "generated_regions": 79,
   "registry_entries": 125,
-  "sections_with_figures": 84,
+  "sections_with_figures": 85,
   "token_level_figures": 141
  },
  "figures": {
@@ -221,7 +221,8 @@
     "viewer/count.js; scripts/publish.py; sensisat/raster.py; measured:browser decode timings and a slider sweep in Chrome against the published layers on 2026-09-25; measured:browser-versus-rasterio parity on identical windows over HTTP on 2026-09-25; measured:overview inflation read off the published buildings-dated mosaic at 8x and 32x, and per island, on 2026-09-25 — pinned in tests/test_coverage.py; tests/test_coverage.py; measured:the same overview inflation, the bytes of every 1024-pixel block and the phone measurements below, on the 5 m building layer and the 10 m one it replaced, 2026-12-25 (issue #86) @ 2026-12-25",
     "viewer/count.js @ 2026-09-25",
     "scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-25",
-    "viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25"
+    "viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25",
+    "viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83) @ 2026-12-25"
    ]
   },
   "generated": {
@@ -248,7 +249,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\nfor _rel, _what in zip(g.PAGES, (\"the public page\", \"how SensiSat works, for engineers\"), strict=True):\n    cog.outl(f\"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\nfor _rel, _own in fs[\"page_registries\"].items():\n    cog.outl(f\"| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `{_rel}` alone | {len(_own)} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 91 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 10 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 84 sections carrying figures, 90 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 79 |\n| `sensisat/provenance.HISTORICAL` | the registry | 93 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 53 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 91 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/growth.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 10 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 85 sections carrying figures, 91 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 79 |\n| `sensisat/provenance.HISTORICAL` | the registry | 93 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 53 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -3105,6 +3106,15 @@
     "## 1. Why the time slider costs nothing": [
      "120"
     ],
+    "## 10. The chart of the area on screen": [
+     "0.24 km²",
+     "0.28.",
+     "1 km²",
+     "1.6",
+     "3.96",
+     "45 %",
+     "70"
+    ],
     "## 3. Things that had to be got right, and were not obvious": [
      "0",
      "0.47 %",
@@ -3232,12 +3242,10 @@
     "## 9. On a phone, and the test in a real browser": [
      "1",
      "1080",
-     "120",
      "1280 ×",
      "144",
      "2",
      "360",
-     "390 ×",
      "42 %",
      "44",
      "500",
@@ -3245,8 +3253,8 @@
      "640",
      "75 %",
      "760",
-     "800,",
-     "844,"
+     "800",
+     "800,"
     ]
    }
   },
@@ -3359,6 +3367,7 @@
    "viewer/app.js": [],
    "viewer/change.js": [],
    "viewer/count.js": [],
+   "viewer/growth.js": [],
    "viewer/how-it-works.html": [
     "0.017–0.052 %",
     "0.13 MiB",
@@ -3407,12 +3416,12 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "f20c5f38706ad1f118945bf7c4d057249ed48890dfa365fcaa7d7b88ff3dd9b3",
+ "fingerprint": "2b59a455452385ad425906fb57a0c6fc7a98fd6165e54e8544ae2f14d696f290",
  "judgements": {
-  "declarations_plausible": "Read section 9 of viewer.md, the only new one: its sizes are those of style.css (760, 500, 1080, 640 and 44 px, 42 and 58 %, 360 px, 75 %), and 144 and 120 px are measurements in Chromium of 2026-12-25, which its declaration names. The other sections were read in earlier reviews and have not changed.",
-  "generated_from_right_fact": "No generated region changed since the review for pull request 92 except the counts in figure-provenance.md. In that review the regions that moved with the corrected years were read, each beside its sentence and with settlement_years_moved.csv.",
-  "registry_holds_no_live_claim": "No entry changed. The entries added for pull request 92 (900 m, 46 m, 41 m) were read there; the outside prices were not read again."
+  "declarations_plausible": "Read section 10 of viewer.md, new, and the changes in section 9. The amounts of 1959, 1960 and 1961 (0.24, 3.96 and 0.28 km2) were computed again from layers.json; 45 % and 1 km2 are limits set in growth.js; 1.6 KB is the author's measurement of the compressed bundle.",
+  "generated_from_right_fact": "No generated region changed since the review for pull request 93 except the counts in figure-provenance.md. The numbers of the chart are not typed anywhere: they are drawn from the published statistics. Added up again by a separate count: 103.11 km2, half (49 %) after 1987 on all the islands, after 1998 on Fuerteventura and 1975 on La Gomera.",
+  "registry_holds_no_live_claim": "No entry changed; the outside prices were not read again."
  },
  "reviewed": "2026-12-25",
- "reviewer": "Claude Opus 5.6 (session lead; not the author of the phone layout; read every item that is new or changed since the review of pull request 92, the rest compared by program and identical)"
+ "reviewer": "Claude Opus 5.6 (session lead; not the author of the charts; read every item that is new or changed since the review for pull request 93, the rest compared by program and identical)"
 }

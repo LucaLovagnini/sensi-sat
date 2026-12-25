@@ -181,9 +181,11 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
 .attrib a { color: var(--accent); text-decoration: none; font-size: 11.5px; }
 .attrib a:hover { text-decoration: underline; }
 
-/* A finger needs about 44 px. For small screens, and for any screen used by touch. */
-@media (max-width: 760px), (max-height: 500px), (pointer: coarse) {
+/* A finger needs about 44 px. For small screens, and for any screen that can be touched. On a
+   low laptop that has a mouse too, the room goes to the warning about the picture instead. */
+@media (max-width: 760px), (max-height: 500px), (pointer: coarse), (any-pointer: coarse) and (min-height: 800px) {
   select, .modes button, #notes-toggle:not([hidden]) { min-height: 44px; }
+  .language a { display: inline-block; padding: 13px 8px; margin: -13px -8px; }
   select { font-size: 16px; }      /* under 16 px an iPhone zooms the page in when it is touched */
   #play { width: 44px; height: 44px; }
   #map .ol-zoom button, #map .ol-rotate button { width: 44px; height: 44px; }
@@ -237,7 +239,7 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   header h1 { font-size: 16px; }
   .language { position: fixed; z-index: 1; top: 8px; right: calc(min(340px, 52vw) + 8px); font-size: 13px; }
   .language a {
-    display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 7px;
+    display: flex; align-items: center; min-height: 44px; padding: 0 12px; margin: 0; border-radius: 7px;
     background: var(--panel); border: 1px solid var(--line);
   }
   header .sub { margin: 0; font-size: 12px; }

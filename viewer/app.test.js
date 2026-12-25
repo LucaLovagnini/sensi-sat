@@ -344,7 +344,7 @@ test('the cadastre layer says its year means "built or comprehensively rebuilt"'
   // ...and the legend, both readout captions and the "Added since" sentence take
   // their words from the layer on the map, not from this file.
   for (const use of ['words.legendBy(', 'words.legendAfter(', 'words.areaBy(', 'words.areaAfter(',
-                     '[onlyAfter(sinceLabel())']) {
+                     '<span>${onlyAfter(sinceLabel())}</span>']) {
     assert.ok(CODE.includes(use), `app.js no longer calls ${use}`);
   }
 });
