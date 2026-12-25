@@ -53,6 +53,10 @@ import rasterio
 from affine import Affine
 from rasterio.enums import Resampling
 
+#: The tag of an island file that says which way of drawing made it (`LayerSpec.drawing`).
+#: For the build alone: it is left out of the mosaic, so adding it changed no published byte.
+DRAWING_TAG = "sensisat_drawing"
+
 
 def archipelago_grid(transforms: list[Affine], shapes: list[tuple[int, int]]
                      ) -> tuple[Affine, tuple[int, int], list[tuple[int, int]]]:
@@ -188,7 +192,7 @@ def mosaic(paths: list[Path], out: Path, *, blocksize: int,
 
     with rasterio.open(paths[0]) as src:
         descriptions = list(src.descriptions)
-        tags = src.tags()
+        tags = {k: v for k, v in src.tags().items() if k != DRAWING_TAG}
 
     profile = {
         "driver": "GTiff", "height": grid["height"], "width": grid["width"],

@@ -55,6 +55,7 @@ import pandas as pd  # noqa: E402
 from sensisat import catalog, derive, layers, qa  # noqa: E402
 from sensisat.config import ISLAND_BBOX, PROCESSED  # noqa: E402
 from sensisat.grid import for_island  # noqa: E402
+from sensisat.mosaic import DRAWING_TAG  # noqa: E402
 from sensisat.raster import area_km2, weighted_km2, write_cog  # noqa: E402
 from sensisat.stats import zonal  # noqa: E402
 
@@ -97,7 +98,8 @@ def build_one(layer: str, island: str, *, skip_existing: bool = False) -> dict |
         nodata=built.nodata, band_descriptions=built.band_descriptions,
         resampling=built.resampling,
         tags={"sensisat_layer": layer, "sensisat_island": island,
-              "sensisat_measure": spec.measure, "sensisat_encoding": spec.encoding},
+              "sensisat_measure": spec.measure, "sensisat_encoding": spec.encoding,
+              **({DRAWING_TAG: spec.drawing} if spec.drawing else {})},
     )
     size_mib = out_path.stat().st_size / 1048576
     total = headline_km2(spec, built)
@@ -190,6 +192,14 @@ def write_statistics(records: list[dict]) -> dict:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True))
     print(f"\nwrote {path}")
     return payload
+
+
+def remove_index() -> None:
+    """Delete the viewer's index, a copy of the statistics that have just changed."""
+    index = PROCESSED / "index.json"
+    if index.exists():
+        index.unlink()
+        print("  removed index.json (now stale) — run scripts/publish.py to rebuild it")
 
 
 def _replace_text(path: Path, text: str) -> None:
@@ -525,6 +535,11 @@ def main() -> int:
             if record:
                 records.append(record)
                 all_gates.extend(record["gates"])
+        # A layer drawn from this one reads its record too (`layers.first_map_survey_year`).
+        done = [r for r in records if r["layer"] == layer]
+        if done and any(layers.LAYERS[name].drawn_from == layer for name in chosen_layers):
+            write_statistics(done)
+            remove_index()
 
     if not records:
         # Never a success, even when --skip-existing found every raster on disk: a run
@@ -554,10 +569,7 @@ def main() -> int:
     # run: anything that fails between here and the end must not leave the stale
     # copy behind. The documents synced below do count an index, but at the size
     # publish.py will write it, which write_sizes() computes; never this stale copy.
-    index = PROCESSED / "index.json"
-    if index.exists():
-        index.unlink()
-        print("  removed index.json (now stale) — run scripts/publish.py to rebuild it")
+    remove_index()
 
     # Before the catalogue: every item's asset href points at the mosaic, so the
     # assets-resolve gate would fail against a file that does not exist yet.

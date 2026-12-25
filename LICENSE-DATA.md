@@ -97,7 +97,7 @@ different quantities across layers (see the ladder of definitions on the page).
 | Island boundaries | © OpenStreetMap contributors, via Nominatim | Open Database Licence (ODbL) | the credit "© OpenStreetMap contributors" wherever the layers are shown or shared; share-alike for a derived database, which we judge these layers are not (above) |
 | Dynamic World | Google, with the National Geographic Society and the World Resources Institute | CC BY 4.0; "This dataset is produced for the Dynamic World Project by Google in partnership with National Geographic Society and the World Resources Institute." | quoted once on the page (the figure that excluded it); no layer uses it |
 
-**Imagery used to check the layers and shown under them. One crop is redistributed.**
+**Imagery used to check the layers and shown under them. Two crops are redistributed.**
 IGN's PNOA orthophotos (Instituto Geográfico Nacional de España, CC BY 4.0, credited
 as "CC BY 4.0 scne.es" in the services' own metadata) are the reference for the
 accuracy assessment and two of the map's basemaps. Esri's World Light Gray Canvas

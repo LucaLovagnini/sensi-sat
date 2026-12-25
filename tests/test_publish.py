@@ -844,6 +844,8 @@ def test_the_picture_of_a_layer_was_drawn_from_the_published_one(layer, monkeypa
 
 @pytest.mark.parametrize("name", ["tracker", "evolution", "ours"])
 def test_the_pictures_of_the_village_were_drawn_from_the_published_layers(name):
+    """By the statistics of the two layers, not by their pixels: scripts/layer_pictures.py
+    says what that leaves out."""
     import layer_pictures
     from PIL import Image
     with Image.open(VIEWER / "pictures" / f"years-{name}.jpg") as im:

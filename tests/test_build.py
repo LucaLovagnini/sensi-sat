@@ -149,7 +149,7 @@ def test_a_record_for_a_name_that_is_not_an_island_is_dropped(seam, monkeypatch,
 
 def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=False,
               gate_passes=True, figure_gate=0, sync=lambda check: 0, argv=None,
-              layer_steps=None, missing=(), build_one=None) -> int:
+              layer_steps=None, missing=(), build_one=None, write_statistics=None) -> int:
     """`main()` for one layer on every island, with every step that needs rasters or
     rewrites documents replaced. Each step passes unless a test says otherwise, so only
     the failure under test can make the exit code non-zero. `argv` replaces the whole
@@ -172,7 +172,7 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=Fals
         sizes.write_text('{"published_bytes": 0}')
         return sizes
 
-    steps = {"build_one": build_one or one, "write_statistics": lambda records: {},
+    steps = {"build_one": build_one or one, "write_statistics": write_statistics or (lambda records: {}),
              "write_mosaics": lambda records, stats: ([], []),
              "write_catalog": lambda stats: tmp_path / "catalog.json"}
     for name, step in steps.items():
@@ -255,6 +255,33 @@ def test_an_unreadable_seam_file_does_not_stop_the_steps_after_it(seam, monkeypa
     assert "seam.json is unreadable and was left alone" in out
     assert "the documents could not be synced" in out
     assert "the FIGURE GATE FAILED" in out
+
+
+def test_the_record_of_a_layer_is_written_before_another_is_drawn_from_it(seam, monkeypatch, tmp_path):
+    """The layer to 2015 reads the survey year of the places it reuses from that record. And
+    the index is a copy of the statistics, so it goes the moment they change."""
+    from types import SimpleNamespace
+
+    from sensisat.grid import for_island
+
+    _measure(monkeypatch)
+    (tmp_path / "index.json").write_text("{}")
+    steps = []
+
+    def build_one(name, island, *, skip_existing=False):
+        steps.append((name, (tmp_path / "index.json").exists()))
+        transform, shape = for_island(island)
+        return {"layer": name, "island": island, "gates": [],
+                "built": SimpleNamespace(transform=transform, data=SimpleNamespace(shape=shape))}
+
+    def written(records):
+        steps.append(("written", {r["layer"] for r in records}))
+        return {}
+    code = _run_main(monkeypatch, tmp_path, build_one=build_one, write_statistics=written,
+                     argv=["--layer", "settlement-era-a", "--layer", "settlement-era-b", "--island", "Tenerife"])
+    assert code == 0
+    assert steps == [("settlement-era-b", True), ("written", {"settlement-era-b"}),
+                     ("settlement-era-a", False), ("written", {"settlement-era-a", "settlement-era-b"})]
 
 
 def test_when_every_layer_build_fails_the_run_says_so(seam, monkeypatch, tmp_path, capsys):
