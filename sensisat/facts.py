@@ -554,7 +554,7 @@ def _codes_es(layer: str) -> str:
         first, last = min(years), max(years)
         nothing, year, undated = {
             "buildings-dated": (
-                "ningún edificio dibujado", "el año en que se construyó o se reformó integralmente",
+                "ningún edificio dibujado", "el año en que se construyó o se rehabilitó integralmente",
                 "contorno que consta en el Catastro sin año, y que puede no ser un edificio"),
             "settlement-era-a": (
                 "sin zona construida", "el año en que los datos de satélite muestran por primera vez "
