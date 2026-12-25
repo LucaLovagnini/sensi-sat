@@ -5,9 +5,10 @@
  * text.en.js, with the same entries, import it here and add it to LANGUAGES.
  */
 import en from './text.en.js';
+import es from './text.es.js';
 
 /** Every language we have, by its code. text.test.js checks each one against English. */
-export const LANGUAGES = {en};
+export const LANGUAGES = {en, es};
 
 /** The language to use for a page's `lang` ("en", "en-GB"): English when we lack it. */
 export function languageOf(lang) {

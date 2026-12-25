@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- en 2a1292fb 96178f4e: SensiSat — urban expansion in the Canary Islands -->
+<title>SensiSat — la expansión urbana en Canarias</title>
+<!-- en@content 8fc128c9 a9b8ff5e: A free map of how built-up land in the Canary Islands has grown since 1900, from Spain's building register and open satellite data, with the conditions behind every number. -->
+<meta name="description" content="Mapa gratuito de cómo ha crecido el suelo construido en Canarias desde 1900, con datos del Catastro y datos abiertos de satélite, y con las condiciones de cada cifra.">
+<link rel="canonical" href="https://sensisat.org/es/">
+<link rel="alternate" hreflang="en" href="https://sensisat.org/">
+<link rel="alternate" hreflang="es" href="https://sensisat.org/es/">
+<link rel="alternate" hreflang="x-default" href="https://sensisat.org/">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<!-- What a shared link shows. Read by other sites' servers, never by a visitor's
+     browser, so the addresses must be absolute. The picture is drawn by
+     scripts/social_image.py. No figure may be typed here: the figure gate does not
+     read attributes. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SensiSat">
+<!-- en@content 2a1292fb 96178f4e: SensiSat — urban expansion in the Canary Islands -->
+<meta property="og:title" content="SensiSat — la expansión urbana en Canarias">
+<!-- en@content 8fc128c9 a9b8ff5e: A free map of how built-up land in the Canary Islands has grown since 1900, from Spain's building register and open satellite data, with the conditions behind every number. -->
+<meta property="og:description" content="Mapa gratuito de cómo ha crecido el suelo construido en Canarias desde 1900, con datos del Catastro y datos abiertos de satélite, y con las condiciones de cada cifra.">
+<meta property="og:url" content="https://sensisat.org/es/">
+<meta property="og:locale" content="es_ES">
+<meta property="og:locale:alternate" content="en_GB">
+<meta property="og:image" content="https://sensisat.org/social-preview-es.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<!-- en@content 1e3b3715 c45309d7: Map of Las Palmas de Gran Canaria on a dark background, each building coloured by the year it was built or rebuilt, from dark red for the oldest to pale yellow for the newest. -->
+<meta property="og:image:alt" content="Mapa de Las Palmas de Gran Canaria sobre fondo oscuro, con cada edificio coloreado según el año en que se construyó o se rehabilitó integralmente, del rojo oscuro de los más antiguos al amarillo pálido de los más nuevos.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../ol.css">
+<link rel="stylesheet" href="../style.css">
+<!-- Without scripts every control is empty and the status says "Loading…" for ever. -->
+<noscript><style>.field, #time-controls, #stalled, #status { display: none; }</style></noscript>
+</head>
+<body>
+<div id="map"></div>
+
+<aside id="panel">
+  <header>
+    <!-- en a1369714 d81087f3 same: SensiSat -->
+    <h1>SensiSat</h1>
+    <!-- en 01b979c2 6d18101c: <a href="es/" hreflang="es" lang="es">Español</a> -->
+    <p class="language"><a href="../" hreflang="en" lang="en">English</a></p>
+    <!-- en accb8b6a 178d0edc: Built-up land in the Canary Islands, 1900&ndash;2026 -->
+    <p class="sub">Suelo construido en Canarias, 1900-2026</p>
+  </header>
+
+  <noscript>
+  <!-- en c8d9548f 6ea26c55: This map needs JavaScript, which is switched off or blocked in your browser. The page about the data, linked below, works without it. -->
+  <p class="note">Este mapa necesita JavaScript, que está desactivado o bloqueado en
+    su navegador. La página sobre los datos, con enlace en este panel, funciona sin él.</p></noscript>
+
+  <!-- On a small screen style.css puts these blocks in another order: the layer, the year
+       and the number first, the basemap last. app.js moves the controls to match. -->
+  <div class="field" id="basemap-field">
+    <!-- en 1d43d772 4e40a02c: Basemap -->
+    <span>Mapa de fondo</span>
+    <div class="modes modes-wrap" id="basemaps"></div>
+    <p id="basemap-note" class="note"></p>
+  </div>
+
+  <label class="field" id="layer-field">
+    <!-- en ac9ffcb2 457e15a2: Layer -->
+    <span>Capa</span>
+    <select id="layer"></select>
+  </label>
+  <!-- app.js shows the button once it can answer it. See style.css. -->
+  <!-- en 52c9702e f88b7c6a: &#9888; What this layer shows, and its limits -->
+  <button type="button" id="notes-toggle" hidden aria-expanded="false" aria-controls="layer-notes">&#9888; Qué muestra esta capa, y sus límites</button>
+  <div id="layer-notes">
+    <p id="layer-note" class="note"></p>
+    <!-- en 148e5b07 3e7a2b97: <a id="layer-about" href="about-the-data.html">More about this layer &rarr;</a> -->
+    <p class="attrib"><a id="layer-about" href="about-the-data.html">Más sobre esta capa &rarr;</a></p>
+  </div>
+
+  <div class="field" id="period-control" role="group" aria-labelledby="period-label" hidden>
+    <!-- en 6e795d4d fb5065f3: Period -->
+    <span id="period-label">Periodo</span>
+    <div class="modes" id="periods"></div>
+  </div>
+
+  <div id="time-controls">
+    <div class="field" id="view-field">
+      <!-- en dcc839a4 05df1c8d: View -->
+      <span>Vista</span>
+      <div class="modes" id="viewmodes">
+        <!-- en c5b78f88 7b1b9625: State at year -->
+        <button data-mode="state" class="on">Estado en el año</button>
+        <!-- en 06fefec1 6244677b: Added since -->
+        <button data-mode="since">Añadido desde</button>
+      </div>
+    </div>
+    <p id="mode-note" class="note"></p>
+
+    <div class="year-row">
+      <output id="year-out"></output>
+      <!-- en@title 3843f2b4 b9a3df58: Play through the years -->
+      <button id="play" title="Reproducir los años">&#9658;</button>
+      <div class="slider">
+        <!-- en@aria-label 89f68325 9100502b: Year -->
+        <input type="range" id="year" aria-label="Año" min="1900" max="2020" value="2020" step="1">
+        <div class="ticks"><span id="tick-min"></span><span id="tick-max"></span></div>
+      </div>
+    </div>
+    <p id="precision-note" class="warn"></p>
+    <p id="seam-note" class="seam"></p>
+  </div>
+
+  <div id="legend"></div>
+  <div id="readout"></div>
+  <!-- app.js fills it, and shows it when the layer has a chart and there is something to draw. -->
+  <section id="growth" aria-labelledby="growth-title" hidden>
+    <h2 id="growth-title"></h2>
+    <div id="growth-curve" role="img">
+      <div class="plot"><b id="growth-total"></b><svg id="growth-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div>
+      <div class="years" id="growth-years"></div>
+    </div>
+    <p id="growth-half"></p>
+    <details>
+      <!-- en cb673eba e227aca7: New buildings by decade, and what is missing -->
+      <summary>Edificios nuevos por década, y qué falta</summary>
+      <table>
+        <thead><tr>
+        <!-- en b68ca081 b1b6be3e: Years -->
+        <th scope="col">Años</th>
+        <!-- en 35499854 20c82c22: New, km² -->
+        <th scope="col">Nuevo, km²</th>
+        <!-- en c66b2da6 49b2e53a same: Total, km² -->
+        <th scope="col">Total, km²</th></tr></thead>
+        <tbody id="growth-decades"></tbody>
+      </table>
+      <ul>
+        <!-- en 0c22663a 03b48ff4: Demolished buildings are missing. -->
+        <li>Faltan los edificios demolidos.</li>
+        <!-- en 4421ac19 b1d89ef6: A building that was comprehensively rebuilt counts in its new year, not in its first. -->
+        <li>Un edificio rehabilitado integralmente cuenta en su año nuevo, no en el primero.</li>
+        <li id="growth-rounded"></li>
+        <!-- en 2813946e 2240fbe8: The newest years are incomplete: the register records a building some time after it is finished. -->
+        <li>Los años más recientes están incompletos: el Catastro incorpora un edificio algún tiempo después de que se termine.</li>
+        <li id="growth-undated"></li>
+      </ul>
+    </details>
+  </section>
+  <p id="caption" class="warn"></p>
+
+  <footer>
+    <!-- Shown by style.css after a wait, and removed by app.js as soon as it runs: the
+         only sign a reader gets when that script is blocked or never arrives. -->
+    <!-- en b902759e c70dc9dc: The map has not started. Its script may be blocked by your browser or an extension, or the connection may be slow. Try reloading the page. -->
+    <p id="stalled" class="note">El mapa no se ha iniciado. Puede que el navegador o una extensión hayan bloqueado su
+      programa, o que la conexión sea lenta. Pruebe a recargar la página.</p>
+    <!-- en ba3bbbe1 205443ee: Loading… -->
+    <p id="status">Cargando…</p>
+    <!-- en 2cc4de98 46aa1864: <a href="about-the-data.html">About the data &rarr;</a> &mdash; what these numbers mean, and what they cannot be used for. -->
+    <p class="attrib"><a href="about-the-data.html">Sobre los datos &rarr;</a>
+      &mdash; qué significan estas cifras y para qué no se pueden usar.</p>
+    <!-- A new tab: the form asks which layer, place and year, and the map is what
+         the reader copies them from. -->
+    <!-- en 5790f11e 4b7c4ccc: <a href="https://github.com/LucaLovagnini/sensi-sat/issues/new?template=report-an-error.yml" target="_blank" rel="noopener">Found an error? Tell us &rarr;</a> -->
+    <p class="attrib"><a href="https://github.com/LucaLovagnini/sensi-sat/issues/new?template=report-an-error.yml"
+      target="_blank" rel="noopener">¿Ha encontrado un error? Avísenos &rarr;</a></p>
+    <!-- en 80c7ac1a 0aa527d6: Data derived from: Dirección General del Catastro (INSPIRE Buildings, accessed 2026-09-19), DLR (WSF), DLR + MindEarth (WSF Tracker), EU JRC (GHSL), Copernicus/EEA (modified), Gobierno de Canarias. Island boundaries &copy; OpenStreetMap contributors (ODbL). Basemap credits are shown on the map. -->
+    <p class="attrib">Datos derivados de: Dirección General del Catastro (edificios
+      INSPIRE, consultados el 2026-09-19), DLR (WSF), DLR + MindEarth (WSF Tracker),
+      JRC de la UE (GHSL), Copernicus/AEMA (modificados), Gobierno de Canarias. Contornos de las
+      islas: &copy; colaboradores de OpenStreetMap (ODbL). Los créditos de los mapas de fondo se
+      muestran en el mapa.</p>
+  </footer>
+</aside>
+
+<!-- Bundled (npm run build). One request instead of 248 to a third-party
+     CDN, and no runtime dependency on that CDN being up. -->
+<script type="module" src="../app.bundle.js"></script>
+</body>
+</html>

@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CHANGE_CLASSES, periodsOf, bandOf, periodLabel, changeColour, signedChange}
+import {CHANGE_CLASSES, periodsOf, bandOf, changeColour, signedChange}
   from './change.js';
 import {textsOf} from './text.js';
 
@@ -94,11 +94,6 @@ test('no two classes are drawn in nearly the same colour', () => {
   const seen = CHANGE_CLASSES.map((c) => (c.swatch ?? c.colour).slice(0, 3));
   seen.forEach((a, i) => seen.slice(i + 1).forEach((b) =>
     assert.ok(Math.hypot(...a.map((v, k) => v - b[k])) > 100, `${a} and ${b} look alike`)));
-});
-
-test('a period is shown with a dash that reads as "to"', () => {
-  assert.equal(periodLabel('2021-2024'), '2021–2024');
-  assert.equal(periodLabel(null), '');
 });
 
 test('a change too small to print is not reported as nothing', () => {

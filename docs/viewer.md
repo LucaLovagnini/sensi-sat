@@ -575,6 +575,22 @@ A Spanish text looks like this. The comment is written by the tool, never by han
 A stamp is a short code computed from a text, so it changes when the text does. The first
 one is of the English and the second one of the Spanish.
 
+**The two languages on the site.** The map is at `/es/` and the page at `/es/about-the-data`;
+the English addresses did not change. Each page links to itself in the other language, and
+nothing redirects or is remembered. On a small screen the map's link is in the corner of the
+map, because the panel has no line to spare. Things that follow the language of the page:
+
+- **the words and the numbers**, from `<html lang>` (`viewer/text.js`, `viewer/number.js`). A
+  period has a dash in English and a hyphen in Spanish;
+- **the picture of a shared link**, because it has words in it: `scripts/social_image.py` draws
+  one per language;
+- **where the map looks for its data on a developer's machine**: from the place of the script,
+  not of the page, because the Spanish page is one folder deeper.
+
+**What is still in English for a Spanish reader:** `how-it-works.html`, the form that reports an
+error, the repository, the third-party notices and the credits of the basemaps. The links on the
+Spanish page about the data say so. The menu of the form has the English names of the layers.
+
 ### Starting the Spanish
 
 ```bash
@@ -587,7 +603,8 @@ python scripts/translation.py --check
 
 `create` already sets the addresses, which are one folder deeper, and the typed numbers of
 the pages. Until a text is translated the check calls it "never translated". For
-`text.es.js`, also import it in `viewer/text.js` and add it to the list there.
+`text.es.js`, also import it in `viewer/text.js` and add it to the list there. All this was
+done on 2026-12-25; it is here for the next page.
 
 ### When the English changes
 
@@ -702,6 +719,8 @@ It is not part of `npm test`, so `pytest` and the publishing scripts do not need
 it is a step of the `tests` job. A missing browser fails it, and so does a skipped test or fewer
 tests than `run.mjs` records. The clone must have the whole history of git: the test of a release,
 when a visitor can get the new script with the old page, takes that page from its commit.
+
+The tests of the map run twice, in English and in Spanish, because Spanish needs more room.
 
 CI runs Chromium only. To run the same tests in the engines of Safari and Firefox, by hand:
 

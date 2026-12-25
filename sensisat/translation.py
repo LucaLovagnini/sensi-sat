@@ -320,7 +320,9 @@ def _in_spanish(node: _Element, attr: str, value: str, page: str) -> str:
     here = SITE + ("" if page == "index.html" else page.removesuffix(".html"))
     spanish_here = SITE + "es/" + here.removeprefix(SITE)
     if attr == "content":
-        return {"og:url": spanish_here, "og:locale": "es_ES", "og:locale:alternate": "en_GB"}.get(
+        return {"og:url": spanish_here, "og:locale": "es_ES", "og:locale:alternate": "en_GB",
+                # The picture has words in it: scripts/social_image.py draws one per language.
+                "og:image": value.replace("social-preview.png", "social-preview-es.png")}.get(
             node.value("property"), value)
     if attr not in ("href", "src"):
         return value

@@ -701,6 +701,11 @@ def _meta(page: str) -> dict[str, str]:
                            (VIEWER / page).read_text()))
 
 
+def _social_picture(page: str) -> str:
+    """The picture has words in it, so there is one per language."""
+    return "social-preview-es.png" if page.startswith("es/") else "social-preview.png"
+
+
 @pytest.mark.parametrize("page", PAGES)
 def test_every_local_file_a_page_names_is_shipped(page):
     """publish.py copies a fixed list. A picture or icon added to a page and not to the
@@ -718,7 +723,7 @@ def test_every_local_file_a_page_names_is_shipped(page):
             local.add(value.removeprefix("https://sensisat.org/"))
         elif re.fullmatch(r"[\w./-]+\.\w+", value):
             local.add(posixpath.normpath(posixpath.join(posixpath.dirname(page), value)))
-    assert {"icon.svg", "social-preview.png"} <= local
+    assert {"icon.svg", _social_picture(page)} <= local
     assert local <= shipped, f"{page} names files that are not shipped: {sorted(local - shipped)}"
     assert "favicon.ico" in shipped         # asked for by address, never named in a page
 
@@ -806,24 +811,26 @@ def test_a_shared_link_has_a_title_a_sentence_and_a_picture(page):
         locales = ["en_GB", "es_ES"][::-1 if page.startswith("es/") else 1]
         assert [meta["og:locale"], meta["og:locale:alternate"]] == locales
     assert meta["twitter:card"] == "summary_large_image" and meta["og:image:alt"]
-    assert meta["og:image"] == "https://sensisat.org/social-preview.png"
-    with Image.open(VIEWER / "social-preview.png") as im:
+    picture = _social_picture(page)
+    assert meta["og:image"] == f"https://sensisat.org/{picture}"
+    with Image.open(VIEWER / picture) as im:
         assert im.size == (int(meta["og:image:width"]), int(meta["og:image:height"]))
         # Some chat programs give up on a large picture.
-        assert (VIEWER / "social-preview.png").stat().st_size < 300 * 1024
+        assert (VIEWER / picture).stat().st_size < 300 * 1024
 
 
-def test_the_picture_was_drawn_from_the_current_reading_of_the_cadastre():
+@pytest.mark.parametrize("name", ["social-preview.png", "social-preview-es.png"])
+def test_the_picture_was_drawn_from_the_current_reading_of_the_cadastre(name):
     """The picture shows the building layer and prints the date the register was read.
     Both are pixels, so the check is on the copy of the date that the same run of
     scripts/social_image.py writes into the file."""
     from PIL import Image
-    with Image.open(VIEWER / "social-preview.png") as im:
+    with Image.open(VIEWER / name) as im:
         source = im.text["Source"]
     drawn = re.search(r"Dirección General del Catastro \(Spain\), accessed (\S+);", source)
     assert drawn, f"no access date in the picture's metadata: {source!r}"
     assert drawn.group(1) == cadastre_read_date(), (
-        f"viewer/social-preview.png was drawn from the cadastre as read on {drawn.group(1)}, "
+        f"viewer/{name} was drawn from the cadastre as read on {drawn.group(1)}, "
         f"and the layer now holds the reading of {cadastre_read_date()}. "
         "Redraw it: python scripts/social_image.py")
 
@@ -919,6 +926,30 @@ def test_the_map_the_page_and_the_form_name_the_layers_alike():
     options = next(b for b in yaml.safe_load(REPORT_FORM.read_text())["body"]
                    if b.get("id") == "layer")["attributes"]["options"]
     assert options[:len(menu)] == list(menu.values())
+
+
+def test_the_spanish_map_and_page_name_the_layers_alike():
+    """The titles of text.es.js are the menu; the page names the layers in three tables and
+    in its text. A layer renamed in one place would send a reader to look for another."""
+    from sensisat.catalog import mosaic_file
+    titles = dict(re.findall(r"^    '([a-z0-9-]+)': \{\n(?:      \.\.\.\w+,\n)?      // en [^\n]*\n      title: '([^']+)'",
+                             (VIEWER / "text.es.js").read_text(), re.M))
+    assert set(titles) == set(LAYERS)
+    page = re.sub(r"<!--.*?-->", "", (VIEWER / "es/about-the-data.html").read_text(), flags=re.S)
+    for layer, title in titles.items():
+        url = f"https://data.sensisat.org/{layer}/{mosaic_file(layer)}"
+        assert f'<td class="layer"><a href="{url}">{title}</a></td>' in page, layer
+        assert re.search(rf'<td class="layer" role="cell">{re.escape(title)}\s*<img src="\.\./pictures/{layer}\.png"', page), layer
+    # In the text a name can lose what stands in brackets, and nothing else.
+    short = {re.sub(r" \([^)]*\)$", "", t) for t in titles.values()}
+    named = {" ".join(n.split()) for n in re.findall(r"<em>([A-ZÁÉ][^<]*)</em>", page)}
+    layers = {n for n in named if re.match(r"(Edificios|Zonas|Invernaderos|Suelo|Superficie)", n)}
+    assert len(layers) >= 6 and layers <= short | set(titles.values()), layers
+    # The words of the map's own buttons, where the page quotes them.
+    menu = (VIEWER / "es/index.html").read_text()
+    assert "La vista «Añadido desde»" in page and ">Añadido desde</button>" in menu
+    glossary = (ROOT / "docs/spanish-glossary.md").read_text()
+    assert all(f"| {title} |" in glossary for title in titles.values())
 
 
 def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, capsys):

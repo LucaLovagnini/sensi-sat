@@ -95,7 +95,7 @@ function find(path) {
 
 const server = http.createServer((request, response) => {
   const {pathname} = new URL(request.url, 'http://127.0.0.1');
-  const path = pathname === '/' ? '/index.html' : pathname;
+  const path = pathname.endsWith('/') ? `${pathname}index.html` : pathname;
   const body = find(path);
   if (!body) { response.writeHead(404).end(); return; }
   const headers = {...headersFor(path), 'Accept-Ranges': 'bytes'};
@@ -202,13 +202,14 @@ export async function open(path, {width, height, touch = false, without, old = [
   if (problems.length && without !== 'data') throw new Error(`the page had problems:${listed()}`);
 }
 
-/** The map page, once its first layer is drawn and its number has settled. */
-export const openMap = (screen, use) => open('/', screen, async (page) => {
+/** The map page, once its first layer is drawn and its number has settled. In English, or in the
+ *  `language` that the screen names. */
+export const openMap = ({language = 'en', ...screen}, use) => open(language === 'en' ? '/' : `/${language}/`, screen, async (page) => {
   await drawn(page, 'buildings-dated');
   // The number first describes the view the map starts from, which holds only some of the
   // islands, and is measured again when the map has moved to show them all.
   await page.waitForFunction((all) => window.sensisat.state.scope?.label === all,
-                             textsOf('en').where.all(Object.keys(ISLANDS).length));
+                             textsOf(language).where.all(Object.keys(ISLANDS).length));
   await use(page);
 });
 

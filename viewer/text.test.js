@@ -9,8 +9,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {LANGUAGES, languageOf, textsOf} from './text.js';
-import {numberFormat} from './number.js';
-import {signedChange, CHANGE_CLASSES, periodLabel} from './change.js';
+import {numberFormat, rangeFormat} from './number.js';
+import {signedChange, CHANGE_CLASSES} from './change.js';
 import {addedSince, totalAt} from './count.js';
 import {growthOf, curveSvg, decimalsFor} from './growth.js';
 
@@ -46,9 +46,22 @@ test('the page\'s own language is used, and English when we do not have it', () 
 test('no text says where another one stands', () => {
   // The panel has one order on a small screen and another on a large one. "The number below"
   // was above the sentence on a phone.
-  const texts = readFileSync(new URL('./text.en.js', import.meta.url), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.deepEqual(texts.match(/.*\b(below|above|beside|on the (left|right))\b.*/gi), null);
+  const position = {
+    en: /.*\b(below|above|beside|on the (left|right))\b.*/gi,
+    // "Hacia abajo", "la nota de arriba", "a la derecha", "al lado", "encima del control"...
+    es: /.*(?<!\p{L})(abajo|arriba|debajo|encima|al lado|a la (derecha|izquierda)|a continuación|más adelante)(?!\p{L}).*/giu,
+  };
+  const without = (text) => text.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '');
+  for (const language of Object.keys(LANGUAGES)) {
+    assert.ok(position[language], `no list of words for ${language}`);
+    const texts = without(readFileSync(new URL(`./text.${language}.js`, import.meta.url), 'utf8'));
+    assert.deepEqual(texts.match(position[language]), null, language);
+  }
+  // The Spanish page too. The English one says "linked below" of the end of the panel.
+  assert.deepEqual(without(readFileSync(new URL('./es/index.html', import.meta.url), 'utf8')).match(position.es), null);
+  for (const wrong of ['La nota de abajo.', 'Vea ARRIBA', 'el control que está debajo', 'a la izquierda']) {
+    assert.ok(wrong.match(position.es), wrong);
+  }
 });
 
 /* ---------------------------------------------------------------- numbers */
@@ -71,6 +84,14 @@ test('Spanish numbers: a decimal comma, a narrow space for thousands, never a po
   assert.equal(number(7344.65), '7344,65', 'four digits take no separator in Spanish');
   assert.equal(number(-12345), '-12\u202f345');
   for (const n of [0.5, 1000, 9999.99, 10000, 1e9]) assert.ok(!number(n).includes('.'), number(n));
+});
+
+test('a period has a dash in English and a hyphen in Spanish', () => {
+  const [en, es] = ['en', 'es'].map(rangeFormat);
+  assert.equal(en('2021-2024'), '2021–2024');
+  assert.equal(es('2021-2024'), '2021-2024');
+  assert.equal(es('2021–2025'), '2021-2025', 'as the statistics write the years of a survey');
+  for (const range of [en, es]) assert.deepEqual([range(null), range(2022)], ['', '2022']);
 });
 
 test('with a fixed number of decimals, every number has them', () => {
@@ -121,8 +142,10 @@ test('every layer of the map has the words its kind needs', () => {
 
 test('the readout calls a layer what the menu calls it', () => {
   // The titles are written out again inside the captions, so one could change alone.
-  for (const [id, {title, area}] of Object.entries(T.layers)) {
-    assert.equal(area({where: 'in view'}), `${title.toLowerCase()}, in view`, id);
+  for (const [language, {layers}] of Object.entries(LANGUAGES)) {
+    for (const [id, {title, area}] of Object.entries(layers)) {
+      assert.equal(area({where: 'here'}).toLowerCase(), `${title.toLowerCase()}, here`, `${language}: ${id}`);
+    }
   }
 });
 
@@ -253,7 +276,7 @@ function render(state, scope, texts = T, language = 'en', resolution = 0) {
   const deps = {
     LAYERS, T: texts, state, number: numberFormat(language), el, signedChange,
     addedSince, totalAt, growthOf, curveSvg, decimalsFor, decadesShown: null,
-    numberFormat, LANGUAGE: language, CHANGE_CLASSES, periodLabel, C: {built: [], added: [], undated: [], green: []},
+    numberFormat, LANGUAGE: language, CHANGE_CLASSES, periodLabel: rangeFormat(language), C: {built: [], added: [], undated: [], green: []},
     toEpoch: (y) => y - 2015, epochLabel: (e) => `epoch ${e}`, sinceLabel: () => state.sinceYear,
     sliderYear: () => state.year, CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010, zoomedOut: () => resolution > 0,
     CADASTRE_MAJOR_BUCKETS: new Set([1900, 1960, 1980]), scope,
@@ -483,4 +506,42 @@ test('a language with something missing is caught', () => {
   const wrong = with_((t) => { t.legend.surface = (year) => `m² ${year.anyo}`; });
   assert.deepEqual(differences(wrong, T), []);
   assert.ok(holes('xx', wrong).some((name) => name.startsWith('density-trend')));
+});
+
+test('the sentences the map builds are right in Spanish', () => {
+  const es = textsOf('es');
+  const on = (layer, mode, stats, more = {}) => render({layer, mode, year: 2020, sinceYear: 2000, period: '2018-2021', ...more},
+    {label: more.where ?? 'La Palma', stats}, es, 'es');
+  const series = {1900: 4, 1990: 1000, 2000: 12345, 2020: 23456.5};
+
+  assert.equal(on('buildings-dated', 'state', {extent_by_year: series, undated_km2: 1.25}).readout,
+    '23\u202f456,5 km²\nedificios construidos o rehabilitados integralmente hasta 2020, La Palma · más 1,25 km² de contornos sin año');
+  assert.equal(on('settlement-era-b', 'state', {extent_by_epoch: {5: 7}, greenhouse_removed_km2: 3}).readout,
+    '7 km²\nterreno en zonas construidas detectado por primera vez en epoch 5 o antes, La Palma · se han quitado 3 km² de invernaderos');
+  assert.equal(on('density-trend', 'state', {surface_km2: {1975: 2, 2020: 1}, observed: {2020: 'interpolated'}}).readout,
+    '1 km²\nsuperficie cubierta por edificios en 2020, La Palma · -50 % desde 1975 · estimación a partir de imágenes de otros años');
+  assert.equal(on('covered-agriculture', 'state', {area_km2: 6, survey_year: '2021–2025'}).readout,
+    '6 km²\ninvernaderos, La Palma · datos de 2021-2025');
+  assert.equal(on('loss-events', 'state', {change_km2: {'2018-2021': {new_cover_km2: 1.5, loss_of_cover_km2: 0.001}}}).readout,
+    'Cambio del suelo construido, 2018-2021, La Palma\n+1,5 km² nuevos, menos de 0,01 km² perdidos');
+
+  const chart = (extent_by_year) => on('buildings-dated', 'state', {extent_by_year}).chart;
+  assert.equal(chart({1900: 1, 1987: 51, 2020: 100})[2],
+    'La mitad (49 %) de lo que hay en pie aquí se construyó o se rehabilitó integralmente después de 1987.');
+  assert.equal(chart({1900: 1, 1975: 52, 2020: 100})[2],
+    'La mitad (48 %) de lo que hay en pie aquí se construyó o se rehabilitó integralmente después de 1975, aproximadamente.');
+  assert.equal(chart({1900: 30, 1960: 70, 2020: 100})[2],
+    'El 70 % de lo que hay en pie aquí se construyó o se rehabilitó integralmente hacia 1960 o antes.');
+  assert.equal(chart({1900: 1, 2005: 80, 2020: 100})[2],
+    'El 80 % de lo que hay en pie aquí se construyó o se rehabilitó integralmente en 2005 o antes.');
+  const rows = chart(series)[3];
+  assert.match(rows, /^Hasta 1900/);
+  assert.match(rows, /1901-1910/);
+  assert.match(rows, /Desde 2021/);
+
+  const {where} = es;
+  assert.deepEqual([where.all(8), where.count(5), where.these(['La Gomera', 'El Hierro']), where.these(['A', 'B', 'C']), where.these(['A'])],
+    ['las ocho islas', '5 islas', 'La Gomera y El Hierro', 'A, B y C', 'A']);
+  assert.equal(es.basemapNotes.stretched({title: 'Mapa', deeper: ['Foto aérea']}),
+    'El mapa de fondo «Mapa» no tiene más detalle a esta escala, y se está ampliando. Con más detalle: Foto aérea.');
 });

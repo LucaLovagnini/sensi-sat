@@ -32,6 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sensisat.config import ROOT  # noqa: E402
 
 PAGE = ROOT / "viewer" / "about-the-data.html"
+PAGE_ES = ROOT / "viewer" / "es" / "about-the-data.html"
+MAPS = (ROOT / "viewer" / "index.html", ROOT / "viewer" / "es" / "index.html")
 HOW_IT_WORKS = ROOT / "viewer" / "how-it-works.html"
 results: list[tuple[str, bool, str]] = []
 
@@ -60,6 +62,26 @@ TOPICS: dict[str, tuple[str, ...]] = {
     "get the data": ("Get the data", "GeoTIFF", "STAC catalogue", "QGIS"),
     "who maintains it": ("maintained by Luca Lovagnini",),
     "how to report an error": ("Found an error? Tell us", "The report is public"),
+}
+#: The Spanish page: the same topics, in the words a reader of it meets. That it says what
+#: the English says is checked text by text (sensisat/translation.py); this only asks that
+#: nothing promised is missing.
+TOPICS_ES: dict[str, tuple[str, ...]] = {
+    "ladder of definitions": ("CORINE", "WSF Evolution", "Imperviousness", "Impervious Built-Up", "GHSL", "Catastro"),
+    "extent vs surface": ("extensión", "superficie cubierta", "Fuerteventura", "Gran Canaria"),
+    "the 2015/2016 seam": ("2016", "no se demolió nada", "no sume"),
+    "the undated class": ("sin año", "su propio color"),
+    "pre-1980 buckets": ("1980", "1900", "año redondo"),
+    "growth-only encoding": ("desaparece", "pérdida"),
+    "greenhouses": ("invernadero", "aparte"),
+    "per-island quality": ("La Gomera", "El Hierro"),
+    "accuracy with interval": ("de cada 100", "±"),
+    "licences and attribution": ("licencia", "CC BY 4.0", "atribución"),
+    "how to cite": ("Cómo citar", "consultado el [fecha]", "Lovagnini"),
+    "link to the scripts": ("github.com/LucaLovagnini/sensi-sat",),
+    "get the data": ("Descargar los datos", "GeoTIFF", "catálogo STAC", "QGIS"),
+    "who maintains it": ("mantenido por Luca Lovagnini",),
+    "how to report an error": ("¿Ha encontrado un error? Avísenos", "El aviso es público"),
 }
 PLACEHOLDERS = ("not yet measured", "TODO", "TBD", "lorem")
 
@@ -97,12 +119,17 @@ def main() -> int:
         missing = [p for p in phrases if p.lower() not in low]
         report(topic, not missing, "present" if not missing else f"missing: {', '.join(missing)}")
 
+    spanish = page_text(PAGE_ES.read_text())
+    for topic, phrases in TOPICS_ES.items():
+        missing = [p for p in phrases if p.lower() not in spanish.lower()]
+        report(f"{topic} (es)", not missing, "present" if not missing else f"missing: {', '.join(missing)}")
+
     # whole words, case-sensitive: "Todoque" is a town on La Palma, not a TODO
-    found = [p for p in PLACEHOLDERS if re.search(rf"\b{re.escape(p)}\b", text)]
+    found = [p for p in PLACEHOLDERS if re.search(rf"\b{re.escape(p)}\b", f"{text} {spanish}")]
     report("no placeholders", not found, "none" if not found else f"found: {', '.join(found)}")
 
     # The page on how SensiSat works makes no promise of M4b's, but its links must open too.
-    links = sorted({m.group(2) or m.group(3) for page in (html, HOW_IT_WORKS.read_text())
+    links = sorted({m.group(2) or m.group(3) for page in (html, *(p.read_text() for p in (PAGE_ES, HOW_IT_WORKS, *MAPS)))
                     for m in HREF.finditer(page)})
     for url in links:
         ok, status = resolves(url)

@@ -24,6 +24,13 @@
  */
 const THOUSANDS = {es: '\u202f'};
 
+/** What stands between two years. The RAE writes a hyphen where English has a dash. */
+const RANGE = {es: '-'};
+
+/** A function that writes a period, "2021–2024", as this language does. */
+export const rangeFormat = (language) => (period) =>
+  String(period ?? '').replace(/[-–]/, RANGE[language] ?? '–');
+
 /**
  * A function that writes a number in this language; "—" for a number we do not have.
  * With `decimals` it always writes that many, for a column whose decimal points line up.
