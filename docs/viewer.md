@@ -440,8 +440,8 @@ The same day the settlement layer to 2015 became `settlement-era-a/archipelago-a
 when its years were put in their true place (issue #69), and its old file stays for the same
 reason. There the grid and the codes did not change, so no mix can give a wrong area, but one
 name for both would still let a map read the block index of one file and the blocks of the
-other. Any order of upload and deploy is safe: `index.json` names the new file, which the old
-viewer reads as well as the new one.
+other. Any order is safe for the map, since `index.json` names the new file and the old viewer
+reads it as well as the new one. But upload the data first: the page links to the new file.
 
 With both files of the building layer there, the same view of Las Palmas in every mix, checked in a browser:
 

@@ -5,7 +5,9 @@ The layer takes its places from WSF Tracker and its years from WSF Evolution. Un
 one of its 30 m pixels (`raster.read_window`, issue #69). This measures what that did, on the two
 published files: `archipelago.tif`, which stays on the server, and the one that replaced it.
 
-1. By island: the settled land whose year changed, got a year, or lost it.
+1. By island: the settled land whose year changed, got a year, or lost it. And of the land
+   without a year now, how much has no square of WSF Evolution on it or touching it. It is
+   what "places that WSF Evolution missed" means on the page about the data.
 2. By tile: how far the years of each file are from the tile they come from. The tile is put
    on our grid by GDAL's own reprojection, not by the code that builds the layer. Then the
    published years are compared with it at every shift of up to six 10 m squares, and the
@@ -43,7 +45,8 @@ from sensisat import derive
 from sensisat import encoding as enc
 from sensisat.catalog import mosaic_path
 from sensisat.config import EARTH_EQUATORIAL_M_PER_DEG, EARTH_MERIDIONAL_M_PER_DEG, FIGURES, ISLAND_BBOX, PROCESSED, RAW
-from sensisat.grid import PIXEL_DEG, for_island, parts_of
+from sensisat.datasets import wsf
+from sensisat.grid import PIXEL_DEG, for_island, parts_of, snap
 from sensisat.raster import area_km2
 
 OUT = FIGURES / "data"
@@ -119,6 +122,16 @@ def island(name: str) -> tuple[dict, list[dict]]:
            "another_year_km2": km2((old != new) & (old != nothing) & (new != nothing)),
            "no_year_before_km2": km2(old == nothing), "no_year_after_km2": km2(new == nothing)}
 
+    # How much of the land without a year has no WSF Evolution square on it or touching it.
+    # 30 m pixels are 3 x 3 of ours, so "touching" is any of the eight 30 m pixels around.
+    coarse, cells = snap(ISLAND_BBOX[name], 3 * PIXEL_DEG)
+    years = wsf.evolution_on_grid(coarse, cells)
+    seen = np.pad((years > 0) & (years <= 2015), 1)
+    near = np.any([seen[1 + r:cells[0] + 1 + r, 1 + c:cells[1] + 1 + c] for r in (-1, 0, 1) for c in (-1, 0, 1)], axis=0)
+    dc, dr = (round(3 * v) for v in ~coarse * (transform.c, transform.f))
+    rows, cols = (np.arange(shape[0]) + dr) // 3, (np.arange(shape[1]) + dc) // 3
+    row["no_year_and_none_near_km2"] = km2((new == nothing) & ~near[np.ix_(rows, cols)])
+
     lon = transform.c + (np.arange(shape[1]) + .5) * transform.a
     lat = transform.f + (np.arange(shape[0]) + .5) * transform.e
     positions = []
@@ -168,8 +181,9 @@ def main() -> None:
     moved["changed_pct"] = 100 * moved["changed_km2"] / moved["settled_km2"]
     for when in ("before", "after"):
         moved[f"no_year_{when}_pct"] = 100 * moved[f"no_year_{when}_km2"] / moved["settled_km2"]
+    moved["none_near_pct_of_no_year"] = 100 * moved["no_year_and_none_near_km2"] / moved["no_year_after_km2"]
     moved["places_that_differ"] = moved["places_that_differ"].astype(int)
-    moved = moved.round({c: 1 if c.endswith("_pct") else 2 for c in moved.columns if c != "island"})
+    moved = moved.round({c: 1 if "_pct" in c else 2 for c in moved.columns if c != "island"})
     position = pd.DataFrame([p for _, ps in results for p in ps])
     position = position.round({c: 3 if "overlap" in c else 1 for c in position.columns[3:]})
     pd.set_option("display.width", 250, "display.max_columns", 40)

@@ -337,6 +337,49 @@ def test_an_island_file_with_phantom_new_cover_fails(tmp_path):
     assert "2021-2024" not in gate.detail, "the untouched period must still agree"
 
 
+@pytest.mark.parametrize("old", [(0, 1), (1,)], ids=["every island", "one island"])
+@pytest.mark.parametrize("layer, encoding, series", [
+    ("settlement-era-a", "year first built", "extent_by_year"),
+    ("settlement-era-b", "epoch first built", "extent_by_epoch")])
+def test_old_years_under_the_new_name_fail(tmp_path, layer, encoding, series, old):
+    """Old island files on disk, new statistics from a merge, and `build.py --catalog-only`:
+    the old years were published under the new file's name with every check green, because
+    the places and the total area had not changed (issue #69)."""
+    from sensisat import layers
+    from sensisat.raster import area_km2
+
+    rng, dated = np.random.default_rng(69), encoding == "year first built"
+    values = [86, 90, 101, 116, enc.UNDATED] if dated else [1, 2, 7, 20]
+    new = [np.where(rng.random((1, 200, 200)) < .5, rng.choice(np.array(values, "uint8"), (1, 200, 200)), 0)
+           .astype("uint8") for _ in range(2)]
+    # The same places, with the values of the row above where there is one.
+    moved = [np.where((a > 0) & (np.roll(a, 1, 1) > 0), np.roll(a, 1, 1), a) for a in new]
+    assert all(((a > 0) == (b > 0)).all() for a, b in zip(new, moved, strict=True))
+
+    from rasterio.enums import Resampling
+    from rasterio.transform import from_origin
+
+    from sensisat.grid import PIXEL_DEG
+    from sensisat.mosaic import mosaic
+    at = [from_origin(-15.5 + i * 250 * PIXEL_DEG, 28.1, PIXEL_DEG, PIXEL_DEG) for i in (0, 1)]
+    statistics = {f"island {i}": {"headline_km2": round(area_km2(a[0] > 0, t), 3), "properties": {
+        series: {str(k): v for k, v in (layers.extent_by_year(a[0], t) if dated
+                                        else layers.extent_by_epoch(a[0], t, 20)).items()}}}
+        for i, (a, t) in enumerate(zip(new, at, strict=True))}
+
+    def joined(name, arrays):
+        (tmp_path / name).mkdir()
+        paths = [_island_file(tmp_path / name / f"{i}.tif", a, t) for i, (a, t) in enumerate(zip(arrays, at, strict=True))]
+        out = mosaic(paths, tmp_path / name / "archipelago-aligned.tif", blocksize=256, resampling=Resampling.mode)
+        return qa.mosaic_statistics(out, layer, encoding, statistics)
+    bad = joined("old", [moved[i] if i in old else a for i, a in enumerate(new)])
+    assert not bad.passed, "the old years were accepted"
+    assert "built by" in bad.detail and "headline" not in bad.detail
+    good = joined("new", new)
+    assert good.passed, good.detail
+    assert f"{32 if dated else 21} figures" in good.expected       # the headline and every date
+
+
 def test_an_amount_layer_is_checked_epoch_by_epoch(tmp_path):
     """density-trend: square metres built per cell, one band per epoch. The headline
     is the latest epoch only, so a wrong earlier epoch must fail on its own figure."""

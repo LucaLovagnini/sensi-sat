@@ -398,11 +398,16 @@ def mosaic_statistics(path: Path, layer: str, encoding: str, per_island: dict) -
     Compared: every layer's headline area, in the layer's own measure (as
     `build.headline_km2` defines it), and on the stacked layers every band the
     statistics give a figure for: each period's new cover and loss of cover on
-    `loss-events`, each epoch's built surface on `density-trend`. Each island's
+    `loss-events`, each epoch's built surface on `density-trend`. On the layers that say
+    when, also the area built by each year or half-year. Without it, the island files of
+    before issue #69 could be joined under the new file's name and pass: the places were the
+    same and the total was too, and only the years were old. Each island's
     figure is rounded before it is stored, so the sum may be off by up to 0.5 of
     the last stored digit per island, and that is the tolerance.
     """
     from .datasets.copernicus import LOSS_OF_COVER, NEW_COVER
+    from .encoding import YEAR_OFFSET
+    from .layers import built_by
     from .mosaic import band_totals
 
     criterion = "mosaic areas == summed statistics"
@@ -413,7 +418,11 @@ def mosaic_statistics(path: Path, layer: str, encoding: str, per_island: dict) -
         props = [entry.get("properties", {}) for entry in per_island.values()]
         first = props[0]
         stacked_change = "change_km2" in first
-        totals = band_totals(path, classes=(NEW_COVER, LOSS_OF_COVER) if stacked_change else ())
+        # The running total by date, and what to take from a date to get the value in the file.
+        series, offset = next(((key, off) for key, off in (("extent_by_year", YEAR_OFFSET), ("extent_by_epoch", 0))
+                               if any(key in p for p in props)), (None, 0))
+        totals = band_totals(path, classes=(NEW_COVER, LOSS_OF_COVER) if stacked_change else (),
+                             every_value=series is not None)
 
         def headline(t: list[dict]) -> float:
             if encoding == "percent":
@@ -429,6 +438,11 @@ def mosaic_statistics(path: Path, layer: str, encoding: str, per_island: dict) -
             for i, epoch in enumerate(first["epochs"]):
                 checks.append((f"{epoch} surface", totals[i]["sum"] / 1e6,
                                sum(p["surface_km2"][str(epoch)] for p in props), 3))
+        if series:
+            by_value = np.cumsum(totals[0]["value_km2"])
+            dates = sorted({int(d) for p in props for d in p[series]})
+            checks += [(f"built by {'half-year ' if series == 'extent_by_epoch' else ''}{date}", by_value[date - offset],
+                        sum(built_by(p[series], date) for p in props), 3) for date in dates]
         if stacked_change:
             for i, period in enumerate(first["periods"]):
                 for key, code in (("new_cover_km2", NEW_COVER), ("loss_of_cover_km2", LOSS_OF_COVER)):

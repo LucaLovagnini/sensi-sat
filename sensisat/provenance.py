@@ -179,6 +179,7 @@ HISTORICAL: dict[str, str] = {
     # --- resolutions: a property of each source grid, not a measurement -------
     "10 m": "pixel size of WSF Tracker, Copernicus and our shared grid (sensisat/grid.py)",
     "30 m": "WSF Evolution pixel size — and M3's assessment unit, chosen to exceed geolocation error",
+    "46 m": "half a cell of our GHSL layer, how far north it is drawn; 41 m to the east (raster.read_window, issue #69)",
     "92 m": "GHSL's 3 arc-second cell measured at 28°N (sensisat/datasets/ghsl.py)",
     "100 m": "HISDAC-ES grid cell (Uhl et al. 2023; analysis 08 reads its 100 m rasters)",
 

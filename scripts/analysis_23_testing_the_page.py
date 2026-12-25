@@ -10,8 +10,7 @@ needed a new one.
 2. How much building the register adds per year before and after the 2008 crash. The page
    said that a flat end "does not mean building slowed down"; it did slow down.
 3. The two settlement datasets counted on the SAME 30 m squares. On its own 10 m squares
-   the newer one covers 26-52 % less ground; that is its smaller squares, not a smaller
-   settlement.
+   the newer one covers 26-52 % less ground; that is mostly its smaller squares.
 4. What the building layer still draws inside the Tajogaite lava.
 
 Outputs
