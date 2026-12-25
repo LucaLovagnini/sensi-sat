@@ -212,7 +212,7 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
 @media (max-width: 760px), (max-height: 500px) {
   #panel {
     --small-screen: yes;
-    gap: 7px; padding: 8px 14px 14px; width: min(340px, 52vw);
+    gap: 4px; padding: 6px 14px 14px; width: min(340px, 52vw);
     /* A lighter bottom edge while there is more below, such as a warning: phones show no
        scroll bar. The first gradient scrolls with the content and covers the second one
        when the end is reached. */
@@ -221,7 +221,9 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
       linear-gradient(transparent, #41556a) bottom / 100% 36px no-repeat scroll,
       var(--panel);
   }
-  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+  /* One line. Where the subtitle does not fit beside the name it goes under it, out of sight:
+     the legend needs that room more. A screen reader still says it. */
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; height: 24px; flex: none; overflow: hidden; }
   header h1 { font-size: 16px; }
   header .sub { margin: 0; font-size: 12px; }
 
@@ -255,6 +257,8 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   .slider { flex: 1 1 120px; }         /* on a line of its own where that does not fit */
 
   #readout { border-top: none; padding-top: 0; }
+  #readout .big { line-height: 1.25; }
+  #legend { gap: 4px; }
   #readout .cap { font-size: 12px; }
   .warn, .seam { margin-top: 0; }
   footer { margin-top: 0; }
@@ -267,5 +271,5 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #map { min-height: 0; }
   /* Never less than what the slider and the number need on a short phone, and never so much
      that no map is left. The first height is for a browser that does not know dvh. */
-  #panel { width: 100%; height: min(max(58vh, 360px), 75vh); height: min(max(58dvh, 360px), 75dvh); border-left: none; border-top: 1px solid var(--line); }
+  #panel { width: 100%; height: min(max(60vh, 360px), 75vh); height: min(max(60dvh, 360px), 75dvh); border-left: none; border-top: 1px solid var(--line); }
 }

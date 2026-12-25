@@ -649,7 +649,7 @@ screen is one up to 760 px wide or 500 px high, so a phone on its side counts to
 screen keeps the old order, with one change: the warning about a zoomed-out picture comes after
 the number. It comes and goes with the zoom, and above the number it moved it every time.
 
-- **The map keeps 42 % of an upright screen** and the panel takes 58 %, or 360 px if that is
+- **The map keeps 40 % of an upright screen** and the panel takes 60 %, or 360 px if that is
   more: a short phone needs that much to show the number. The panel never takes more than 75 %,
   so that a page enlarged to twice its size still has a map.
 - **The layer's note is folded** behind a button that says it holds the layer's limits, on every
@@ -710,6 +710,11 @@ SENSISAT_BROWSER=firefox npm run test:browser
 In Safari's engine they press Option and Tab together. Safari's Tab key alone goes only to fields
 and menus, unless the visitor has changed that in the settings.
 
+The letters are the system's own, and those of Linux and of many phones are wider than a Mac's:
+more lines, less room. So the phone tests run a second time with wide letters (`wide` in
+`site.mjs`), and the warning about the picture must have a line to spare. Before that only CI saw
+such letters.
+
 What the tests do not see: a real finger, a real screen reader, and the browser's own bars, which
 take part of a phone's screen.
 
@@ -756,6 +761,10 @@ when the area in view holds less than 1 km². The number above has two at most, 
 outlines have none, and how much they cover is said beside the table. The year is the first one by which half of the area
 stood. If one year holds so much that less than 45 % came after it, the sentence gives the share
 built by that year instead.
+
+**During a release** a visitor can have the new data with the old page, or the reverse. If the data
+then ends in a later year than the page knows, "Added since" counts to that year, while the chart
+ends where the slider does, until the page is loaded again.
 
 **What moves when the map does.** The slider, the number and the legend never do. The chart moves
 only when a warning comes or goes above it: the one about a zoomed-out picture, or, in "Added

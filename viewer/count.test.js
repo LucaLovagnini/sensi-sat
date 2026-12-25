@@ -18,7 +18,7 @@ import {readFileSync} from 'node:fs';
 import {
   YEAR_OFFSET, UNDATED, NEAR_MAX_BLOCKS, FAR_ONLY_KINDS,
   regimeFor, blockSpan, budgetBlock, pixelAreaM2, rowAreas, areaHistogram, statsFromHistogram,
-  intersects, islandsInView, sumStats, describe, emptyStats, addedSince,
+  intersects, islandsInView, sumStats, describe, emptyStats, addedSince, totalAt,
   isExtensive, CLASS_AREA_KEYS,
 } from './count.js';
 import {textsOf} from './text.js';
@@ -428,12 +428,16 @@ test('"all islands" takes its count from the catalogue', () => {
   assert.equal(describe('far', Array(7).fill('x'), 7, WORDS), 'all seven islands');
 });
 
-test('a year outside the published range clamps rather than returning nothing', () => {
-  // The slider's range and the series' range are set independently; era-a runs
-  // 1985-2015 while its slider offers more.
-  const series = {1900: 1, 2026: 10};
-  close(addedSince(series, 1800), 9);
+test('before the first year of a series there was nothing, and after the last nothing is added', () => {
+  // An island's series begins with its oldest dated pixel (sensisat/layers.py), without a 0 in
+  // front of it. All of them begin in 1900 today, where the slider does.
+  const series = {2005: 3, 2020: 10};
+  assert.deepEqual([1900, 2004, 2005, 2019, 2020, 2500].map((year) => totalAt(series, year)), [0, 0, 3, 3, 10, 10]);
+  close(addedSince(series, 1900), 10);
+  close(addedSince(series, 2005), 7);
   close(addedSince(series, 2500), 0);
+  assert.equal(totalAt({}, 2000), undefined);
+  assert.equal(totalAt(undefined, 2000), undefined);
 });
 
 test('an empty series is 0, not NaN — open sea is in this mode too', () => {
@@ -508,19 +512,19 @@ test('"since" in era-b starts at epoch 2, because epoch 1 is stock and not growt
   // first value for growth barely moves the number. Era-b's first value is nearly
   // the whole layer.
   const eraB = {1: 30.0, 2: 31.0, 3: 32.5, 4: 33.0};
-  close(addedSince(eraB, 1), 3.0);
-  assert.notEqual(addedSince(eraB, 1), eraB[4]);
+  close(addedSince(eraB, 1, {stock: true}), 3.0);
+  assert.notEqual(addedSince(eraB, 1, {stock: true}), eraB[4]);
 
   // A `from` below the series still subtracts the baseline rather than returning the
   // whole stock. app.js clamps to epoch 1 before it ever gets here (toEpoch, pinned
   // in app.test.js); this is the second half of the same defence, in the one place
   // that can be run.
-  close(addedSince(eraB, 0), 3.0);
-  close(addedSince(eraB, -5), 3.0);
+  close(addedSince(eraB, 0, {stock: true}), 3.0);
+  close(addedSince(eraB, -5, {stock: true}), 3.0);
 
   // Later positions subtract later baselines, and the last epoch adds nothing.
-  close(addedSince(eraB, 2), 2.0);
-  close(addedSince(eraB, 4), 0.0);
+  close(addedSince(eraB, 2, {stock: true}), 2.0);
+  close(addedSince(eraB, 4, {stock: true}), 0.0);
 });
 
 test('a summed scope carries one era, never era-a and era-b added together', () => {
