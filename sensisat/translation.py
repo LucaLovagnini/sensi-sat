@@ -684,7 +684,8 @@ def text_problems(en: Text, es: Text) -> list[str]:
     never = "NEVER TRANSLATED: it still reads as the English. If it is a name, `accept` it with --same"
     if note is None:
         if not _words(en.said):
-            symbols = [re.sub(r"[\d.,\s]", "", t.said) for t in (en, es)]
+            # "98 times in 100" is one number written in words, in both languages.
+            symbols = [re.sub(r"[\d.,\s]", "", said) for said in (en.said, as_english(es.said))]
             if symbols[0] != symbols[1]:
                 out.append(f"reads {symbols[1]} where the English reads {symbols[0]}")
         elif _untranslated(en, es):

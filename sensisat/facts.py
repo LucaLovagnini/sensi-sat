@@ -446,7 +446,7 @@ def zoomed_out_land_share(times_smaller: int) -> float:
 
 # --- what a pixel's value means, for a reader who downloads the file ----------
 
-def pixel_meaning(layer: str) -> str:
+def pixel_meaning(layer: str, language: str = "en") -> str:
     """What the numbers inside a layer's GeoTIFF stand for, in one short paragraph.
 
     For "Get the data" on the public page. The codes are not measurements, but they
@@ -456,10 +456,17 @@ def pixel_meaning(layer: str) -> str:
     years, dates, bands and class names from the published statistics.
     tests/test_facts.py reads each sentence back and compares it with those
     definitions, and with the published rasters wherever they exist.
+
+    `language="es"` is the same sentence for the Spanish page, built from the same values.
+    Its words are those of docs/spanish-glossary.md.
     """
     from .layers import LAYERS
 
     size = LAYERS[layer].resolution_m
+    if language == "es":
+        from .figures import spanish_notation
+        unit = "de la celda" if layer == "density-trend" else "del píxel"
+        return spanish_notation(f"{_codes_es(layer)} Tamaño {unit}: unos {size} m.")
     unit = "Cell" if layer == "density-trend" else "Pixel"
     return f"{_codes(layer)} {unit} size: about {size} m."
 
@@ -524,6 +531,75 @@ def _codes(layer: str) -> str:
     raise ValueError(f"no pixel meaning written for layer {layer!r}")
 
 
+#: The classes of the change layer in Spanish, by the English name the build publishes.
+#: A class the producer adds or renames is an error here, not an English word on the page.
+CHANGE_CLASSES_ES = {
+    "unchanged non-built-up": "suelo sin construir que no cambia",
+    "new cover": "suelo construido nuevo",
+    "loss of cover": "suelo construido perdido",
+    "unchanged built-up": "suelo construido que no cambia",
+    "increased built-up density": "suelo construido que se hizo más denso",
+    "decreased built-up density": "suelo construido que se hizo menos denso",
+}
+
+
+def _codes_es(layer: str) -> str:
+    """`_codes` in Spanish: the same values in the same order."""
+    from . import encoding as enc
+
+    props = [entry["properties"] for entry in stats()[layer].values()]
+    p = props[0]
+    if layer in ("buildings-dated", "settlement-era-a"):
+        years = [int(y) for q in props for y in q["extent_by_year"]]
+        first, last = min(years), max(years)
+        nothing, year, undated = {
+            "buildings-dated": (
+                "ningún edificio dibujado", "el año en que se construyó o se reformó integralmente",
+                "contorno que consta en el Catastro sin año, y que puede no ser un edificio"),
+            "settlement-era-a": (
+                "sin zona construida", "el año en que los datos de satélite muestran por primera vez "
+                "una zona construida en ese punto",
+                f"ya era zona construida en {_epoch_labels()[1]}, de año desconocido"),
+        }[layer]
+        second = "" if layer == "buildings-dated" else (
+            f" Una segunda banda solo dice si se conoce el año: {enc.P_DATED} = sí, "
+            f"{enc.P_UNDATED} = no, {enc.P_NOT_BUILT} = {nothing}.")
+        return (f"{enc.NOT_BUILT} = {nothing}. "
+                f"De {first - enc.YEAR_OFFSET} a {last - enc.YEAR_OFFSET} = {year}: sume "
+                f"{enc.YEAR_OFFSET}, de modo que {first - enc.YEAR_OFFSET} es {first} o antes y "
+                f"{last - enc.YEAR_OFFSET} es {last}. {enc.UNDATED} = {undated}.{second}")
+    if layer == "settlement-era-b":
+        labels = _epoch_labels()
+        n = max(labels)
+        return (f"{enc.NOT_BUILT} = sin zona construida. De 1 a {n} = el mapa semestral de satélite en "
+                f"el que la zona construida aparece por primera vez: 1 es {labels[1]} y contiene todo "
+                f"lo que ya existía entonces, 2 es {labels[2]}, y así hasta {n}, que es {labels[n]}.")
+    if layer == "covered-agriculture":
+        return "1 = parcela con invernadero. 0 = cualquier otra cosa."
+    if layer == "density-current":
+        return ("De 0 a 100 = el porcentaje del píxel que está sellado, es decir, cubierto por algo "
+                "que el agua no puede atravesar. Los invernaderos se han puesto a 0.")
+    if layer == "density-trend":
+        epochs = p["epochs"]
+        steps = {b - a for a, b in zip(epochs, epochs[1:], strict=False)}
+        if len(steps) != 1:
+            raise ValueError(f"{layer}: the epochs are not evenly spaced, so the sentence is wrong")
+        observed = [str(e) for e in epochs if p["observed"][str(e)] == "observed"]
+        return ("Metros cuadrados cubiertos por edificios en la celda. "
+                f"{len(epochs)} bandas, una por fecha: la banda 1 es {epochs[0]}, y después cada "
+                f"{steps.pop()} años hasta la banda {len(epochs)}, {epochs[-1]}. Solo se observaron "
+                f"{', '.join(observed[:-1])} y {observed[-1]}; las demás fechas están interpoladas, "
+                "es decir, estimadas a partir de imágenes de otros años, así que no use nunca esta "
+                "capa para fechar el crecimiento reciente.")
+    if layer == "loss-events":
+        bands = " y ".join(f"la banda {i} cubre {label}" for i, label in enumerate(p["periods"], 1))
+        classes = ", ".join(f"{code} = {CHANGE_CLASSES_ES[name]}" for code, name in
+                            sorted(p["classes"].items(), key=lambda kv: int(kv[0])))
+        return (f"Una banda por periodo: {bands}. En ambas: {classes}. El mar, y el terreno que el "
+                f"productor no pudo cartografiar, también son {enc.NOT_BUILT}.")
+    raise ValueError(f"no pixel meaning written in Spanish for layer {layer!r}")
+
+
 def _epoch_labels() -> dict[int, str]:
     """WSF Tracker's half-yearly dates by epoch number: 1 -> "2016-07"."""
     entry = next(iter(stats()["settlement-era-b"].values()))
@@ -539,7 +615,7 @@ def reload() -> None:
 
 # --- the version a citation names --------------------------------------------
 
-def data_version() -> str:
+def data_version(language: str = "en") -> str:
     """What a reader should cite: the package version and the date the published
     statistics were last committed — the only dated, versioned record of a build.
     (The rasters carry no build date; the STAC items record the software version.)
@@ -564,7 +640,7 @@ def data_version() -> str:
     if not date:
         import datetime as dt
         date = dt.date.fromtimestamp(STATS.stat().st_mtime).isoformat()
-    return f"sensisat {v}, data of {date}"
+    return f"sensisat {v}, {'datos del' if language == 'es' else 'data of'} {date}"
 
 
 # --- formatting ------------------------------------------------------------

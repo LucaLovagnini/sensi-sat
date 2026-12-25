@@ -182,6 +182,23 @@ def test_each_sentence_states_the_codes_its_source_defines():
 
 
 @pytest.mark.needs_rasters
+def test_the_spanish_sentences_state_the_same_codes():
+    """The Spanish page's sentences are written apart, so a code or a year could be right in
+    one and wrong in the other. Every number must be the same, in the same order, and every
+    class of the change layer must have its own name."""
+    from sensisat import layers, translation
+    from sensisat.datasets import copernicus
+    for layer in layers.LAYERS:
+        english, spanish = facts.pixel_meaning(layer), facts.pixel_meaning(layer, language="es")
+        assert translation._figures(spanish, spanish=True) == translation._figures(english, spanish=False), layer
+        assert not translation._ENGLISH & set(translation._words(spanish)), layer
+    names = facts.CHANGE_CLASSES_ES
+    assert set(names) == set(copernicus.CHANGE_CLASSES.values()) and len(set(names.values())) == len(names)
+    loss = facts.pixel_meaning("loss-events", language="es")
+    assert all(f"{code} = {names[name]}" in loss for code, name in copernicus.CHANGE_CLASSES.items())
+    assert facts.data_version("es").split(" ")[:2] == facts.data_version().split(" ")[:2]
+
+
 def test_the_stated_codes_are_the_ones_in_the_files():
     """The sentences come from constants and statistics; this reads the files people
     download. Every value found must be one the page explains, and the ends of each

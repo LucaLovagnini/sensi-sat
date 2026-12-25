@@ -47,7 +47,7 @@ km² of buildings and
 320.95
 <!--[[[end]]]-->
 km² of sealed ground. <a href="index.html" title="Maps &amp; more">Back</a>. It is in <code>the_file.tif</code>.</p>
-<table><tr><td>GHSL</td><td>469.5</td><td>
+<table><tr><td>GHSL</td><td>469.5</td><td>98 times in 100 ± 1.1</td><td>
 <!--[[[cog cog.outl(f.meaning("x")) ]]]-->
 0 = no building, 1 to 127 = a year.
 <!--[[[end]]]-->
@@ -105,6 +105,7 @@ SPANISH = [
      "El área se da siempre en km². Lea la nota. Se pierde menos del &lt;5 % en 1998-2015."),
     (PAGE, "<p>The map holds\n", "<p>El mapa tiene\n"),
     (PAGE, "\nkm² of buildings and\n", "\nkm² de edificios y\n"),
+    (PAGE, "98 times in 100 ± 1,1", "98 de cada 100 veces ± 1,1"),
     (PAGE, "104.33", "104,33"),                          # what scripts/sync_docs.py does
     (PAGE, "320.95", "320,95"),
     (PAGE, "\nkm² of sealed ground. ", "\nkm² de suelo sellado. "),
@@ -172,7 +173,7 @@ def site(translated, tmp_path) -> Path:
 def test_a_translation_that_is_current_passes(site):
     report = translation.check(site)
     assert report.problems == []
-    assert report.summary == "25 texts compared, of 25 in English and 25 in Spanish, in 3 files: 0 problems"
+    assert report.summary == "26 texts compared, of 26 in English and 26 in Spanish, in 3 files: 0 problems"
 
 
 def test_no_spanish_yet_is_said_and_is_not_a_failure(tmp_path, capsys):
@@ -257,6 +258,10 @@ BREAKS = {
         ["only in Spanish: 104.33", "the generated figures differ"]),
     "the map's figures in English notation": ("text.es.js", "FACTS_ES as FACTS", "FACTS", ["import { FACTS_ES as FACTS }"]),
     "a version differs": (PAGE, "(sección 7)", "(sección 7, v1.1)", ["only in Spanish: 1, v1.1"]),
+    "a share in words differs": (PAGE, "<td>98 de cada 100 veces ± 1,1</td>", "<td>97 de cada 100 veces ± 1,1</td>",
+                                 ["missing in Spanish: 98 times in 100"]),
+    "a word beside a share in words": (PAGE, "<td>98 de cada 100 veces ±", "<td>98 de cada 100 veces, casi, ±",
+                                       ["where the English reads timesin±"]),
     "a symbol differs": ("es/index.html", "&#9658;", "&#9668;", ["reads ◄ where the English reads ►"]),
     "a unit beside a generated figure": (PAGE, "\nkm² de edificios", "\nm² de edificios",
                                          ["missing in Spanish: … km²; only in Spanish: … m²"]),
@@ -294,7 +299,7 @@ BREAKS = {
                                    ["<meta> 'abstract'"]),
     "an inline tag gains an attribute in English": (
         "about-the-data.html", "<strong>+4.7 %", '<strong title="A rate">+4.7 %',
-        ["«A rate» has no counterpart", "only 11 texts could be compared, of 12 in English and 11 in Spanish"]),
+        ["«A rate» has no counterpart", "only 12 texts could be compared, of 13 in English and 12 in Spanish"]),
     "a script inside the page": ("index.html", "</body>", "<script>say('Hello')</script></body>",
                                  ["a script inside the page"]),
     "the text in a field": ("index.html", "<select", '<input value="Search"><select', ["«Search»", "has no counterpart"]),
@@ -358,8 +363,8 @@ def test_a_text_left_without_its_counterpart_hides_no_other(site):
     edit(site, PAGE, "<h1>Sobre los datos", "<h1>About the data")
     report = translation.check(site)
     found = "\n".join(report.problems)
-    assert all(w in found for w in ("«A rate»", "999.9", "NEVER TRANSLATED", "only 11 texts could be compared"))
-    assert report.summary.startswith("25 texts compared, of 26 in English and 25 in Spanish")
+    assert all(w in found for w in ("«A rate»", "999.9", "NEVER TRANSLATED", "only 12 texts could be compared"))
+    assert report.summary.startswith("26 texts compared, of 27 in English and 26 in Spanish")
 
 
 def test_whatever_leaves_a_text_out_is_a_problem(site, monkeypatch):
@@ -702,6 +707,9 @@ def test_one_place_writes_numbers_the_spanish_way(english, spanish):
     ("474 292 o 474\u00a0292 o 474&#8239;292 edificios", {"474,292"}),
     ("32,6 ± 9,6 %", {"32.6 ± 9.6 %"}),
     ("aciertan 98 de cada 100", {"98 times in 100"}),
+    ("98 de cada 100 veces", {"98 times in 100"}),
+    ('la <a href="#table-2">tabla 2</a> y la <a href="#figure-1">figura 1</a>', set()),
+    ('la <a href="#table-2">tabla 3</a>', {"3"}),       # a link to another table is no citation
     ("un cuadrado de 30 metros, a 30 m", {"30 m"}),
     ("los 46 años", {"46 years"}),
     ("la sección 7, de julio de 2016 al 19 de septiembre de 2026", set()),
@@ -769,7 +777,7 @@ def test_the_figure_gate_finds_the_spanish_by_itself(repository, monkeypatch):
     """Its figures are read against the one registry, its exemptions are counted and the
     review's fingerprint holds them. The English in its comments is not read."""
     found = figures.token_level_figures()
-    assert found["viewer/es/about-the-data.html"] == {"4.7 %", "20,136", "469.5", "5 %"} == found["viewer/about-the-data.html"]
+    assert found["viewer/es/about-the-data.html"] == {"4.7 %", "20,136", "469.5", "5 %", "98 times in 100", "1.1"} == found["viewer/about-the-data.html"]
     assert found["viewer/es/index.html"] == set()
     assert found["viewer/text.es.js"] == {"33.8 %"} == found["viewer/text.en.js"]
     counts = figures.current_exemptions()
