@@ -138,7 +138,8 @@ export async function stop() {
  * Open a page on a screen, hand it to `use`, and then require that nothing went wrong on it:
  * no error in the console, and no request to another machine.
  *
- * `without` takes something away from the visitor: 'script', the 'data', or a CSS unit, 'dvh'.
+ * `without` takes something away from the visitor: 'script', the 'data', a CSS unit, 'dvh', or
+ * the 'chart' from index.html, as in a copy older than the script.
  * Without the data the console must have errors, so there they are not counted.
  */
 export async function open(path, {width, height, touch = false, without}, use) {
@@ -156,6 +157,14 @@ export async function open(path, {width, height, touch = false, without}, use) {
       return route.abort();
     });
     if (without === 'data') await context.route(/\/data\//, (route) => route.abort());
+    if (without === 'chart') {
+      await context.route((url) => url.pathname === '/', async (route) => {
+        const response = await route.fetch(), page = await response.text();
+        const older = page.replace(/<section id="growth"[\s\S]*?<\/section>/, '');
+        if (older === page) throw new Error('index.html has no chart to take away');
+        await route.fulfill({response, body: older});
+      });
+    }
     if (without === 'dvh') {
       await context.route('**/style.css', async (route) => {
         const response = await route.fetch();

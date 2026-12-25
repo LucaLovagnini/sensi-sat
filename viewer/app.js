@@ -928,6 +928,8 @@ function scope() {
 let decadesShown = null;
 
 function renderGrowth(entry) {
+  // A browser can hold an older index.html than this script: no chart then, but a map.
+  if (!el('growth')) return;
   const def = LAYERS[state.layer];
   const growth = def.growth ? growthOf(entry?.stats?.extent_by_year,
     {from: def.min, to: def.max, roundYears: CADASTRE_MAJOR_BUCKETS}) : null;
@@ -1163,7 +1165,7 @@ function arrangeControls() {
   const yearRow = document.querySelector('.year-row');
   if (arrangedForSmall) {
     el('panel').querySelector('footer').before(basemap);
-    el('growth').after(note);
+    (el('growth') ?? yearRow).after(note);
   } else {
     el('layer-field').before(basemap);
     yearRow.before(note);

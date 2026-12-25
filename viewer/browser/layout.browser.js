@@ -317,6 +317,19 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESK
   }));
 }
 
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: with an older index.html, without the chart, the map and the number still work`, () =>
+    openMap({...screen, without: 'chart'}, async (page) => {
+      assert.equal(await page.locator('#growth').count(), 0);
+      const opened = await shownNumber(page);
+      assert.equal(opened, `${number(publishedTotal('buildings-dated', 'extent_by_year', 2026))} km²`);
+      await page.click('#viewmodes [data-mode=since]');
+      assert.notEqual(await shownNumber(page), opened);
+      assert.equal(await page.locator('#mode-note').isVisible(), true);
+      await chooseLayer(page, 'density-trend');
+    }));
+}
+
 for (const [name, screen] of Object.entries(SCREENS)) {
   test(`${name}: the decades open by keyboard, are a table, and each bar is as long as its amount`, () => openMap(screen, async (page) => {
     await page.focus('#growth summary');
