@@ -1,0 +1,10 @@
+what,how,km2,squares
+"no building before, a building now",only the edge of a building the old map draws,63.9295,80847
+"no building before, a building now",only a building the old map lost,20.5138,25937
+"no building before, a building now",both,3.0897,3906
+"judged: new before, older now, and older in the photographs",only the edge of a building the old map draws,0.0,7
+"judged: new before, older now, and older in the photographs",only a building the old map lost,0.0,1
+"judged: new before, older now, and older in the photographs",both,0.0,1
+no building before: 5 m pixels now drawn in the square,1,,54678
+no building before: 5 m pixels now drawn in the square,2,,30437
+no building before: 5 m pixels now drawn in the square,3 or more,,25575

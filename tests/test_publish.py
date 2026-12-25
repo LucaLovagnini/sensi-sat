@@ -421,7 +421,7 @@ def test_every_item_links_only_to_files_that_are_published():
             for key, asset in item.assets.items():
                 target = (item_dir / asset.href).resolve()
                 checked += 1
-                if is_build_intermediate(target.name):
+                if is_build_intermediate(target.name, target.parent.name):
                     unpublished.append(f"  {item.id}.{key} -> {target.name}")
     assert checked, "no assets found to check"
     assert not unpublished, (
@@ -454,7 +454,7 @@ def test_publish_refuses_links_a_reader_cannot_follow(tmp_path):
     arr = np.zeros((2, 64, 64), "uint8")
     t = from_origin(-15.5, 28.1, PIXEL_DEG, PIXEL_DEG)
     island = write_cog(layer_dir / "gran-canaria.tif", arr, t, "EPSG:4326")
-    mosaic = write_cog(layer_dir / "archipelago.tif", arr, t, "EPSG:4326")
+    mosaic = write_cog(layer_dir / "archipelago-5m.tif", arr, t, "EPSG:4326")
 
     # A year series, because the cadastre's time span ends where it does.
     item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria",
@@ -462,7 +462,7 @@ def test_publish_refuses_links_a_reader_cannot_follow(tmp_path):
     catalog.save(catalog.build_catalog(
         [catalog.collection_for(layers.LAYERS["buildings-dated"], [item])]), data)
     (data / "index.json").write_text(json.dumps(
-        {"layers": {"buildings-dated": {"asset": "buildings-dated/archipelago.tif"}}}))
+        {"layers": {"buildings-dated": {"asset": "buildings-dated/archipelago-5m.tif"}}}))
     island.unlink()                         # what publish.py does: intermediates stay behind
     assert broken_published_links(data) == [], "a correct published tree was refused"
 
@@ -540,9 +540,22 @@ def test_prune_refuses_what_the_live_site_still_links_to():
         "a key the live index still links to was called free")
 
     # And a published file is never an orphan, whatever links to it.
-    assert "published" in refusals(["buildings-dated/archipelago.tif"],
-                                   published, local_after, live_after)[
-        "buildings-dated/archipelago.tif"]
+    assert "published" in refusals(["covered-agriculture/archipelago.tif"],
+                                   {"covered-agriculture/archipelago.tif"}, set(), set())[
+        "covered-agriculture/archipelago.tif"]
+
+
+def test_the_ten_metre_file_stays_on_the_server_when_nothing_links_to_it():
+    """A map opened before the 5 m release, or one reading an index.json from the browser's
+    cache, asks for the old file by its old name. It must find the old file: not the new one
+    (it would report four times the buildings, issue #86) and not nothing."""
+    from prune_r2 import refusals
+
+    from sensisat.catalog import mosaic_file
+
+    old = "buildings-dated/archipelago.tif"
+    assert mosaic_file("buildings-dated") != "archipelago.tif", "the new file took the old one's name"
+    assert "10 m building layer" in refusals([old], set(), set(), set())[old]
 
 
 
@@ -861,13 +874,14 @@ def test_the_map_says_so_when_its_script_never_runs():
 def test_the_map_the_page_and_the_form_name_the_layers_alike():
     """The menu's titles, in text.en.js, are the source. The page's download table and the form's list
     are read by someone who has just looked at that menu."""
+    from sensisat.catalog import mosaic_file
     js = (VIEWER / "text.en.js").read_text()
     menu = dict(re.findall(r"^    '([a-z0-9-]+)': \{\n(?:      \.\.\.\w+,\n)?      title: '([^']+)'", js, re.M))
     assert set(menu) == set(LAYERS)
 
     page = (VIEWER / "about-the-data.html").read_text()
     for layer, title in menu.items():
-        url = f"https://data.sensisat.org/{layer}/archipelago.tif"
+        url = f"https://data.sensisat.org/{layer}/{mosaic_file(layer)}"
         assert f'<td class="layer"><a href="{url}">{title}</a></td>' in page, layer
         assert f'pixel_meaning("{layer}")' in page, layer
 

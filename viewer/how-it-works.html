@@ -121,7 +121,7 @@
     <thead><tr><th>layer, and what it is made from</th><th>what the build does</th><th class="num">width of a square, size of the file</th></tr></thead>
     <tbody>
       <tr><td><p><strong>Buildings, dated (cadastre)</strong></p><p>Spain’s property register, called the cadastre</p></td><td>Draw the outline of each building on the grid. A square takes the building’s year if the building covers its centre.</td><td class="num"><!--[[[cog cog.out(f.square_size("buildings-dated") + "<br>" + km2(f.size_mib("buildings-dated"), 1) + " MiB") ]]]-->
-      10 m<br>7.5 MiB
+      5 m<br>13.3 MiB
       <!--[[[end]]]--></td></tr>
       <tr><td><p><strong>Settlement extent to 2015</strong></p><p>WSF Evolution and WSF Tracker, two satellite datasets</p></td><td>Take the places from WSF Tracker, and the year of each place from WSF Evolution. If it has none, the year stays unknown.</td><td class="num"><!--[[[cog cog.out(f.square_size("settlement-era-a") + "<br>" + km2(f.size_mib("settlement-era-a"), 1) + " MiB") ]]]-->
       10 m<br>6.6 MiB
@@ -150,8 +150,10 @@
   layers to one grid, once, while we build them. After that, the same place is in the same
   position in each layer, and we can compare them. We chose the grid of WSF Tracker, which
   is plain longitude and latitude, so that this dataset does not have to be moved at all.
-  The squares of a layer can be larger or smaller than those of the grid, as long as their
-  edges fall on its lines. GHSL is the one layer that we do not move. Its squares are much
+  Two layers have other squares that
+  still fit. The building layer cuts each square of the grid into four, because its source
+  has exact outlines. <em>Built-up gained and lost</em> joins four squares into one. GHSL is the
+  one layer that we do not move. Its squares are much
   larger and hold square metres, so moving them would change every number.</p>
 
   <p><strong>Moving squares without inventing years.</strong> A square of the new grid
@@ -200,6 +202,7 @@
     <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
     <tbody>
       <tr><td>Use Dynamic World, a global dataset by Google. Our first prototype did.</td><td>It marks 308 km² as built on Gran Canaria alone. That is more than double the 149.8 km² that CORINE finds on that island, even though CORINE also counts quarries, ports and airports.</td></tr>
+      <tr><td>Draw the buildings in squares of 10 m, like the settlement layers</td><td>We did, until December 2026. But 15.1 % of the registered buildings covered the centre of no square, so they were not on the map. With squares of 5 m it is 1.0 %.</td></tr>
       <tr><td>Join the two settlement layers into one timeline</td><td>The two datasets measure in different ways. Where they meet, on the five main islands, WSF Tracker gives <!--[[[cog cog.out("{:.0f}–{:.0f} %".format(*f.seam_drop_range()[:2])) ]]]-->
       26–52 %
   <!--[[[end]]]--> less settled land than WSF Evolution, and nothing was demolished. Our two layers do not show a drop, because both take their places from WSF Tracker. But in one timeline, nobody could see that the method changes in 2016.</td></tr>
@@ -393,7 +396,7 @@
     <caption id="table-5">Table 5. Decisions about when to count</caption>
     <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
     <tbody>
-      <tr><td>Choose by the number of squares in the view</td><td>The browser cannot read less than a whole block. In our test of September 2026, on the building layer with squares of 10 m, a view with 16× more squares than another took the same time, about a quarter of a second (280 ms).</td></tr>
+      <tr><td>Choose by the number of squares in the view</td><td>The browser cannot read less than a whole block. In our test of September 2026, on the building layer with squares of 10 m, a view with 16× more squares than another took just as long.</td></tr>
       <tr><td>Choose by the number of blocks that the view touches</td><td>That number changes when you move the map a little, even at the same zoom. The panel jumped between the area on the screen and the area of all Gran Canaria.</td></tr>
     </tbody>
   </table></div>
@@ -426,7 +429,7 @@
   data</a>. The browser shows only the second line and the last one:</p>
 
   <div class="table-wrap code" role="region" tabindex="0" aria-label="A generated number in the source of a page"><pre><code>&lt;!--&#91;[[cog cog.out(km2(area("buildings-dated"))) ]]&#93;--&gt;<!--[[[cog cog.out(km2(area("buildings-dated"))) ]]]-->
-  104.33
+  104.32
 <!--[[[end]]]-->&lt;!--&#91;[[end]]&#93;--&gt;
 km² of buildings</code></pre></div>
 
@@ -467,7 +470,9 @@ km² of buildings</code></pre></div>
 
   <p><strong>What a crowd would cost.</strong> When we measured it in December 2026, the
   browser made four reads to open the map: one for the list of layers and three for the first
-  layer. Say that a visitor who looks around makes 50 reads. Then 200,000 visits a month are free. A million visits would make 50,000,000 reads,
+  layer. Then we measured a longer visit: open the map, zoom in to a town, look
+  at all the layers, and move the slider of the GHSL layer through its dates. It made 50 reads on a
+  laptop, and fewer on a phone. At 50 reads each, 200,000 visits a month are free. A million visits would make 50,000,000 reads,
   and we would pay for 40,000,000 of them, about $14.40 in total.</p>
 
   <p><strong>How we keep it small and safe:</strong></p>
@@ -475,11 +480,11 @@ km² of buildings</code></pre></div>
     <li><strong>Size.</strong> The program that puts the site together refuses to publish more
     than 100 MiB. Today we publish
     <!--[[[cog cog.out(km2(f.size_published(), 1) + " MiB,") ]]]-->
-    67.5 MiB,
+    47.7 MiB,
   <!--[[[end]]]-->
     and the seven layers are
     <!--[[[cog cog.out(km2(f.size_layers(), 1) + " MiB") ]]]-->
-    41.1 MiB
+    46.9 MiB
   <!--[[[end]]]-->
     of that.</li>
     <li><strong>Few requests.</strong> The map used to read 64 small files to learn which
@@ -490,6 +495,13 @@ km² of buildings</code></pre></div>
     <li><strong>Photographs only if you ask.</strong> The map starts with a plain
     background. It loads aerial photographs only when you choose them.</li>
   </ul>
+
+  <p><strong>Changing a file that people are using.</strong> A map that you opened before an
+  update goes on asking for the files that it knows. In a test, an old copy of the map read
+  our new building file as if its squares were still 10 m wide, and reported 4× the
+  buildings. So a map file that changes gets a new name, and the old file stays online for
+  those maps. When we update, we send the map files first and the list of layers last, so
+  that the list never names a file that is not there yet.</p>
 
   <p><strong>The weak point is other people’s servers.</strong> The background map and the
   photographs come from Esri and IGN. If they stop answering, you still see our layers, but
@@ -502,10 +514,10 @@ km² of buildings</code></pre></div>
     <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
     <tbody>
       <tr><td>Run a tile server: a program that cuts pictures of the map when a visitor asks for them</td><td>It adds work, cost and something that can fail to every request. Our largest layer has <!--[[[cog cog.out(km2(max(f.size_mib(x) for x in f.stats()), 1) + " MiB,") ]]]-->
-      12.5 MiB,
+      13.3 MiB,
   <!--[[[end]]]--> and the browser can read it in pieces by itself.</td></tr>
       <tr><td>Use a host that charges for downloads</td><td>We wanted a host where the data that visitors download can never make a bill, however much it is. R2 is one. With 4,000 GB in a month, Amazon CloudFront would cost about $255 at its pay-as-you-go price (September 2026). It now also has a flat plan for $15 a month.</td></tr>
-      <tr><td>Put a small program of ours in front of the files, to cut them</td><td>We did that for four days (<a href="#mistakes">Section 8</a>). The free plan allows 10 ms of computing for each request, and our largest file took 15 ms.</td></tr>
+      <tr><td>Put a small program of ours in front of the files, to cut them</td><td>We did that at first (<a href="#mistakes">Section 8</a>). But the program had to read a whole file to return a small part of it, and our largest file needed more computing than the free plan allows for one request.</td></tr>
     </tbody>
   </table></div>
 
@@ -579,14 +591,16 @@ km² of buildings</code></pre></div>
   depends on reading files in pieces, and our first host does not support that. When the
   browser asked for the first kilobyte, it got the whole file, and the library refused it. The
   page looked fine, but the map was empty. We wrote a small program that cut the files on the
-  server, and four days later we moved them to a store that does it by itself. <em>What we
+  server, and later we moved them to a store that does it by itself. <em>What we
   learned:</em> before you build on a feature, test it on the real host.</p>
 
   <p><strong>A year did not mean what we thought.</strong> We took the year in the property
   register as the year in which a building went up. The register’s own documentation says that
   a major renovation replaces it. We found out when we compared the map with photographs: about
-  a third (32.6 ± 9.6 %) of the squares that the map showed as new from 2015 to 2024 already had
-  a building in 2015. Renovation is only one of the reasons. No automatic check could have seen it,
+  a third (32.6 ± 9.6 %) of the squares that our map showed as new from 2015 to 2024 already had
+  a building in 2015. That was the map with squares of 10 m. On the map of today, it is about a
+  quarter (25.9 ± 9.6 %) of the squares that we could check, which are not the same ones.
+  Renovation is only one of the reasons. No automatic check could have seen it,
   because a building with a wrong year still counts in the right total. <em>What we
   learned:</em> read how the source defines each field, and let a person look at the
   result.</p>

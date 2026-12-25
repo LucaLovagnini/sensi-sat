@@ -149,7 +149,7 @@ def test_a_record_for_a_name_that_is_not_an_island_is_dropped(seam, monkeypatch,
 
 def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=False,
               gate_passes=True, figure_gate=0, sync=lambda check: 0, argv=None,
-              layer_steps=None, missing=()) -> int:
+              layer_steps=None, missing=(), build_one=None) -> int:
     """`main()` for one layer on every island, with every step that needs rasters or
     rewrites documents replaced. Each step passes unless a test says otherwise, so only
     the failure under test can make the exit code non-zero. `argv` replaces the whole
@@ -159,7 +159,7 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=Fals
     layer = "density-trend"          # not on the shared 10 m grid, so no alignment gate
     assert build.layers.LAYERS[layer].resolution_m != 10
 
-    def build_one(name, island, *, skip_existing=False):
+    def one(name, island, *, skip_existing=False):
         if island in failing_builds:
             raise OSError("the satellite source is offline")
         return None if skipped else {"layer": name, "island": island, "gates": []}
@@ -172,7 +172,7 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=Fals
         sizes.write_text('{"published_bytes": 0}')
         return sizes
 
-    steps = {"build_one": build_one, "write_statistics": lambda records: {},
+    steps = {"build_one": build_one or one, "write_statistics": lambda records: {},
              "write_mosaics": lambda records, stats: ([], []),
              "write_catalog": lambda stats: tmp_path / "catalog.json"}
     for name, step in steps.items():
@@ -214,6 +214,30 @@ def test_a_failed_layer_build_makes_the_exit_code_non_zero_by_itself(
     out = capsys.readouterr().out
     assert "2/2 gates passed" in out
     assert "INCOMPLETE: 1 layer build(s) FAILED: density-trend / Tenerife." in out
+
+
+@pytest.mark.parametrize("slip, code", [(0, 0), (1, 2)], ids=["nested", "one-pixel-off"])
+def test_the_building_layer_built_alone_is_still_held_to_the_shared_grid(
+        seam, monkeypatch, tmp_path, capsys, slip, code):
+    """The alignment check used to compare the layers built together. The 5 m layer has no
+    other layer like it, and is usually built alone, so it needs a check of its own."""
+    from types import SimpleNamespace
+
+    from rasterio.transform import Affine
+
+    from sensisat.grid import for_island, split
+
+    def build_one(name, island, *, skip_existing=False):
+        transform, shape = split(*for_island(island), 2)
+        built = SimpleNamespace(transform=transform * Affine.translation(slip, 0),
+                                data=SimpleNamespace(shape=shape))
+        return {"layer": name, "island": island, "gates": [], "built": built}
+
+    _measure(monkeypatch)
+    assert _run_main(monkeypatch, tmp_path, argv=["--layer", "buildings-dated"], build_one=build_one) == code
+    out = capsys.readouterr().out
+    assert out.count("grid-alignment     buildings-dated") >= 8
+    assert "grid-alignment 8" in out
 
 
 def test_an_unreadable_seam_file_does_not_stop_the_steps_after_it(seam, monkeypatch, tmp_path, capsys):
@@ -314,16 +338,71 @@ def test_the_recorded_sizes_survive_a_run_without_every_raster(
             "to be measured: loss-events/archipelago.tif") in capsys.readouterr().out
 
 
+def _building_files(folder: Path, *, old: tuple[str, ...]) -> None:
+    """The building layer's island files: 5 m and one band, or as they were before (10 m
+    and two bands) for the islands in `old`."""
+    import numpy as np
+
+    from sensisat.grid import for_island, split
+    from sensisat.raster import write_cog
+
+    for island in ISLANDS:
+        grid = for_island(island)[0], (16, 16)
+        transform, shape = grid if island in old else split(*grid, 2)
+        data = np.ones((2, *shape) if island in old else shape, "uint8")
+        write_cog(folder / "buildings-dated" / f"{island.lower().replace(' ', '-')}.tif", data, transform, "EPSG:4326")
+
+
+@pytest.mark.parametrize("arguments", [["--catalog-only"], ["--layer", "buildings-dated", "--island", "Tenerife"],
+                                       ["--layer", "buildings-dated", "--skip-existing"], ["--layer", "loss-events"]],
+                         ids=lambda a: " ".join(a))
+def test_files_of_an_earlier_version_stop_the_run_before_it_writes(seam, monkeypatch, tmp_path, capsys, arguments):
+    """The island files are not in git, so a checkout can hold the 10 m ones beside the 5 m
+    code. A catalogue-only run would have joined them into archipelago-5m.tif."""
+    _building_files(tmp_path, old=tuple(ISLANDS))
+    (tmp_path / "statistics" / "layers.json").write_text("{}")
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("the run went on")
+    _measure(monkeypatch)
+    assert _run_main(monkeypatch, tmp_path, argv=arguments, layer_steps=forbidden) == 1
+    out = capsys.readouterr().out
+    assert "REFUSED: buildings-dated/" in out and "2 band(s)" in out
+    assert "python scripts/build.py --layer buildings-dated --no-seam" in out
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+
+
+def test_rebuilding_every_island_of_the_layer_is_not_stopped_by_its_old_files(seam, monkeypatch, tmp_path):
+    """It is the command the refusal names, so it has to work."""
+    _building_files(tmp_path, old=tuple(ISLANDS))
+    assert build.files_of_another_version({("buildings-dated", i) for i in ISLANDS}) == []
+    _building_files(tmp_path, old=("Tenerife",))
+    assert [w.split(" has ")[0] for w in build.files_of_another_version(set())] == ["buildings-dated/tenerife.tif"]
+
+
+def test_the_mosaic_step_refuses_old_island_files_by_itself(seam, tmp_path):
+    _building_files(tmp_path, old=("La Palma",))
+    written, gates = build.write_mosaics([{"layer": "buildings-dated"}], {})
+    assert written == [] and not (tmp_path / "buildings-dated" / "archipelago-5m.tif").exists()
+    assert len(gates) == 1 and not gates[0].passed and "la-palma.tif has 2 band(s)" in gates[0].detail
+
+
+@pytest.mark.needs_rasters
+def test_every_island_file_on_disk_is_what_its_layer_declares(monkeypatch):
+    """`bands`, `resolution_m` and `native_pixel_deg` of every layer, against real files."""
+    assert build.files_of_another_version(set()) == []
+
+
 def test_missing_rasters_names_each_published_file_that_is_not_there(seam, tmp_path):
-    wanted = [f"{name}/archipelago.tif" for name in build.layers.LAYERS]
-    wanted += [f"density-current/{i.lower().replace(' ', '-')}.confidence.tif" for i in ISLANDS]
+    wanted = [f"{name}/{spec.mosaic_name}.tif" for name, spec in build.layers.LAYERS.items()]
     assert sorted(build._missing_rasters()) == sorted(wanted)
     for name in wanted:
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).touch()
     assert build._missing_rasters() == []
-    (tmp_path / "density-current" / "tenerife.confidence.tif").unlink()
-    assert build._missing_rasters() == ["density-current/tenerife.confidence.tif"]
+    (tmp_path / "density-current" / "archipelago.tif").unlink()
+    assert build._missing_rasters() == ["density-current/archipelago.tif"]
 
 
 def test_a_document_sync_that_returns_an_error_is_reported(seam, monkeypatch, tmp_path, capsys):
@@ -383,7 +462,7 @@ def test_the_build_checks_empty_ground_for_exactly_the_layers_that_claim_buildin
         if callable(getattr(build.qa, name)) and not name.startswith("_") and name.islower():
             monkeypatch.setattr(build.qa, name, lambda *a, **k: None)
     monkeypatch.setattr(build.qa, "negative_control", lambda layer, *a: asked.append(layer))
-    built = SimpleNamespace(data=np.zeros((2, 2), "uint8"), transform=None, nodata=0, companions=[],
+    built = SimpleNamespace(data=np.zeros((2, 2), "uint8"), transform=None, nodata=0,
                             properties={"change_km2": {label: {} for _, label in layers.LOSS_PERIODS}})
     for spec in layers.LAYERS.values():
         try:

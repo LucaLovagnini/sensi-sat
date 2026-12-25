@@ -5,11 +5,11 @@ entry declares what it measures, at what resolution, in what encoding, and from
 which sources — and then builds itself from the adapters in `datasets/` and the
 operations in `derive.py`. `scripts/build.py` is only a command line over this.
 
-    buildings-dated       cadastre           10 m   year built/rebuilt  + provenance
+    buildings-dated       cadastre            5 m   year built/rebuilt
     settlement-era-a      WSF Evolution      10 m   year first built    + provenance
     settlement-era-b      WSF Tracker        10 m   epoch first built
     covered-agriculture   Mapa de Cultivos   10 m   binary
-    density-current       Copernicus IMD     10 m   % sealed            + confidence
+    density-current       Copernicus IMD     10 m   % sealed
     density-trend         GHSL               ~92 m  m2 built per cell, 10 epochs
     loss-events           Copernicus IBUC    20 m   change classes,     2 periods
 
@@ -53,34 +53,8 @@ from rasterio.warp import Resampling
 from . import derive
 from . import encoding as enc
 from .config import ISLAND_BBOX
-from .grid import PIXEL_DEG, for_island, snap
+from .grid import NOMINAL_M, PIXEL_DEG, for_island, snap, split
 from .raster import area_km2, row_areas_m2, weighted_km2
-
-
-@dataclass(frozen=True)
-class Companion:
-    """A file published beside a layer, for readers who want it.
-
-    Not every useful raster belongs in the layer everyone downloads. The
-    imperviousness confidence grid is the case that forced this: it is genuinely
-    useful to an analyst asking how far to trust a pixel, and it is also 52
-    distinct values scattered over 23 million pixels, which compresses badly
-    enough to cost 9.5 MB against the 4.2 MB of the data it annotates. Folded in
-    as a second band it tripled the download for every visitor to buy something
-    almost none of them would open. As its own asset it costs nothing until asked
-    for, and STAC has exactly this concept, so nothing is lost and nothing is hidden.
-    """
-
-    key: str
-    data: np.ndarray
-    band_descriptions: list[str]
-    title: str
-    roles: list[str] = field(default_factory=lambda: ["metadata"])
-    resampling: Resampling = Resampling.nearest
-    # Its own, not the layer's: the confidence grid's 0 means "no confidence value
-    # here" (sea, or a pixel IMD does not cover), so it keeps nodata 0 while the
-    # sealing layer it annotates has none.
-    nodata: float | None = 0
 
 
 @dataclass(frozen=True)
@@ -126,7 +100,6 @@ class Built:
     properties: dict = field(default_factory=dict)
     nodata: float | None = 0
     resampling: Resampling = Resampling.mode
-    companions: list[Companion] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -154,6 +127,11 @@ class LayerSpec:
     # so the catalogue, the page and CI agree in a clone that never downloaded
     # anything; tests/test_catalog.py pins it to the manifest wherever one exists.
     read: str | None = None
+    # Bands in each file, and the width of its pixels in degrees where that is not a share
+    # of the 10 m grid's. With `resolution_m` they say what a file of this layer looks like,
+    # so one left on disk by an earlier version of the layer is recognised (qa.fits_layer).
+    bands: int = 1
+    native_pixel_deg: float | None = None
     # Block size for the archipelago mosaic. 1024 keeps the tile-offset table small
     # -- a reader fetches it IN FULL before drawing anything, and at 256 the
     # archipelago grid costs 334 KiB of header against 23 KiB at 1024. The exception
@@ -161,6 +139,18 @@ class LayerSpec:
     # decodes the whole tile, and density-trend's ten uint16 epochs would mean a
     # 20 MB decode to answer a question about one of them. See sensisat/mosaic.py.
     mosaic_blocksize: int = 1024
+    # The published file's name, without its folder or ending. A raster whose pixels or
+    # layout change gets a NEW name, and the old object stays on the server for a while.
+    # Browsers cache index.json and the start of a raster, so under one name an older map
+    # can read a newer file: reproduced with the 5 m building layer, it reported four
+    # times the buildings, and a map left open while the file was replaced lost them
+    # (issue #86). `KEPT` in scripts/prune_r2.py says which old names must stay.
+    mosaic_name: str = "archipelago"
+    # The TIFF "predictor" of the mosaic: 2 stores each pixel as its difference from the
+    # one before, which helps DEFLATE on smooth values and hurts it on scattered ones.
+    # Measured on the building layer at 5 m, one band, 512 blocks: 14.3 MB without it
+    # (1), 15.7 MB with it (2). The others keep 2, the value they were published with.
+    mosaic_predictor: int = 2
     # Can this layer commit a false positive that a negative control would catch?
     # Only for layers a classifier produced. `covered-agriculture` is a
     # rasterised official crop survey, so there is no classifier to be wrong — and
@@ -168,6 +158,17 @@ class LayerSpec:
     # are real. Testing it against a no-settlement control measured 0.333 % on La
     # Palma and read as a failure when it was the gate being misapplied.
     commission_risk: bool = True
+
+    @property
+    def pixel_deg(self) -> float:
+        """How wide a pixel of this layer's files is, in degrees."""
+        return self.native_pixel_deg or PIXEL_DEG * self.resolution_m / NOMINAL_M
+
+    @property
+    def parts(self) -> int | None:
+        """Into how many the layer cuts each side of a shared 10 m pixel: 1 for a 10 m
+        layer, 2 for a 5 m one, None for a layer that is not on that grid or is coarser."""
+        return NOMINAL_M // self.resolution_m if NOMINAL_M % self.resolution_m == 0 else None
 
     @property
     def says_built_or_not(self) -> bool:
@@ -249,9 +250,19 @@ def temporal_end(spec: LayerSpec, per_island: dict[str, dict] | None) -> str:
 # 1. buildings-dated — the primary pre-2016 timeline for Spain (M1.1)
 # ---------------------------------------------------------------------------
 def _buildings_dated(island: str) -> Built:
+    """One band: the year alone says everything a provenance band would.
+
+    `settlement-era-a` carries a second band because its two facts come from two
+    products. Here both come from one row of the register: a pixel with a year is dated
+    and a pixel with 255 is not. The band was checked before it went: on every file of
+    the 10 m layer it equalled that rule at every pixel (issue #86). At 5 m the file is
+    23.9 MB with it and 14.0 MB as published, without it and without the predictor.
+    """
     from .datasets import cadastre
 
-    transform, shape = for_island(island)
+    # The register gives outlines, not pixels, so this layer can be finer than the
+    # satellite ones, and at 10 m it lost one building in seven (15.1 %).
+    transform, shape = split(*for_island(island), LAYERS["buildings-dated"].parts)
     years, _, crs = cadastre.year_first_built(island, transform=transform, shape=shape)
     land = derive.island_mask(island, transform, shape, crs)
     years = np.where(land, years, enc.NOT_BUILT).astype(enc.DTYPE)
@@ -262,10 +273,10 @@ def _buildings_dated(island: str) -> Built:
 
     codes = cadastre.codes_for(island)
     return Built(
-        data=np.stack([years, provenance]),
+        data=years,
         transform=transform, crs=crs,
         band_descriptions=["year built or comprehensively rebuilt "
-                           "(uint8, year-1899; 255 = undated)", "provenance"],
+                           "(uint8, year-1899; 255 = undated)"],
         properties={
             "municipalities": len(codes),
             "footprint_km2": round(area_km2(years > 0, transform), 3),
@@ -293,15 +304,16 @@ def extent_by_year(years: np.ndarray, transform) -> dict[int, float]:
     dated = (years > 0) & (years != enc.UNDATED)
     if not dated.any():
         return {}
-    cell = row_areas_m2(years.shape, transform)
-    yr = years.astype(np.int32) + enc.YEAR_OFFSET
-    lo, hi = int(yr[dated].min()), int(yr[dated].max())
-    # area added in each year, then a running sum — one pass, not one per year
-    added = {y: float(((dated & (yr == y)) * cell).sum() / 1e6) for y in range(lo, hi + 1)}
+    # Count each value row by row, because every pixel of a row has the same area. One
+    # pass, and no array the size of the island in floating point: Tenerife at 5 m is
+    # 312 million pixels, which one pass per year would turn into 2.5 GB each time.
+    counts = np.stack([np.bincount(row, minlength=256) for row in years])
+    added = (counts * row_areas_m2(years.shape, transform)).sum(axis=0) / 1e6
+    lo, hi = int(years[dated].min()), int(years[dated].max())
     out, total = {}, 0.0
-    for y in range(lo, hi + 1):
-        total += added[y]
-        out[y] = round(total, 3)
+    for value in range(lo, hi + 1):
+        total += float(added[value])
+        out[value + enc.YEAR_OFFSET] = round(total, 3)
     return out
 
 
@@ -430,18 +442,15 @@ def _density_current(island: str) -> Built:
     # came out about 1 % low (issue #33).
     sealed_all = np.rint(np.where(land, sealed, 0)).astype("uint8")
     sealed_urban = np.rint(np.where(land & ~gh.astype(bool), sealed, 0)).astype("uint8")
-    # Nearest-neighbour keeps the confidence product's own whole numbers; nothing to round.
+    # Copernicus's own confidence in each value, for the two statistics below only. It was
+    # published as a raster per island until 2026-12-25: docs/pipeline.md, "Size", says why
+    # not any more and how to make one again. Nearest-neighbour keeps its whole numbers.
     conf = np.where(land & (conf <= 100), conf, 0).astype("uint8")
 
     return Built(
         data=sealed_urban,
         transform=transform, crs="EPSG:4326",
         band_descriptions=["% of pixel sealed, 2024 (greenhouses removed)"],
-        companions=[Companion(
-            key="confidence", data=conf,
-            band_descriptions=["confidence %, Copernicus Imperviousness Density 2024"],
-            title="Imperviousness confidence",
-        )],
         # The sealed areas are measured on the rounded layer, the bytes a reader
         # downloads, and not on the unrounded blend. The two differ by 0.009 km2 in
         # about 321 for the archipelago (rounding, unlike truncation, errs both
@@ -546,7 +555,7 @@ def _loss_events(island: str) -> Built:
 # ---------------------------------------------------------------------------
 LAYERS: dict[str, LayerSpec] = {
     "buildings-dated": LayerSpec(
-        "buildings-dated", "Buildings, dated by the cadastre", "surface", "year first built", 10,
+        "buildings-dated", "Buildings, dated by the cadastre", "surface", "year first built", 5,
         ["Catastro INSPIRE Buildings"], _buildings_dated,
         "The ground covered by the buildings of the Spanish register, carrying the year each "
         "was built OR COMPREHENSIVELY REBUILT — the Catastro resets the year on a reforma "
@@ -555,8 +564,10 @@ LAYERS: dict[str, LayerSpec] = {
         "records a building some time after it is finished. Sees dispersed rural "
         "buildings satellites miss; blind to roads, ports and anything demolished "
         "before today. A pixel is set only where a building covers its centre: the area "
-        "comes out right, but a small building may not be drawn, so do not count buildings.",
-        start="1900-01-01", end=None, read="2026-09-19",
+        "comes out right, but a very small building may cover none, and neighbours merge, "
+        "so do not count buildings.",
+        start="1900-01-01", end=None, read="2026-09-19", mosaic_predictor=1,
+        mosaic_name="archipelago-5m",
     ),
     "settlement-era-a": LayerSpec(
         "settlement-era-a", "Settlement extent to 2015", "extent", "year first built", 10,
@@ -564,7 +575,7 @@ LAYERS: dict[str, LayerSpec] = {
         "Settlement clusters including roads and infrastructure, dated 1985-2015, draped "
         "from 30 m onto the 10 m footprint. The {undated_pct} % that cannot inherit a "
         "year is kept as an explicit undated class rather than given an invented one.",
-        start="1985-01-01", end="2016-07-01",
+        start="1985-01-01", end="2016-07-01", bands=2,
     ),
     "settlement-era-b": LayerSpec(
         "settlement-era-b", "Settlement extent 2016 onward", "extent", "epoch first built", 10,
@@ -601,14 +612,14 @@ LAYERS: dict[str, LayerSpec] = {
         # Ten pixel-interleaved uint16 epochs: a 1024 tile would decode 20 MB to
         # answer a question about one epoch. The archipelago image is coarse enough
         # (~92 m) that 256 costs little header anyway.
-        mosaic_blocksize=256,
+        mosaic_blocksize=256, bands=len(TREND_EPOCHS), native_pixel_deg=1 / 1200,
     ),
     "loss-events": LayerSpec(
         "loss-events", "Built-up gained and lost", "change", "classes", 20,
         ["Copernicus Impervious Built-Up Change"], _loss_events,
         "Purpose-built change layers for 2018-2021 and 2021-2024, the only source here "
         "able to record built-up disappearing.",
-        start="2018-01-01", end="2024-12-31",
+        start="2018-01-01", end="2024-12-31", bands=len(LOSS_PERIODS),
     ),
 }
 

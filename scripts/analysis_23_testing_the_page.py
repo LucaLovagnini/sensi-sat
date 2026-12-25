@@ -35,6 +35,7 @@ from rasterio.windows import from_bounds
 
 from sensisat import encoding as enc
 from sensisat import zones
+from sensisat.catalog import mosaic_path
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED
 from sensisat.datasets import cadastre, wsf
 from sensisat.raster import area_km2
@@ -45,7 +46,7 @@ ROUND_YEARS = {1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1975, 1980}
 
 
 def read_layer(name: str, bounds):
-    with rasterio.open(PROCESSED / name / "archipelago.tif") as src:
+    with rasterio.open(mosaic_path(PROCESSED, name)) as src:
         window = from_bounds(*bounds, src.transform).round_offsets().round_lengths()
         return src.read(1, window=window, boundless=True, fill_value=0), src.window_transform(window), src.crs
 

@@ -1,9 +1,9 @@
 {
   "viewer/about-the-data.html": {
-    "generated": 33,
+    "generated": 37,
     "superscript": 3,
     "citation": 33,
-    "doi": 2,
+    "doi": 3,
     "url": 0,
     "entity": 0,
     "css": 0,
@@ -14,7 +14,7 @@
     "version": 1,
     "comment": 0,
     "reference": 25,
-    "year": 159,
+    "year": 170,
     "list_marker": 0
   },
   "viewer/how-it-works.html": {
@@ -32,7 +32,7 @@
     "version": 0,
     "comment": 0,
     "reference": 7,
-    "year": 54,
+    "year": 55,
     "list_marker": 0
   },
   "README.md": {
@@ -143,8 +143,8 @@
     "regulation": 0,
     "version": 0,
     "comment": 0,
-    "reference": 1,
-    "year": 26,
+    "reference": 0,
+    "year": 24,
     "list_marker": 0
   }
 }

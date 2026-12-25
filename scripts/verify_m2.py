@@ -54,7 +54,7 @@ def main() -> int:
     ratio = total_2020 / 100.3
     check("cadastre footprint by 2020 ~ 100.3 km2", 0.95 <= ratio <= 1.08,
           f"{total_2020:.2f} km2 = {ratio:.3f}x M0 "
-          f"(10 m rasterisation vs HISDAC-ES exact polygon area)")
+          f"({LAYERS['buildings-dated'].resolution_m} m rasterisation vs HISDAC-ES exact polygon area)")
 
     # 3. The greenhouse mask reproduces analysis 3's definition factor.
     seam = pd.DataFrame(json.loads((PROCESSED / "statistics" / "seam.json").read_text()))
@@ -82,10 +82,8 @@ def main() -> int:
 
     # 6. Size. Reported, not asserted — see the note below.
     total_mib = sum(f.stat().st_size for f in PROCESSED.rglob("*") if f.is_file()) / 1048576
-    viewer_mib = sum(f.stat().st_size for f in PROCESSED.rglob("*.tif")
-                     if ".confidence." not in f.name) / 1048576
-    print(f"\n  published {total_mib:.1f} MiB total; {viewer_mib:.1f} MiB excluding the "
-          f"confidence companions")
+    published = json.loads((PROCESSED / "statistics" / "sizes.json").read_text())["published_bytes"] / 1048576
+    print(f"\n  {total_mib:.1f} MiB on disk, {published:.1f} MiB of it published")
 
     passed = sum(1 for _, ok, _ in CHECKS if ok)
     print(f"\n  {passed}/{len(CHECKS)} acceptance checks passed")

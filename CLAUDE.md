@@ -30,7 +30,7 @@ about working here:
   a stated assumption can carry.
 
 ## Current state (2026-09-20)
-<!-- figures: docs/validation.md; docs/data-evaluation.md @ 2026-12-01 -->
+<!-- figures: docs/validation.md; docs/data-evaluation.md; scripts/m3_rescore.py @ 2026-12-25 -->
 
 M0 (data evaluation), M1 (source decisions), M2 (processing pipeline), M3
 (accuracy assessment), M4 (viewer) and M4b (the public "about the data" page) are
@@ -42,7 +42,13 @@ acceptance `python scripts/verify_m4c.py`). **The repository went public on
 per-zone statistics panel, attribution and releases — remains.
 
 M3's result, in `docs/validation.md`, measured on **30 m squares** (see point 16) and
-judged by one interpreter, the author. User's accuracy, first reading: **98.1 % ± 2.7**
+judged by one interpreter, the author, **was for the building layer with 10 m pixels.** The
+layer has had 5 m pixels since 2026-12-25; §11 there scores the same judgements against
+it. Only "holds no building" can be scored whole (**98.4 % ± 1.1**). The other three
+classes gained land that no judged square, or only three, stands for (21, 24 and 31 % of
+their area), so they have a figure only where both maps agree: 98.1 % ± 2.7, 70.4 % ± 10.0 and 69.7 % ± 10.4.
+Always give the share with the figure, and never say the finer map is more accurate: that
+is not shown. The 10 m results, user's accuracy, first reading: **98.1 % ± 2.7**
 for "holds a pre-2015 building" and **98.0 % ± 1.2** for "holds no building" (both
 read once), **64.1 % ± 9.9** for "holds a building that appeared 2015–2024" and
 **71.8 % ± 9.6** for the undated class. A second, non-blind reading of those two weak
@@ -54,11 +60,14 @@ against the 100 km² of footprint.
 
 **The layer's years mean "built OR comprehensively rebuilt"**, by the Catastro's own
 definition — a *reforma integral* resets the year (`data-evaluation.md` §11). That is
-one of three observed reasons why about a third (32.6 % ± 9.6) of the squares the map
-marks as new construction 2015–2024 already held a building in 2015. The other two are
-older registered buildings too small for the raster to draw, and shells left
+one of three observed reasons why about a third (32.6 % ± 9.6) of the squares the 10 m map
+marked as new construction 2015–2024 already held a building in 2015. The other two are
+older registered buildings that raster lost or drew just outside the square, and shells left
 unfinished in the 2008 crash and completed years later (`validation.md` §5). The
-renovation part is a definition we misread, not a data fault.
+renovation part is a definition we misread, not a data fault. Among the squares that the
+10 m and the 5 m map both call new, 25.9 % ± 9.6 (21 of 81) already held a building in 2015.
+That is another set of squares, not an improved figure, and only 1 of the 21 has an older
+registered building inside it (§11).
 
 **The decisions are in `docs/decisions.md`.** The plan that held them
 (`~/.claude/plans/ok-i-think-that-purrfect-horizon.md`, kept outside the repo on
@@ -83,10 +92,10 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | | |
 |---|---|
 | `sensisat/` | the package — adapters, grid, encoding, derivation, QA, catalogue |
-| `scripts/analysis_01..24` | the evidence; every number in the docs is reproducible from these |
+| `scripts/analysis_01..26` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
 | `scripts/build.py` | M2: produce, check and catalogue the seven layers |
 | `scripts/verify_m2.py` | M2's acceptance criteria as an executable check |
-| `scripts/m3_*.py` | M3: `sample` (draw), `label` via viewer, `score` (Olofsson), `diagnose`, `recheck`, `review` |
+| `scripts/m3_*.py` | M3: `sample` (draw), `label` via viewer, `score` (Olofsson), `rescore` (the same judgements against the 5 m layer, Stehman), `diagnose`, `recheck`, `review` |
 | `scripts/sync_docs.py` | rewrite (or `--check`) every live figure in the documents |
 | `sensisat/translation.py`, `scripts/translation.py` | the check that blocks a release while a Spanish text no longer matches the English it was translated from; `--check`, `create`, `accept`. How to use it: `docs/viewer.md` §8 |
 | `scripts/plan_review.py` | list the plan's forward-looking sentences and the build figures typed into it — the plan is outside the repo, so nothing else checks it |
@@ -146,7 +155,7 @@ pytest && ruff check .          # M0 analysis scripts have relaxed layout rules
 ```
 
 ## Things that are easy to get wrong here
-<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py @ 2026-12-24 -->
+<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py @ 2026-12-25 -->
 
 These each cost real time to find. Read before touching the data code.
 
@@ -156,14 +165,21 @@ These each cost real time to find. Read before touching the data code.
    measure change. `datasets/copernicus.py` carries this warning in its docstring.
 2. **Pixels are degrees, not metres.** A "10 m" pixel is ~88 m² at 28°N, not 100.
    Counting pixels and multiplying overstates area by ~12 %. Use
-   `raster.area_km2`, which integrates row by row.
+   `raster.area_km2`, which integrates row by row. **And they are not all one size:**
+   since 2026-12-25 `buildings-dated` has 5 m pixels, four in each shared 10 m one
+   (issue #86). Read a file's transform; count in 10 m pixels with `grid.parts_of`; make
+   a finer grid with `grid.split`, never with `for_island(island, PIXEL_DEG / 2)`, which
+   does not line up on every island. In the viewer, `entry.pixelDeg` and `rowAreas()`.
+   **A raster that changes gets a new file name** (`LayerSpec.mosaic_name`,
+   `catalog.mosaic_path`; never type `archipelago.tif`), and the old file stays on the
+   server, because maps and indexes already in browsers go on reading it.
 3. **Extent and surface are different quantities.** Extent = pixels *containing*
    settlement (saturates); surface = m² of built cover (keeps growing). Never compare
    one against the other, and compare their growth only when both come from **one
    source**. Until 2026-12-24 this list said the gap "reverses" on Fuerteventura (+400 %
    extent vs +162 % surface, 1990→2015): that set WSF Evolution against GHSL. On the
-   cadastre alone it is +134.6 % vs +166.8 %, and surface grows faster on all four large
-   islands (analysis 22). WSF Evolution's 1994 and 2000 jumps on Fuerteventura and
+   cadastre alone it is +132.0 % vs +167.1 %, and surface grows faster on all four large
+   islands (analysis 22, on the 5 m layer). WSF Evolution's 1994 and 2000 jumps on Fuerteventura and
    Lanzarote are late detection, not building.
 4. **Every product means something different by "built".** Archipelago totals:
    CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, Copernicus built-up

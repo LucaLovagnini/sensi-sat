@@ -65,3 +65,31 @@ def test_unchanged_tree_uploads_nothing(tree, monkeypatch):
     _, sent = tree
     assert run(monkeypatch) == 0
     assert sent == []
+
+
+def test_what_points_at_a_file_goes_up_after_it_and_not_when_it_failed(tree, monkeypatch, capsys):
+    """The catalogue names the rasters and index.json sends a map to both, so neither may
+    name a file that is not there."""
+    data, sent = tree
+    (data / "z.tif").write_bytes(b"new raster")
+    (data / "catalog.json").write_text("{}")
+    (data / "index.json").write_text('{"v": 2}')
+    assert run(monkeypatch, "--allow-index") == 0
+    assert sent == ["z.tif", "catalog.json", "index.json"]
+
+    (data / "z.tif").write_bytes(b"newer raster")
+    (data / "catalog.json").write_text('{"v": 3}')
+    (data / "index.json").write_text('{"v": 3}')
+    sent.clear()
+    working = upload_r2.put
+    monkeypatch.setattr(upload_r2, "put", lambda path, bucket, prefix="": (sent.append(path.name) or path, False, "no"))
+    assert run(monkeypatch, "--allow-index") == 2
+    assert sent == ["z.tif"]
+    out = capsys.readouterr().out
+    assert "1 failed, and 2 that point at them were not sent" in out and "--allow-index" in out
+    assert set(json.loads(upload_r2.MANIFEST.read_text())) == {"a.tif"}
+
+    sent.clear()
+    monkeypatch.setattr(upload_r2, "put", working)
+    assert run(monkeypatch, "--allow-index") == 0
+    assert sent == ["z.tif", "catalog.json", "index.json"], "the next run sends all three, and a.tif not again"

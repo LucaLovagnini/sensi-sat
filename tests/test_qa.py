@@ -84,6 +84,26 @@ def test_grid_alignment_gate_catches_a_slip():
     assert not any(g.passed for g in bad)
 
 
+def test_a_finer_layer_is_held_to_the_shared_grid_too():
+    """`grid_alignment` compares layers with identical pixels, so the 5 m building layer
+    would have left it unnoticed: a skipped check is not a passed one (CLAUDE.md #11)."""
+    from rasterio.transform import Affine
+
+    from sensisat.grid import PIXEL_DEG, for_island, split
+
+    coarse = for_island("El Hierro")
+    transform, shape = split(*coarse, 2)
+    gate = qa.grid_nesting("buildings-dated", "El Hierro", (transform, shape), coarse, 2)
+    assert gate.passed and not gate.skipped and gate.gate == "grid-alignment"
+
+    for wrong in ((transform * Affine.translation(1, 0), shape),        # one small pixel east
+                  (transform * Affine.translation(0.5, 0), shape),
+                  (transform, (shape[0], shape[1] - 2)),
+                  for_island("El Hierro", PIXEL_DEG / 2),
+                  coarse):
+        assert not qa.grid_nesting("buildings-dated", "El Hierro", wrong, coarse, 2).passed
+
+
 def test_a_skipped_gate_is_not_counted_as_a_pass():
     """A check that did not run must not inflate the score.
 

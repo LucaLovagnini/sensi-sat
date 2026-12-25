@@ -29,7 +29,7 @@ import rasterio
 from rasterio.transform import Affine
 
 from .config import FIGURES
-from .grid import same_grid
+from .grid import nests, same_grid
 from .raster import area_km2, iou
 
 CORINE_TABLE = FIGURES / "data" / "m0_corine_2018.csv"
@@ -235,6 +235,39 @@ def grid_alignment(island: str, grids: dict[str, tuple[Affine, tuple[int, int]]]
                         f"identical to {reference_name}",
                         "" if ok else f"{g[1]} vs {reference[1]}"))
     return out
+
+
+def grid_nesting(layer: str, island: str, fine: tuple[Affine, tuple[int, int]],
+                 coarse: tuple[Affine, tuple[int, int]], parts: int) -> Gate:
+    """Does a finer layer cut each shared 10 m pixel into exactly `parts` x `parts`?
+
+    `grid_alignment` asks whether layers have identical grids, so it cannot be asked of
+    the 5 m building layer, and leaving that layer out would let a half-pixel slip
+    through unseen. This asks the same thing of it against the shared grid itself, so it
+    runs even when no other layer was built in the run.
+    """
+    ok = nests(fine, coarse, parts)
+    return Gate("grid-alignment", layer, island, ok, None,
+                f"{parts} x {parts} in each shared pixel",
+                "" if ok else f"{fine[1]} at {fine[0][:6]} vs {coarse[1]} at {coarse[0][:6]}")
+
+
+def fits_layer(path: Path, spec) -> str | None:
+    """What is wrong with this island file for the layer as it is defined now, or None.
+
+    The island files stay on disk between builds and are not in git, so a checkout can
+    hold those of an earlier version of a layer. When the building layer went from 10 m
+    and two bands to 5 m and one, joining such files would have written the old map under
+    the new file's name (`archipelago-5m.tif`), and every other check compares a mosaic
+    with its island files, which agree with each other.
+    """
+    with rasterio.open(path) as src:
+        step, bands = abs(src.transform.a), src.count
+    if bands == spec.bands and abs(step / spec.pixel_deg - 1) < 1e-6:
+        return None
+    return (f"{path.parent.name}/{path.name} has {bands} band(s) and pixels of {step:.4g} degrees, "
+            f"and the layer is now {spec.bands} band(s) and {spec.pixel_deg:.4g} ({spec.resolution_m} m): "
+            f"rebuild it with python scripts/build.py --layer {spec.name} --no-seam")
 
 
 def cog_valid(path: Path, layer: str = "", island: str = "-") -> Gate:

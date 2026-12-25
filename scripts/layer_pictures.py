@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensisat import encoding as enc  # noqa: E402
 from sensisat import facts  # noqa: E402
+from sensisat.catalog import mosaic_path  # noqa: E402
 from sensisat.config import EARTH_MERIDIONAL_M_PER_DEG, PROCESSED, ROOT, pixel_area_m2  # noqa: E402
 
 OUT = ROOT / "viewer" / "pictures"
@@ -126,7 +127,7 @@ def main() -> int:
     from PIL import Image
     from PIL.PngImagePlugin import PngInfo
 
-    missing = [name for name in LAYERS if not (PROCESSED / name / "archipelago.tif").exists()]
+    missing = [name for name in LAYERS if not mosaic_path(PROCESSED, name).exists()]
     if missing:
         print(f"not in {PROCESSED}: {', '.join(missing)} — run scripts/build.py first")
         return 1
@@ -135,7 +136,7 @@ def main() -> int:
         meta = PngInfo()
         meta.add_itxt("Copyright", "SensiSat, CC BY 4.0, https://sensisat.org")
         meta.add_itxt(STATISTICS_KEY, statistics_digest(name))
-        im = Image.fromarray(np.rint(picture(name, PROCESSED / name / "archipelago.tif")).astype("uint8"))
+        im = Image.fromarray(np.rint(picture(name, mosaic_path(PROCESSED, name))).astype("uint8"))
         im.quantize(64).save(OUT / f"{name}.png", optimize=True, pnginfo=meta)
     if args.photograph:
         photograph().save(OUT / "place.jpg", quality=82, optimize=True)

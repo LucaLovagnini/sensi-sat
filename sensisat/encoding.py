@@ -34,7 +34,9 @@ NOT_BUILT = 0
 UNDATED = 255
 DTYPE = "uint8"
 
-# Provenance is a second band answering "where did this pixel's year come from?".
+# Provenance answers "where did this pixel's year come from?". It is a second band in
+# `settlement-era-a`; the building layer ships only the year, which already says it
+# (`layers._buildings_dated`), and uses these names for its statistics.
 # It is what lets the map say `pre-2016 undated` in its own colour instead of
 # quietly folding unknowns into a year nobody measured.
 # Exactly three states, because exactly three occur. A fourth was defined here at

@@ -67,7 +67,7 @@ from ..grid import for_island
 NAME = "Catastro INSPIRE Buildings (Direccion General del Catastro)"
 MEASURE = "extent"
 ENCODING = "year first built"
-RESOLUTION_M = 10
+RESOLUTION_M = 5         # what we publish it at; the outlines themselves are vectors
 LICENSE = "Free reuse with attribution (Direccion General del Catastro)"
 SOURCE_URL = "https://www.catastro.hacienda.gob.es/webinspire/index.html"
 
@@ -335,8 +335,9 @@ def codes_for(island: str) -> list[str]:
 def year_first_built(island: str, *, codes: list[str] | None = None,
                      transform: Affine | None = None, shape: tuple[int, int] | None = None,
                      progress: bool = True) -> tuple[np.ndarray, Affine, str]:
-    """Rasterise an island's buildings onto the shared 10 m grid.
+    """Rasterise an island's buildings, onto the shared 10 m grid unless given another.
 
+    The published layer gives the same grid cut in two each way (`grid.split`), 5 m.
     Returns (uint8 array, transform, crs) in the encoding documented above.
 
     **Paint order is the whole algorithm.** Where buildings overlap a pixel, the

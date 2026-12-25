@@ -49,7 +49,8 @@ from pystac.extensions.raster import DataType, RasterBand, RasterExtension
 from shapely.geometry import box, mapping
 
 from . import encoding as enc
-from .layers import crash_pct, series_last_year, temporal_end
+from .grid import NOMINAL_M
+from .layers import LAYERS, crash_pct, series_last_year, temporal_end
 
 PROCESSING_EXT = "https://stac-extensions.github.io/processing/v1.1.0/schema.json"
 
@@ -156,6 +157,15 @@ PROVENANCE_CLASSES = [
     for code, label in enc.PROVENANCE.items()
 ]
 
+#: The codes that are not years in a year layer of ONE band. The building layer has no
+#: provenance band (`layers._buildings_dated`), so listing that band's classes for it would
+#: tell a reader that 1, which is the year 1900, means "dated by the source".
+YEAR_BAND_CLASSES = [
+    Classification.create(value=code, description=label, name=_class_name(label))
+    for code, label in ((enc.NOT_BUILT, "no building drawn"),
+                        (enc.UNDATED, "a registered outline without a year"))
+]
+
 UNITS = {
     "year first built": "year (uint8, year-1899; 255 = built, year unknown)",
     "epoch first built": "epoch index (1 = 2016-07, 20 = 2026-01)",
@@ -173,12 +183,14 @@ UNITS = {
 #: the asset gets the archipelago, and the item's bbox says which part is that
 #: island's. The viewer needs one file because OpenLayers cannot composite several
 #: GeoTIFF sources into one layer, and nothing is lost: a COG is read in slices
-#: whatever its extent.
-MOSAIC = "archipelago"
+#: whatever its extent. `LayerSpec.mosaic_name` says what the file is called.
+def mosaic_file(layer: str) -> str:
+    """The file name of a layer's published raster, `archipelago.tif` for most."""
+    return f"{LAYERS[layer].mosaic_name}.tif"
 
 
-def is_build_intermediate(name: str) -> bool:
-    """Is this file built but not published?
+def is_build_intermediate(name: str, layer: str) -> bool:
+    """Is this file, in the folder of this layer, built but not published?
 
     The per-island COGs are still produced, still gated and still what the
     statistics are computed from — but every STAC item names the archipelago mosaic
@@ -188,10 +200,11 @@ def is_build_intermediate(name: str) -> bool:
     One definition, because two would drift: `publish.py` uses it to decide what to
     copy and `published_sizes()` uses it to decide what to count, and a figure
     describing "what a host would serve" must be measured over exactly what is
-    served.
+    served. A raster left from before a layer's file was renamed is an intermediate
+    too: whatever is in the folder, one raster per layer ships.
     """
-    return (name.endswith(".tif") and name != f"{MOSAIC}.tif"
-            and not name.endswith(".confidence.tif"))
+    published = layer in LAYERS and name == mosaic_file(layer)
+    return name.endswith(".tif") and not published
 
 
 #: Names a machine leaves behind in a folder, which no build writes. A list rather than
@@ -236,8 +249,6 @@ def published_sizes(processed: Path, index_bytes: int) -> dict:
     here, once, and records them beside the statistics, which are tracked.
 
     - `mosaic_bytes`: per layer, its archipelago COG, the one file the viewer reads.
-    - `confidence_bytes`: the per-island confidence companions of density-current,
-      published as STAC assets of their own, so inside no layer's mosaic.
     - `published_bytes`: every file `publish.py` copies into dist/data/, which is
       every file under `processed` that is neither a build intermediate nor local
       clutter (`is_local_clutter`), measured as it will be served. Two files are
@@ -256,14 +267,11 @@ def published_sizes(processed: Path, index_bytes: int) -> dict:
     def wanted(path: Path) -> bool:
         return not any(is_local_clutter(part) for part in path.relative_to(processed).parts)
 
-    mosaics = {p.parent.name: p.stat().st_size for p in sorted(processed.glob(f"*/{MOSAIC}.tif")) if wanted(p)}
-    confidence = sum(p.stat().st_size for p in (processed / "density-current").glob("*.confidence.tif")
-                     if wanted(p))
+    mosaics = {name: p.stat().st_size for name in sorted(LAYERS) if (p := mosaic_path(processed, name)).exists()}
     counted_apart = {processed / RUNTIME_INDEX, processed / "statistics" / SIZES}
     on_disk = sum(f.stat().st_size for f in processed.rglob("*")
-                  if f.is_file() and wanted(f) and f not in counted_apart and not is_build_intermediate(f.name))
-    return {"mosaic_bytes": mosaics, "confidence_bytes": confidence,
-            "published_bytes": on_disk + index_bytes}
+                  if f.is_file() and wanted(f) and f not in counted_apart and not is_build_intermediate(f.name, f.parent.name))
+    return {"mosaic_bytes": mosaics, "published_bytes": on_disk + index_bytes}
 
 
 def mosaic_path(base_dir: Path, layer: str) -> Path:
@@ -276,7 +284,7 @@ def mosaic_path(base_dir: Path, layer: str) -> Path:
     published one — which is what happened between 2026-09-24 and 2026-10-07, and
     survived only because the pre-migration objects were never deleted from R2.
     """
-    return Path(base_dir) / layer / f"{MOSAIC}.tif"
+    return Path(base_dir) / layer / mosaic_file(layer)
 
 
 def _slug(island: str) -> str:
@@ -342,25 +350,19 @@ def _description_values(spec, props: dict, stats: dict | None,
     return out
 
 
-def _describe_grid(item: pystac.Item, key: str, source: Path) -> None:
-    """State one asset's own shape and transform, read from the file it points at.
+def _describe_grid(asset: pystac.Asset, source: Path) -> None:
+    """State the asset's own shape and transform, read from the file it points at.
 
-    Needed because the assets of an item no longer share a grid: `data` is the
-    archipelago mosaic and a confidence companion covers one island. Item-level
-    projection values apply to every asset that does not override them, so leaving
-    these at item level would tell a client the confidence raster is 53991 pixels
-    wide when it is 3897.
+    On the asset and not on the item, because they are about different ground: the item
+    is one island, and its file holds all eight.
     """
-    if not source.exists():                 # assets-resolve reports the missing file
-        return
     with rasterio.open(source) as src:
-        asset_proj = ProjectionExtension.ext(item.assets[key])
+        asset_proj = ProjectionExtension.ext(asset)
         asset_proj.shape = [src.height, src.width]
         asset_proj.transform = list(src.transform)[:6]
 
 
 def item_for(spec, island: str, properties: dict, path: Path, *, base_dir: Path,
-             companions: dict[str, Path] | None = None,
              stats: dict | None = None) -> pystac.Item:
     """One STAC item: a single layer for a single island, plus everything about it.
 
@@ -420,12 +422,9 @@ def item_for(spec, island: str, properties: dict, path: Path, *, base_dir: Path,
     item.stac_extensions.append(PROCESSING_EXT)
 
     # The projection extension says an ITEM-level value applies to every asset that
-    # does not override it. Since 2026-10-07 the assets of one item do not share a
-    # grid: `data` is the archipelago mosaic, while a confidence companion is its
-    # own island (3341 x 3897 against 19148 x 53991 for density-current/El Hierro).
-    # So only what is genuinely common lives at item level — the CRS, and the bbox,
-    # which is this island's extent and the thing the item is actually about — and
-    # shape and transform are stated per asset, where they are true.
+    # does not override it. So only what is true of the item lives there: the CRS, and
+    # the bbox, which is this island's extent and the thing the item is about. Shape and
+    # transform are the archipelago file's, and are stated on the asset.
     proj = ProjectionExtension.ext(item, add_if_missing=True)
     proj.code = f"EPSG:{epsg}" if epsg else None
     proj.bbox = list(bounds)
@@ -437,20 +436,7 @@ def item_for(spec, island: str, properties: dict, path: Path, *, base_dir: Path,
         title=spec.title,
     )
     item.add_asset("data", asset)
-    _describe_grid(item, "data", mosaic if mosaic.exists() else path)
-
-    # Companions are published beside the layer and belong in the same item, so a
-    # reader can find them without knowing our file-naming convention.
-    for key, companion_path in (companions or {}).items():
-        item.add_asset(key, pystac.Asset(
-            href=str(Path(companion_path).resolve()),
-            media_type=pystac.MediaType.COG,
-            roles=["metadata"],
-            title=f"{spec.title} — {key}",
-        ))
-        # Its own island's grid, not the mosaic's — a confidence companion for
-        # El Hierro is 3341 x 3897 where the mosaic is 19148 x 53991.
-        _describe_grid(item, key, Path(companion_path))
+    _describe_grid(asset, mosaic if mosaic.exists() else path)
 
     unit = UNITS.get(spec.encoding, "")
     bands = []
@@ -469,16 +455,16 @@ def item_for(spec, island: str, properties: dict, path: Path, *, base_dir: Path,
         bands.append(band)
     RasterExtension.ext(asset, add_if_missing=True).bands = bands
 
-    classes = _classes_for(spec, properties)
+    classes = _classes_for(spec, properties, len(bands))
     if classes:
         ClassificationExtension.ext(asset, add_if_missing=True).classes = classes
     return item
 
 
-def _classes_for(spec, properties: dict) -> list[Classification] | None:
+def _classes_for(spec, properties: dict, bands: int) -> list[Classification] | None:
     """Class tables for the layers whose values are codes rather than quantities."""
     if spec.encoding == "year first built":
-        return PROVENANCE_CLASSES
+        return PROVENANCE_CLASSES if bands > 1 else YEAR_BAND_CLASSES
     if spec.encoding == "classes":
         table = properties.get("classes", {})
         return [Classification.create(value=int(v), description=str(d), name=_class_name(str(d)))
@@ -488,8 +474,11 @@ def _classes_for(spec, properties: dict) -> list[Classification] | None:
 
 def _lineage(spec, properties: dict) -> str:
     """A sentence a human can read saying how the file was made, with its caveats."""
-    parts = [f"Built from {', '.join(spec.sources)} on SensiSat's shared "
-             f"{spec.resolution_m} m grid, clipped to the island boundary."]
+    split = spec.parts or 1
+    grid = (f"{spec.resolution_m} m grid" if split == 1 else
+            f"{NOMINAL_M} m grid, each square cut into {split} x {split} ({spec.resolution_m} m)")
+    parts = [f"Built from {', '.join(spec.sources)} on SensiSat's shared {grid}, "
+             f"clipped to the island boundary."]
     for key in ("caveat", "note", "why_native", "never_do", "why_this_layer_exists"):
         if key in properties:
             parts.append(str(properties[key]))

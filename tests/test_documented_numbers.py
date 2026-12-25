@@ -159,8 +159,7 @@ def test_no_unaccounted_figure_on_any_published_surface() -> None:
         "if it has one there) saying what it is and which analysis produced it.")
 
 
-@pytest.mark.parametrize("figure", ["37 %", "43 %", "5 %", "22 %", "50", "64", "49", "217", "280", "500",
-                                    "10", "1.95 km²"])
+@pytest.mark.parametrize("figure", ["37 %", "43 %", "5 %", "22 %", "50", "64", "49", "217", "500", "15", "1.95 km²"])
 def test_the_list_of_one_page_accounts_for_nothing_elsewhere(figure: str) -> None:
     """"How SensiSat works" may say "37 %", what a layer held on one day. While its figures
     were in the shared list, anyone could type today's 37 % by hand on the other pages,
@@ -300,7 +299,7 @@ def test_no_text_for_a_visitor_is_written_outside_the_text_file() -> None:
     provider's own words, one CSS selector, and messages only a developer sees."""
     allowed = {"viewer/app.js": ("Esri, HERE", "PNOA ©", "PNOA histórico ©", "Source: Esri",
                                  "#basemaps button.on", "no decode pool"),
-               "viewer/count.js": ("pixelAreaM2: ", "areaHistogram: ", "statsFromHistogram: ",
+               "viewer/count.js": ("pixelAreaM2: ", "rowAreas: ", "areaHistogram: ", "statsFromHistogram: ",
                                    "dated by the source")}
     found = []
     for rel, js in viewer_js_surfaces().items():

@@ -13,6 +13,7 @@ import sys
 import pytest
 
 from sensisat import facts
+from sensisat.catalog import mosaic_path
 from sensisat.config import PROCESSED, ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -152,9 +153,10 @@ def test_each_sentence_states_the_codes_its_source_defines():
         size = re.search(r"(?:Pixel|Cell) size: about (\d+) m\.$", text)
         assert int(size.group(1)) == layers.LAYERS[layer].resolution_m, layer
 
+    flag = re.search(r"whether the year is known: (\d) = yes, (\d) = no, (\d) = no [\w ]+\.", said["settlement-era-a"])
+    assert tuple(map(int, flag.groups())) == (enc.P_DATED, enc.P_UNDATED, enc.P_NOT_BUILT)
+    assert [layer for layer, text in said.items() if "second band" in text] == ["settlement-era-a"]
     for layer in ("buildings-dated", "settlement-era-a"):
-        flag = re.search(r"whether the year is known: (\d) = yes, (\d) = no, (\d) = no [\w ]+\.", said[layer])
-        assert tuple(map(int, flag.groups())) == (enc.P_DATED, enc.P_UNDATED, enc.P_NOT_BUILT)
         assert said[layer].startswith(f"{enc.NOT_BUILT} = no ")
 
     epochs = dict(re.findall(r"\b(\d+)(?: is|, which is) (\d{4}-\d\d)", said["settlement-era-b"]))
@@ -201,7 +203,7 @@ def test_the_stated_codes_are_the_ones_in_the_files():
     for layer, expected in stated.items():
         # The change layer holds the same codes in each band, one band a period. A second
         # band elsewhere says something else, and is checked at the end.
-        with rasterio.open(PROCESSED / layer / "archipelago.tif", NUM_THREADS="ALL_CPUS") as src:
+        with rasterio.open(mosaic_path(PROCESSED, layer), NUM_THREADS="ALL_CPUS") as src:
             for band in src.indexes if layer == "loss-events" else (1,):
                 # A billion pixels a band: read in strips, so that memory stays small.
                 counts = np.zeros(256, dtype=np.int64)
@@ -216,18 +218,19 @@ def test_the_stated_codes_are_the_ones_in_the_files():
     # What the bands hold is written in each file, by the build.
     said = {}
     for layer in stated.keys() | {"density-trend"}:
-        with rasterio.open(PROCESSED / layer / "archipelago.tif") as src:
+        with rasterio.open(mosaic_path(PROCESSED, layer)) as src:
             said[layer] = src.descriptions
     assert said["density-trend"][0].startswith("built surface m2 per cell, 1975 ")
     assert [re.search(r"\d{4} \((.+)\)", d).group(1) == "observed" for d in said["density-trend"]] == [
         str(y) in "1975 1990 2000" for y in range(1975, 2021, 5)]
     assert said["loss-events"] == ("built-up change 2018-2021", "built-up change 2021-2024")
     assert "1 = greenhouse parcel" in said["covered-agriculture"][0]
-    # The second band against the first, over the part of the file that holds Tenerife.
-    for layer in ("buildings-dated", "settlement-era-a"):
-        with rasterio.open(PROCESSED / layer / "tenerife.tif") as src:
-            year, known = src.read()
-        assert (known == np.where(year == 0, 0, np.where(year == 255, 2, 1))).all(), layer
+    # Only one of the two year layers has a second band, and it repeats the first: checked
+    # over the part of the file that holds Tenerife.
+    assert len(said["buildings-dated"]) == 1
+    with rasterio.open(PROCESSED / "settlement-era-a" / "tenerife.tif") as src:
+        year, known = src.read()
+    assert (known == np.where(year == 0, 0, np.where(year == 255, 2, 1))).all()
 
 
 @pytest.mark.needs_rasters
@@ -247,7 +250,7 @@ def test_the_layers_named_as_marking_no_data_are_the_ones_that_do():
     named = [" ".join(n.split()) for n in named.split(";")]
     marked = []
     for layer, title in menu.items():
-        with rasterio.open(PROCESSED / layer / "archipelago.tif") as src:
+        with rasterio.open(mosaic_path(PROCESSED, layer)) as src:
             assert src.nodata in (None, 0), layer
             if src.nodata == 0:
                 marked.append(title)
@@ -267,3 +270,26 @@ def test_the_zoomed_out_copies_are_refused_when_the_layer_has_changed(monkeypatc
     for place in ("all islands", "El Hierro"):
         with pytest.raises(ValueError, match="run scripts/analysis_26_zoomed_out_copies.py"):
             facts.zoomed_out(8, place)
+
+
+def test_the_small_counts_of_the_accuracy_check_come_from_its_file():
+    """Table 5's row is 57 + 21 + 3 = 81 squares, and an unknown pair is an error, not 0."""
+    new = "new_2015_2024"
+    parts = [facts.judged_squares(new, new, answer) for answer in (new, "built_before_2015", "not_built")]
+    assert parts == [57, 21, 3] and sum(parts) == 81
+    assert facts.judged_squares("not_built", "built_before_2015") == 6
+    with pytest.raises(KeyError):
+        facts.judged_squares("not_built", "no_such_class")
+
+
+def test_the_judged_squares_are_added_up_from_the_file(tmp_path, monkeypatch):
+    """Counts that are not the published ones, so that a remembered number cannot pass; and
+    the second reading, which judged some squares again, stays out of the sum."""
+    from sensisat import config
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "m3_rescore_counts.csv").write_text(
+        "reading,old,new,photographs,squares\n"
+        "first,a,b,a,10\n" "first,a,b,b,4\n" "first,a,a,a,100\n" "second,a,b,b,1000\n")
+    monkeypatch.setattr(config, "FIGURES", tmp_path)
+    assert facts.judged_squares("a", "b") == 14
+    assert facts.judged_squares("a", "b", "b") == 4

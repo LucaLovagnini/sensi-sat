@@ -49,6 +49,7 @@ from rasterio.transform import from_origin
 
 from sensisat.config import PROCESSED
 from sensisat.grid import PIXEL_DEG
+from sensisat.layers import LAYERS
 
 # ---------------------------------------------------------------------------
 # Rule 2: tests that read the local build
@@ -57,7 +58,7 @@ from sensisat.grid import PIXEL_DEG
 #: One raster that only a local build writes: the cadastre layer's mosaic of all
 #: eight islands. If it is absent, nothing under data/processed/ except the tracked
 #: statistics can be expected to be there.
-BUILD_RASTER = PROCESSED / "buildings-dated" / "archipelago.tif"
+BUILD_RASTER = PROCESSED / "buildings-dated" / f"{LAYERS['buildings-dated'].mosaic_name}.tif"
 
 #: The viewer's runtime index. `scripts/publish.py` writes it and `scripts/build.py`
 #: deletes it as stale (CLAUDE.md #20), so a machine can hold a fresh build without it.
@@ -84,10 +85,10 @@ class Allowed:
 #: recorded one (or none at all, where the cause is absent), so a new allowed skip
 #: needs an edit here, beside its justification. Matching is exact.
 ALLOWED_IN_CI = {
-    LOCAL_BUILD: Allowed(17, (
+    LOCAL_BUILD: Allowed(18, (
         "build.py and publish.py write these files from about 13 GiB of downloads, and "
         "they are not committed. These tests check the published data itself (the "
-        "rasters and the pixel codes the page explains, the STAC items, index.json, and "
+        "rasters, their pixel size and bands, the pixel codes the page explains, the STAC items, index.json, and "
         "that the tracked sizes.json still describes them), which only changes when someone rebuilds, on a machine that "
         "holds the build, where they run.")),
     NO_MANIFEST: Allowed(1, (

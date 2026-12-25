@@ -53,7 +53,7 @@ SIX = ("buildings-dated", "settlement-era-a", "settlement-era-b",
 def stats() -> dict:
     if not STATS.exists():
         raise FileNotFoundError(
-            f"{STATS} missing — run `python scripts/build.py --all` before syncing docs")
+            f"{STATS} missing — it is in git: restore it, or build the layers (scripts/build.py)")
     return json.loads(STATS.read_text())
 
 
@@ -148,12 +148,6 @@ def size_six_layers() -> float:
 def size_layers() -> float:
     """The files of all the layers, without what is published beside them."""
     return sum(size_mib(x) for x in stats())
-
-
-def size_confidence() -> float:
-    """The per-pixel confidence companion, the largest object in the project. It is
-    a separate STAC asset, so it is not in any layer's file_MiB."""
-    return sizes()["confidence_bytes"] / 2**20
 
 
 def size_published() -> float:
@@ -362,14 +356,41 @@ def pixel_metres(lat: float) -> tuple[float, float, float]:
     return ns, ew, ns * ew
 
 
-def pixel_area_range() -> tuple[float, float]:
-    """(smallest, largest) pixel area in m2 across the archipelago's latitude span.
+def judged_squares(old: str, new: str, photographs: str | None = None) -> int:
+    """30 m squares of the accuracy check (first reading) that the 10 m map called `old` and
+    the 5 m map calls `new`; with `photographs`, only those judged so.
+
+    Counts this small are generated because, typed by hand, each would need a registry
+    entry such as "3", and that would excuse any other 3 on the page.
+    """
+    import csv
+
+    from .config import FIGURES
+    with (FIGURES / "data" / "m3_rescore_counts.csv").open() as fh:
+        rows = [r for r in csv.DictReader(fh) if r["reading"] == "first" and (r["old"], r["new"]) == (old, new)
+                and photographs in (None, r["photographs"])]
+    if not rows:
+        raise KeyError(f"no judged square went from {old} to {new} ({photographs or 'any answer'})")
+    return sum(int(r["squares"]) for r in rows)
+
+
+def resolution_m(layer: str) -> int:
+    """The nominal width of a layer's pixels in metres, as the layer declares it."""
+    from .layers import LAYERS
+    return LAYERS[layer].resolution_m
+
+
+def pixel_area_range(layer: str | None = None) -> tuple[float, float]:
+    """(smallest, largest) pixel area in m2 across the archipelago's latitude span: of a
+    shared 10 m pixel, or of a layer that cuts those into smaller ones.
 
     Smallest in the north, where the east-west side is shortest.
     """
     from .config import CANARIES_BBOX
+    from .layers import LAYERS
     south, north = CANARIES_BBOX[1], CANARIES_BBOX[3]
-    return pixel_metres(north)[2], pixel_metres(south)[2]
+    parts = LAYERS[layer].parts if layer else 1
+    return pixel_metres(north)[2] / parts ** 2, pixel_metres(south)[2] / parts ** 2
 
 
 def pixel_area_overstatement() -> tuple[float, float]:
@@ -460,14 +481,16 @@ def _codes(layer: str) -> str:
                 "no settlement", "the year the satellite record first shows settlement there",
                 f"settled by {_epoch_labels()[1]}, year unknown"),
         }[layer]
+        # Only era-a's file has the second band: see `layers._buildings_dated`.
+        second = "" if layer == "buildings-dated" else (
+            f" A second band only says whether the year is known: {enc.P_DATED} = yes, "
+            f"{enc.P_UNDATED} = no, {enc.P_NOT_BUILT} = {nothing}.")
         # Both sources fold everything older into their first year: the cadastre
         # adapter clamps to YEAR_MIN, and WSF Evolution's first year is a baseline.
         return (f"{enc.NOT_BUILT} = {nothing}. "
                 f"{first - enc.YEAR_OFFSET} to {last - enc.YEAR_OFFSET} = {year}: add "
                 f"{enc.YEAR_OFFSET}, so {first - enc.YEAR_OFFSET} is {first} or earlier and "
-                f"{last - enc.YEAR_OFFSET} is {last}. {enc.UNDATED} = {undated}. "
-                f"A second band only says whether the year is known: {enc.P_DATED} = yes, "
-                f"{enc.P_UNDATED} = no, {enc.P_NOT_BUILT} = {nothing}.")
+                f"{last - enc.YEAR_OFFSET} is {last}. {enc.UNDATED} = {undated}.{second}")
     if layer == "settlement-era-b":
         labels = _epoch_labels()
         n = max(labels)

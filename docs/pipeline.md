@@ -20,7 +20,7 @@ later serve, so the deployment step has nothing left to decide.
 ---
 
 ## 1. The idea that makes all of this work: one shared grid
-<!-- figures: sensisat/grid.py; sensisat/config.py @ 2026-09-19 -->
+<!-- figures: sensisat/grid.py; sensisat/config.py; docs/figures/data/m0_buildings_not_drawn.csv @ 2026-12-25 -->
 
 Seven layers come from five producers who each use a different coordinate system —
 a different way of flattening the round Earth onto a flat grid of pixels. WSF uses
@@ -35,9 +35,18 @@ are *categories* rather than quantities, it can invent values that were never
 measured. Averaging the years 1994 and 2006 gives 2000, a date on which nothing
 happened, in a layer whose whole purpose is to say when things happened.
 
-So everything is put on **one grid, once, at build time**. Two layers of the same
+So everything is put on **one grid, once, at build time**. Two 10 m layers of the same
 island then have identical pixels, and `A and B` is a valid question about the same
 piece of ground.
+
+**One layer is finer, and still fits.** The building layer has 5 m pixels, because its
+source gives exact outlines and at 10 m one registered building in seven (15.1 %) covered
+no pixel centre and was not drawn. Each shared pixel is cut in two each way, from the same
+corner (`grid.split`), so four small pixels make exactly one large one and nothing is ever
+resampled to compare them. Asking for smaller pixels directly is not the same: an island's
+box is rounded outward to whole pixels, and rounded to small ones it can start 5 m further
+in, as it does on El Hierro. The build checks the fit on every island. Code that counts in
+10 m pixels asks the file how many of its own make one (`grid.parts_of`).
 
 **Which grid?** WSF Tracker's own, unchanged. It is in longitude/latitude, which
 four of our seven sources already use; it is the native grid of the layer carrying
@@ -52,11 +61,11 @@ here, deliberately, and the fact is recorded in their catalogue entry.
 > with the true latitude, never counted.
 
 ## 2. The seven layers
-<!-- figures: sensisat/layers.py; docs/figures/data/m0_seam_factors.csv; docs/figures/data/m0_undated_vs_crops.csv; docs/figures/data/m0_buildings_not_drawn.csv @ 2026-12-24 -->
+<!-- figures: sensisat/layers.py; docs/figures/data/m0_seam_factors.csv; docs/figures/data/m0_undated_vs_crops.csv; docs/figures/data/m0_buildings_not_drawn_5m.csv @ 2026-12-25 -->
 
 | layer | what it shows | resolution | source |
 |---|---|---|---|
-| `buildings-dated` | the ground covered by registered buildings (one too small to cover a pixel centre is not drawn: 15.1 % of them, analysis 24) and the year each was built or comprehensively rebuilt (the cadastre's own definition, `data-evaluation.md` §11), 1900 to the register's newest year (below) | 10 m | Spanish cadastre |
+| `buildings-dated` | the ground covered by registered buildings (one too small to cover a pixel centre is not drawn: 1.0 % of them, analysis 24) and the year each was built or comprehensively rebuilt (the cadastre's own definition, `data-evaluation.md` §11), 1900 to the register's newest year (below) | 5 m | Spanish cadastre |
 | `settlement-era-a` | settlement extent including roads, dated 1985–2015 | 10 m | WSF Evolution + WSF Tracker |
 | `settlement-era-b` | settlement extent twice a year, 2016 → 2026 | 10 m | WSF Tracker |
 | `covered-agriculture` | greenhouse parcels | 10 m | Mapa de Cultivos |
@@ -133,8 +142,10 @@ disagrees with the call can add it back exactly.
 ## 3. How "we don't know" survives to the map
 <!-- figures: scripts/analysis_03_seam_factors.py; sensisat/encoding.py; docs/figures/data/m0_seam_factors.csv @ 2026-09-19 -->
 
-Three of the layers carry a **provenance band**: a second band saying, per pixel,
-where that pixel's year came from.
+`settlement-era-a` carries a **provenance band**: a second band saying, per pixel,
+whether that pixel's year came from its source or is unknown. The building layer had one
+too until its pixels went to 5 m. There it repeated the first band at every pixel of every
+file (a year means dated, 255 means undated), so it was dropped and nothing was lost.
 
 This exists because of a real gap. Draping WSF Evolution's 30 m years onto the 10 m
 footprint only dates about **57 %** of it. The rest — 115 km² across the
@@ -177,7 +188,7 @@ number with a confidence interval. These catch the failures that are knowable
 | **growth-only** | a year encoding that has been broken by merging sources in the wrong order |
 | **loss rate** | loss faster than anything physical could produce — which is how a method change disguises itself |
 | **agreement** | our footprint disagreeing with an unrelated producer's beyond what different definitions explain |
-| **grid alignment** | two layers of one island silently half a pixel apart |
+| **grid alignment** | two layers of one island silently half a pixel apart, and a 5 m layer that does not cut the shared pixels exactly in four |
 | **valid COG / valid STAC** | a file a browser or another person's tools cannot read |
 
 A **COG** (Cloud-Optimised GeoTIFF) is an ordinary GeoTIFF raster whose bytes are laid
@@ -233,7 +244,7 @@ uses them.
 ---
 
 ## 7. What M2 actually produced
-<!-- figures: scripts/verify_m2.py; scripts/build.py; sensisat/mosaic.py; data/processed/statistics/layers.json; measured:archipelago mosaic sizes and the share of the archipelago bounding box the island boxes cover, 2026-09-24 @ 2026-09-24 -->
+<!-- figures: scripts/verify_m2.py; scripts/build.py; sensisat/mosaic.py; data/processed/statistics/layers.json; measured:archipelago mosaic sizes and the share of the archipelago bounding box the island boxes cover, 2026-09-24; measured:the building layer's file at 10 m and at 5 m, with and without its second band, 2026-12-25 (issue #86) @ 2026-12-25 -->
 
 Built with `python scripts/build.py --all`: **56 files, seven layers across eight
 islands, 185/185 measured QA gates passing** (24 further checks did not apply),
@@ -373,12 +384,12 @@ for name, ours, m0 in rows:
 <!--[[[cog
 excess = f"{100 * (area_by('buildings-dated', 2020) / 100.3 - 1):.1f} %"
 cog.outl(f"The cadastre's {excess} excess over M0 is not an error in either: M0 used HISDAC-ES, "
-         "which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. "
-         "A pixel is built when a building covers its centre, so small buildings are lost and "
-         "large ones gain at their edges. The two measure "
+         f"which sums exact polygon areas, while this rasterises polygons onto {f.resolution_m('buildings-dated')} m "
+         "pixels. A pixel is built when a building covers its centre, so each building comes out a "
+         "little large or a little small and the errors cancel. The two measure "
          f"slightly different things and agreeing to {excess} is what should happen.")
 ]]]-->
-The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 10 m pixels. A pixel is built when a building covers its centre, so small buildings are lost and large ones gain at their edges. The two measure slightly different things and agreeing to 1.7 % is what should happen.
+The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 5 m pixels. A pixel is built when a building covers its centre, so each building comes out a little large or a little small and the errors cancel. The two measure slightly different things and agreeing to 1.7 % is what should happen.
 <!--[[[end]]]-->
 
 The seam factors reproduce `m0_seam_factors.csv` **exactly** — five islands × four
@@ -411,7 +422,7 @@ folder in a state every gate calls healthy.
 **A per-island STAC item is only rewritten while that island's intermediate COG is on
 disk.** `write_catalog` (`build.py`) walks `PROCESSED/<layer>/<island>.tif` and skips
 any island whose file is absent. Since C2 those per-island COGs are intermediates —
-the published asset is the shared `archipelago.tif` — so on a cleaned tree the walk
+the published asset is the layer's one archipelago file — so on a cleaned tree the walk
 finds nothing and the items on disk are silently kept as they were. Changing one
 island's build therefore left **1 item describing the new band description and 7 still
 describing the old one**. `assets-resolve` cannot see it, because that gate asks only
@@ -518,8 +529,7 @@ came from the per-island path instead.
 covers Tenerife gets Tenerife's extent and Tenerife's statistics — while `proj:shape`,
 `proj:transform` and the asset href now describe the file the asset *is*. Tenerife's
 item reads `../archipelago.tif` with `proj:shape` 19148 x 53991 and its own bbox.
-The per-island confidence companions are unaffected: they are published, so naming
-them is correct.
+The per-island confidence files, published until 2026-12-25, were unaffected.
 
 **Why no gate caught it, and this is the transferable part.** `assets-resolve` runs
 inside `build.py` against `data/processed/`, where the intermediates are present by
@@ -539,7 +549,7 @@ assembled, and moves automatically if that predicate ever changes.
 M2's plan asked for the published output to stay in **single-digit MiB**. The total is
 
 <!--[[[cog cog.out("**" + km2(f.size_published(), 1) + " MiB**") ]]]-->
-**67.5 MiB**
+**47.7 MiB**
 <!--[[[end]]]-->
 
 That target was set before the sealing layer had been measured, and it is worth
@@ -551,15 +561,13 @@ cog.outl("|---|---|")
 cog.outl(f"| six layers (buildings, both settlement eras, greenhouses, trend, loss) "
          f"| **{km2(f.size_six_layers(), 1)}** |")
 cog.outl(f"| `density-current` — the sealing map itself | {km2(f.size_mib('density-current'), 1)} |")
-cog.outl(f"| `density-current` — the per-pixel confidence companion | {km2(f.size_confidence(), 1)} |")
 cog.outl(f"| **total published** | **{km2(f.size_published(), 1)}** |")
 ]]]-->
 | | MiB |
 |---|---|
-| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **28.6** |
+| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **34.4** |
 | `density-current` — the sealing map itself | 12.5 |
-| `density-current` — the per-pixel confidence companion | 25.5 |
-| **total published** | **67.5** |
+| **total published** | **47.7** |
 <!--[[[end]]]-->
 
 **It was 54.1 MiB when M2 closed and 60.2 MiB when the figure gate shipped.** Two
@@ -579,20 +587,38 @@ cost is a fifth more bytes on disk (22 %: the layer files go from 33.9 to 41.5 M
 still built — they are what the statistics and the QA gates are computed on — but
 they are no longer published, or the same pixels would ship twice.
 
+The third change is the 5 m building layer, on 2026-12-25. Its file was 7.5 MiB, and for
+four times the pixels it is under twice that; with the second band it would be 22.8 MiB.
+
+The fourth is a removal, the same day: the confidence files, 25.5 MiB, a third (35 %) of
+everything published until then. They are described below.
+
 Correctness and reach bought with bytes, in a project whose per-visitor download is
 what actually matters — and that is unchanged, because a COG is read by range
 request whatever its extent.
 
-The confidence grid is the single largest object in the project, larger than every
-map layer combined. It is 52 distinct values scattered across tens of millions of
-pixels, which is close to incompressible. Originally it was a second band of the
-sealing layer, which tripled that layer's download for every visitor to carry
-something almost none of them would open. It is now a **separate STAC asset**:
-present, documented, fetched only when asked for. Tenerife's sealing layer went
-from 13.7 MB to 4.3 MB as a result.
+**The confidence files, split off and then dropped.** Copernicus ships, with its sealing
+percentage, a second map saying how confident it is in each value. It is 52 distinct
+values scattered across tens of millions of pixels, which is close to incompressible.
+Originally it was a second band of the sealing layer, which tripled that layer's download
+for every visitor to carry something almost none of them would open. So it was split off
+into one file per island, listed in the catalogue beside the layer, and Tenerife's sealing
+layer went from 13.7 MB to 4.3 MB. The eight files were then the largest object in the
+project, larger than any map layer. The map never read them and the page never mentioned
+them, so since 2026-12-25 they are not built, published or catalogued (issue #86). Two
+numbers per island stay in the statistics: the mean confidence and the share of land below
+80 %. The copies on the server were deleted the
+same day, after the release.
+
+**To make them again** from the Copernicus originals (order 110282, "Imperviousness Density
+Confidence Layer 2024", in `data/raw/hrl/`): for each island,
+`conf, transform, crs = copernicus.on_grid("imdcl_2024", island)`, then
+`conf = np.where(derive.island_mask(island, transform, conf.shape) & (conf <= 100), conf, 0).astype("uint8")`,
+then `raster.write_cog(path, conf, transform, crs, nodata=0)`. That gives back the pixels
+of the old files exactly (checked on all eight).
 
 **The number that actually decides the architecture** is not the total but what one
-visitor downloads. For all five 10 m layers of one island:
+visitor downloads. For all five layers that had 10 m pixels when M2 closed, of one island:
 
 - La Gomera **0.59 MiB** · Gran Canaria **6.26 MiB** · Tenerife **8.04 MiB**
 

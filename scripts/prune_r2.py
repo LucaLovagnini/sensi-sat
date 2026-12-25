@@ -19,6 +19,7 @@ The order "upload the new items, then prune" is enforced here by refusing any ke
 the live catalogue or the live index.json still references.
 
 A key is refused if any of these holds:
+  * it is in KEPT: nothing links to it any more, but maps already in browsers read it;
   * it is a file in dist/data/ — it is published, so it is not an orphan;
   * a link in dist/data/ points at it;
   * a link in the LIVE catalogue or LIVE index.json points at it.
@@ -46,6 +47,15 @@ from sensisat.layers import LAYERS  # noqa: E402
 
 LIVE = "https://data.sensisat.org"
 BUCKET = "sensisat-data"
+
+
+#: Files no catalogue links to that must stay, and why. A browser keeps index.json and the
+#: start of a raster for a while, so a map opened before a release goes on asking for the
+#: files of the release before. Take a key out once no such copy can be left.
+KEPT = {
+    "buildings-dated/archipelago.tif":
+        "the 10 m building layer: a map or an index.json from before the 5 m release reads it",
+}
 
 
 def per_island_keys() -> list[str]:
@@ -129,7 +139,9 @@ def refusals(candidates: list[str], published: set[str], local_links: set[str],
     """Why each refused key must stay. Pure, so it is tested without a network."""
     why = {}
     for key in candidates:
-        if key in published:
+        if key in KEPT:
+            why[key] = f"KEPT, {KEPT[key]}"
+        elif key in published:
             why[key] = "published in dist/data"
         elif key in live_links:
             why[key] = "the LIVE catalogue or index still links to it — upload first"

@@ -18,7 +18,7 @@ and about four fifths ocean. DEFLATE squashes the ocean to almost nothing, so th
 file grows only ~20 %; the cost that bites is the tile-offset table, which a reader
 must fetch *in full* before it can draw a single pixel (OpenLayers walks every
 overview level up front, and geotiff.js reads each level's offsets array when it
-parses it). Measured on `buildings-dated`:
+parses it). Measured on `buildings-dated` when it had 10 m pixels:
 
     per-island, 256 px blocks        927 tiles      9.3 KiB of header
     archipelago, 256 px blocks    28,360 tiles    334.4 KiB
@@ -32,8 +32,13 @@ and reading one band still decodes the whole tile. `density-trend` carries ten
 uint16 epochs, so a 1024 tile would decode 20 MB to answer a question about one
 epoch, and it keeps 256.
 
+At 5 m the same layer has four times the pixels: 5,406 tiles at 1024. Smaller blocks were
+measured again for it and are still worse: zooming into Las Palmas downloads 706 KiB at
+1024, 771 at 512 and 964 at 256 (issue #86).
+
 **Memory.** `raster.write_cog` builds the whole image in a `MemoryFile`, which is
-right for one island and wrong here: two bands at 1.38 Gpx is 2.76 GB. This streams
+right for one island and wrong here: two bands at 1.38 Gpx is 2.76 GB, and one band at
+5 m is 4.1 GB. This streams
 instead — one island read at a time into a tiled GeoTIFF on disk, then GDAL's COG
 driver converts it in a second pass.
 """
@@ -155,7 +160,8 @@ def place(existing: np.ndarray, data: np.ndarray) -> np.ndarray:
 def mosaic(paths: list[Path], out: Path, *, blocksize: int,
            resampling: Resampling | None = None, compress: str = "deflate",
            predictor: int = 2) -> Path:
-    """Write one archipelago COG from a layer's per-island COGs.
+    """Write one archipelago COG from a layer's per-island COGs. `predictor` is the
+    TIFF one, chosen per layer (`LayerSpec.mosaic_predictor`).
 
     Islands are disjoint apart from overlapping bounding boxes (La Graciosa sits
     inside Lanzarote's box), so a 0 in one island's file never overwrites

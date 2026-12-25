@@ -25,7 +25,16 @@ judged by him, blind to the map but not to the 10 m run's finding (§7). The two
 strong strata were read **once**; only the two weak ones were read a second time
 (§7). Reference: IGN PNOA aerial photography (12–25 cm per pixel) at two dates.
 Estimator: Olofsson et al. 2014.
-Reproduce: `scripts/m3_sample.py`, `scripts/m3_score.py`, `scripts/m3_diagnose.py`.
+Reproduce: `scripts/m3_sample.py`, `scripts/m3_score.py`, `scripts/m3_diagnose.py`. The
+last one, and `m3_score.py --tolerance-px`, ask the 10 m map that was assessed, drawn
+again from the register (`scripts/m3_old_map.py`), not the published layer. A new run of
+`m3_sample.py` draws from the published layer, so it gives another sample.
+
+> **The layer changed on 2026-12-25: its pixels went from 10 m to 5 m (issue #86).**
+> Everything before §11, the summary "In plain words" included, is the assessment of the
+> 10 m layer and stays as it was: "the map" there is the 10 m one. **§11 scores the same
+> judgements against the 5 m layer**, and says which results carry over, which cannot be
+> known without judging more squares, and what may be said now.
 
 > **Corrected 2026-12-01** after the pre-launch review (issues #23 and #24). This
 > document had said the whole sample was judged twice and blind, that the
@@ -633,9 +642,11 @@ fix the measurement rather than modelling your way around it.
 ## 10. What this does and does not license
 <!-- figures: scripts/m3_score.py; docs/figures/data/m3_labels_30m.json @ 2026-09-20 -->
 
-**You may say:** of the 30 m cells SensiSat marks as holding a building from before
-2015, 98.1 % ± 2.7 do; of those marked new construction 2015–2024, 64.1 % ± 9.9 do;
-of those marked empty, 98.0 % ± 1.2 are — each from one interpreter's first reading,
+**This is about the 10 m layer. For the layer published now, see the end of §11.**
+
+**You may say:** of the 30 m cells the 10 m layer marked as holding a building from before
+2015, 98.1 % ± 2.7 do; of those it marked new construction 2015–2024, 64.1 % ± 9.9 do;
+of those it marked empty, 98.0 % ± 1.2 are — each from one interpreter's first reading,
 the ± a 95 % interval for sampling alone.
 
 **You may not say, for now:** how much land the map *misses*, or any error-adjusted
@@ -649,3 +660,148 @@ surface measure, and it was not validated by this exercise.
 
 **Scope:** the building layer derived from the cadastre, archipelago-wide, at 30 m.
 Not the satellite settlement layers, not density, not loss, and not per-island.
+
+---
+
+## 11. The 5 m layer, scored with the same judgements
+<!-- figures: scripts/m3_rescore.py; docs/figures/data/m3_rescore_areas.csv; docs/figures/data/m3_rescore_counts.csv; docs/figures/data/m3_rescore_reasons.csv; docs/figures/data/m3_labels_30m.json; docs/figures/data/m3_labels_30m_pass2.json; external:Stehman 2014, International Journal of Remote Sensing 35, 4923-4939, through the source of the CRAN package mapaccuracy 0.1.2; measured:an independent recalculation of this section, and the registered outlines of 2015 or earlier that touch each of the 21 squares, 2026-12-25 (issue #86) @ 2026-12-25 -->
+
+Everything above is about the building layer with **10 m** pixels, which was the
+published one until 2026-12-25. The layer now has 5 m pixels (issue #86), so many 30 m
+squares carry another claim. No photograph was judged again: what a photograph shows does not depend on our map. What had to be done
+again is the comparison.
+
+**What moved.** Of the land the sample was drawn from, in km²:
+
+| old map ↓ / new map → | no building | before 2015 | new 2015–24 | undated |
+|---|---:|---:|---:|---:|
+| no building | 7,027.66 | **84.53** | **1.74** | **1.15** |
+| before 2015 | 1.11 | 323.28 | 0.01 | 0.01 |
+| new 2015–24 | 0.02 | 0.49 | 5.39 | 0 |
+| undated | 0.04 | 0.31 | 0.01 | 2.53 |
+
+Another 0.12 km² now holds only buildings dated 2025 or 2026, after the photographs. The
+row that matters is the first: 87.4 km² of squares the old map called empty now hold a
+building, because a pixel is drawn where its centre is covered, and a 30 m square has 36
+centres instead of 9 (`concepts.md` §2).
+
+**Most of the change is at edges.** Asked of the register's own outlines, 73 % of that land
+is squares where only the edge of a building the old map already drew now enters. 23 % is
+squares with only buildings the old map had lost, and 4 % has both. Half (49 %) of the
+squares hold 1 pixel of 5 m, and 77 % hold 1 or 2.
+
+**The method, and why it is not simply the old one.** Squares were drawn separately from
+each class of the *old* map (its strata), so a square stands for as much land as its old
+class had per judged square: 12.8 km² for one drawn from `not_built`, 0.03 for one drawn
+from `undated`. A square that changes class keeps the weight it was drawn with. Stehman
+(2014) gives the estimator for a map scored with a sample drawn from another map. For a
+class k of the new map, over the old classes h with area N_h and n_h usable squares:
+
+```text
+x = 1 if the new map calls the square k, else 0
+y = 1 if the new map calls it k and the photographs agree, else 0
+
+R    = Σ_h N_h ȳ_h / Σ_h N_h x̄_h                              user's accuracy of k
+V(R) = 1/X² Σ_h N_h² (s²_y + R² s²_x − 2 R s_xy) / n_h        X = Σ_h N_h x̄_h
+±    = 1.96 √V(R)
+```
+
+The second formula is his equation 28. The paper was not opened: both were read in the
+source of the CRAN package `mapaccuracy`, which reproduces its worked example.
+
+If no square changes class this is the formula of §3, and `m3_rescore.py` stops unless it
+gives back §3's figures. It also draws the old map again and stops unless that gives back
+all 911 recorded claims and the four areas of §1.
+
+**What the formula cannot do here.** It only knows the land the judged squares stand for.
+But we have the whole new map, and can see what it leaves out: 1.74 km² of the new
+`new_2015_2024` came from land the old map called empty, and *no* judged square is in it.
+The formula takes that quarter (24.4 %) of the class for absent and prints a figure and an
+interval all the same. So a part of a class is scored here only if 30 usable squares or
+more are in it, the floor `m3_score.py` already used, and a class is scored as a whole
+only if such parts make 99 % of it.
+
+| the new map's claim | km² | judged and usable, by where the land came from | formula | can the whole class be scored? |
+|---|---:|---|---:|---|
+| holds no building | 7,028.83 | 545 right of 554, all from `not_built`; 0 of 2 from `undated` | 98.4 % ± 1.1 | **yes: 98.4 % ± 1.1** |
+| holds a pre-2015 building | 408.61 | 102 of 104 from its own old class; 9 of 11 from `new_2015_2024`; 6 of 7 from `undated`; **2 of 3 from `not_built`, for 20.7 % of the class** | 94.7 % ± 7.0 | **no** |
+| holds a 2015–24 building | 7.14 | 57 of 81 from its own old class; **none from `not_built`, for 24.4 % of the class** | 70.4 % ± 10.0 | **no** |
+| undated, holds a building | 3.69 | 53 of 76 from its own old class; **none from `not_built`, for 31.1 % of the class** | 69.7 % ± 10.4 | **no** |
+
+**What can be said about the three classes that cannot.** Their accuracy where the two maps
+agree, how much of the class that is, and the two ends the whole class could reach if the
+unjudged rest were all wrong or all right:
+
+| the claim | where both maps make it | share of the class | with its unsure squares all against / all for | the whole class, at worst / at best |
+|---|---:|---:|---:|---:|
+| holds a pre-2015 building | **98.1 % ± 2.7** (102 of 104) | 79.1 % | 89.5 % / 98.2 % | 77.6 % / 98.5 % |
+| holds a 2015–24 building | **70.4 % ± 10.0** (57 of 81) | 75.4 % | 56.4 % / 76.2 % | 53.1 % / 77.6 % |
+| undated, holds a building | **69.7 % ± 10.4** (53 of 76) | 68.7 % | 52.5 % / 77.2 % | 47.9 % / 79.2 % |
+
+**The last column is not the limit of what is possible.** It leaves out the luck of the draw
+and the unsure squares. With the unsure squares of the judged part also counted all wrong or
+all right, the ranges become 70.8–98.6 %, 42.6–82.1 % and 36.0–84.4 %, and those still leave
+out the luck of the draw.
+
+For "no building" the unsure squares move the figure between 96.8 % and 98.4 %. That figure
+has a caveat of its own: all 9 squares counted as wrong are among the 11 doubtful ones
+of issue #24, most of which show no building on a second look (§4). And the step from 98.0
+to 98.4 is 2 of those 11 changing class, not a measured improvement.
+
+**Do not quote 94.7 % ± 7.0 for the pre-2015 class.** It is what the standard formula
+gives, and it rests on 6 squares, each standing for 12.8 km²: 3 the photographs
+could not settle, 2 right, 1 wrong. Its interval assumes many squares. The formula
+also takes the class for 363.7 km² when it is 408.6, mostly because 3 of those 6 are
+unsure and left out.
+
+**The new class lost squares that were mostly wrong.** Of the 92 usable squares the old map
+called new, 11 are dated before 2015 on the new map. The photographs show new construction
+in only 2 of those 11, against 57 of the 81 that stayed new; a difference this large would
+come from chance about once in a thousand times (Fisher's exact test, p = 0.001). In the
+other 9 they show a building in 2015, as the new map now says. In 7 of those 9 the older
+building was already on the 10 m map, just outside the square, and the 5 m pixels show that
+its edge enters it. In 2 a building the 10 m map had lost appears, in 1 of them together
+with an edge. **Whether the whole class is better is not known:** a quarter (24.4 %) of it
+is unjudged, and the ranges above contain the old 64.1 %.
+
+Where both maps say new, 21 of 81 squares already held a building in 2015: **25.9 % ± 9.6**.
+Only 1 of those 21 has an older registered outline inside it, even barely, so the first
+reason of §5 hardly applies to what is left, and the public page no longer gives it.
+That is not the old 32.6 % ± 9.6 improved. The two figures describe different sets of
+squares.
+
+**The second reading is less sure of this.** It was made after the result was known and leaned
+towards the old map (§7), so it is a check and no more. Of the 13 squares that went from
+new to before 2015, it saw an older building in only 6 of 13 and new construction in 7. On
+the squares with the same claim on both maps it gives 76.6 % ± 8.6 for new and
+65.4 % ± 10.6 for undated.
+
+**Still withdrawn.** The error-adjusted area and the producer's accuracies (§3, §4,
+issue #24) are not recalculated. By the formula of §3 the area depends on the judgements and
+the strata alone, and it is the judgements that are in doubt, which a finer map cannot
+repair. For the record: 2 of the 11 squares in question hold a building on the new map, and
+9 do not.
+
+**What would settle it: judging new squares, only where the claim is new.** The gap is
+87.4 km² of squares the old map called empty and the new one does not. A sample drawn from
+them alone, by the class they are in now, would let all three classes be scored whole.
+Expect many "unsure": 3 of the 6 such squares already in the sample were, because the
+building only just enters them.
+
+**What may be said now** of the layer that is published, each from one interpreter's first
+reading, the ± for the luck of the draw alone:
+
+- Of the 30 m squares where it shows nothing, 98.4 % ± 1.1 hold no building.
+- On the 79 % of the "before 2015" squares that the 10 m map also showed, 98.1 % ± 2.7 hold a
+  building from before 2015. The other 21 % has not been checked, so there is no figure for
+  the whole class.
+- On the 75 % of the "new 2015–2024" squares that both maps show, 70.4 % ± 10.0 are new. The
+  other 25 % has not been checked.
+- On the 69 % of the undated squares that both maps show, 69.7 % ± 10.4 hold a building. The
+  other 31 % has not been checked.
+
+The share always goes with the figure: a reader of the 5 m map cannot see which squares are
+which. And what §10 forbids stays forbidden.
+
+Reproduce with `python scripts/m3_rescore.py`, or the arithmetic alone, without the
+layers, with `--from-counts`.
