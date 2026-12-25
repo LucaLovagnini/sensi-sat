@@ -27,7 +27,7 @@ from sync_docs import DOCUMENTS, PRELUDE, render_facts_js  # noqa: E402
 
 from sensisat import figures as g  # noqa: E402
 from sensisat.config import ROOT  # noqa: E402
-from sensisat.provenance import HISTORICAL  # noqa: E402
+from sensisat.provenance import HISTORICAL, PAGE_REGISTRIES  # noqa: E402
 
 PAGE = ROOT / "viewer" / "about-the-data.html"
 GATE = ROOT / "tests" / "test_documented_numbers.py"
@@ -63,7 +63,7 @@ def main() -> int:
     report("2", doctored == {"42.7 km²"} and not clean,
            f"adding '42.7 km²' to the page is named ({sorted(doctored)}); the page as it is has {len(clean)} unaccounted")
 
-    present = set().union(*g.token_level_figures().values())
+    present = set().union(*(toks for rel, toks in g.token_level_figures().items() if rel not in PAGE_REGISTRIES))
     some_key = next(k for k in HISTORICAL if k in present)
     without = present - (set(HISTORICAL) - {some_key})
     dead = {"999 km²"} - present

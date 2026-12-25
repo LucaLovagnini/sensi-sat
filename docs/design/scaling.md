@@ -154,7 +154,7 @@ per-request cost exactly where there currently is none.
 ---
 
 ## 6. R2, and no Worker at all — **done 2026-09-24**
-<!-- figures: scripts/publish.py; scripts/upload_r2.py; external:Cloudflare R2 pricing and documentation read 2026-09-20; external:Cloudflare Workers platform limits read 2026-09-23; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:R2 range pre-flight on r2.dev and on data.sensisat.org, 2026-09-24 @ 2026-09-24 -->
+<!-- figures: scripts/publish.py; scripts/upload_r2.py; external:Cloudflare R2 pricing and documentation read 2026-09-20; external:Cloudflare Workers platform limits read 2026-09-23; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:R2 range pre-flight on r2.dev and on data.sensisat.org, 2026-09-24; measured:requests of a visit in Chrome on a local copy, 2026-12-25 @ 2026-12-25 -->
 
 Decided 2026-09-20, deferred until a domain existed, **shipped 2026-09-24**. The
 site now serves its shell from Workers Assets and its rasters from R2, and runs **no
@@ -189,6 +189,13 @@ isolate "flexibility ... for cases where your Worker **infrequently** runs over"
 terminates with **Error 1102** when one "starts hitting the limit **consistently**",
 so the failure would have arrived exactly when the site got attention.
 
+*Note of 2026-12-25 on the 8.5 MiB.* It is not 10 ms divided by 1.27 ms per MiB, which is
+7.9 MiB. 1.27 is the slope of a straight line through the four rows above, and that line
+starts below zero: ms = 1.28 × MiB − 1.2, which reaches 10 ms at 8.8 MiB. A straight line
+between the last two rows alone gives 9.0. The times are whole milliseconds, so the table
+supports "between 8 and 9 MiB" and no more. That the largest file was over the limit does not
+depend on any of this: 15 ms was measured.
+
 **R2 does the slicing at the storage layer**, so the shim has no reason to exist.
 There is no CPU limit to exceed because there is no execution, and the
 invocation cap (100,000/day) no longer applies either.
@@ -205,6 +212,12 @@ invocation cap (100,000/day) no longer applies either.
 The read allowance runs out at roughly **5 million visits a month**; beyond that
 reads are $0.36/million, so 10M visits would be about **$4**. That is *more* headroom
 than the Workers path it replaced, which was free to ~1.5M visits/month.
+
+*Note of 2026-12-25.* The 5 million assume 2 reads for each visit. Measured in the browser,
+opening the map takes 4 reads (the index and 3 of the first layer), each other layer 1 to 3,
+and five steps of zoom 6. With 50 reads for a visitor who looks around, the assumption of the
+page "How SensiSat works", the free reads last for 200,000 visits a month, and a million
+visits cost about $14.40.
 
 ### The architecture
 

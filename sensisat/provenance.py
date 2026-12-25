@@ -1,4 +1,4 @@
-"""Where every hand-written figure on the public page came from.
+"""Where every hand-written figure on the public pages came from.
 
 Cog generates the LIVE figures — anything derived from the current build — and
 those cannot go stale. It is a generator, though, not a scanner: it is blind to a
@@ -18,6 +18,12 @@ and a 2026 re-measurement of it would say nothing about a decision made in 2026-
 
 The key is the figure as the reader reads it, with one spelling per unit
 ("30 metres" and "30-metre" both resolve to "30 m").
+
+`HISTORICAL` is shared by "About the data", the map's texts, the README and the pages in
+Spanish. A page can have a list of its own instead, in `PAGE_REGISTRIES`, and then only that
+list counts for it and it counts for no other file. "How SensiSat works" needs that: it uses
+bare numbers such as "50", and "37 %" for what a layer held one day. In the shared list they
+would let anyone type today's share by hand on the other pages.
 """
 
 from __future__ import annotations
@@ -169,10 +175,15 @@ HISTORICAL: dict[str, str] = {
     # were looked at, and so nobody later "corrects" them.
     "1 %": "lower end of the sealed-surface legend — the range of a percentage (viewer)",
     "100 %": "upper end of the same legend (viewer)",
+}
 
-    # --- viewer/how-it-works.html ---------------------------------------------
-    # What decided each choice, as measured then. Where the page says what the layers or
-    # the published files hold today, the number is generated instead.
+#: The figures of viewer/how-it-works.html. What decided each choice, as measured then.
+#: Where the page says what the layers or the published files hold today, the number is
+#: generated instead.
+HOW_IT_WORKS: dict[str, str] = {
+    # The same measurements as on the other pages.
+    **{figure: HISTORICAL[figure] for figure in (
+        "308 km²", "0.017–0.052 %", "32.6 ± 9.6 %", "911", "120 m²", "10 m", "30 m")},
     "37 %": "land with no known year in the settlement layer to 2015, as published on 2026-09-21, when "
             "the site said 43 % (docs/design/figure-provenance.md §1). The page also states today's "
             "share, which is generated",
@@ -185,8 +196,8 @@ HISTORICAL: dict[str, str] = {
             "2026-09-24 (docs/pipeline.md §7)",
     "5 %": "bytes saved by a sparse file, 1.435 against 1.513 MiB: Gran Canaria's building layer at 10 m, "
            "2026-09-20 (docs/viewer.md §3)",
-    "8×": "the zoomed-out copy with 8 times fewer pixels in each direction, a property of the file (analysis 25)",
-    "32×": "the one with 32 times fewer, the smallest in the file (analysis 25)",
+    "8×": "the zoomed-out copy with 8 times fewer pixels in each direction, a property of the file (analysis 26)",
+    "32×": "the one with 32 times fewer, the smallest in the file (analysis 26)",
     "16×": "how many times more pixels a 12.6 km view holds than a 3.2 km one, at the same reading time "
            "(docs/viewer.md §5, 2026-09-25)",
     "280": "milliseconds to read either of those two views, about (docs/viewer.md §5, 2026-09-25)",
@@ -208,8 +219,6 @@ HISTORICAL: dict[str, str] = {
     "4,000": "GB a month in the comparison of hosts: ten million visits of 400 KiB (docs/design/scaling.md §2)",
     "255": "dollars for them on Amazon CloudFront, list price: the first 1,000 GB free, then 0.085 a GB "
            "(read 2026-09-20, docs/design/scaling.md §2)",
-    "8.5 MiB": "the largest file that a Worker could cut in the 10 ms of CPU of the free plan, at 1.27 ms "
-               "per MiB (measured 2026-09-23, docs/design/scaling.md §6)",
     "100 m²": "the area of a 10 m square, if it were one: the mistake that the sentence is about",
     "500": "squares drawn for the first accuracy check, the one thrown away (M3, docs/validation.md §9)",
     "64–87 %": "share of those squares that lay on the edge of a class, for the three classes with a "
@@ -220,4 +229,17 @@ HISTORICAL: dict[str, str] = {
     "1.95 km²": "the same in the statistics, which were right (issue #32; Copernicus change layer, analysis 13)",
     "217": "checks that one build of September 2026 called passed (CLAUDE.md #11)",
     "49": "of those, the ones that had never run",
+    "149.8 km²": "CORINE's artificial surfaces on Gran Canaria, 149.79 (M0, docs/figures/data/m0_corine_2018.csv)",
+    "20": "km, the widest round view that the panel still counts on a window of 1280x800: 20 km was counted "
+          "and 25 km was not (Chrome, 2026-12-25; the limit is NEAR_MAX_BLOCKS in viewer/count.js)",
+    "10": "milliseconds of CPU for each request on the Workers free plan (docs/design/scaling.md §6)",
+    "15": "milliseconds that the largest file took, 12.43 MiB (measured 2026-09-23, docs/design/scaling.md §6). "
+          "Also dollars a month for the flat plan of Amazon CloudFront (its price list, read 2026-12-25)",
 }
+
+PAGE_REGISTRIES: dict[str, dict[str, str]] = {"viewer/how-it-works.html": HOW_IT_WORKS}
+
+
+def registry(surface: str) -> dict[str, str]:
+    """The figures that this file may state without generating them."""
+    return PAGE_REGISTRIES.get(surface, HISTORICAL)

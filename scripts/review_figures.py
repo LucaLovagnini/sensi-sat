@@ -53,7 +53,7 @@ from sensisat.figures import (  # noqa: E402
     read,
     sections,
 )
-from sensisat.provenance import HISTORICAL  # noqa: E402
+from sensisat.provenance import HISTORICAL, PAGE_REGISTRIES  # noqa: E402
 from sensisat.translation import read_js  # noqa: E402
 
 REVIEW = ROOT / "docs" / "figures-review.json"
@@ -84,13 +84,16 @@ def listing() -> str:
                     f"        in:     {sentences[path].body}", ""]
     out += ["# 2. REGISTRY — is any of these a LIVE claim about our layers?", ""]
     out += [f"    {k!r:22} {v}" for k, v in HISTORICAL.items()] + [""]
+    for rel, own in PAGE_REGISTRIES.items():
+        out += [f"## The list of {rel}, which counts for no other file", ""]
+        out += [f"    {k!r:22} {v}" for k, v in own.items()] + [""]
     # A registry key equal to a current live value is a blind spot: the collision
     # check trusts the registry, so a hand-typed copy of that live value would pass
     # as the historical figure. Shown every review, so the reviewer knows to look.
     try:
         unit_of = {"km2": "km²", "mib": "MiB", "pct": "%", "x": "×"}
         coincide = []
-        for k in HISTORICAL:
+        for k in dict.fromkeys([*HISTORICAL, *(k for own in PAGE_REGISTRIES.values() for k in own)]):
             m = re.fullmatch(r"(.+?)\s?(km²|%|×|MiB)?", k)
             number, unit = m.group(1), m.group(2)
             for name, v, u in live_values():
@@ -133,7 +136,7 @@ def counts(fs: dict) -> dict:
         "token_level_figures": sum(len(v) for v in fs["tokens"].values()),
         "sections_with_figures": sum(len(v) for v in fs["sections"].values()),
         "generated_regions": sum(len(v) for v in fs["generated"].values()),
-        "registry_entries": len(fs["registry"]),
+        "registry_entries": len(fs["registry"]) + sum(map(len, fs["page_registries"].values())),
         "declarations": sum(len(v) for v in fs["declarations"].values()),
     }
 
@@ -183,6 +186,8 @@ def check() -> int:
                 print(f"    section figures changed: {rel} :: {h[:60]}")
     if then.get("registry") != fs["registry"]:
         print("    registry entries changed")
+    if then.get("page_registries", {}) != fs["page_registries"]:
+        print("    entries of a page's own registry changed")
     if then.get("live") != fs["live"]:
         print("    live values changed (a rebuild)")
     print("  Re-run the three judgements and attest again: see .claude/skills/verify-figures")

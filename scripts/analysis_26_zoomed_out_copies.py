@@ -1,4 +1,4 @@
-"""Analysis 25 — how much larger a layer looks if you count its zoomed-out copies.
+"""Analysis 26 — how much larger a layer looks if you count its zoomed-out copies.
 
 A Cloud-Optimized GeoTIFF holds smaller copies of its own picture ("overviews"), so that
 a zoomed-out map does not have to read every pixel. In ours a pixel of a small copy is
@@ -13,7 +13,7 @@ squares keep their size when the building layer changes.
 
 Output: docs/figures/data/zoomed_out_copies.csv
 
-    python scripts/analysis_25_zoomed_out_copies.py
+    python scripts/analysis_26_zoomed_out_copies.py
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ def measure() -> pd.DataFrame:
     table = pd.DataFrame(rows)
     full = table[table.times_smaller == 1].set_index("place").km2
     table["times_the_real_area"] = (table.km2 / table.place.map(full)).round(1)
-    table["km2"] = table.km2.round(1)
+    table["km2"] = table.km2.round(3)       # facts.zoomed_out compares the first row with the build
     return table.sort_values(["place", "times_smaller"], ignore_index=True)
 
 

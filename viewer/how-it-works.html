@@ -74,7 +74,7 @@
       <path class="arrow" d="M300 338v52" marker-end="url(#tip)"></path>
       <rect class="group" x="2" y="366" width="356" height="104" rx="10"></rect><text class="where" x="14" y="385">Cloudflare, files only</text>
       <rect class="box" x="14" y="393" width="158" height="66" rx="6"></rect><circle class="mark" cx="30" cy="410" r="9.5"></circle><text class="letter" x="30" y="414.5">E</text><text class="name" x="46" y="415">The page</text><text class="sub" x="26" y="435">text, styles and</text><text class="sub" x="26" y="451">one script</text>
-      <rect class="box" x="188" y="393" width="158" height="66" rx="6"></rect><circle class="mark" cx="204" cy="410" r="9.5"></circle><text class="letter" x="204" y="414.5">F</text><text class="name" x="220" y="415">The map files</text><text class="sub" x="200" y="435">one for each layer,</text><text class="sub" x="200" y="451">and an index</text>
+      <rect class="box" x="188" y="393" width="158" height="66" rx="6"></rect><circle class="mark" cx="204" cy="410" r="9.5"></circle><text class="letter" x="204" y="414.5">F</text><text class="name" x="220" y="415">The map files</text><text class="sub" x="200" y="435">one for each layer,</text><text class="sub" x="200" y="451">and a list of them</text>
       <path class="arrow" d="M92 459v68" marker-end="url(#tip)"></path>
       <path class="arrow" d="M204 459v68" marker-end="url(#tip)"></path><text class="sub" x="214" y="491">only the parts</text>
       <text class="sub" x="214" y="507">on the screen</text><rect class="box yours" x="14" y="530" width="332" height="66" rx="6"></rect><circle class="mark" cx="30" cy="547" r="9.5"></circle><text class="letter" x="30" y="551.5">G</text><text class="name" x="46" y="552">The map in your browser</text><text class="sub" x="26" y="572">colours the layer for the year you choose</text><text class="sub" x="26" y="588">and measures the area on the screen</text>
@@ -93,8 +93,8 @@
       <code>publish.py</code>, checks the numbers in our texts
       (<a href="#numbers">Section 5</a>) and puts the site together.</li>
       <li><strong>The page.</strong> The text, the styles and one JavaScript file.</li>
-      <li><strong>The map files.</strong> One file for each layer, and an index that lists
-      them (<a href="#hosting">Section 6</a>).</li>
+      <li><strong>The map files.</strong> One file for each layer, and a list of the
+      layers (<a href="#hosting">Section 6</a>).</li>
       <li><strong>The map in your browser.</strong> It downloads only the parts on the screen
       (<a href="#static">Section 3</a>) and measures the area that you are looking at
       (<a href="#counting">Section 4</a>).</li>
@@ -111,8 +111,10 @@
 
   <p>Each layer of our map is a <strong>raster</strong>: a grid of small squares with a
   number in each one. An image file is the same thing. In a photograph the numbers are
-  colours. In our layers they are years, percentages or square metres. <a href="#table-1">Table 1</a> shows
-  what we make each layer from.</p>
+  colours. In our layers they are years, percentages or square metres. Some layers show
+  only buildings. Others show <strong>settlement</strong>: built-up places, large or small,
+  often with the streets and yards between the buildings. <a href="#table-1">Table 1</a> shows what we make each layer
+  from.</p>
 
   <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-1"><table class="options">
     <caption id="table-1">Table 1. How each layer is made</caption>
@@ -130,7 +132,7 @@
       <tr><td><p><strong>Covered agriculture (greenhouses)</strong></p><p>Crop survey of the Government of the Canary Islands</p></td><td>Draw the parcels that are greenhouses, and take them out of the two layers above and the one below.</td><td class="num"><!--[[[cog cog.out(f.square_size("covered-agriculture") + "<br>" + km2(f.size_mib("covered-agriculture"), 1) + " MiB") ]]]-->
       10 m<br>1.8 MiB
       <!--[[[end]]]--></td></tr>
-      <tr><td><p><strong>Sealed surface, 2024</strong></p><p>Copernicus Imperviousness</p></td><td>Move the percentages to our grid.</td><td class="num"><!--[[[cog cog.out(f.square_size("density-current") + "<br>" + km2(f.size_mib("density-current"), 1) + " MiB") ]]]-->
+      <tr><td><p><strong>Sealed surface, 2024</strong></p><p>Copernicus Imperviousness</p></td><td>Move the numbers to our grid. Each one is the share of a square that is covered by buildings, roads or paving.</td><td class="num"><!--[[[cog cog.out(f.square_size("density-current") + "<br>" + km2(f.size_mib("density-current"), 1) + " MiB") ]]]-->
       10 m<br>12.5 MiB
       <!--[[[end]]]--></td></tr>
       <tr><td><p><strong>Built surface trend (GHSL)</strong></p><p>GHSL, of the European Commission</p></td><td>Cut out the islands. Keep the original squares.</td><td class="num"><!--[[[cog cog.out(f.square_size("density-trend") + "<br>" + km2(f.size_mib("density-trend"), 1) + " MiB") ]]]-->
@@ -148,8 +150,9 @@
   layers to one grid, once, while we build them. After that, the same place is in the same
   position in each layer, and we can compare them. We chose the grid of WSF Tracker, which
   is plain longitude and latitude, so that this dataset does not have to be moved at all.
-  GHSL is the exception. Its squares are much larger and hold square metres, so moving them
-  would change every number.</p>
+  The squares of a layer can be larger or smaller than those of the grid, as long as their
+  edges fall on its lines. GHSL is the one layer that we do not move. Its squares are much
+  larger and hold square metres, so moving them would change every number.</p>
 
   <p><strong>Moving squares without inventing years.</strong> A square of the new grid
   often falls between several squares of the old one. For a percentage, we can take a mix of
@@ -171,12 +174,12 @@
   <p><strong>Checks that find a bad layer.</strong> Every build measures its own result:</p>
   <ul>
     <li><strong>Size.</strong> We compare the total with CORINE, a European land map made in
-    another way. The two never match, but a total far outside the usual range is a bug.</li>
+    another way. The two never match, but a total far outside the usual range is almost certainly a bug.</li>
     <li><strong>Empty places.</strong> There are nature reserves where nobody may build. We take
-    out the few roads and houses that we know. If a layer shows more than a trace of buildings
-    in the rest, it is wrong.</li>
-    <li><strong>Position.</strong> The squares of the detailed layers must line up
-    exactly.</li>
+    out the roads and buildings there that are on OpenStreetMap, a free map of the world. If a
+    layer of buildings or settlement shows more than a trace in the rest, it is wrong.</li>
+    <li><strong>Position.</strong> The squares of the detailed layers must fit each
+    other, without a shift.</li>
     <li><strong>The file.</strong> We open each file again after writing it, and compare every
     value with what we meant to write.</li>
     <li><strong>The map against its numbers.</strong> The area in the map file must be the
@@ -196,10 +199,10 @@
     <caption id="table-2">Table 2. Decisions about the layers</caption>
     <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
     <tbody>
-      <tr><td>Use Dynamic World, a global dataset by Google. Our first prototype did.</td><td>It marks 308 km² as built on Gran Canaria alone. That is more than double what CORINE finds on that island, quarries included.</td></tr>
-      <tr><td>Join the two settlement layers into one timeline</td><td>The method changes in 2016. On the five main islands, the newer dataset measures <!--[[[cog cog.out("{:.0f}–{:.0f} %".format(*f.seam_drop_range()[:2])) ]]]-->
+      <tr><td>Use Dynamic World, a global dataset by Google. Our first prototype did.</td><td>It marks 308 km² as built on Gran Canaria alone. That is more than double the 149.8 km² that CORINE finds on that island, even though CORINE also counts quarries, ports and airports.</td></tr>
+      <tr><td>Join the two settlement layers into one timeline</td><td>The two datasets measure in different ways. Where they meet, on the five main islands, WSF Tracker gives <!--[[[cog cog.out("{:.0f}–{:.0f} %".format(*f.seam_drop_range()[:2])) ]]]-->
       26–52 %
-  <!--[[[end]]]--> less settled land than the older one, and nothing was demolished. In one timeline that would look like a real event.</td></tr>
+  <!--[[[end]]]--> less settled land than WSF Evolution, and nothing was demolished. Our two layers do not show a drop, because both take their places from WSF Tracker. But in one timeline, nobody could see that the method changes in 2016.</td></tr>
       <tr><td>Guess the year of a place when no dataset knows it</td><td>It would be a lot of guessing: <!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
       37 %
   <!--[[[end]]]--> of the settled land in the layer to 2015 has no known year. We show it in its own colour.</td></tr>
@@ -276,8 +279,9 @@
 
   <p>We moved the slider through every year from 1900 to 2026 and watched the network: no
   request. There are two exceptions. The GHSL layer holds square metres and not years, so
-  each of its dates is read from the file when you choose it. And if you choose the aerial
-  photograph that follows the slider, IGN sends a new photograph when the year changes.</p>
+  each of its dates is read from the file when you choose it. And you can choose
+  an aerial photograph that follows the slider. IGN has photographs of only some years, and
+  sends another one when it becomes the closest to the year of the slider.</p>
 
   <p><strong>What we lose.</strong> A square has room for one year. So this kind of layer can
   show a building appear, but never disappear. We accepted that because the datasets made to
@@ -354,25 +358,27 @@
     </tbody>
   </table></div>
 
-  <p>The last row is more than half of all the land in the islands. We cannot correct it with
+  <p>The last row is <!--[[[cog cog.out(f"{f.zoomed_out_land_share(32):.0f} %") ]]]-->
+  54 %
+  <!--[[[end]]]--> of all the land in the islands. We cannot correct it with
   a factor either, because the error depends on how close together the buildings are. In the
   smallest of these copies it is
-  <!--[[[cog cog.out(f"{f.zoomed_out(32, "Gran Canaria")[1]:.0f}×") ]]]-->
+  <!--[[[cog cog.out(f"{f.zoomed_out(32, 'Gran Canaria')[1]:.0f}×") ]]]-->
   12×
   <!--[[[end]]]-->
   on Gran Canaria and
-  <!--[[[cog cog.out(f"{f.zoomed_out(32, "El Hierro")[1]:.0f}×") ]]]-->
+  <!--[[[cog cog.out(f"{f.zoomed_out(32, 'El Hierro')[1]:.0f}×") ]]]-->
   43×
   <!--[[[end]]]-->
   on El Hierro, where the houses are scattered.</p>
 
   <p><strong>What the map does instead</strong> depends on how much you see:</p>
   <ul>
-    <li><strong>Up to about the size of an island:</strong> the browser reads the squares in
+    <li><strong>Up to a view about 20 km wide</strong> on a laptop: the browser reads the squares in
     full detail and adds up their areas. It does this once for all the years, so the slider
     still downloads nothing. The area of a square at each latitude comes from our build, in a
-    small table. So the browser and the build cannot disagree about it.</li>
-    <li><strong>More than that:</strong> the browser adds up the totals that we published for
+    small table, so both use the same areas.</li>
+    <li><strong>In a wider view:</strong> the browser adds up the totals that we published for
     each island on the screen.</li>
   </ul>
   <p>The two numbers do not mean the same. The first is the area on the screen, and the
@@ -380,14 +386,14 @@
   reading: “in view”, or the names of the islands. The GHSL layer and <em>Built-up gained and
   lost</em> always show whole islands.</p>
 
-  <p>We changed twice how the map chooses between the two (<a href="#table-5">Table 5</a>). It now looks at the size
-  of the view, measured in blocks of the file.</p>
+  <p>We changed twice how the map chooses between the two (<a href="#table-5">Table 5</a>). It now looks only at
+  the size of the view.</p>
 
   <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-5"><table class="options">
     <caption id="table-5">Table 5. Decisions about when to count</caption>
     <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
     <tbody>
-      <tr><td>Choose by the number of squares in the view</td><td>The browser cannot read less than a whole block. In our test, a view with 16× more squares than another took the same time, about a quarter of a second (280 ms).</td></tr>
+      <tr><td>Choose by the number of squares in the view</td><td>The browser cannot read less than a whole block. In our test of September 2026, on the building layer with squares of 10 m, a view with 16× more squares than another took the same time, about a quarter of a second (280 ms).</td></tr>
       <tr><td>Choose by the number of blocks that the view touches</td><td>That number changes when you move the map a little, even at the same zoom. The panel jumped between the area on the screen and the area of all Gran Canaria.</td></tr>
     </tbody>
   </table></div>
@@ -459,21 +465,26 @@ km² of buildings</code></pre></div>
     </tbody>
   </table></div>
 
-  <p><strong>What a crowd would cost.</strong> When you open the map, the browser reads the
-  index once and the first layer in three requests. Say that a visitor who looks around makes
-  50 reads. Then 200,000 visits a month are free. A million visits would make 50,000,000 reads,
+  <p><strong>What a crowd would cost.</strong> When we measured it in December 2026, the
+  browser made four reads to open the map: one for the list of layers and three for the first
+  layer. Say that a visitor who looks around makes 50 reads. Then 200,000 visits a month are free. A million visits would make 50,000,000 reads,
   and we would pay for 40,000,000 of them, about $14.40 in total.</p>
 
-  <p><strong>Limits that we set ourselves:</strong></p>
+  <p><strong>How we keep it small and safe:</strong></p>
   <ul>
     <li><strong>Size.</strong> The program that puts the site together refuses to publish more
-    than 100 MiB. Today the map files have
-    <!--[[[cog cog.out(km2(f.size_published(), 1) + " MiB.") ]]]-->
-    67.5 MiB.
-  <!--[[[end]]]--></li>
+    than 100 MiB. Today we publish
+    <!--[[[cog cog.out(km2(f.size_published(), 1) + " MiB,") ]]]-->
+    67.5 MiB,
+  <!--[[[end]]]-->
+    and the seven layers are
+    <!--[[[cog cog.out(km2(f.size_layers(), 1) + " MiB") ]]]-->
+    41.1 MiB
+  <!--[[[end]]]-->
+    of that.</li>
     <li><strong>Few requests.</strong> The map used to read 64 small files to learn which
     layers there are, and its script came in 248 pieces from somebody else’s server. Now
-    there is one index and one script, both ours.</li>
+    there is one list and one script, both ours.</li>
     <li><strong>Known addresses only.</strong> The site tells your browser which servers it may
     use (a Content Security Policy). The browser refuses any other.</li>
     <li><strong>Photographs only if you ask.</strong> The map starts with a plain
@@ -493,8 +504,8 @@ km² of buildings</code></pre></div>
       <tr><td>Run a tile server: a program that cuts pictures of the map when a visitor asks for them</td><td>It adds work, cost and something that can fail to every request. Our largest layer has <!--[[[cog cog.out(km2(max(f.size_mib(x) for x in f.stats()), 1) + " MiB,") ]]]-->
       12.5 MiB,
   <!--[[[end]]]--> and the browser can read it in pieces by itself.</td></tr>
-      <tr><td>Use a host that charges for downloads</td><td>The bill would grow with the number of visitors. With 4,000 GB in a month, Amazon CloudFront would cost about $255 (list price of September 2026). Here it is nothing.</td></tr>
-      <tr><td>Put a small program of ours in front of the files, to cut them</td><td>We did that for four days (<a href="#mistakes">Section 8</a>). On the free plan, it could handle files of up to about 8.5 MiB.</td></tr>
+      <tr><td>Use a host that charges for downloads</td><td>We wanted a host where the data that visitors download can never make a bill, however much it is. R2 is one. With 4,000 GB in a month, Amazon CloudFront would cost about $255 at its pay-as-you-go price (September 2026). It now also has a flat plan for $15 a month.</td></tr>
+      <tr><td>Put a small program of ours in front of the files, to cut them</td><td>We did that for four days (<a href="#mistakes">Section 8</a>). The free plan allows 10 ms of computing for each request, and our largest file took 15 ms.</td></tr>
     </tbody>
   </table></div>
 
@@ -509,14 +520,14 @@ km² of buildings</code></pre></div>
   page included. Luca decides what to build and what to publish, and judged the aerial
   photographs. Nearly every commit names the agent as co-author.</p>
 
-  <p>Today, every change goes the same way:</p>
+  <p>Today, a change usually goes this way:</p>
   <ol>
     <li>The work is described in <a href="https://github.com/LucaLovagnini/sensi-sat/issues">a public issue</a> on GitHub.</li>
     <li>An agent makes the change on a branch and opens a pull request.</li>
     <li>GitHub runs the tests, also the ones that check the numbers
     (<a href="#numbers">Section 5</a>). If one fails, the change cannot be merged.</li>
-    <li>Reviewers read the change: separate Claude sessions that did not write it, and
-    <a href="https://www.coderabbit.ai/">CodeRabbit</a>, an AI review service.</li>
+    <li><a href="https://www.coderabbit.ai/">CodeRabbit</a>, an AI review service, reads the
+    change. Usually, separate Claude sessions that did not write it read it too.</li>
     <li>We check each comment against the code and answer it. We fix the problem, or say why the
     comment is wrong, or open an issue for later.</li>
     <li>The change is merged. That does not publish it: publishing is a separate step.</li>
@@ -525,8 +536,8 @@ km² of buildings</code></pre></div>
   <p><strong>What this does not give us.</strong> No second person reads the code. The
   reviewers are AI models too, so they can miss the same things as the model that wrote the
   change. CodeRabbit says that it uses models from OpenAI and Anthropic, so it may even be the
-  same family. And GitHub counts a review that was skipped as passed, so we have to look that
-  each one really took place. We also measure how much of the code the tests run, but we do
+  same family. And GitHub counts a review that was skipped as passed, so we have to check that
+  each review really took place. We also measure how much of the code the tests run, but we do
   not demand a minimum yet.</p>
 
   <p><a href="#table-8">Table 8</a> lists what we decided against.</p>
@@ -550,7 +561,7 @@ km² of buildings</code></pre></div>
   <p>These are the mistakes that taught us most.</p>
 
   <p><strong>We threw away our first accuracy check.</strong> We compared 500 squares of the
-  building layer, each 10 m wide, with aerial photographs. But a typical building here covers
+  building layer, whose squares were then 10 m wide, with aerial photographs. But a typical building here covers
   about 120 m², little more than one such square. So most of the squares that we had picked on
   built land lay on the edge of a building (64–87 %, depending on the kind of square). And in a
   photograph you see the roof, which can appear several metres away from the walls. We were
@@ -574,7 +585,7 @@ km² of buildings</code></pre></div>
   <p><strong>A year did not mean what we thought.</strong> We took the year in the property
   register as the year in which a building went up. The register’s own documentation says that
   a major renovation replaces it. We found out when we compared the map with photographs: about
-  a third (32.6 ± 9.6 %) of the squares that the map shows as new from 2015 to 2024 already had
+  a third (32.6 ± 9.6 %) of the squares that the map showed as new from 2015 to 2024 already had
   a building in 2015. Renovation is only one of the reasons. No automatic check could have seen it,
   because a building with a wrong year still counts in the right total. <em>What we
   learned:</em> read how the source defines each field, and let a person look at the

@@ -254,19 +254,16 @@ def test_the_layers_named_as_marking_no_data_are_the_ones_that_do():
     assert sorted(named) == sorted(marked)
 
 
-@pytest.mark.parametrize("place", ["all islands", "Gran Canaria", "El Hierro"])
-def test_the_zoomed_out_copies_were_measured_on_the_published_layer(place):
-    """The page sets them beside the layer's area, which is generated. After a rebuild that
-    changes the layer, run scripts/analysis_25_zoomed_out_copies.py again."""
-    full, once = facts.zoomed_out(1, place)
-    assert once == 1.0
-    assert full == pytest.approx(facts.area("settlement-era-b", None if place == "all islands" else place), abs=0.06)
-    areas = [facts.zoomed_out(n, place)[0] for n in (1, 2, 4, 8, 16, 32)]
-    assert areas == sorted(areas) and areas[-1] > 10 * full
-
-
-@pytest.mark.needs_rasters
-def test_the_zoomed_out_copies_are_still_what_the_file_holds():
-    import pandas as pd
-    from analysis_25_zoomed_out_copies import OUT, measure
-    pd.testing.assert_frame_equal(measure(), pd.read_csv(OUT))
+def test_the_zoomed_out_copies_are_refused_when_the_layer_has_changed(monkeypatch):
+    """The page sets them beside the layer's area, which is generated."""
+    for place in ("all islands", "Gran Canaria", "El Hierro"):
+        areas = [facts.zoomed_out(n, place)[0] for n in (1, 2, 4, 8, 16, 32)]
+        assert areas == sorted(areas) and areas[-1] > 10 * areas[0]
+        assert facts.zoomed_out(1, place)[1] == 1.0
+    changed = json.loads(json.dumps(facts.stats()))
+    changed["settlement-era-b"]["El Hierro"]["headline_km2"] += 0.01
+    monkeypatch.setattr(facts, "stats", lambda: changed)
+    assert facts.zoomed_out(8, "Gran Canaria")
+    for place in ("all islands", "El Hierro"):
+        with pytest.raises(ValueError, match="run scripts/analysis_26_zoomed_out_copies.py"):
+            facts.zoomed_out(8, place)

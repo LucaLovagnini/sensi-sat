@@ -25,7 +25,7 @@ def record(tmp_path, monkeypatch):
     path = tmp_path / "figures-review.json"
     monkeypatch.setattr(rf, "REVIEW", path)
     monkeypatch.setattr(rf, "figure_set", lambda: {"tokens": {}, "sections": {}, "generated": {},
-                                                   "declarations": {}, "registry": [], "live": {"area(x)": 1.0}})
+                                                   "declarations": {}, "registry": [], "page_registries": {}, "live": {"area(x)": 1.0}})
     monkeypatch.setattr(rf, "fingerprint", lambda: "f" * 64)
     return path
 
@@ -61,5 +61,5 @@ def test_no_build_on_disk_is_not_checked_rather_than_current(record, monkeypatch
     would 'match' having compared nothing (CLAUDE.md #11)."""
     assert rf.attest("Luca", FULL) == 0
     monkeypatch.setattr(rf, "figure_set", lambda: {"tokens": {}, "sections": {}, "generated": {},
-                                                   "declarations": {}, "registry": [], "live": None})
+                                                   "declarations": {}, "registry": [], "page_registries": {}, "live": None})
     assert rf.check() == 5

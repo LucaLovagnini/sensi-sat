@@ -25,7 +25,7 @@ rendered. Nothing is fetched.**
 *Two exceptions, seen in the browser's network panel on 2026-12-25.* The GHSL layer holds
 square metres per date and not a year, so each step of its slider reads another band of the
 file (`restyle` in `viewer/app.js`). And the aerial photograph that follows the slider is a
-new picture from IGN whenever the year changes to another flight.
+new picture from IGN whenever another flight becomes the nearest to the year.
 
 The alternative — a raster per year — would mean 120 pre-rendered tile sets per
 layer and a server to cut them. Instead there is one file per layer, a mosaic covering

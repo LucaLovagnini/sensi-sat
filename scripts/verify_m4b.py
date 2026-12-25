@@ -109,6 +109,8 @@ def main() -> int:
         note = status
         if not ok and "github.com/LucaLovagnini/sensi-sat" in url:
             note += "  (expected until the repository is public — checklist step 9)"
+        if not ok and url.startswith("https://sensisat.org/"):
+            note += "  (expected until a page added here is released)"
         report("link " + re.sub(r"^https?://", "", url)[:20], ok, f"{note}  {url}")
 
     failed = [n for n, ok, _ in results if not ok]

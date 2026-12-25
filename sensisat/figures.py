@@ -574,16 +574,24 @@ def _spanish_page_figures(text: str) -> set[str]:
     return {as_registered(t) for t in figures_in(as_english(text), html=True)}
 
 
-def token_level_figures() -> dict[str, set[str]]:
+def token_level_figures(texts: dict[str, str] | None = None) -> dict[str, set[str]]:
     out = {
-        **{rel: figures_in(read(rel), html=True) for rel in PAGES},
-        "README.md": figures_in(README.read_text(), html=False),
+        **{rel: figures_in(read(rel, texts), html=True) for rel in PAGES},
+        "README.md": figures_in(read("README.md", texts), html=False),
     }
     for rel in spanish_pages():
-        out[rel] = _spanish_page_figures(read(rel))
-    for rel, js in viewer_js_surfaces().items():
-        out[rel] = _js_figures(rel, js)
+        out[rel] = _spanish_page_figures(read(rel, texts))
+    # Every hand-written viewer module, not just app.js: see viewer_js_sources().
+    for rel in viewer_js_surfaces():
+        out[rel] = _js_figures(rel, read(rel, texts))
     return out
+
+
+def unaccounted(texts: dict[str, str] | None = None) -> dict[str, list[str]]:
+    """{file: the figures that are not in ITS registry}, for the files that have any."""
+    from .provenance import registry
+    found = {rel: sorted(toks - set(registry(rel))) for rel, toks in token_level_figures(texts).items()}
+    return {rel: toks for rel, toks in found.items() if toks}
 
 
 def current_exemptions() -> dict[str, dict[str, int]]:
@@ -721,10 +729,10 @@ def live_values() -> list[tuple[str, float, str]]:
     return out
 
 
-def live_figures_in(text: str) -> dict[str, list[str]]:
+def live_figures_in(text: str, registry: dict[str, str] | None = None) -> dict[str, list[str]]:
     """figure -> the facts that currently produce it, for every headline value the
     build computes that appears typed in `text`, outside a cog region and not
-    declared historical in the registry.
+    declared historical in the registry (the shared one, unless another is given).
 
     Values below 1 are skipped — at two decimals they collide by coincidence
     ($0.36/million matched La Graciosa's extent) — and a unit must be attached, so a
@@ -736,7 +744,7 @@ def live_figures_in(text: str) -> dict[str, list[str]]:
     (`scripts/plan_review.py`).
     """
     from sensisat.provenance import HISTORICAL
-    declared = {re.sub(r"\s?(km²|%|×|MiB)$", "", k) for k in HISTORICAL}
+    declared = {re.sub(r"\s?(km²|%|×|MiB)$", "", k) for k in (HISTORICAL if registry is None else registry)}
     body = strip_generated(text)
     hits: dict[str, list[str]] = {}
     for name, v, u in live_values():
@@ -753,8 +761,10 @@ def live_figures_in(text: str) -> dict[str, list[str]]:
 
 def hand_typed_live_figures() -> dict[tuple[str, str], list[str]]:
     """(file, figure) -> facts that produce it, over every published prose surface."""
+    from .provenance import registry
     return {(rel, fig): names for rel in PROSE_SURFACES
-            for fig, names in live_figures_in(as_english(read(rel)) if is_spanish(rel) else read(rel)).items()}
+            for fig, names in live_figures_in(as_english(read(rel)) if is_spanish(rel) else read(rel),
+                                              registry(rel)).items()}
 
 
 # ---------------------------------------------------------------------------
@@ -820,23 +830,15 @@ def figure_set(texts: dict[str, str] | None = None) -> dict:
 
     Per token-level surface: its figures. Per section-level surface: each section's
     figures, keyed by heading. Every generated region's code and output. Every
-    registry key. Every declaration. Every live value the build currently gives. Every
+    registry key, and those of a page with its own list. Every declaration. Every live value the build currently gives. Every
     fact the map's texts use, by the entry that uses it.
     """
-    from .provenance import HISTORICAL
-    tokens = {
-        **{rel: sorted(figures_in(read(rel, texts), html=True)) for rel in PAGES},
-        "README.md": sorted(figures_in(read("README.md", texts), html=False)),
-    }
-    for rel in spanish_pages():
-        tokens[rel] = sorted(_spanish_page_figures(read(rel, texts)))
-    # Every hand-written viewer module, not just app.js — see viewer_js_sources().
-    for rel in viewer_js_surfaces():
-        tokens[rel] = sorted(_js_figures(rel, read(rel, texts)))
+    from .provenance import HISTORICAL, PAGE_REGISTRIES
     out: dict = {
-        "tokens": dict(sorted(tokens.items())),
+        "tokens": {rel: sorted(toks) for rel, toks in sorted(token_level_figures(texts).items())},
         "sections": {}, "generated": {}, "declarations": {},
         "registry": sorted(HISTORICAL),
+        "page_registries": {rel: sorted(r) for rel, r in PAGE_REGISTRIES.items()},
         "bindings": {rel: fact_bindings(rel, texts) for rel in viewer_js_surfaces()
                      if re.fullmatch(r"viewer/text\.\w+\.js", rel)},
     }
