@@ -747,7 +747,7 @@ What the tests do not see: a real finger, a real screen reader, and the browser'
 take part of a phone's screen.
 
 ## 10. The chart of the area on screen
-<!-- figures: viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83) @ 2026-12-25 -->
+<!-- figures: viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80) @ 2026-12-25 -->
 
 "Buildings, dated" has a small chart under its number: a curve of the footprint by year, with the
 chosen year marked, and the year after which half of it was built. One press opens the new

@@ -330,7 +330,7 @@
     "viewer/count.js @ 2026-09-25",
     "scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-25",
     "viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25",
-    "viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83) @ 2026-12-25"
+    "viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80) @ 2026-12-25"
    ]
   },
   "generated": {
@@ -3809,9 +3809,9 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "b7e1645994f4aa1ff97febd1c5d9af647ae96a24531691a5879d07116c8ef86e",
+ "fingerprint": "7ffce18fb15da3a9be222d5ebdbdead560d28ff968d0dfde316b86d0e8eee2d2",
  "judgements": {
-  "declarations_plausible": "Read the two sections of spanish-glossary.md that carry figures: they are articles and rules of the laws linked there, and the form of a range after the RAE. Read the changes in sections 8, 9 and 10 of viewer.md and in section 7 of figure-provenance.md.",
+  "declarations_plausible": "Read the two sections of spanish-glossary.md that carry figures: they are articles and rules of the laws linked there, and the form of a range after the RAE. Read the changes in sections 8, 9 and 10 of viewer.md, where section 10 now also names the measurement at 1440 x 900, and in section 7 of figure-provenance.md.",
   "generated_from_right_fact": "Read the 39 generated regions of es/about-the-data.html in their Spanish sentences. A program confirms that they use the same code in the same order as the English page, whose review of 2026-12-25 covers the facts; the sentences keep the conditions (greenhouses taken out, first detected by, of the area with a year). The map's Spanish texts use the same facts as the English ones, entry by entry.",
   "registry_holds_no_live_claim": "The two lists have not changed. The Spanish page states exactly the 91 declared numbers of the English page, so it can hold no live claim that the English page does not. The outside prices were not read again."
  },
