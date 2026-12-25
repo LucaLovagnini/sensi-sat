@@ -134,7 +134,7 @@ a question not indexed here is a question a fresh session will not know to look 
 | `docs/design/scaling.md` | hosting cost, guardrails G1–G7, the R2 migration and the pre-flight that de-risked it | internal |
 | `docs/design/figure-provenance.md` | M4c: how every published number is generated, declared or excepted; the limits; what building it found | internal |
 | `viewer/about-the-data.html` | **the public page** — every figure with its conditions, for a cold reader | **PUBLISHED** |
-| `viewer/how-it-works.html` | the page for software engineers — the whole system, what was decided against, what went wrong. English only (`ENGLISH_ONLY` in `sensisat/translation.py`). It sums up the documents above, so a change of design there may need a change here | **PUBLISHED** |
+| `viewer/how-it-works.html` | the page for software engineers — the whole system and what was decided against. English only (`ENGLISH_ONLY` in `sensisat/translation.py`). It sums up the documents above, so a change of design there may need a change here | **PUBLISHED** |
 
 **The repo is public since 2026-09-21** (github.com/LucaLovagnini/sensi-sat; the
 going-public checklist below was walked in full, `verify_m4b.py` 18/18). `docs/`

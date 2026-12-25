@@ -15,7 +15,7 @@ the totals of the layers SensiSat publishes; the page states the difference.
 
 **How it is built, and why, is on a page for software engineers:
 [sensisat.org/how-it-works](https://sensisat.org/how-it-works).** It has the whole system in
-one diagram, what we decided against, and what went wrong.
+one diagram, and what we decided against.
 
 ## The finding that shapes everything else
 

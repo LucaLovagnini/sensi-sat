@@ -43,8 +43,6 @@
       <li><a href="#counting">Counting what is on the screen</a></li>
       <li><a href="#numbers">How every published number is traced</a></li>
       <li><a href="#hosting">Hosting and cost</a></li>
-      <li><a href="#changes">How changes are made</a></li>
-      <li><a href="#mistakes">What went wrong</a></li>
     </ol>
   </nav>
 </header>
@@ -520,110 +518,15 @@ km² of buildings</code></pre></div>
       13.3 MiB,
   <!--[[[end]]]--> and the browser can read it in pieces by itself.</td></tr>
       <tr><td>Use a host that charges for downloads</td><td>We wanted a host where the data that visitors download can never make a bill, however much it is. R2 is one. With 4,000 GB in a month, Amazon CloudFront would cost about $255 at its pay-as-you-go price (September 2026). It now also has a flat plan for $15 a month.</td></tr>
-      <tr><td>Put a small program of ours in front of the files, to cut them</td><td>We did that at first (<a href="#mistakes">Section 8</a>). But the program had to read a whole file to return a small part of it, and our largest file needed more computing than the free plan allows for one request.</td></tr>
+      <tr><td>Put a small program of ours in front of the files, to cut them</td><td>We did that at first. But the program had to read a whole file to return a small part of it, and our largest file needed more computing than the free plan allows for one request.</td></tr>
     </tbody>
   </table></div>
-
-  <p>More detail, in our working notes: <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/design/scaling.md">hosting, costs and limits</a>.</p>
-</section>
-
-<section id="changes">
-  <h2>How changes are made</h2>
-
-  <p>SensiSat is made by one person, Luca Lovagnini, a software engineer, with AI coding
-  agents. The agents (Claude, by Anthropic) write most of the code and most of the texts, this
-  page included. Luca decides what to build and what to publish, and judged the aerial
-  photographs. Nearly every commit names the agent as co-author.</p>
-
-  <p>Today, a change usually goes this way:</p>
-  <ol>
-    <li>The work is described in <a href="https://github.com/LucaLovagnini/sensi-sat/issues">a public issue</a> on GitHub.</li>
-    <li>An agent makes the change on a branch and opens a pull request.</li>
-    <li>GitHub runs the tests, also the ones that check the numbers
-    (<a href="#numbers">Section 5</a>). If one fails, the change cannot be merged.</li>
-    <li><a href="https://www.coderabbit.ai/">CodeRabbit</a>, an AI review service, reads the
-    change. Usually, separate Claude sessions that did not write it read it too.</li>
-    <li>We check each comment against the code and answer it. We fix the problem, or say why the
-    comment is wrong, or open an issue for later.</li>
-    <li>The change is merged. That does not publish it: publishing is a separate step.</li>
-  </ol>
-
-  <p><strong>What this does not give us.</strong> No second person reads the code. The
-  reviewers are AI models too, so they can miss the same things as the model that wrote the
-  change. CodeRabbit says that it uses models from OpenAI and Anthropic, so it may even be the
-  same family. And GitHub counts a review that was skipped as passed, so we have to check that
-  each review really took place. We also measure how much of the code the tests run, but we do
-  not demand a minimum yet.</p>
-
-  <p><a href="#table-8">Table 8</a> lists what we decided against.</p>
-
-  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-8"><table class="options">
-    <caption id="table-8">Table 8. Decisions about how we work</caption>
-    <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
-    <tbody>
-      <tr><td>Let the AI reviewer block a change until it approves</td><td>It is sometimes wrong. If it could block at random, we would learn to click past it. So the review must take place and every comment must be answered, but we do not need its approval.</td></tr>
-      <tr><td>Rely on checks that run on our own computer</td><td>One option of git skips them. We keep them as a reminder, and GitHub runs the ones that count.</td></tr>
-    </tbody>
-  </table></div>
-
-  <p>More detail: <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/CONTRIBUTING.md">how to contribute</a> and
-  <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/decisions.md">the list of our decisions</a>.</p>
-</section>
-
-<section id="mistakes">
-  <h2>What went wrong</h2>
-
-  <p>These are the mistakes that taught us most.</p>
-
-  <p><strong>We threw away our first accuracy check.</strong> We compared 500 squares of the
-  building layer, whose squares were then 10 m wide, with aerial photographs. But a typical building here covers
-  about 120 m², little more than one such square. So most of the squares that we had picked on
-  built land lay on the edge of a building (64–87 %, depending on the kind of square). And in a
-  photograph you see the roof, which can appear several metres away from the walls. We were
-  measuring that shift, not the map. We started again with 911 squares of 30 m.
-  <em>What we learned:</em> the thing you compare must be larger than the error of both
-  sources.</p>
-
-  <p><strong>One map showed 48× too much, and every check passed.</strong> We gave a
-  wrong setting to the library that writes our files, and it turned some zeros into ones. In the layer <em>Built-up gained and lost</em>,
-  a one means “new”. For 2018 to 2021, the map showed 92.9 km² of new built-up land, and the
-  right number was 1.95 km². Every check passed, because they all measured the data in memory,
-  before it was written. <em>What we learned:</em> check the file that people download.</p>
-
-  <p><strong>We put the map online and its layers did not appear.</strong> The whole site
-  depends on reading files in pieces, and our first host does not support that. When the
-  browser asked for the first kilobyte, it got the whole file, and the library refused it. The
-  page looked fine, but the map was empty. We wrote a small program that cut the files on the
-  server, and later we moved them to a store that does it by itself. <em>What we
-  learned:</em> before you build on a feature, test it on the real host.</p>
-
-  <p><strong>A year did not mean what we thought.</strong> We took the year in the property
-  register as the year in which a building went up. The register’s own documentation says that
-  a major renovation replaces it. We found out when we compared the map with photographs: about
-  a third (32.6 ± 9.6 %) of the squares that our map showed as new from 2015 to 2024 already had
-  a building in 2015. That was the map with squares of 10 m. The map of today still shows most of those
-  squares as new, and about a quarter of them (25.9 ± 9.6 %) already had a building. They stand for 75 % of what it
-  shows as new, and we have not checked the rest, so this does not say that the new map is better.
-  Renovation is only one of the reasons. No automatic check could have seen it,
-  because a building with a wrong year still counts in the right total. <em>What we
-  learned:</em> read how the source defines each field, and let a person look at the
-  result.</p>
-
-  <p><strong>We counted checks that never ran.</strong> A build once said that 217 of 217
-  checks had passed. 49 of them had not run at all. <em>What we learned:</em> there are three
-  results, not two: passed, failed and skipped.</p>
-
-  <p><strong>We lost our plan.</strong> It was a file on one computer, and the coding tool
-  deleted it when it cleaned up old sessions. Our code still pointed to its decisions by
-  number. We put together again what we could, and marked what was lost. <em>What we
-  learned:</em> plans now live in public issues, and decisions in the repository.</p>
-
-  <p>More detail, in our working notes: <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/validation.md">the two accuracy checks</a>, <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/viewer.md">problems that only a browser could show</a> and <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/decisions.md">the decisions that we recovered</a>.</p>
 </section>
 
 <footer>
   <p>SensiSat · built from open data · maintained by
   <a href="https://github.com/LucaLovagnini/sensi-sat">Luca Lovagnini</a> · <a href="https://github.com/LucaLovagnini/sensi-sat/issues/new?template=report-an-error.yml">Found an error? Tell us</a> ·
+  <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/CONTRIBUTING.md">Want to contribute?</a> ·
   <a href="https://github.com/LucaLovagnini/sensi-sat#readme">README</a> ·
   <a href="about-the-data.html">About the data</a> ·
   <a href="index.html">back to the map</a></p>
