@@ -3,6 +3,7 @@ the page about the data, and one village in the two satellite datasets behind th
 "Settlement extent to 2015", for the figure that explains why some places have no year.
 
     python scripts/layer_pictures.py                 # the layers and the village
+    python scripts/layer_pictures.py --only loss-events    # one layer
     python scripts/layer_pictures.py --photograph    # also fetch the aerial photographs
 
 The same square of ground, five kilometres wide, over Vecindario on Gran Canaria: a dense
@@ -10,8 +11,8 @@ town, scattered houses and greenhouses side by side, so every layer looks differ
 picture follows the rules of scripts/social_image.py: full-resolution pixels only (never
 the overviews, which paint a coarse cell if it holds ANY building, CLAUDE.md #13), shrunk
 by averaging so that a half-covered picture pixel comes out at half strength, and scaled
-to metres so that the town is not stretched. The colours are the map's own (viewer/app.js),
-on the page's dark background. No number is drawn: the figure gate cannot read a picture.
+to metres so that the town is not stretched. The colours are the map's own (viewer/app.js
+and change.js; tests/test_publish.py compares them), on the page's dark background. No number is drawn: the figure gate cannot read a picture.
 
 Run it again after any rebuild. Each file carries a digest of its layer's published
 statistics (every area, by island and year) at the time it was drawn, and
@@ -59,7 +60,10 @@ STATISTICS_KEY = "Layer statistics when drawn"
 BACKGROUND = (38, 49, 60)        # about.css: figure .empty
 BUILT, UNDATED, GREENHOUSE = (255, 178, 0), (150, 110, 220), (80, 210, 140)   # app.js C
 UNDATED_BRIGHT = (178, 136, 250)  # the same violet, lighter: it lies over a dark photograph
-UNCHANGED, GAINED, LOST = (110, 122, 134), (80, 210, 140), (255, 90, 60)
+# change.js CHANGE_CLASSES. The grey is the one of the legend (`swatch`): the map draws it half
+# transparent, and over a dark page that would look blue.
+UNCHANGED, GAINED, LOST = (195, 201, 206), (90, 200, 255), (255, 70, 70)
+DENSER, THINNER = (45, 75, 190), (255, 185, 40)
 VILLAGE = (-15.4468, 28.06583)
 VILLAGE_M = 900.0
 VILLAGE_SIZE = 600               # shown at up to about 430 wide
@@ -84,8 +88,8 @@ def paint(layer: str, values: np.ndarray) -> np.ndarray:
     rgb = np.empty(values.shape + (3,))
     rgb[:] = BACKGROUND
     if layer == "loss-events":
-        for codes, colour in (((10, 11, 12), UNCHANGED), ((1,), GAINED), ((2,), LOST)):
-            rgb[np.isin(values, codes)] = colour
+        for code, colour in ((10, UNCHANGED), (11, DENSER), (12, THINNER), (1, GAINED), (2, LOST)):
+            rgb[values == code] = colour
     elif layer == "covered-agriculture":
         rgb[values > 0] = GREENHOUSE
     else:
@@ -165,22 +169,28 @@ def photograph(centre=CENTRE, side_m: float = SIDE_M, size: int = SIZE):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--photograph", action="store_true", help="fetch the aerial photographs again")
+    ap.add_argument("--only", choices=LAYERS, help="redraw the picture of one layer, and no other")
     args = ap.parse_args()
+    if args.only and args.photograph:
+        ap.error("--only redraws the picture of one layer, so it fetches no photograph: use one or the other")
 
     from PIL import Image
     from PIL.PngImagePlugin import PngInfo
 
-    missing = [name for name in LAYERS if not mosaic_path(PROCESSED, name).exists()]
+    layers = [args.only] if args.only else LAYERS
+    missing = [name for name in layers if not mosaic_path(PROCESSED, name).exists()]
     if missing:
         print(f"not in {PROCESSED}: {', '.join(missing)} — run scripts/build.py first")
         return 1
     OUT.mkdir(exist_ok=True)
-    for name in LAYERS:
+    for name in layers:
         meta = PngInfo()
         meta.add_itxt("Copyright", "SensiSat, CC BY 4.0, https://sensisat.org")
         meta.add_itxt(STATISTICS_KEY, statistics_digest(name))
         im = Image.fromarray(np.rint(picture(name, mosaic_path(PROCESSED, name))).astype("uint8"))
         im.quantize(64).save(OUT / f"{name}.png", optimize=True, pnginfo=meta)
+    if args.only:
+        return 0
     if args.photograph:
         photograph().save(OUT / "place.jpg", quality=82, optimize=True)
         photograph(VILLAGE, VILLAGE_M, VILLAGE_SIZE).save(OUT / "years-place.jpg", quality=82, optimize=True)

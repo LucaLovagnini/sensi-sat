@@ -181,6 +181,7 @@ def _figures(text: str, *, spanish: bool) -> list[str]:
     if spanish:
         text = as_english(text)
     else:
+        text = re.sub(r"(?<=\d)\s+times\b(?!\s+in\s+\d)", "×", text)     # "4.7 times", as "4,7 veces"
         months = "January February March April May June July August September October November December"
         for i, month in enumerate(months.split(), 1):
             text = re.sub(rf"\b(?:(\d{{1,2}}) )?{month} (\d{{4}})\b",
@@ -320,7 +321,9 @@ def _in_spanish(node: _Element, attr: str, value: str, page: str) -> str:
     here = SITE + ("" if page == "index.html" else page.removesuffix(".html"))
     spanish_here = SITE + "es/" + here.removeprefix(SITE)
     if attr == "content":
-        return {"og:url": spanish_here, "og:locale": "es_ES", "og:locale:alternate": "en_GB"}.get(
+        return {"og:url": spanish_here, "og:locale": "es_ES", "og:locale:alternate": "en_GB",
+                # The picture has words in it: scripts/social_image.py draws one per language.
+                "og:image": value.replace("social-preview.png", "social-preview-es.png")}.get(
             node.value("property"), value)
     if attr not in ("href", "src"):
         return value
@@ -684,7 +687,8 @@ def text_problems(en: Text, es: Text) -> list[str]:
     never = "NEVER TRANSLATED: it still reads as the English. If it is a name, `accept` it with --same"
     if note is None:
         if not _words(en.said):
-            symbols = [re.sub(r"[\d.,\s]", "", t.said) for t in (en, es)]
+            # "98 times in 100" is one number written in words, in both languages.
+            symbols = [re.sub(r"[\d.,\s]", "", said) for said in (en.said, as_english(es.said))]
             if symbols[0] != symbols[1]:
                 out.append(f"reads {symbols[1]} where the English reads {symbols[0]}")
         elif _untranslated(en, es):

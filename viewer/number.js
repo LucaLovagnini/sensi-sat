@@ -11,9 +11,10 @@
  * navigator.language = "es-ES", `Intl.NumberFormat(undefined)` resolved to en-US.
  *
  * Two decimals at most. These are square kilometres of an island, so a third decimal
- * is 1000 m² of precision nobody is reading. The one consequence worth knowing: a
- * change smaller than 0.005 km² would print as 0 beside pixels the map draws. Only the
- * change layer has figures that small, and `signedChange` says "under" for them.
+ * is 1000 m² of precision nobody is reading. The one consequence worth knowing: an area
+ * smaller than 0.005 km² would print as 0 beside pixels the map draws: a change, or a
+ * village in 1900. So whoever prints an area uses `signedChange` (change.js), which says
+ * "under 0.01" for it and keeps 0 for nothing at all.
  */
 
 /**
@@ -23,6 +24,13 @@
  * not break across lines (U+202F). Four-digit numbers have no separator in Spanish.
  */
 const THOUSANDS = {es: '\u202f'};
+
+/** What stands between two years. The RAE writes a hyphen where English has a dash. */
+const RANGE = {es: '-'};
+
+/** A function that writes a period, "2021–2024", as this language does. */
+export const rangeFormat = (language) => (period) =>
+  String(period ?? '').replace(/[-–]/, RANGE[language] ?? '–');
 
 /**
  * A function that writes a number in this language; "—" for a number we do not have.

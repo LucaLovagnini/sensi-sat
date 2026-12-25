@@ -54,9 +54,6 @@ export function bandOf(periods, period) {
   return Math.max(0, periods.indexOf(period)) + 1;
 }
 
-/** "2021–2024": a published period as it is shown, with a dash that reads as "to". */
-export const periodLabel = (period) => String(period ?? '').replace('-', '–');
-
 /**
  * The colour expression over every period's band, choosing one by the style variable
  * `band`.

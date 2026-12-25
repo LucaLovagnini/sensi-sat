@@ -101,9 +101,9 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | `scripts/plan_review.py` | list the plan's forward-looking sentences and the build figures typed into it — the plan is outside the repo, so nothing else checks it |
 | `sensisat/facts.py` | the published figures as functions — the single source for prose. The size figures are read from `data/processed/statistics/sizes.json`, which `build.py` writes, so they need no rasters |
 | `sensisat/provenance.py` | where every hand-written figure on the public page came from |
-| `viewer/` | M4: the map. `python viewer/serve.py` then open `/viewer/`. The words on the map are in `viewer/text.en.js`. **The page loads `app.bundle.js`** — after editing `app.js`, `text.en.js` or any other module of the map, run `cd viewer && npm run build` |
+| `viewer/` | M4: the map. `python viewer/serve.py` then open `/viewer/`. The words on the map are in `viewer/text.en.js` and, in Spanish, `viewer/text.es.js`; the Spanish pages are in `viewer/es/`. **The page loads `app.bundle.js`** — after editing `app.js`, a `text.*.js` or any other module of the map, run `cd viewer && npm run build` |
 | `viewer/browser/` | the pages in a real browser, at phone and desktop size: `cd viewer && npm run test:browser` (needs `npx playwright-core install --only-shell chromium` once). Not part of `npm test` or `pytest`; CI runs it in the `tests` job. After changing a page, `style.css` or `about.css`, run it: `docs/viewer.md` §9 |
-| `scripts/social_image.py` | draws `viewer/social-preview.png`, the picture a shared link shows, and `favicon.ico`; full-resolution pixels only, no basemap, and one figure, the cadastre's access date, because the figure gate cannot read a picture. Redraw after reading the cadastre again |
+| `scripts/social_image.py` | draws `viewer/social-preview.png` and `social-preview-es.png`, the picture a shared link shows in each language, and `favicon.ico`; full-resolution pixels only, no basemap, and one figure, the cadastre's access date, because the figure gate cannot read a picture. Redraw after reading the cadastre again |
 | `scripts/layer_pictures.py` | draws `viewer/pictures/`: one town in each layer, for the first table of the public page, and one village in the two datasets behind the settlement layer, for the figure on places without a year. Redraw after a rebuild; a test fails until then |
 | `tests/` | the pytest suite over small fixture rasters — `pytest` counts them |
 | `sensisat/figures.py`, `tests/test_documented_numbers.py` | the figure gate: what a figure is, and the tests that every one is accounted for |
@@ -132,6 +132,7 @@ a question not indexed here is a question a fresh session will not know to look 
 | `docs/pipeline.md` | M2: the seven layers, the grid, the QA gates, the results | internal |
 | `docs/validation.md` | M3: the accuracy numbers, how they were measured, and §9 why the first attempt was discarded | internal |
 | `docs/viewer.md` | M4: how the map works, why OpenLayers, the WebGL constraints | internal |
+| `docs/spanish-glossary.md` | which Spanish word stands for each term of the site, and the words with a legal meaning that it avoids | internal |
 | `docs/design/scaling.md` | hosting cost, guardrails G1–G7, the R2 migration and the pre-flight that de-risked it | internal |
 | `docs/design/figure-provenance.md` | M4c: how every published number is generated, declared or excepted; the limits; what building it found | internal |
 | `viewer/about-the-data.html` | **the public page** — every figure with its conditions, for a cold reader | **PUBLISHED** |

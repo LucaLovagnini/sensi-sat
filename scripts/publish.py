@@ -58,8 +58,8 @@ VIEWER_FILES = ["index.html", "about-the-data.html", "how-it-works.html", "style
                 "ol.css", "app.bundle.js",
                 # The tab icon (the .ico for browsers and pages that ask for
                 # /favicon.ico) and the picture a shared link shows, which other
-                # sites' servers fetch: scripts/social_image.py draws both images.
-                "icon.svg", "favicon.ico", "social-preview.png",
+                # sites' servers fetch: scripts/social_image.py draws them.
+                "icon.svg", "favicon.ico", "social-preview.png", "social-preview-es.png",
                 # The pictures of the first table: scripts/layer_pictures.py draws them.
                 "pictures/place.jpg", *(f"pictures/{layer}.png" for layer in LAYERS),
                 # One village in two datasets and in the layer made of them, same script.

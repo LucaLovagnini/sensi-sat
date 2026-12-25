@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CHANGE_CLASSES, periodsOf, bandOf, periodLabel, changeColour, signedChange}
+import {CHANGE_CLASSES, periodsOf, bandOf, changeColour, signedChange}
   from './change.js';
 import {textsOf} from './text.js';
 
@@ -96,11 +96,6 @@ test('no two classes are drawn in nearly the same colour', () => {
     assert.ok(Math.hypot(...a.map((v, k) => v - b[k])) > 100, `${a} and ${b} look alike`)));
 });
 
-test('a period is shown with a dash that reads as "to"', () => {
-  assert.equal(periodLabel('2021-2024'), '2021–2024');
-  assert.equal(periodLabel(null), '');
-});
-
 test('a change too small to print is not reported as nothing', () => {
   const format = (n) => (n == null ? '—' : String(Math.round(n * 100) / 100));
   const print = (sign, km2) => signedChange(sign, km2, format, T.under);
@@ -138,7 +133,7 @@ test('the period control belongs to the change layer, and opens on the newest pe
   const build = body('buildPeriodControl');
   assert.ok(/kind === 'change' \? changePeriods\(\) : \[\]/.test(build),
             'another layer can get period buttons');
-  assert.ok(/state\.period = periods\.at\(-1\)/.test(build), 'it no longer opens on the newest');
+  assert.ok(/state\.period = lastOf\(periods\)/.test(build), 'it no longer opens on the newest');
   assert.ok(/hidden = periods\.length < 2/.test(build), 'it is not hidden where there is no choice');
   assert.ok(/buildPeriodControl\(\)/.test(body('setLayer')), 'a layer switch leaves it as it was');
   assert.ok(/aria-pressed/.test(body('markPeriod')), 'a screen reader cannot tell which one is on');

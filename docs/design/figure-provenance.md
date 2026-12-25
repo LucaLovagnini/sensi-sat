@@ -89,6 +89,8 @@ cog.outl("| surface | unit of accounting | today |")
 cog.outl("|---|---|---|")
 for _rel, _what in zip(g.PAGES, ("the public page", "how SensiSat works, for engineers"), strict=True):
     cog.outl(f"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |")
+for _rel in g.spanish_pages():
+    cog.outl(f"| `{_rel}` — in Spanish, against the same registry | every token | {len(tok[_rel])} declared tokens, plus {len(fs['generated'].get(_rel, []))} generated regions |")
 for _rel in sorted(k for k in tok if k.startswith("viewer/") and k.endswith(".js")):
     cog.outl(f"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |")
 cog.outl(f"| `README.md` | every token | {len(tok['README.md'])} declared tokens |")
@@ -104,17 +106,20 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 |---|---|---|
 | `viewer/about-the-data.html` — the public page | every token | 91 declared tokens, plus generated regions |
 | `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |
+| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 91 declared tokens, plus 39 generated regions |
+| `viewer/es/index.html` — in Spanish, against the same registry | every token | 0 declared tokens, plus 0 generated regions |
 | `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/growth.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |
+| `viewer/text.es.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |
 | `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `README.md` | every token | 10 declared tokens |
 | `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |
-| `docs/**/*.md` and `CLAUDE.md` | the section | 85 sections carrying figures, 91 declarations |
-| generated regions, all prose | `cog` from `facts.py` | 79 |
+| `docs/**/*.md` and `CLAUDE.md` | the section | 87 sections carrying figures, 93 declarations |
+| generated regions, all prose | `cog` from `facts.py` | 118 |
 | `sensisat/provenance.HISTORICAL` | the registry | 93 entries |
 | `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |
 | `docs/figures/data/` | a script that names the file, or the manifest | 53 files, 13 in the manifest |
@@ -315,8 +320,7 @@ defends against the author: the hook covers *you forgot*, never *you decided*.
     And some good Spanish is refused, and needs another wording: a range written out
     ("entre el … y el …") where the English has a dash, a unit repeated where the English
     gives it once, "unos" for the sign "~", "km²" where the English writes the words or the
-    other way round, "veces" for the sign "×", "los
-    ochenta" for the decade in digits, a century in Roman numerals, a percentage with no
+    other way round, "los ochenta" for the decade in digits, a century in Roman numerals, a percentage with no
     space before its sign, and a version number of two parts, which looks like a decimal.
 
 ## 8. What building it found

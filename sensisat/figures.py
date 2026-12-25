@@ -187,15 +187,16 @@ MONTHS = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agost
 _DATE_IN_WORDS = re.compile(rf"\b(?:(\d{{1,2}})(?:\.?º)?\s+de\s+)?({'|'.join(MONTHS)})\s+del?\s+(\d{{4}})\b", re.I)
 #: The Spanish words that the rules above know in English.
 _WORDS_AROUND_NUMBERS = [(re.compile(rx), en) for rx, en in (
-    (r"\bReglamento \(UE\)(?: n\.?\s?[º°o]\.?)?", "Regulation (EU)"),
+    (r"\bReglamento(?: Delegado)? \(UE\)(?: n\.?\s?[º°o]\.?)?", "Regulation (EU)"),
     (r"\bDirectiva (\d{4}/\d+)/(?:CE|UE)\b", r"Directive \1/EU"),
     (r"\b(?:[Ss]ección|[Aa]partado)(?=\s\d)", "section"),
-    (r"\bTabla(?=\s\d)", "Table"), (r"\bFigura(?=\s\d)", "Figure"),
+    (r"\b[Tt]abla(?=\s\d)", "Table"), (r"\b[Ff]igura(?=\s\d)", "Figure"),
     (r"\b[Éé]poca(?=\s\d)", "epoch"),
     (r"\b[Dd]ecisión(?=\s\d)", "decision"),
     (r"\b[Aa]nálisis(?=\s\d)", "analysis"),
     (r"(\d{1,3})\s+a\s+(\d{1,3})\s+de\s+cada\s+(?=\d)", r"\1 to \2 times in "),
-    (r"(\d{1,3})\s+(?:veces\s+)?de\s+cada\s+(?=\d)", r"\1 times in "),
+    (r"(\d{1,3})\s+(?:veces\s+)?de\s+cada\s+(\d+)(?:\s+veces\b)?", r"\1 times in \2"),
+    (r"(?<=\d)\s+veces\b", "×"),                       # "2,1 veces", after "98 de cada 100 veces"
     (r"(?<=\d)[\s-]?metros?\b", " metres"),
     (r"(?<=\d)\s?años?\b", " years"),
     # "Desde 2005 ha fotografiado", the verb, against "12 ha", hectares: a year with any
@@ -217,7 +218,8 @@ def spanish_notation(text: str) -> str:
     The one place that decides it, for the generated figures of a Spanish page
     (scripts/sync_docs.py), for `FACTS_ES` in viewer/facts.generated.js, and for a page
     being started (sensisat/translation.py). Four digits take no separator. A date stays
-    as it is, 2026-09-19: that form is the same in both languages. So does a version.
+    as it is, 2026-09-19: that form is the same in both languages. So does a version. A
+    range takes a hyphen, 26-52 %, where English has a dash.
     """
     def number(m: re.Match) -> str:
         whole, point, decimals = m.group().partition(".")
@@ -225,8 +227,8 @@ def spanish_notation(text: str) -> str:
         if digits != whole and len(digits) > 4:
             digits = f"{int(digits):,}".replace(",", THOUSANDS)
         return digits + ("," if point else "") + decimals
-    return _outside_kept(text, lambda t: re.sub(
-        r"(?<![\w.,/:])(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.\d+)?(?![.,]?\d)", number, t))
+    return _outside_kept(text, lambda t: re.sub(r"(?<=\d)\s?–\s?(?=\d)", "-", re.sub(
+        r"(?<![\w.,/:])(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.\d+)?(?![.,]?\d)", number, t)))
 
 
 def as_english(text: str) -> str:
@@ -238,6 +240,8 @@ def as_english(text: str) -> str:
     copied from the English page would pass as correct.
     """
     def numbers(t: str) -> str:
+        # The hyphen of a range, "26-52 %", becomes the dash of the registry. A date keeps its own.
+        t = re.sub(r"(?<![\d-])(\d{4}-(?:0\d|1[0-2])(?:-\d\d)?)(?![\d-])|(?<=\d)-(?=\d)", lambda m: m[1] or "–", t)
         t = re.sub(r"(?<=\d),(?=\d)", "\0", t)
         t = re.sub(r"(?<=\d)\.(?=\d)", "..", t)
         t = re.sub(r"(?<![\w.\0])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)",

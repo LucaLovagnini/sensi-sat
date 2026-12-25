@@ -561,6 +561,10 @@ not assemble the site. How it works is explained in `sensisat/translation.py`.
 in `ENGLISH_ONLY` in `sensisat/translation.py`, and a page that is in neither list fails the
 tests.
 
+The words come from [the glossary](spanish-glossary.md), which was settled first: which Spanish
+word stands for each term, and which words have a legal meaning in the cadastre or in the
+planning law and must be avoided. Use its word every time.
+
 A Spanish text looks like this. The comment is written by the tool, never by hand:
 
 ```html
@@ -570,6 +574,25 @@ A Spanish text looks like this. The comment is written by the tool, never by han
 
 A stamp is a short code computed from a text, so it changes when the text does. The first
 one is of the English and the second one of the Spanish.
+
+**The two languages on the site.** The map is at `/es/` and the page at `/es/about-the-data`;
+the English addresses did not change. Each page links to itself in the other language, and
+nothing redirects or is remembered. On a small screen the map's link is in the corner of the
+map, because the panel has no line to spare. Things that follow the language of the page:
+
+- **the words and the numbers**, from `<html lang>` (`viewer/text.js`, `viewer/number.js`). A
+  period has a dash in English and a hyphen in Spanish;
+- **the picture of a shared link**, because it has words in it: `scripts/social_image.py` draws
+  one per language;
+- **where the map looks for its data on a developer's machine**: from the place of the script,
+  not of the page, because the Spanish page is one folder deeper.
+
+Spanish needs more words, and the panel has the same size in both languages: the browser test asks
+for the same blocks in sight in both. When a Spanish text pushes one out, shorten the text.
+
+**What is still in English for a Spanish reader:** `how-it-works.html`, the form that reports an
+error, the repository, the third-party notices and the credits of the basemaps. The links on the
+Spanish page about the data say so. The menu of the form has the English names of the layers.
 
 ### Starting the Spanish
 
@@ -583,7 +606,8 @@ python scripts/translation.py --check
 
 `create` already sets the addresses, which are one folder deeper, and the typed numbers of
 the pages. Until a text is translated the check calls it "never translated". For
-`text.es.js`, also import it in `viewer/text.js` and add it to the list there.
+`text.es.js`, also import it in `viewer/text.js` and add it to the list there. All this was
+done on 2026-12-25; it is here for the next page.
 
 ### When the English changes
 
@@ -610,7 +634,8 @@ when it was last recorded.
 
 - **Numbers** have a comma for decimals and a space for thousands (four digits have none).
   A point in a number is an error, and so is a number, unit, sign or year that differs
-  from the English. A date can stay as it is or be written out ("de septiembre de").
+  from the English. A range has a hyphen, 1987-1999, where English has a dash. A date can
+  stay as it is or be written out ("de septiembre de").
 - **Generated figures** use the same code as the English page, and `sync_docs.py` writes the
   Spanish notation. Where the code writes a sentence, its function in `sensisat/facts.py`
   needs a Spanish version, asked for with `language="es"`; that is the one difference
@@ -699,6 +724,8 @@ it is a step of the `tests` job. A missing browser fails it, and so does a skipp
 tests than `run.mjs` records. The clone must have the whole history of git: the test of a release,
 when a visitor can get the new script with the old page, takes that page from its commit.
 
+The tests of the map run twice, in English and in Spanish, because Spanish needs more room.
+
 CI runs Chromium only. To run the same tests in the engines of Safari and Firefox, by hand:
 
 ```bash
@@ -712,14 +739,15 @@ and menus, unless the visitor has changed that in the settings.
 
 The letters are the system's own, and those of Linux and of many phones are wider than a Mac's:
 more lines, less room. So the phone tests run a second time with wide letters (`wide` in
-`site.mjs`), and the warning about the picture must have a line to spare. Before that only CI saw
+`site.mjs`), and there must be room to spare: two lines under the
+warning about the picture on a phone, and one under the curve on a desktop. Before that only CI saw
 such letters.
 
 What the tests do not see: a real finger, a real screen reader, and the browser's own bars, which
 take part of a phone's screen.
 
 ## 10. The chart of the area on screen
-<!-- figures: viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83) @ 2026-12-25 -->
+<!-- figures: viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80) @ 2026-12-25 -->
 
 "Buildings, dated" has a small chart under its number: a curve of the footprint by year, with the
 chosen year marked, and the year after which half of it was built. One press opens the new
@@ -770,7 +798,9 @@ ends where the slider does, until the page is loaded again.
 only when a warning comes or goes above it: the one about a zoomed-out picture, or, in "Added
 since", the one about recent buildings, from 2014 to 2023. The warnings matter more. It has a fixed height,
 and on this layer the number's caption keeps room for the most lines it needs: three, or four in
-a narrow panel. With no building in view there is no chart.
+a narrow panel. One case is left: in English, on a desktop with wide letters, "Added since" with the
+names of three islands takes a fourth line, and what follows moves by one. A line kept for it would
+put the years of the curve below the edge at 1440 x 900, on every computer, so it is not kept. With no building in view there is no chart.
 
 **For everyone.** The bars are in a real table, with every amount beside its bar, and the curve
 has a sentence that says its values. Pale and solid bars differ by their outline, not by colour

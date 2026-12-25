@@ -13,6 +13,9 @@ public page: [sensisat.org/about-the-data.html](https://sensisat.org/about-the-d
 The numbers below are M0's measurements of the *source* products (2026-09-19), not
 the totals of the layers SensiSat publishes; the page states the difference.
 
+**En español:** [el mapa](https://sensisat.org/es/) y
+[la página sobre los datos](https://sensisat.org/es/about-the-data).
+
 **How it is built, and why, is on a page for software engineers:
 [sensisat.org/how-it-works](https://sensisat.org/how-it-works).** It has the whole system in
 one diagram, and what we decided against.

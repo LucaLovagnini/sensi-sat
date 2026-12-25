@@ -102,6 +102,8 @@ figcaption { margin-top: 12px; font-size: 14px; color: var(--muted); }
 .panel > img { display: block; width: 100%; height: auto; margin-bottom: 8px; border-radius: 4px; }
 .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; }
 .bar span { flex: 0 0 3.6em; }
+/* "Superficie cubierta" stands on two lines, beside its bar. */
+:lang(es) .bar span { flex-basis: 5em; line-height: 1.2; }
 .bar svg { flex: 1; min-width: 0; height: 8px; }
 figure .empty { fill: #26313c; }
 figure .extent { fill: #7a5c17; }
@@ -165,6 +167,8 @@ footer {
   article { padding: 28px 16px 56px; }
   table { font-size: 13.5px; }
   th, td { padding: 8px 9px; hyphens: auto; }
+  /* The name of an island, beside its numbers, is not cut in two: "Teneri-fe". */
+  :is([aria-labelledby="table-3"], [aria-labelledby="table-4"]) td:first-child { hyphens: manual; }
 
   /* A table whose cells hold sentences: its columns would be two or three words wide, so
      each row becomes a block, with its cells one under the other. The header does the same,

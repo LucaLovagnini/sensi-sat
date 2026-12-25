@@ -366,12 +366,14 @@ def test_the_preview_picture_draws_one_figure_the_access_date() -> None:
     """Nothing can check a number once it is pixels. The date the cadastre was read is
     the exception, because the licence asks for it beside the source; it is generated,
     and tests/test_publish.py finds a picture drawn with an older one."""
-    from social_image import WORDS
+    from social_image import WORDS, WORDS_ES
 
     from sensisat.facts import cadastre_read_date
-    text = " ".join(w for v in WORDS.values() for w in ([v] if isinstance(v, str) else v))
-    assert f"Catastro), accessed {cadastre_read_date()}" in text
-    assert not re.search(r"\d", text.replace(cadastre_read_date(), "", 1))
+    assert WORDS.keys() == WORDS_ES.keys()
+    for words, credit in ((WORDS, "Catastro), accessed"), (WORDS_ES, "Catastro, consultados el")):
+        text = " ".join(w for v in words.values() for w in ([v] if isinstance(v, str) else v))
+        assert f"{credit} {cadastre_read_date()}" in text
+        assert not re.search(r"\d", text.replace(cadastre_read_date(), "", 1))
 
 
 def test_page_headings_are_numbered_by_css_not_by_hand() -> None:

@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from sensisat import translation
 from sensisat.config import PROCESSED, ROOT
 from sensisat.facts import cadastre_read_date
 from sensisat.layers import LAYERS
@@ -700,6 +701,11 @@ def _meta(page: str) -> dict[str, str]:
                            (VIEWER / page).read_text()))
 
 
+def _social_picture(page: str) -> str:
+    """The picture has words in it, so there is one per language."""
+    return "social-preview-es.png" if page.startswith("es/") else "social-preview.png"
+
+
 @pytest.mark.parametrize("page", PAGES)
 def test_every_local_file_a_page_names_is_shipped(page):
     """publish.py copies a fixed list. A picture or icon added to a page and not to the
@@ -717,7 +723,7 @@ def test_every_local_file_a_page_names_is_shipped(page):
             local.add(value.removeprefix("https://sensisat.org/"))
         elif re.fullmatch(r"[\w./-]+\.\w+", value):
             local.add(posixpath.normpath(posixpath.join(posixpath.dirname(page), value)))
-    assert {"icon.svg", "social-preview.png"} <= local
+    assert {"icon.svg", _social_picture(page)} <= local
     assert local <= shipped, f"{page} names files that are not shipped: {sorted(local - shipped)}"
     assert "favicon.ico" in shipped         # asked for by address, never named in a page
 
@@ -757,8 +763,6 @@ def test_the_pages_in_spanish_are_shipped_and_checked_like_the_others(tmp_path, 
     """With Spanish pages made from the real ones, in a copy of viewer/: publish.py puts
     them in dist/site/es/, and the checks here follow their links from that folder."""
     import publish
-
-    from sensisat import translation
     viewer = tmp_path / "viewer"
     viewer.mkdir()
     (viewer / "pictures").mkdir()
@@ -798,27 +802,83 @@ def test_a_shared_link_has_a_title_a_sentence_and_a_picture(page):
     assert meta["og:url"] == URLS[page]
     assert meta["og:description"] == meta["description"]
     assert f"<title>{meta['og:title']}</title>" in html
+    other = URLS.get(page.removeprefix("es/") if page.startswith("es/") else f"es/{page}")
+    if page.removeprefix("es/") in translation.PAGES and (VIEWER / "es" / page.removeprefix("es/")).exists():
+        # Search engines believe a pair only when each page names itself and the other.
+        english, spanish = sorted((URLS[page], other), key=lambda url: "/es/" in url)
+        assert re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">', html) == [
+            ("en", english), ("es", spanish), ("x-default", english)]
+        locales = ["en_GB", "es_ES"][::-1 if page.startswith("es/") else 1]
+        assert [meta["og:locale"], meta["og:locale:alternate"]] == locales
     assert meta["twitter:card"] == "summary_large_image" and meta["og:image:alt"]
-    assert meta["og:image"] == "https://sensisat.org/social-preview.png"
-    with Image.open(VIEWER / "social-preview.png") as im:
+    picture = _social_picture(page)
+    assert meta["og:image"] == f"https://sensisat.org/{picture}"
+    with Image.open(VIEWER / picture) as im:
         assert im.size == (int(meta["og:image:width"]), int(meta["og:image:height"]))
         # Some chat programs give up on a large picture.
-        assert (VIEWER / "social-preview.png").stat().st_size < 300 * 1024
+        assert (VIEWER / picture).stat().st_size < 300 * 1024
 
 
-def test_the_picture_was_drawn_from_the_current_reading_of_the_cadastre():
+@pytest.mark.parametrize("name", ["social-preview.png", "social-preview-es.png"])
+def test_the_picture_was_drawn_from_the_current_reading_of_the_cadastre(name):
     """The picture shows the building layer and prints the date the register was read.
     Both are pixels, so the check is on the copy of the date that the same run of
     scripts/social_image.py writes into the file."""
     from PIL import Image
-    with Image.open(VIEWER / "social-preview.png") as im:
+    with Image.open(VIEWER / name) as im:
         source = im.text["Source"]
     drawn = re.search(r"Dirección General del Catastro \(Spain\), accessed (\S+);", source)
     assert drawn, f"no access date in the picture's metadata: {source!r}"
     assert drawn.group(1) == cadastre_read_date(), (
-        f"viewer/social-preview.png was drawn from the cadastre as read on {drawn.group(1)}, "
+        f"viewer/{name} was drawn from the cadastre as read on {drawn.group(1)}, "
         f"and the layer now holds the reading of {cadastre_read_date()}. "
         "Redraw it: python scripts/social_image.py")
+
+
+def _colours_of_the_map() -> dict:
+    """The colours in the map's code, by what they mean, as (red, green, blue)."""
+    def rgb(text: str) -> tuple[int, ...]:
+        return tuple(int(n) for n in re.findall(r"\d+", text)[:3])
+
+    app, change = ((VIEWER / n).read_text() for n in ("app.js", "change.js"))
+    own = re.search(r"^const C = \{(.*?)^\};", app, re.M | re.S).group(1)
+    ramps = {kind: re.search(rf"def\.kind === '{kind}'\) \{{\s*return \['case'.*?band,(.*?)\]\];", app, re.S).group(1)
+             for kind in ("percent", "trend")}
+    return {"own": {name: rgb(c) for name, c in re.findall(r"(\w+):\s*\[([^\]]+)\]", own)},
+            "ramps": {kind: [(int(at), rgb(c)) for at, c in re.findall(r"(\d+), \[([^\]]+)", stops + "]")]
+                      for kind, stops in ramps.items()},
+            # As the legend shows them: `swatch`, where a class has one.
+            "change": {int(code): rgb(swatch or c) for code, c, swatch in re.findall(
+                r"code: (\d+), colour: \[([^\]]+)\](?:,\s*swatch: \[([^\]]+)\])?", change)}}
+
+
+def test_the_pictures_have_the_colours_of_the_map():
+    """The map's colours for new and lost ground were changed and the picture and the text
+    were not: the page said "green is new" of a layer that draws it light blue."""
+    import layer_pictures as drawn
+    colours = _colours_of_the_map()
+    assert colours["own"].items() >= {"built": drawn.BUILT, "undated": drawn.UNDATED, "green": drawn.GREENHOUSE}.items()
+    assert colours["ramps"] == {"percent": drawn.SEALED[1:], "trend": drawn.SURFACE[1:]}
+    assert colours["change"] == {1: drawn.GAINED, 2: drawn.LOST, 10: drawn.UNCHANGED, 11: drawn.DENSER, 12: drawn.THINNER}
+    # And what is painted, class by class: a constant with the right colour can be put on the wrong one.
+    import numpy as np
+    codes = sorted(colours["change"])
+    painted = drawn.paint("loss-events", np.array([codes]))[0]
+    assert {code: tuple(int(v) for v in rgb) for code, rgb in zip(codes, painted, strict=True)} == colours["change"]
+
+
+def test_the_page_calls_new_and_lost_ground_by_the_colours_of_the_map():
+    """Two colours are named in words. Their hue is checked, so that a new colour in change.js
+    asks for a new word here and on both pages."""
+    import colorsys
+    change = _colours_of_the_map()["change"]
+    hue = {code: 360 * colorsys.rgb_to_hsv(*(v / 255 for v in rgb))[0] for code, rgb in change.items()}
+    assert 180 < hue[1] < 220, "new cover is no longer light blue"
+    assert min(hue[2], 360 - hue[2]) < 15, "lost cover is no longer red"
+    for name, words in {"about-the-data.html": "Light blue is new, red is gone,",
+                        "es/about-the-data.html": "El azul claro es lo nuevo, el rojo es lo que ha desaparecido"}.items():
+        page = " ".join(re.sub(r"<!--.*?-->", "", (VIEWER / name).read_text(), flags=re.S).split())
+        assert words in page, name
 
 
 @pytest.mark.parametrize("layer", LAYERS)
@@ -855,7 +915,8 @@ def test_the_pictures_of_the_village_were_drawn_from_the_published_layers(name):
         "Redraw the pictures: python scripts/layer_pictures.py")
 
 
-@pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "viewer/how-it-works.html", "README.md"])
+@pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "viewer/how-it-works.html", "README.md",
+                                  *(f"viewer/{name}" for name in PAGES if name.startswith("es/"))])
 def test_the_report_link_opens_a_form_that_exists(page):
     """GitHub opens the form by its file name, and falls back to an empty issue without
     a word when no such file is there."""
@@ -915,6 +976,30 @@ def test_the_map_the_page_and_the_form_name_the_layers_alike():
     assert options[:len(menu)] == list(menu.values())
 
 
+def test_the_spanish_map_and_page_name_the_layers_alike():
+    """The titles of text.es.js are the menu; the page names the layers in three tables and
+    in its text. A layer renamed in one place would send a reader to look for another."""
+    from sensisat.catalog import mosaic_file
+    titles = dict(re.findall(r"^    '([a-z0-9-]+)': \{\n(?:      \.\.\.\w+,\n)?      // en [^\n]*\n      title: '([^']+)'",
+                             (VIEWER / "text.es.js").read_text(), re.M))
+    assert set(titles) == set(LAYERS)
+    page = re.sub(r"<!--.*?-->", "", (VIEWER / "es/about-the-data.html").read_text(), flags=re.S)
+    for layer, title in titles.items():
+        url = f"https://data.sensisat.org/{layer}/{mosaic_file(layer)}"
+        assert f'<td class="layer"><a href="{url}">{title}</a></td>' in page, layer
+        assert re.search(rf'<td class="layer" role="cell">{re.escape(title)}\s*<img src="\.\./pictures/{layer}\.png"', page), layer
+    # In the text a name can lose what stands in brackets, and nothing else.
+    short = {re.sub(r" \([^)]*\)$", "", t) for t in titles.values()}
+    named = {" ".join(n.split()) for n in re.findall(r"<em>([A-ZÁÉ][^<]*)</em>", page)}
+    layers = {n for n in named if re.match(r"(Edificios|Zonas|Invernaderos|Suelo|Tendencia)", n)}
+    assert len(layers) >= 6 and layers <= short | set(titles.values()), layers
+    # The words of the map's own buttons, where the page quotes them.
+    menu = (VIEWER / "es/index.html").read_text()
+    assert "La vista «Añadido desde»" in page and ">Añadido desde</button>" in menu
+    glossary = (ROOT / "docs/spanish-glossary.md").read_text()
+    assert all(f"| {title} |" in glossary for title in titles.values())
+
+
 def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, capsys):
     import publish
     import sync_docs
@@ -932,14 +1017,24 @@ def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, c
 
 
 #: The pages to read, with sections, tables and figures that cite each other.
-READING_PAGES = ["about-the-data.html", "how-it-works.html"]
+READING_PAGES = ["about-the-data.html", "how-it-works.html", "es/about-the-data.html"]
+
+
+def _reading_page(name: str) -> str:
+    """The page without its comments. A Spanish one with the words of a citation, and only
+    those, as in English: the same rules then read both."""
+    page = re.sub(r"<!--.*?-->", "", (VIEWER / name).read_text(), flags=re.S)
+    if name.startswith("es/"):
+        for spanish, english in (("sección", "Section"), ("tabla", "Table"), ("figura", "Figure"), ("anexo", "Appendix")):
+            page = re.sub(rf"\b{spanish}(?=\s(?:\d|[A-Z]\b))", english, page, flags=re.I)
+    return page
 
 
 @pytest.mark.parametrize("name", READING_PAGES)
 def test_the_contents_of_the_page_list_every_heading_in_order(name):
     """Each heading's text stands twice in the page, so a reworded or added one could
     leave the contents behind. The numbers are the browser's, by position, in both."""
-    page = (VIEWER / name).read_text()
+    page = _reading_page(name)
     contents = re.search(r'<nav class="toc".*?</nav>', page, re.S).group(0)
     headings = re.findall(r'<section id="([^"]+)"[^>]*>\s*<h2>(.*?)</h2>|<h3 id="([^"]+)">(.*?)</h3>', page, re.S)
     assert len(headings) == len(re.findall(r"<h[23]\b", page)), "a heading without an id"
@@ -952,7 +1047,7 @@ def test_every_section_table_and_appendix_is_cited_by_its_own_number(name):
     """A section moved or a table added renumbers the rest, and "Section 7" would then
     send a reader to another subject. So the number in a citation is checked against the
     place it links to, and a section or an appendix is never cited without a link."""
-    page = re.sub(r"<!--.*?-->", "", (VIEWER / name).read_text(), flags=re.S)
+    page = _reading_page(name)
     place = {i: f"Section {n}" for n, i in enumerate(re.findall(r'<section id="([^"]+)">', page), 1)}
     tables = re.findall(r'<caption id="([^"]+)">(Table \d+)\. ', page)
     assert [name for _, name in tables] == [f"Table {n}" for n in range(1, len(re.findall(r"<table\b", page)) + 1)]
@@ -986,7 +1081,7 @@ def test_every_link_from_one_page_into_the_repository_or_another_page_has_a_targ
         return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
     for name in READING_PAGES:
-        page = re.sub(r"<!--.*?-->", "", (VIEWER / name).read_text(), flags=re.S)
+        page = _reading_page(name)
         ids = set(re.findall(r'\bid="([^"]+)"', page))
         assert {h for h in re.findall(r'href="#([^"]+)"', page)} <= ids, name
         for other, place in re.findall(r'href="([\w-]+\.html)#([^"]+)"', page):

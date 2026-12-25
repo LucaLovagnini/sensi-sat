@@ -1,7 +1,7 @@
-"""Draw viewer/social-preview.png — the picture a shared link to the site shows —
-and viewer/favicon.ico, the browser-tab icon.
+"""Draw viewer/social-preview.png — the picture a shared link to the site shows — with
+its copy in Spanish, social-preview-es.png, and viewer/favicon.ico, the browser-tab icon.
 
-    python scripts/social_image.py                    # rewrite both in viewer/
+    python scripts/social_image.py                    # rewrite all three in viewer/
     python scripts/social_image.py --out-dir DIR      # or write them elsewhere
 
 Social networks and chat programs do not show a page, they show a card: a title, a
@@ -127,35 +127,48 @@ def font(size: int, bold: bool = False):
 WORDS = {
     "name": "SensiSat",
     "what": ["Urban growth in the", "Canary Islands"],
-    "legend": "Buildings, by year built or rebuilt",
+    "legend": ["Buildings, by year built or rebuilt"],
     "earlier": "earlier", "later": "later", "undated": "year unknown",
     "place": "Las Palmas de Gran Canaria",
     "credit": ["Derived from the Spanish cadastre (Dirección General",
                f"del Catastro), accessed {facts.cadastre_read_date()}",
                "Cut to island outlines © OpenStreetMap contributors"],
 }
+#: The words of docs/spanish-glossary.md.
+WORDS_ES = {
+    "name": "SensiSat",
+    "what": ["Expansión urbana", "en Canarias"],
+    "legend": ["Edificios, según su año de construcción", "o de rehabilitación integral"],
+    "earlier": "antes", "later": "después", "undated": "sin año",
+    "place": "Las Palmas de Gran Canaria",
+    "credit": ["Derivado de los datos de la Dirección General",
+               f"del Catastro, consultados el {facts.cadastre_read_date()}",
+               "Contornos de las islas: © colaboradores de OpenStreetMap"],
+}
 
 
-def draw(path: Path):
+def draw(background, words: dict):
+    """The picture in one language: the city, which has no words, and `words` beside it."""
     from PIL import Image, ImageDraw
-    im = Image.fromarray(np.rint(city(path)).astype("uint8"))
+    im = Image.fromarray(np.rint(background).astype("uint8"))
     d = ImageDraw.Draw(im)
     x = 720
-    d.text((x, 92), WORDS["name"], font=font(84, bold=True), fill=TEXT)
-    for i, line in enumerate(WORDS["what"]):
+    d.text((x, 92), words["name"], font=font(84, bold=True), fill=TEXT)
+    for i, line in enumerate(words["what"]):
         d.text((x + 3, 206 + 46 * i), line, font=font(36), fill=TEXT)
 
-    d.text((x + 3, 356), WORDS["legend"], font=font(21), fill=MUTED)
+    for i, line in enumerate(reversed(words["legend"])):
+        d.text((x + 3, 356 - 26 * i), line, font=font(21), fill=MUTED)
     bar = np.repeat(colours(np.linspace(RAMP[0][0], RAMP[-1][0], 400))[None], 20, axis=0)
     im.paste(Image.fromarray(np.rint(bar).astype("uint8")), (x + 3, 392))
-    d.text((x + 3, 420), WORDS["earlier"], font=font(21), fill=MUTED)
-    d.text((x + 403, 420), WORDS["later"], font=font(21), fill=MUTED, anchor="ra")
+    d.text((x + 3, 420), words["earlier"], font=font(21), fill=MUTED)
+    d.text((x + 403, 420), words["later"], font=font(21), fill=MUTED, anchor="ra")
     d.rectangle((x + 3, 464, x + 22, 483), fill=UNDATED)
-    d.text((x + 34, 460), WORDS["undated"], font=font(21), fill=MUTED)
+    d.text((x + 34, 460), words["undated"], font=font(21), fill=MUTED)
 
-    for i, line in enumerate(WORDS["credit"]):
+    for i, line in enumerate(words["credit"]):
         d.text((x + 3, 536 + 22 * i), line, font=font(15), fill=MUTED)
-    d.text((28, 590), WORDS["place"], font=font(21), fill=TEXT, stroke_width=5, stroke_fill=BACKGROUND)
+    d.text((28, 590), words["place"], font=font(21), fill=TEXT, stroke_width=5, stroke_fill=BACKGROUND)
     return im
 
 
@@ -190,11 +203,13 @@ def main() -> int:
     meta.add_itxt("Source", "Derived from INSPIRE Buildings, Dirección General del Catastro (Spain), "
                             f"accessed {facts.cadastre_read_date()}; a transformation, not cadastral "
                             "cartography. Clipped to island outlines © OpenStreetMap contributors (ODbL).")
-    im = draw(layer)
-    picture, ico = args.out_dir / "social-preview.png", args.out_dir / "favicon.ico"
-    im.save(picture, optimize=True, pnginfo=meta)
+    background = city(layer)
+    pictures = {args.out_dir / "social-preview.png": WORDS, args.out_dir / "social-preview-es.png": WORDS_ES}
+    for picture, words in pictures.items():
+        draw(background, words).save(picture, optimize=True, pnginfo=meta)
+    ico = args.out_dir / "favicon.ico"
     icon((VIEWER / "icon.svg").read_text()).save(ico, sizes=[(16, 16), (32, 32), (48, 48)])
-    for p in (picture, ico):
+    for p in (*pictures, ico):
         print(f"  {p}: {p.stat().st_size / 1024:.0f} KiB")
     return 0
 

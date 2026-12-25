@@ -3,8 +3,9 @@
 The **published layers** (`data/processed/*.tif` and their STAC catalogue), the
 **statistics** (`data/processed/statistics/`), the **evidence tables**
 (`docs/figures/data/`), the **documentation** (`docs/`), the **public pages**
-(`viewer/about-the-data.html` and `viewer/how-it-works.html`) and the **link-preview picture**
-(`viewer/social-preview.png`, drawn from the building layer alone) are licensed under the
+(`viewer/about-the-data.html`, `viewer/how-it-works.html` and the Spanish ones in `viewer/es/`) and
+the **link-preview pictures** (`viewer/social-preview.png` and `social-preview-es.png`, drawn from
+the building layer alone) are licensed under the
 
 **Creative Commons Attribution 4.0 International (CC BY 4.0)**
 https://creativecommons.org/licenses/by/4.0/

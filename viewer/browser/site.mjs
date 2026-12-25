@@ -99,7 +99,7 @@ function find(path) {
 
 const server = http.createServer((request, response) => {
   const {pathname} = new URL(request.url, 'http://127.0.0.1');
-  const path = pathname === '/' ? '/index.html' : pathname;
+  const path = pathname.endsWith('/') ? `${pathname}index.html` : pathname;
   const body = find(path);
   if (!body) { response.writeHead(404).end(); return; }
   const headers = {...headersFor(path), 'Accept-Ranges': 'bytes'};
@@ -163,7 +163,7 @@ const NO_DATA = [
  * no error in the console, and no request to another machine.
  *
  * `without` takes something away from the visitor: 'script', the 'data', a CSS unit, 'dvh',
- * the selector 'focus-visible', or
+ * the selector 'focus-visible', the functions that no 'browser of 2020' has, or
  * the 'chart' from index.html, as in a copy older than the script.
  * Without the data some problems must come, and only those are not counted: NO_DATA.
  * `wide` gives the page the widest letters a visitor can have. The font is the system's own, and
@@ -197,6 +197,13 @@ export async function open(path, {width, height, touch = false, wide = false, wi
         const older = page.replace(/<section id="growth"[\s\S]*?<\/section>/, '');
         if (older === page) throw new Error('index.html has no chart to take away');
         await route.fulfill({response, body: older});
+      });
+    }
+    if (without === 'browser of 2020') {
+      // iPhones before iOS 15.4 have neither. One use of them, and the page says "Loading…" for ever.
+      await context.addInitScript(() => {
+        delete Object.hasOwn;
+        for (const list of [Array, String, Object.getPrototypeOf(Int8Array)]) delete list.prototype.at;
       });
     }
     if (without === 'focus-visible') {
@@ -241,13 +248,14 @@ export async function open(path, {width, height, touch = false, wide = false, wi
   if (problems.length) throw new Error(`the page had problems:${listed()}`);
 }
 
-/** The map page, once its first layer is drawn and its number has settled. */
-export const openMap = (screen, use) => open('/', screen, async (page) => {
+/** The map page, once its first layer is drawn and its number has settled. In English, or in the
+ *  `language` that the screen names. */
+export const openMap = ({language = 'en', ...screen}, use) => open(language === 'en' ? '/' : `/${language}/`, screen, async (page) => {
   await drawn(page, 'buildings-dated');
   // The number first describes the view the map starts from, which holds only some of the
   // islands, and is measured again when the map has moved to show them all.
   await page.waitForFunction((all) => window.sensisat.state.scope?.label === all,
-                             textsOf('en').where.all(Object.keys(ISLANDS).length));
+                             textsOf(language).where.all(Object.keys(ISLANDS).length));
   await use(page);
 });
 

@@ -189,7 +189,7 @@ export default {
     upTo: (year) => `Up to ${year}`,
     // The last row: a decade that is not over.
     unfinished: ({from, to}) => `${from}–${to},<br>unfinished`,
-    rounded: (until) => `Up to ${until} the register rounded many years. So there the curve is a band and the bars are pale: read them as approximate.`,
+    rounded: (until) => `The register rounded many of the years up to ${until}. So there the curve is a band and the bars are pale: read them as approximate.`,
     undated: (km2) => `Not in the chart: ${km2} km² of outlines without a year.`,
   },
 
@@ -211,17 +211,17 @@ export default {
     nowhere: 'no island in view',
     all: (total) => `all ${COUNT_WORDS[total] ?? total} islands`,
     these: (names) => (names.length > 1
-      ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]),
+      ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]),
     count: (count) => `${count} islands`,
   },
 
   /** How far to trust the chosen year: the cadastre's older ones, GHSL's newer ones. */
   precision: {
-    roundYear: (year) => `⚠ ${year} is one of the ten years the cadastre used for "old, date unknown". `
+    roundYear: (year) => `⚠ ${year} is one of the ten round years with too many buildings, probably because the exact year was not known. `
       + 'Together they hold a third (33.8 %) of all dated buildings, so read this frame as '
       + `"by about ${year}" rather than as ${year} exactly.`,
-    decade: (until) => `Before ${until} the cadastre rounded many unknown dates onto `
-      + 'whole decades, so read this frame as approximate.',
+    decade: (until) => `The register rounded many unknown dates before ${until} to whole decades, `
+      + 'so read this picture as approximate.',
     ghsl: `⚠ Do not read this as a building boom. From ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} this layer grows by `
       + `${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`,
   },
@@ -238,7 +238,7 @@ export default {
     // `deeper` names the basemaps with more detail, and can be empty.
     stretched: ({title, deeper}) => {
       const others = deeper.length > 1
-        ? `${deeper.slice(0, -1).join(', ')} and ${deeper.at(-1)}` : deeper[0];
+        ? `${deeper.slice(0, -1).join(', ')} and ${deeper[deeper.length - 1]}` : deeper[0];
       return `The ${title} basemap has no more detail at this zoom and is being stretched.`
         + (others ? ` ${others} go deeper.` : '');
     },

@@ -1,0 +1,1625 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- en 34522065 6a716d87: SensiSat — about the data -->
+<title>SensiSat — sobre los datos</title>
+<!-- en@content 0b676696 251b9465: What SensiSat's numbers mean, where they come from, and what they cannot be used for. -->
+<meta name="description" content="Qué significan las cifras de SensiSat, de dónde vienen y para qué no se pueden usar.">
+<link rel="canonical" href="https://sensisat.org/es/about-the-data">
+<link rel="alternate" hreflang="en" href="https://sensisat.org/about-the-data">
+<link rel="alternate" hreflang="es" href="https://sensisat.org/es/about-the-data">
+<link rel="alternate" hreflang="x-default" href="https://sensisat.org/about-the-data">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<!-- What a shared link shows. Read by other sites' servers, never by a visitor's
+     browser, so the addresses must be absolute. The picture is drawn by
+     scripts/social_image.py. No figure may be typed here: the figure gate does not
+     read attributes. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SensiSat">
+<!-- en@content 34522065 6a716d87: SensiSat — about the data -->
+<meta property="og:title" content="SensiSat — sobre los datos">
+<!-- en@content 0b676696 251b9465: What SensiSat's numbers mean, where they come from, and what they cannot be used for. -->
+<meta property="og:description" content="Qué significan las cifras de SensiSat, de dónde vienen y para qué no se pueden usar.">
+<meta property="og:url" content="https://sensisat.org/es/about-the-data">
+<meta property="og:locale" content="es_ES">
+<meta property="og:locale:alternate" content="en_GB">
+<meta property="og:image" content="https://sensisat.org/social-preview-es.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<!-- en@content 1e3b3715 c45309d7: Map of Las Palmas de Gran Canaria on a dark background, each building coloured by the year it was built or rebuilt, from dark red for the oldest to pale yellow for the newest. -->
+<meta property="og:image:alt" content="Mapa de Las Palmas de Gran Canaria sobre fondo oscuro, con cada edificio coloreado según el año en que se construyó o se rehabilitó integralmente, del rojo oscuro de los más antiguos al amarillo pálido de los más nuevos.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../about.css">
+</head>
+<body>
+<article>
+
+<header>
+  <!-- en 19b5251d 04b05d60: <a href="index.html">← back to the map</a> · <a href="how-it-works.html">How SensiSat works</a> · <a href="es/about-the-data.html" hreflang="es" lang="es">Español</a> -->
+  <p class="eyebrow"><a href="index.html">← volver al mapa</a> · <a href="../how-it-works.html">Cómo funciona SensiSat</a> (en inglés) · <a href="../about-the-data.html" hreflang="en" lang="en">English</a></p>
+  <!-- en 9b8197f3 fd647f8c: About the data -->
+  <h1>Sobre los datos</h1>
+  <!-- en e6450321 2da61db9: SensiSat shows how built-up land in the Canary Islands changed between 1900 and 2026. Different datasets count different things as “built”: one counts only buildings, another also counts roads and quarries. So a number from the map makes sense only if you know which dataset it comes from and what that dataset counts. This page explains that, and how reliable the numbers are. Please read it before you quote one. -->
+  <p class="lede">SensiSat muestra cómo ha cambiado el suelo construido en Canarias entre 1900 y
+  2026. Cada conjunto de datos entiende por «construido» algo distinto: uno cuenta
+  solo los edificios, otro cuenta también las carreteras y las canteras. Por eso, una
+  cifra del mapa solo tiene sentido si se sabe de qué conjunto de datos viene y qué
+  cuenta ese conjunto. Esta página lo explica, y explica también hasta qué punto son
+  fiables las cifras. Por favor, léala antes de citar alguna.</p>
+  <nav class="toc" aria-labelledby="toc-title">
+    <!-- en b5658fc8 a4847f7c: On this page -->
+    <p id="toc-title">En esta página</p>
+    <ol>
+      <!-- en 49683102 2f0ec499: <a href="#layers">What the map shows</a> -->
+      <li><a href="#layers">Qué muestra el mapa</a></li>
+      <!-- en e5dc5727 0c6f7394: <a href="#definitions">How much is built depends on what you count</a> -->
+      <li><a href="#definitions">Cuánto hay construido depende de lo que se cuente</a></li>
+      <!-- en 25613899 71545eb8: <a href="#extent-surface">Extent and surface are not the same</a> -->
+      <li><a href="#extent-surface">La extensión y la superficie cubierta no son lo mismo</a></li>
+      <!-- en 1866574e 5b01809f: <a href="#method-change">Why there are two settlement layers</a> -->
+      <li><a href="#method-change">Por qué hay dos capas de zonas construidas</a></li>
+      <!-- en b2582ca9 27e4b9f7: <a href="#year-unknown">Why some places have no year</a> -->
+      <li><a href="#year-unknown">Por qué algunos lugares no tienen año</a></li>
+      <!-- en 0b0c71b9 10e8cfc3: <a href="#buildings">How far to trust the building layer</a> -->
+      <li><a href="#buildings">Hasta qué punto es fiable la capa de edificios</a></li>
+      <!-- en ae1f55a2 57bbc9c6: <a href="#loss">Most layers cannot show a building disappear</a> -->
+      <li><a href="#loss">La mayoría de las capas no puede mostrar que un edificio desaparece</a></li>
+      <!-- en e6cd0c6e 491fa9d0: <a href="#greenhouses">Greenhouses have their own layer</a> -->
+      <li><a href="#greenhouses">Los invernaderos tienen su propia capa</a></li>
+      <!-- en c97b0dbe edbca41a: <a href="#islands">Some islands have better data than others</a> -->
+      <li><a href="#islands">Unas islas tienen mejores datos que otras</a></li>
+      <!-- en ed4ab47b 65906d54: <a href="#accuracy">How accurate is the map?</a> -->
+      <li><a href="#accuracy">¿Cuánto acierta el mapa?</a></li>
+      <li>
+      <!-- en d4a3f13f 4c6e9c5d: Sources, licences and reuse -->
+      <a href="#sources">Fuentes, licencias y reutilización</a>
+        <ul>
+          <!-- en 6b08b0bc 82a5828f: <a href="#data">Get the data</a> -->
+          <li><a href="#data">Descargar los datos</a></li>
+          <!-- en e12b724b 0aede531: <a href="#cite">How to cite</a> -->
+          <li><a href="#cite">Cómo citar</a></li>
+          <!-- en 5c827084 34df0dd7: <a href="#report">Found an error? Tell us</a> -->
+          <li><a href="#report">¿Ha encontrado un error? Avísenos</a></li>
+        </ul>
+      </li>
+    </ol>
+    <ul class="appendices">
+      <!-- en afdc764e b727a22e: <a href="#appendix-area">Appendix A. How we measured built-up area and its growth</a> -->
+      <li><a href="#appendix-area">Anexo A. Cómo se midieron el suelo construido y su crecimiento</a></li>
+      <!-- en af5778e9 229e6361: <a href="#appendix-rejected">Appendix B. Global datasets we tested and rejected</a> -->
+      <li><a href="#appendix-rejected">Anexo B. Conjuntos de datos mundiales que se probaron y se descartaron</a></li>
+      <!-- en f49d3981 ab5e1e3e: <a href="#appendix-check">Appendix C. How we checked the map against aerial photographs</a> -->
+      <li><a href="#appendix-check">Anexo C. Cómo se comprobó el mapa con fotografías aéreas</a></li>
+      <!-- en 5cb95374 3fe2b028: <a href="#appendix-years">Appendix D. What the cadastre’s construction year means</a> -->
+      <li><a href="#appendix-years">Anexo D. Qué significa el año de construcción del Catastro</a></li>
+      <!-- en 16631481 a98c6547: <a href="#appendix-ghsl">Appendix E. Why the GHSL layer cannot date recent growth</a> -->
+      <li><a href="#appendix-ghsl">Anexo E. Por qué la capa GHSL no sirve para fechar el crecimiento reciente</a></li>
+      <!-- en 22dc199d 8f8621ab: <a href="#references">References</a> -->
+      <li><a href="#references">Referencias</a></li>
+    </ul>
+  </nav>
+</header>
+
+<section id="layers">
+  <!-- en dbd1bae5 9cb36c7a: What the map shows -->
+  <h2>Qué muestra el mapa</h2>
+
+  <!-- en e46077a4 e7ca5497: The map has seven layers. You choose one in the menu, and the map shows one at a time (<a href="#table-1">Table 1</a>): -->
+  <p>El mapa tiene siete capas. Usted elige una en el menú, y el mapa las muestra de una en
+  una (<a href="#table-1">tabla 1</a>):</p>
+
+  <!-- Tables 1 and 2 are stacked on a phone (.stack in about.css). The roles say again what
+       the tags say, because a table that is drawn another way stops being one for some
+       screen readers. -->
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-1"><table class="stack layers" role="table">
+    <!-- en 372996f4 cf493ee1: Table 1. The seven layers of the map, all showing the same place: Vecindario, on Gran Canaria -->
+    <caption id="table-1">Tabla 1. Las siete capas del mapa, todas en el mismo lugar:
+    Vecindario, en Gran Canaria</caption>
+    <thead role="rowgroup"><tr role="row">
+    <!-- en dac1d7cf b398eff2: layer -->
+    <th role="columnheader">capa</th>
+    <!-- en bac57da3 5bb512d3: what it shows -->
+    <th role="columnheader">qué muestra</th>
+    <!-- en 443a03d3 35322aa3: source and years -->
+    <th role="columnheader">fuente y años</th></tr></thead>
+    <tbody role="rowgroup">
+      <tr role="row">
+      <!-- en b7618533 0f572f1b: Aerial photograph, for comparison<img src="pictures/place.jpg" width="180" height="180" loading="lazy" alt="A dense town along a motorway, with greenhouses and dry fields around it, and the sea in one corner."> -->
+      <td class="layer" role="cell">Fotografía aérea, para comparar
+      <!-- en@alt b9a78adf 5e249ce6: A dense town along a motorway, with greenhouses and dry fields around it, and the sea in one corner. -->
+      <img src="../pictures/place.jpg" width="180" height="180" loading="lazy" alt="Una localidad densa junto a una autopista, rodeada de invernaderos y campos secos, con el mar en una esquina."></td>
+      <!-- en ed32c9eb ac3181fc: What the place looks like from the air: a town, a motorway, and greenhouses in the fields around it. Each picture is about five kilometres wide. -->
+      <td role="cell">Cómo se ve el lugar desde el aire: una localidad, una autopista e
+      invernaderos en los campos de alrededor. Cada imagen abarca unos cinco kilómetros
+      de ancho.</td><td role="cell"></td></tr>
+      <tr role="row">
+      <!-- en 977b7133 efa5d10d: Buildings, dated (cadastre)<img src="pictures/buildings-dated.png" width="180" height="180" loading="lazy" alt="Amber blocks in the shape of the town, with thin empty streets between them."> -->
+      <td class="layer" role="cell">Edificios según su año (Catastro)
+      <!-- en@alt 080cf51f f8366633: Amber blocks in the shape of the town, with thin empty streets between them. -->
+      <img src="../pictures/buildings-dated.png" width="180" height="180" loading="lazy" alt="Manzanas de color ámbar con la forma de la localidad, separadas por calles estrechas y vacías."></td><td role="cell">
+      <!-- en fa439291 d3f24fbd: The buildings in Spain’s property register, by the year they were built or comprehensively rebuilt. Only the buildings are coloured, and the streets between the blocks stay empty. Violet outlines have no construction year in the cadastre, and some may not be buildings (<a href="#buildings">Section 6</a>). -->
+      <p>Los edificios que constan en el Catastro, según el año en que se construyeron o se rehabilitaron integralmente. Solo se colorean los edificios, y las calles entre las manzanas quedan vacías. Los contornos en violeta no tienen año de construcción en el Catastro, y puede que algunos no sean edificios (<a href="#buildings">sección 6</a>).</p>
+      <!-- en 881c33f7 ff41ea19: <strong>Use it to</strong> see where the buildings are, and roughly when each one was built. -->
+      <p><strong>Úsela para</strong> ver dónde están los edificios y, de forma aproximada, cuándo se construyó cada uno.</p>
+      <!-- en 539861df 4c4ae447: <strong>Do not</strong> use it to count houses, because houses that touch look like one block (<a href="#buildings">Section 6</a>), or to see what was demolished. -->
+      <p><strong>No la use</strong> para contar casas, porque las que se tocan parecen un solo bloque (<a href="#buildings">sección 6</a>), ni para ver qué se demolió.</p></td><td role="cell">
+      <!-- en 013cc184 d678fa41: Cadastre. -->
+      <p>Catastro.</p>
+      <!-- en 3542beb9 7b059c23: 1900 to 2026. -->
+      <p>De 1900 a 2026.</p></td></tr>
+      <tr role="row">
+      <!-- en 0196a42d 4cea38f6: Settlement extent to 2015<img src="pictures/settlement-era-a.png" width="180" height="180" loading="lazy" alt="The town almost solid amber, with violet patches around it."> -->
+      <td class="layer" role="cell">Zonas construidas hasta 2015
+      <!-- en@alt 0cfb691e 0811a91f: The town almost solid amber, with violet patches around it. -->
+      <img src="../pictures/settlement-era-a.png" width="180" height="180" loading="lazy" alt="La localidad casi entera en ámbar, con manchas violetas alrededor."></td><td role="cell">
+      <!-- en 5fef4fb2 8adacf12: Built-up places (buildings, and often the streets, car parks and yards between them), by the year a satellite first detected them. Violet places were already built by 2016, but we do not know since when (<a href="#year-unknown">Section 5</a>). -->
+      <p>Lugares construidos (los edificios y, a menudo, también las calles, los aparcamientos y los patios que hay entre ellos), según el año en que un satélite los detectó por primera vez. Los lugares en violeta ya estaban construidos en 2016, pero no se sabe desde cuándo (<a href="#year-unknown">sección 5</a>).</p>
+      <!-- en ab9962af 1b379607: <strong>Use it to</strong> see which places were already built up by 1985, and which came later. -->
+      <p><strong>Úsela para</strong> ver qué lugares ya estaban construidos en 1985 y cuáles vinieron después.</p>
+      <!-- en 7ab9f59d afa77ceb: <strong>Do not</strong> use it to see when Fuerteventura and Lanzarote were built (<a href="#extent-surface">Section 3</a>). -->
+      <p><strong>No la use</strong> para ver cuándo se construyeron Fuerteventura y Lanzarote (<a href="#extent-surface">sección 3</a>).</p></td><td role="cell">
+      <!-- en 69532945 b86137bf: WSF Evolution and WSF Tracker. -->
+      <p>WSF Evolution y WSF Tracker.</p>
+      <!-- en f1d4b59f 84e5ef17: 1985 to 2015. -->
+      <p>De 1985 a 2015.</p></td></tr>
+      <tr role="row">
+      <!-- en 2b54af3d 340e2abe: Settlement extent 2016 →<img src="pictures/settlement-era-b.png" width="180" height="180" loading="lazy" alt="The same shapes as in the layer above, all amber."> -->
+      <td class="layer" role="cell">Zonas construidas, 2016 →
+      <!-- en@alt c0a90c0b fbec55a8: The same shapes as in the layer above, all amber. -->
+      <img src="../pictures/settlement-era-b.png" width="180" height="180" loading="lazy" alt="Las mismas formas que en la capa anterior, todas en ámbar."></td><td role="cell">
+      <!-- en 524404e1 0567ec51: The same, in more detail and twice a year. The first date shows everything that was built by July 2016. -->
+      <p>Lo mismo, con más detalle y dos veces al año. La primera fecha muestra todo lo que ya estaba construido en julio de 2016.</p>
+      <!-- en f570fa91 007b5be4: <strong>Use it to</strong> see where towns and villages have spread since July 2016. -->
+      <p><strong>Úsela para</strong> ver hacia dónde se han extendido las ciudades y los pueblos desde julio de 2016.</p>
+      <!-- en 1efd4443 a9c24b61: <strong>Do not</strong> add it to the layer above: both include everything built by 2016. -->
+      <p><strong>No la sume</strong> a la capa anterior: las dos incluyen todo lo construido hasta 2016.</p></td><td role="cell">
+      <!-- en 687edc70 386f1c4c same: WSF Tracker. -->
+      <p>WSF Tracker.</p>
+      <!-- en fd50cff7 97684d5f: 2016 to 2026. -->
+      <p>De 2016 a 2026.</p></td></tr>
+      <tr role="row">
+      <!-- en f5738e10 998a0db6: Covered agriculture (greenhouses)<img src="pictures/covered-agriculture.png" width="180" height="180" loading="lazy" alt="Large green rectangles in the fields around the town, and nothing in the town itself."> -->
+      <td class="layer" role="cell">Invernaderos
+      <!-- en@alt c39b0378 468b6e77: Large green rectangles in the fields around the town, and nothing in the town itself. -->
+      <img src="../pictures/covered-agriculture.png" width="180" height="180" loading="lazy" alt="Grandes rectángulos verdes en los campos que rodean la localidad, y nada dentro de ella."></td><td role="cell">
+      <!-- en b2ed2257 edbbdf89: Greenhouses, which are left out of the settlement and sealed-surface layers. -->
+      <p>Los invernaderos, que no se incluyen en las capas de zonas construidas ni en la de suelo sellado.</p>
+      <!-- en e0f22070 42cde52e: <strong>Use it to</strong> see where the greenhouses are, and how much land they cover. -->
+      <p><strong>Úsela para</strong> ver dónde están los invernaderos y cuánto terreno cubren.</p>
+      <!-- en 721a8a8f 50e758c5: <strong>Do not</strong> use it to see change over time: there is only one survey per island. -->
+      <p><strong>No la use</strong> para ver cambios en el tiempo: solo hay un mapa de cultivos por isla.</p></td><td role="cell">
+      <!-- en 5dae58d7 95eba051: Mapa de Cultivos, Government of the Canary Islands. -->
+      <p>Mapa de Cultivos, Gobierno de Canarias.</p>
+      <!-- en 27d17447 598359bc: 2021 to 2025, one survey per island. -->
+      <p>De 2021 a 2025, un mapa por isla.</p></td></tr>
+      <tr role="row">
+      <!-- en 4b9c1df6 68454954: Sealed surface, 2024<img src="pictures/density-current.png" width="180" height="180" loading="lazy" alt="The town in dark red, and the roads as thin lines across the fields."> -->
+      <td class="layer" role="cell">Suelo sellado, 2024
+      <!-- en@alt b36a3af4 0a5a8c7b: The town in dark red, and the roads as thin lines across the fields. -->
+      <img src="../pictures/density-current.png" width="180" height="180" loading="lazy" alt="La localidad en rojo oscuro, y las carreteras como líneas finas que cruzan los campos."></td><td role="cell">
+      <!-- en fb0cf086 65c70b49: How much of the ground is covered by buildings, roads or paving. The darker the red, the more is covered. -->
+      <p>Qué parte del terreno está cubierta por edificios, carreteras o pavimento. Cuanto más oscuro es el rojo, mayor es la parte cubierta.</p>
+      <!-- en c40d679a a91ac079: <strong>Use it to</strong> see how much of the ground is covered in total, not only by buildings. -->
+      <p><strong>Úsela para</strong> ver cuánto terreno está cubierto en total, no solo por edificios.</p>
+      <!-- en 4d948f84 2e986d23: <strong>Do not</strong> read it as buildings: it also counts roads and paving. -->
+      <p><strong>No la lea</strong> como si fueran edificios: cuenta también las carreteras y el pavimento.</p></td><td role="cell">
+      <!-- en c5ead4d5 edd48364 same: Copernicus Imperviousness. -->
+      <p>Copernicus Imperviousness.</p><p>2024.</p></td></tr>
+      <tr role="row">
+      <!-- en 96f4f30f f074a6c9: Built surface trend (GHSL)<img src="pictures/density-trend.png" width="180" height="180" loading="lazy" alt="Large blurred squares, orange over the town and pale yellow around it."> -->
+      <td class="layer" role="cell">Tendencia de los edificios (GHSL)
+      <!-- en@alt 380e5d39 fea6427d: Large blurred squares, orange over the town and pale yellow around it. -->
+      <img src="../pictures/density-trend.png" width="180" height="180" loading="lazy" alt="Grandes cuadrados borrosos, naranjas sobre la localidad y de un amarillo pálido a su alrededor."></td><td role="cell">
+      <!-- en 2fff702c 365158eb: How much of the ground is covered by buildings, in much larger squares, about 92 m wide. -->
+      <p>Qué parte del terreno está cubierta por edificios, en cuadrados mucho más grandes, de unos 92&nbsp;m de lado.</p>
+      <!-- en 9ffb194e 4e0b2981: <strong>Use it to</strong> see the long trend since 1975. -->
+      <p><strong>Úsela para</strong> ver la tendencia a largo plazo desde 1975.</p>
+      <!-- en da41fb91 2d982eba: <strong>Do not</strong> use it to date recent growth: most of its values are estimates (<a href="#appendix-ghsl">Appendix E</a>). -->
+      <p><strong>No la use</strong> para fechar el crecimiento reciente: la mayoría de sus valores son estimaciones (<a href="#appendix-ghsl">anexo E</a>).</p></td><td role="cell">
+      <!-- en 94f34065 55653bfa: GHSL, European Commission. -->
+      <p>GHSL, Comisión Europea.</p>
+      <!-- en df4e63c9 8708fcaa: 1975 to 2020. -->
+      <p>De 1975 a 2020.</p></td></tr>
+      <tr role="row">
+      <!-- en abf74b97 b7955837: Built-up gained and lost<img src="pictures/loss-events.png" width="180" height="180" loading="lazy" alt="The town in grey, with no light blue or red."> -->
+      <td class="layer" role="cell">Suelo construido ganado y perdido
+      <!-- en@alt bfe356f7 0ad27c28: The town in grey, with no light blue or red. -->
+      <img src="../pictures/loss-events.png" width="180" height="180" loading="lazy" alt="La localidad en gris, sin azul claro ni rojo."></td><td role="cell">
+      <!-- en 1f5b3af5 b9ea6493: What changed between two dates. Light blue is new, red is gone, and grey is what was already there and still is. Two more colours mark places that became denser or less dense. This picture is all grey, because the layer shows no change here from 2021 to 2024. -->
+      <p>Qué cambió entre dos fechas. El azul claro es lo nuevo, el rojo es lo que ha desaparecido y el gris es lo que ya estaba y sigue estando. Otros dos colores marcan los lugares que se hicieron más densos o menos densos. Esta imagen es toda gris porque la capa no muestra aquí ningún cambio de 2021 a 2024.</p>
+      <!-- en 10814cd2 a17e0cea: <strong>Use it to</strong> see where built-up land was lost, for example under the lava on La Palma. No other layer shows this. -->
+      <p><strong>Úsela para</strong> ver dónde se perdió suelo construido, por ejemplo bajo la lava en La Palma. Ninguna otra capa lo muestra.</p>
+      <!-- en 62711aba 0a4f91fa: <strong>Do not</strong> use it to measure all losses, because it misses some. -->
+      <p><strong>No la use</strong> para medir todas las pérdidas, porque se le escapan algunas.</p></td><td role="cell">
+      <!-- en 24210395 710383d6 same: Copernicus Impervious Built-Up Change. -->
+      <p>Copernicus Impervious Built-Up Change.</p>
+      <!-- en 5d104259 7ddea887: 2018 to 2024. -->
+      <p>De 2018 a 2024.</p></td></tr>
+    </tbody>
+  </table></div>
+
+  <!-- en 749e2944 5e94e362: We drew the pictures from our own layers, with the newest date of each one. The aerial photograph is from PNOA (CC BY 4.0 scne.es). -->
+  <p>Las imágenes se han dibujado a partir de las capas de SensiSat, con la fecha más reciente de cada
+  una. La fotografía aérea es del PNOA (CC BY 4.0 scne.es).</p>
+
+  <!-- en c5a4adb3 12f95d78: A few words that this page uses all the time: -->
+  <p>Algunas palabras que aparecen continuamente en esta página:</p>
+  <ul>
+    <!-- en 79cb51f2 513d18be: <strong>Dataset</strong>: the original data, made by someone else, such as a space agency. -->
+    <li><strong>Conjunto de datos</strong>: los datos originales, hechos por otros, como una
+    agencia espacial.</li>
+    <!-- en ffec37ac 6fb30cbd: <strong>Layer</strong>: what we made from one or more datasets. It is what you see on the map. -->
+    <li><strong>Capa</strong>: lo que SensiSat elabora a partir de uno o varios conjuntos de datos. Es
+    lo que se ve en el mapa.</li>
+    <!-- en 019a9cb4 9971c2bb: <strong>Settlement</strong>: a built-up place, large or small (a city, a village, a group of houses, an industrial area). It includes the buildings, and often also the streets, car parks and yards between them. -->
+    <li><strong>Zona construida</strong>: un lugar con construcciones, grande o pequeño (una ciudad, un
+    pueblo, un grupo de casas, un polígono industrial). Incluye los edificios y, a menudo, también
+    las calles, los aparcamientos y los patios que hay entre ellos. No es lo mismo que «suelo construido»,
+    que es el término general para lo que cuenta cualquiera de los conjuntos de datos.</li>
+    <!-- en fff5c29f a37e784c: <strong>Cadastre</strong>: Spain’s official property register. It lists every registered building, with its outline and, almost always, a construction year. -->
+    <li><strong>Catastro</strong>: el registro administrativo de los bienes inmuebles de España. Recoge
+    cada edificio dado de alta, con su contorno y, casi siempre, un año de construcción.</li>
+    <!-- en 9fd7f689 21e8a2c1: <strong>Pixel</strong>: one of the small squares that a layer is made of. -->
+    <li><strong>Píxel</strong>: cada uno de los pequeños cuadrados que forman una capa.</li>
+  </ul>
+</section>
+
+<section id="definitions">
+  <!-- en 97974b85 e167fbba: How much is built depends on what you count -->
+  <h2>Cuánto hay construido depende de lo que se cuente</h2>
+
+  <!-- en 017d869c 0946cf01: <a href="#layers">Section 1</a> lists our layers. This section compares seven original datasets that measure built-up land in the Canary Islands. Six of them are behind our layers, and we use CORINE only to check our totals. The greenhouse survey is not in the comparison, because it maps crops and not built-up land. The largest total is <strong>4.7</strong> times the smallest (<a href="#table-2">Table 2</a>): -->
+  <p>La <a href="#layers">sección 1</a> presenta las capas de SensiSat. Esta sección compara siete
+  conjuntos de datos originales que miden el suelo construido en Canarias. Seis de ellos son la
+  base de las capas; el otro, CORINE, solo se usa para contrastar los totales. El mapa
+  de cultivos, del que salen los invernaderos, no entra en la comparación, porque describe cultivos y no suelo construido. El
+  total más alto es <strong>4,7</strong> veces el más bajo (<a href="#table-2">tabla 2</a>):</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-2"><table class="stack" role="table">
+    <!-- en 1c43cd1f 7fc57e88: Table 2. Built-up area in the Canary Islands, by dataset -->
+    <caption id="table-2">Tabla 2. Suelo construido en Canarias, según cada conjunto de datos</caption>
+    <thead role="rowgroup"><tr role="row">
+    <!-- en b277fd62 3bec2e68: dataset -->
+    <th role="columnheader">conjunto de datos</th>
+    <!-- en cee6f933 8f5a4797: what it counts -->
+    <th role="columnheader">qué cuenta</th>
+    <!-- en 006a98f1 298e98ae: our layer that uses it -->
+    <th role="columnheader">capa de SensiSat que lo usa</th>
+    <!-- en 3e0420a3 0f7e2d92 same: km² -->
+    <th class="num" role="columnheader">km²</th></tr></thead>
+    <tbody role="rowgroup">
+      <tr role="row">
+      <!-- en d667eebf 2f3c3878: CORINE 2018 (satellite, EU) -->
+      <td role="cell">CORINE 2018 (satélite, UE)</td>
+      <!-- en f0b278ac 759cf7b7: “artificial surfaces”: also quarries, dumps and sports grounds -->
+      <td role="cell">«zonas artificiales»: también canteras, vertederos e instalaciones deportivas</td>
+      <!-- en e4b923f6 7b73a992: none: we only use it to check our totals -->
+      <td role="cell">ninguna: solo se usa para contrastar los totales</td><td class="num" role="cell">469,5</td></tr>
+      <tr role="row">
+      <!-- en 031ecf5f ece7d319: WSF Evolution (satellite, German Aerospace Center) -->
+      <td role="cell">WSF Evolution (satélite, Centro Aeroespacial Alemán)</td>
+      <!-- en 5e3a49ae 3623fd32: 30 m squares with <em>any</em> settlement in them -->
+      <td role="cell">cuadrados de 30&nbsp;m en los que hay <em>algo</em> de zona construida</td>
+      <!-- en 8db1b634 7bd350c0: <em>Settlement extent to 2015</em>, for the years -->
+      <td role="cell"><em>Zonas construidas hasta 2015</em>, para los años</td><td class="num" role="cell">376,9</td></tr>
+      <tr role="row">
+      <!-- en 9c3964b6 0884f3ae: Copernicus Imperviousness (satellite, EU) -->
+      <td role="cell">Copernicus Imperviousness (satélite, UE)</td>
+      <!-- en 10d017aa be27f429: m² of ground covered by buildings, roads, car parks or paving -->
+      <td role="cell">m² de terreno cubiertos por edificios, carreteras, aparcamientos o pavimento</td>
+      <!-- en dcb6200a 434942cb: <em>Sealed surface, 2024</em> -->
+      <td role="cell"><em>Suelo sellado, 2024</em></td><td class="num" role="cell">341,5</td></tr>
+      <tr role="row">
+      <!-- en 6a1b79b3 c9958ed6: WSF Tracker (satellite, German Aerospace Center and MindEarth) -->
+      <td role="cell">WSF Tracker (satélite, Centro Aeroespacial Alemán y MindEarth)</td>
+      <!-- en 5d753e09 f5596030: 10 m squares with any settlement in them, up to January 2026. Many greenhouses are counted too -->
+      <td role="cell">cuadrados de 10&nbsp;m en los que hay algo de zona construida, hasta enero de 2026. Cuenta también muchos invernaderos</td>
+      <!-- en 586a7241 197b8a5e: <em>Settlement extent 2016 →</em>, and <em>Settlement extent to 2015</em> for the places -->
+      <td role="cell"><em>Zonas construidas, 2016 →</em>, y <em>Zonas construidas hasta 2015</em> para los lugares</td><td class="num" role="cell">305,2</td></tr>
+      <tr role="row">
+      <!-- en acf88b02 777fdadc: Copernicus Impervious Built-Up (satellite, EU) -->
+      <td role="cell">Copernicus Impervious Built-Up (satélite, UE)</td>
+      <!-- en be18f767 a1bb30c5: 10 m squares with buildings in them -->
+      <td role="cell">cuadrados de 10&nbsp;m en los que hay edificios</td>
+      <!-- en e7df4e02 7f5c83ae: <em>Built-up gained and lost</em>, in the version that records change -->
+      <td role="cell"><em>Suelo construido ganado y perdido</em>, en la versión que registra los cambios</td><td class="num" role="cell">259,3</td></tr>
+      <tr role="row">
+      <!-- en fbc99147 1620d306: GHSL (satellite, European Commission) -->
+      <td role="cell">GHSL (satélite, Comisión Europea)</td>
+      <!-- en f78b2d80 7a315626: m² of ground covered by buildings -->
+      <td role="cell">m² de terreno cubiertos por edificios</td>
+      <!-- en 02b6cd40 4bda67fb: <em>Built surface trend (GHSL)</em> -->
+      <td role="cell"><em>Tendencia de los edificios (GHSL)</em></td><td class="num" role="cell">152,9</td></tr>
+      <tr role="row">
+      <!-- en d3ee78c0 b6562485: Cadastre, as summarised by <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a> (Uhl et&nbsp;al. 2023) -->
+      <td role="cell">Catastro, según el resumen de <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a> (Uhl et&nbsp;al. 2023)</td>
+      <!-- en 9ba14c64 d7a01123: the outlines of registered buildings, and nothing else -->
+      <td role="cell">los contornos de los edificios que constan en el Catastro, y nada más</td>
+      <!-- en 06ebd36d 40ed104c: <em>Buildings, dated (cadastre)</em>, directly from the register -->
+      <td role="cell"><em>Edificios según su año (Catastro)</em>, directamente del Catastro</td><td class="num" role="cell">100,3</td></tr>
+    </tbody>
+  </table></div>
+
+  <!-- en e398f54d f57a005c: All the sources are listed in <a href="#sources">Section 11</a>, and <a href="#appendix-area">Appendix A</a> explains how we measured them. -->
+  <p>Todas las fuentes están en la <a href="#sources">sección 11</a>, y el <a href="#appendix-area">anexo A</a>
+  explica cómo se midieron.</p>
+
+  <!-- en 7eaad010 211070e2: <strong>They count different things.</strong> A road covers the ground, but it is not a building. A quarry is made by people, but it is neither covered ground nor a building. The datasets also look at different levels of detail and cover different years, and each one makes its own mistakes. We have not measured how much each of these adds to the 4.7× gap. -->
+  <p><strong>Cuentan cosas distintas.</strong> Una carretera cubre el terreno, pero no es un
+  edificio. Una cantera es obra humana, pero no es ni terreno cubierto ni un edificio.
+  Además, los conjuntos de datos tienen distinto nivel de detalle y son de años distintos, y cada
+  uno comete sus propios errores. No se ha medido cuánto aporta cada una de estas causas a la diferencia de 4,7 veces.</p>
+
+  <!-- en 596ee9e9 1118905d: So always say which layer a number comes from. This map shows {cog.out(km2(area("buildings-dated")))} km² of buildings and {cog.out(km2(area("density-current")))} km² of <em>sealed surface</em>: ground covered by anything water cannot pass through, such as buildings, roads and paving. Both are true: they measure different things, and the buildings run to 2026 while the sealed surface is for 2024. -->
+  <p class="takeaway">Por eso, diga siempre de qué capa viene una cifra. Este mapa muestra
+  <!--[[[cog cog.out(km2(area("buildings-dated"))) ]]]-->
+  104,32
+  <!--[[[end]]]-->
+  km² de edificios y
+  <!--[[[cog cog.out(km2(area("density-current"))) ]]]-->
+  320,95
+  <!--[[[end]]]-->
+  km² de <em>suelo sellado</em> (o impermeabilizado): terreno cubierto por cualquier cosa que el agua no puede
+  atravesar, como edificios, carreteras y pavimento. Las dos cifras son ciertas: miden cosas distintas, y
+  los edificios llegan hasta 2026, mientras que el suelo sellado es de 2024.</p>
+
+  <!-- en c99d35af 5b44bf11: You may have noticed that these two numbers are not in <a href="#table-2">Table 2</a>. It shows the original datasets, and our map is a little different: -->
+  <p>Quizá haya notado que estas dos cifras no están en la <a href="#table-2">tabla 2</a>. Esa tabla muestra
+  los conjuntos de datos originales, y el mapa de SensiSat es algo distinto:</p>
+  <ul>
+    <!-- en 9019467d 5e1299f7: <strong>Buildings: a bit more than in <a href="#table-2">Table 2</a>.</strong> The cadastre’s row stops in 2020, while our map continues to 2026. We also count the buildings that the cadastre lists without a construction year (that is, the year is unknown according to the cadastre). -->
+    <li><strong>Edificios: algo más que en la <a href="#table-2">tabla 2</a>.</strong> La fila del Catastro
+    termina en 2020, mientras que el mapa sigue hasta 2026. El mapa cuenta además los
+    edificios que figuran en el Catastro sin año de construcción (es decir, el año es
+    desconocido según el Catastro).</li>
+    <!-- en d154237d c791a53a: <strong>Sealed surface: a bit less than in <a href="#table-2">Table 2</a></strong> (the Copernicus Imperviousness row). We take the greenhouses out and show them as a separate layer (<a href="#greenhouses">Section 8</a>). -->
+    <li><strong>Suelo sellado: algo menos que en la <a href="#table-2">tabla 2</a></strong> (la fila de Copernicus
+    Imperviousness). Los invernaderos se quitan y se muestran en una capa aparte
+    (<a href="#greenhouses">sección 8</a>).</li>
+    <!-- en 397a6f7e 88611eb6: <strong>Settlement extent 2016 →: less than in <a href="#table-2">Table 2</a></strong> (the WSF Tracker row), for the same reason. The layer has about {cog.out(km2(area("settlement-era-b"), 1))} km², because we take out about {cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1))} km² of greenhouses. -->
+    <li><strong>Zonas construidas, 2016 →: menos que en la <a href="#table-2">tabla 2</a></strong> (la fila de WSF
+    Tracker), por la misma razón. La capa tiene unos
+    <!--[[[cog cog.out(km2(area("settlement-era-b"), 1)) ]]]-->
+    262,5
+    <!--[[[end]]]-->
+    km², porque se quitan unos
+    <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1)) ]]]-->
+    42,8
+    <!--[[[end]]]-->
+    km² de invernaderos.</li>
+  </ul>
+
+  <!-- en eb564268 5edf99df: <a href="#appendix-rejected">Appendix B</a> describes the datasets we rejected. -->
+  <p>El <a href="#appendix-rejected">anexo B</a> describe los conjuntos de datos descartados.</p>
+</section>
+
+<section id="extent-surface">
+  <!-- en c22c0452 1487852d: Extent and surface are not the same -->
+  <h2>La extensión y la superficie cubierta no son lo mismo</h2>
+
+  <!-- en 96728503 88d6b292: These are not layers of the map. They are two ways to measure what is built (<a href="#figure-1">Figure 1</a>), and each layer uses one of them: -->
+  <p>La extensión y la superficie cubierta no son capas del mapa. Son dos formas de medir lo construido
+  (<a href="#figure-1">figura 1</a>), y cada capa usa una de ellas:</p>
+
+  <ul>
+    <!-- en 49051d84 d142f8ad: <strong>Extent</strong>: how much <em>land</em> has something built on it. A pixel counts in full as soon as the satellite detects something built in it. A second house in the same pixel changes nothing. The two settlement layers, the greenhouses and <em>Built-up gained and lost</em> measure extent. -->
+    <li><strong>Extensión</strong>: cuánto <em>terreno</em> tiene algo construido. Un píxel cuenta entero en cuanto el satélite
+    detecta en él algo construido. Una segunda casa en el mismo píxel no cambia nada.
+    Las dos capas de zonas construidas, la de
+    invernaderos y <em>Suelo construido ganado y perdido</em> miden la extensión.</li>
+    <!-- en 1470e796 bde9fbc3: <strong>Surface</strong>: how many square metres are actually covered. It keeps growing as the gaps between buildings fill in. <em>Buildings, dated</em>, <em>Sealed surface, 2024</em> and <em>Built surface trend</em> measure surface. The building layer is made of squares too, but it colours only those whose centre is covered, so together they come to nearly the area that is really covered. -->
+    <li><strong>Superficie cubierta</strong>: cuántos metros cuadrados están realmente cubiertos. No es la
+    superficie construida, que suma todas las plantas. En el caso de los edificios, es parecida a lo que el
+    planeamiento llama «ocupación». Sigue
+    creciendo a medida que se llenan los huecos entre los edificios. <em>Edificios según su año</em>, <em>Suelo
+    sellado, 2024</em> y <em>Tendencia de los edificios (GHSL)</em> miden la superficie cubierta. La capa de
+    edificios también está hecha de cuadrados, pero solo colorea aquellos cuyo centro está cubierto, así que en
+    conjunto suman casi los mismos metros cuadrados que están cubiertos de verdad.</li>
+  </ul>
+
+  <figure id="figure-1">
+    <div class="panels">
+    <div class="panel">
+      <!-- en 040a3114 043845b0: <strong>A few houses</strong> -->
+      <p><strong>Unas pocas casas</strong></p>
+      <svg viewBox="0 0 90 90" aria-hidden="true"><path class="empty" d="M0 0h90v90h-90z"></path><path class="extent" d="M0 60h30v30h-30zM30 0h30v30h-30zM60 30h30v30h-30z"></path><path class="surface" d="M16 64h11v8h-11zM47 17h11v8h-11zM63 33h11v8h-11z"></path><path class="lines" d="M30 0v90M60 0v90M0 30h90M0 60h90"></path></svg>
+      <div class="bar">
+      <!-- en aa3129d3 b19cc0c0: Extent -->
+      <span>Extensión</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="extent" d="M0 0h33v8h-33z"></path></svg></div>
+      <div class="bar">
+      <!-- en 0905f7f5 0aaf1a83: Surface -->
+      <span>Superficie cubierta</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="surface" d="M0 0h3v8h-3z"></path></svg></div>
+      <!-- en 2799b0c5 d1dac5a1: Three squares have a house. All three count in full as extent. -->
+      <p>Tres cuadrados tienen una casa. Los tres cuentan enteros como extensión.</p>
+    </div>
+    <div class="panel">
+      <!-- en 233d0ad8 4af14d60: <strong>New houses on empty land</strong> -->
+      <p><strong>Casas nuevas en terreno vacío</strong></p>
+      <svg viewBox="0 0 90 90" aria-hidden="true"><path class="empty" d="M0 0h90v90h-90z"></path><path class="extent" d="M0 0h30v30h-30zM30 0h30v30h-30zM60 0h30v30h-30zM0 30h30v30h-30zM30 30h30v30h-30zM60 30h30v30h-30zM0 60h30v30h-30zM30 60h30v30h-30zM60 60h30v30h-30z"></path><path class="surface" d="M3 3h11v8h-11zM47 17h11v8h-11zM76 4h11v8h-11zM17 47h11v8h-11zM34 48h11v8h-11zM63 33h11v8h-11zM16 64h11v8h-11zM33 63h11v8h-11zM64 78h11v8h-11z"></path><path class="lines" d="M30 0v90M60 0v90M0 30h90M0 60h90"></path></svg>
+      <div class="bar">
+      <!-- en aa3129d3 b19cc0c0: Extent -->
+      <span>Extensión</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="extent" d="M0 0h100v8h-100z"></path></svg></div>
+      <div class="bar">
+      <!-- en 0905f7f5 0aaf1a83: Surface -->
+      <span>Superficie cubierta</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="surface" d="M0 0h10v8h-10z"></path></svg></div>
+      <!-- en befe8b68 1e2de358: Every square now has a house. Extent and surface both grow. -->
+      <p>Ahora todos los cuadrados tienen una casa. Crecen la extensión y la superficie cubierta.</p>
+    </div>
+    <div class="panel">
+      <!-- en 7788f874 7d246108: <strong>New houses between them</strong> -->
+      <p><strong>Casas nuevas entre las anteriores</strong></p>
+      <svg viewBox="0 0 90 90" aria-hidden="true"><path class="empty" d="M0 0h90v90h-90z"></path><path class="extent" d="M0 0h30v30h-30zM30 0h30v30h-30zM60 0h30v30h-30zM0 30h30v30h-30zM30 30h30v30h-30zM60 30h30v30h-30zM0 60h30v30h-30zM30 60h30v30h-30zM60 60h30v30h-30z"></path><path class="surface" d="M3 3h11v8h-11zM16 4h11v8h-11zM4 18h11v8h-11zM17 17h11v8h-11zM3 33h11v8h-11zM16 34h11v8h-11zM4 48h11v8h-11zM17 47h11v8h-11zM3 63h11v8h-11zM16 64h11v8h-11zM4 78h11v8h-11zM17 77h11v8h-11zM33 3h11v8h-11zM46 4h11v8h-11zM34 18h11v8h-11zM47 17h11v8h-11zM33 33h11v8h-11zM46 34h11v8h-11zM34 48h11v8h-11zM47 47h11v8h-11zM33 63h11v8h-11zM46 64h11v8h-11zM34 78h11v8h-11zM47 77h11v8h-11zM63 3h11v8h-11zM76 4h11v8h-11zM64 18h11v8h-11zM77 17h11v8h-11zM63 33h11v8h-11zM76 34h11v8h-11zM64 48h11v8h-11zM77 47h11v8h-11zM63 63h11v8h-11zM76 64h11v8h-11zM64 78h11v8h-11zM77 77h11v8h-11z"></path><path class="lines" d="M30 0v90M60 0v90M0 30h90M0 60h90"></path></svg>
+      <div class="bar">
+      <!-- en aa3129d3 b19cc0c0: Extent -->
+      <span>Extensión</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="extent" d="M0 0h100v8h-100z"></path></svg></div>
+      <div class="bar">
+      <!-- en 0905f7f5 0aaf1a83: Surface -->
+      <span>Superficie cubierta</span><svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path class="empty" d="M0 0h100v8h-100z"></path><path class="surface" d="M0 0h39v8h-39z"></path></svg></div>
+      <!-- en 224ea171 fa5dc8ed: Only surface grows. Extent cannot: every square already counts. -->
+      <p>Solo crece la superficie cubierta. La extensión no puede: todos los cuadrados cuentan ya.</p>
+    </div>
+    </div>
+    <!-- en 77d6f293 09fda61e: Figure 1. The same neighbourhood as it grows (an invented example). The coloured squares are the extent, and the bright blocks are the houses, which are the surface. -->
+    <figcaption>Figura 1. El mismo barrio a medida que crece (un ejemplo inventado). Los cuadrados
+    coloreados son la extensión, y los bloques brillantes son las casas, es decir, la
+    superficie cubierta.</figcaption>
+  </figure>
+
+  <!-- en f39e09d5 96fdcf5f: <strong>Surface usually grows faster.</strong> <a href="#table-3">Table 3</a> shows the growth from 1990 to 2015 on the four largest islands. Both columns come from the same source, the cadastre: -->
+  <p><strong>La superficie cubierta suele crecer más deprisa.</strong> La <a href="#table-3">tabla 3</a> muestra el
+  crecimiento de 1990 a 2015 en las cuatro islas más grandes. Las dos columnas vienen de la misma
+  fuente, el Catastro:</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-3"><table>
+    <!-- en c22eed36 c2e4f2f7: Table 3. Growth in extent and in surface, 1990 to 2015 -->
+    <caption id="table-3">Tabla 3. Crecimiento de la extensión y de la superficie cubierta, de 1990 a 2015</caption>
+    <thead><tr>
+    <!-- en 28cd2c5c c15e1d9e: island -->
+    <th>isla</th>
+    <!-- en 2b4a5bdd 4f76019c: extent -->
+    <th class="num">extensión</th>
+    <!-- en 763cdc62 f9b46dce: surface -->
+    <th class="num">superficie cubierta</th></tr></thead>
+    <tbody>
+      <tr>
+      <!-- en b96eff99 86e75001 same: Tenerife -->
+      <td>Tenerife</td><td class="num">+54&nbsp;%</td><td class="num">+72&nbsp;%</td></tr>
+      <tr>
+      <!-- en fcd4af62 f0d5693b same: Gran Canaria -->
+      <td>Gran Canaria</td><td class="num">+38&nbsp;%</td><td class="num">+59&nbsp;%</td></tr>
+      <tr>
+      <!-- en b7df0d67 36a35769 same: Fuerteventura -->
+      <td>Fuerteventura</td><td class="num">+132&nbsp;%</td><td class="num">+167&nbsp;%</td></tr>
+      <tr>
+      <!-- en b2c73dc5 97a66b4f same: Lanzarote -->
+      <td>Lanzarote</td><td class="num">+63&nbsp;%</td><td class="num">+79&nbsp;%</td></tr>
+    </tbody>
+  </table></div>
+
+  <!-- en 7b573ee1 5877f149: On all four, surface grew faster than extent, because many new buildings went up next to older ones, in 30 m squares that already counted. Fuerteventura grew the fastest in both. <a href="#appendix-area">Appendix A</a> explains how we measured this. -->
+  <p>En las cuatro, la superficie cubierta creció más deprisa que la extensión, porque muchos edificios nuevos se
+  levantaron junto a otros más antiguos, en cuadrados de 30&nbsp;m que ya contaban. Fuerteventura fue la que creció más deprisa en las dos medidas.
+  El <a href="#appendix-area">anexo A</a> explica cómo se midió.</p>
+
+  <!-- en c954dded d520998a: Never compare the km² of an extent with the km² of a surface: they measure different things. Compare their growth only when both come from the same source. -->
+  <p class="takeaway">No compare nunca los km² de una extensión con los km² de una superficie cubierta: miden
+  cosas distintas. Compare su crecimiento solo cuando las dos vengan de la misma
+  fuente.</p>
+
+  <!-- en d2eff022 53866e9b: <strong>Two jumps on the map are not building booms.</strong> In the layer <em>Settlement extent to 2015</em>, Fuerteventura and Lanzarote seem to grow suddenly in 1994 and in 2000. The cadastre shows no boom in those years. Some of the buildings that appear then are older, and the satellites had missed them. We do not know why. Poor images may be part of it: the producer of the dataset <a href="https://geoservice.dlr.de/web/datasets/wsf_evo">scores the images of every year</a>, and the scores are low just before each jump. But they are as low on Gran Canaria, which has no jump. To see when these islands were built, use the layer <em>Buildings, dated (cadastre)</em>. -->
+  <p class="warn"><strong>Dos saltos del mapa no son auges de la construcción.</strong> En la capa
+  <em>Zonas construidas hasta 2015</em>, Fuerteventura y Lanzarote parecen crecer de golpe en
+  1994 y en 2000. El Catastro no muestra ningún auge en esos años. Algunos de los
+  edificios que aparecen entonces son más antiguos, y los satélites no los habían detectado. No se sabe
+  por qué. Puede deberse en parte a imágenes de mala calidad: el productor del conjunto de datos
+  <a href="https://geoservice.dlr.de/web/datasets/wsf_evo">puntúa las imágenes de cada
+  año</a>, y las puntuaciones son bajas justo antes de cada salto. Pero son igual de bajas en Gran
+  Canaria, que no tiene ningún salto. Para ver cuándo se construyeron estas
+  islas, use la capa <em>Edificios según su año (Catastro)</em>.</p>
+</section>
+
+<section id="method-change">
+  <!-- en 1d102058 590f941e: Why there are two settlement layers -->
+  <h2>Por qué hay dos capas de zonas construidas</h2>
+
+  <!-- en ded4b5f0 a40b9bdd: The map shows settlement in two layers, because no satellite dataset covers all the years. We use two, and they do not measure in the same way: -->
+  <p>El mapa muestra las zonas construidas en dos capas porque ningún conjunto de datos de satélite abarca todos los años.
+  Se usan dos, y no miden de la misma manera:</p>
+  <ul>
+    <!-- en e0a96b70 350f6258: <strong>WSF Evolution</strong> covers 1985 to 2015. It sees the ground in squares of 30 m. -->
+    <li><strong>WSF Evolution</strong> va de 1985 a 2015. Ve el terreno en cuadrados de 30&nbsp;m.</li>
+    <!-- en 579d6516 353a367d: <strong>WSF Tracker</strong> covers 2016 to today. It sees it in smaller squares, of 10 m. -->
+    <li><strong>WSF Tracker</strong> va de 2016 a hoy. Lo ve en cuadrados más pequeños, de 10&nbsp;m.</li>
+  </ul>
+
+  <!-- en 37771891 7ae57c9e: On the five main islands, WSF Tracker, with greenhouses taken out, measures <strong>{lo, hi, n = f.seam_drop_range() assert n == 5, f"the prose says 'five main islands' but the criterion selects {n}" cog.out(f"{lo:.0f}–{hi:.0f} %")}</strong> less settled land than WSF Evolution. Nothing was demolished. Most of the difference comes from the size of the squares: a square counts in full even if only a corner of it is built, so the same houses fill less land when the squares are small (<a href="#appendix-area">Appendix A</a>). -->
+  <p>En las cinco islas principales, WSF Tracker, sin contar los invernaderos, mide un
+  <strong><!--[[[cog
+  lo, hi, n = f.seam_drop_range()
+  assert n == 5, f"the prose says 'five main islands' but the criterion selects {n}"
+  cog.out(f"{lo:.0f}–{hi:.0f} %")
+  ]]]-->
+  26-52 %
+  <!--[[[end]]]--></strong>
+  menos de terreno en zonas construidas que WSF Evolution. No se demolió nada. La mayor parte de la diferencia se debe al
+  tamaño de los cuadrados: un cuadrado cuenta entero aunque solo tenga construida una esquina, así que
+  las mismas casas llenan menos terreno cuando los cuadrados son pequeños
+  (<a href="#appendix-area">anexo A</a>).</p>
+
+  <!-- en 2d6fcbc5 7ec675b4: In one timeline, that would look like a real change on the ground. So we keep two layers. You will not see the drop on the map, because both layers draw the places that WSF Tracker finds (<a href="#year-unknown">Section 5</a>). -->
+  <p>En una sola línea de tiempo, eso parecería un cambio real en el terreno. Por eso se mantienen dos capas.
+  En el mapa no verá esa caída, porque las dos capas dibujan los lugares que encuentra WSF Tracker
+  (<a href="#year-unknown">sección 5</a>).</p>
+
+  <!-- en c7cbdbc2 28361d44: <strong>Do not add the two settlement layers together.</strong> The layer from 2016 starts with everything that was already standing in July 2016. The earlier layer shows the same ground, so you would count it twice. -->
+  <p class="warn"><strong>No sume las dos capas de zonas construidas.</strong> La capa que va desde
+  2016 empieza con todo lo que ya existía en julio de 2016. La capa de los años anteriores muestra
+  el mismo terreno, así que lo contaría dos veces.</p>
+</section>
+
+<section id="year-unknown">
+  <!-- en 5732743c 3b9e6cee: Why some places have no year -->
+  <h2>Por qué algunos lugares no tienen año</h2>
+
+  <!-- en b17c8cdb bdd1fb07: The layer <em>Settlement extent to 2015</em> shows where something is built, and since when. No satellite dataset knows both well, so we put two together (<a href="#figure-2">Figure 2</a>): -->
+  <p>La capa <em>Zonas construidas hasta 2015</em> muestra dónde hay algo construido y desde cuándo.
+  Ningún conjunto de datos de satélite permite saber bien las dos cosas, así que se combinan dos
+  (<a href="#figure-2">figura 2</a>):</p>
+
+  <figure id="figure-2">
+    <div class="panels two">
+    <div class="panel">
+      <!-- en a6021f78 853bcdba: <strong>A. The place</strong> -->
+      <p><strong>A. El lugar</strong></p>
+      <!-- en@alt 2bc37fa7 2970494d: Aerial photograph of a dry valley: rows of houses at the top left, a larger group at the bottom, and a few houses alone between them. -->
+      <img src="../pictures/years-place.jpg" width="600" height="600" loading="lazy" alt="Fotografía aérea de un valle seco: hileras de casas arriba a la izquierda, un grupo mayor en la parte inferior y unas pocas casas aisladas entre los dos.">
+      <!-- en 9d1c562c 023c6915: Two groups of houses on Gran Canaria, and a few houses alone in the fields. -->
+      <p>Dos grupos de casas en Gran Canaria, y unas pocas casas aisladas en el campo.</p>
+    </div>
+    <div class="panel">
+      <!-- en 7c6bb4c5 9e076781: <strong>B. Where is something built?</strong> -->
+      <p><strong>B. ¿Dónde hay algo construido?</strong></p>
+      <!-- en@alt b4efe77b 0e94f1e3: The same place. Small yellow squares follow the houses of both groups, and also mark the houses alone. -->
+      <img src="../pictures/years-tracker.jpg" width="600" height="600" loading="lazy" alt="El mismo lugar. Pequeños cuadrados amarillos siguen las casas de los dos grupos, y marcan también las casas aisladas.">
+      <!-- en 7bdaa7bf e1bc228e: WSF Tracker sees small squares, so it also finds the houses alone. Its first map is from July 2016. For what was already there, it cannot say since when. For what came later, it can: that is the layer <em>Settlement extent 2016 →</em>. -->
+      <p>WSF Tracker ve cuadrados pequeños, así que encuentra también las casas aisladas. Su primer mapa es de
+      julio de 2016. De lo que ya existía entonces no puede decir desde cuándo. De lo que vino después
+      sí puede: es la capa <em>Zonas construidas, 2016 →</em>.</p>
+    </div>
+    <div class="panel">
+      <!-- en 78b500fc 72b38678: <strong>C. Since when?</strong> -->
+      <p><strong>C. ¿Desde cuándo?</strong></p>
+      <!-- en@alt f00fb887 3ab99769: The same place. Large yellow squares cover the two groups of houses and the land around them, and only one of the houses alone. -->
+      <img src="../pictures/years-evolution.jpg" width="600" height="600" loading="lazy" alt="El mismo lugar. Grandes cuadrados amarillos cubren los dos grupos de casas y el terreno que los rodea, y solo una de las casas aisladas.">
+      <!-- en aaa672dd 82eaf4c0: WSF Evolution gives a year, from 1985 to 2015. Here it is always 1985, its first one, which means “1985 or earlier”. Its squares are large, and it misses most of the houses alone. -->
+      <p>WSF Evolution da un año, de 1985 a 2015. Aquí es siempre 1985, el primero, que
+      significa «1985 o antes». Sus cuadrados son grandes, y no detecta la mayoría de las casas aisladas.</p>
+    </div>
+    <div class="panel">
+      <!-- en f23bd4f8 c6d60bfe: <strong>D. Our layer</strong> -->
+      <p><strong>D. La capa de SensiSat</strong></p>
+      <!-- en@alt d0a2e814 06a08a20: The same small squares as in picture B. Most of those in the two groups are yellow, and the houses alone are violet. -->
+      <img src="../pictures/years-ours.jpg" width="600" height="600" loading="lazy" alt="Los mismos cuadrados pequeños que en la imagen B. En los dos grupos de casas, la mayoría son amarillos, y las casas aisladas son violetas.">
+      <!-- en 64a02c18 e88b0193: We keep the places of picture B, and take the year from the same spot in picture C. <strong>Yellow:</strong> there is a year. <strong>Violet:</strong> at that exact spot there is none. It was already there in July 2016, but we do not know since when. -->
+      <p>Se conservan los lugares de la imagen B, y el año se toma del mismo punto en la imagen C.
+      <strong>Amarillo:</strong> hay un año. <strong>Violeta:</strong> en ese punto exacto no hay
+      ninguno. Ya existía en julio de 2016, pero no se sabe desde cuándo.</p>
+    </div>
+    </div>
+    <!-- en ad34d702 95157089: Figure 2. How we make the layer <em>Settlement extent to 2015</em>. The place is 900 m wide. The aerial photograph is from PNOA (CC BY 4.0 scne.es). -->
+    <figcaption>Figura 2. Cómo se hace la capa <em>Zonas construidas hasta 2015</em>. El lugar tiene
+    900&nbsp;m de ancho. La fotografía aérea es del PNOA (CC BY 4.0 scne.es).</figcaption>
+  </figure>
+
+  <!-- en a9078325 3fa13844: Notice how the big yellow square in the middle of picture C turns into a few small violet squares in picture D. That is because the two datasets do not agree on the exact spot: WSF Tracker sees buildings right beside the yellow square, not inside it. They may be the same buildings, but we cannot be sure, so we do not give them its year. -->
+  <p>Observe que el gran cuadrado amarillo del centro de la imagen C se convierte en unos pocos cuadrados pequeños
+  violetas en la imagen D. Se debe a que los dos conjuntos de datos no coinciden en el punto exacto: WSF
+  Tracker ve edificios justo al lado del cuadrado amarillo, no dentro de él. Puede que sean los mismos edificios, pero
+  no es seguro, así que no se les da ese año.</p>
+
+  <!-- en 3476e18f 8359eb2d: In all the islands, the violet part is <strong>{cog.out(f"{f.undated_share():.0f} %")}</strong> of the settled land in this layer: {cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².")} Most of it is places that WSF Evolution missed. We do not guess the year. Land with no year has its own colour, and it stays on the screen whatever year you choose. The “Added since” view hides it, because we cannot say when it was added. -->
+  <p>En el conjunto de las islas, la parte violeta es el
+  <strong><!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
+  36 %
+  <!--[[[end]]]--></strong>
+  del terreno en zonas construidas de esta capa:
+  <!--[[[cog cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².") ]]]-->
+  87 km².
+  <!--[[[end]]]-->
+  La mayor parte de ese
+  terreno son lugares que WSF Evolution no detectó. No se intenta adivinar el año. El terreno sin año tiene
+  su propio color, y sigue en pantalla sea cual sea el año que elija. La vista «Añadido desde» lo
+  oculta, porque no se puede decir cuándo se añadió.</p>
+</section>
+
+<section id="buildings">
+  <!-- en 714af4f3 83630b0f: How far to trust the building layer -->
+  <h2>Hasta qué punto es fiable la capa de edificios</h2>
+
+  <!-- en 431c24d1 8056b52a: The layer <em>Buildings, dated (cadastre)</em> comes from the cadastre. It lists <strong>474,292 buildings</strong> in the Canary Islands. Of the ground they cover, <strong>{cog.out(f"{f.dated_share():.1f} %")}</strong> has a construction year. For the other buildings, the register gives an outline but no year. The map draws those outlines in violet. Most of them are buildings, but in three in ten (30 %) of the squares that we could check there was no building. Those squares stand for 69 % of this part of the map, and the rest is unchecked (<a href="#accuracy">Section 10</a>). -->
+  <p>La capa <em>Edificios según su año (Catastro)</em> procede del Catastro, que recoge <strong>474 292 edificios</strong> en
+  Canarias. Del terreno que cubren, el
+  <strong><!--[[[cog cog.out(f"{f.dated_share():.1f} %") ]]]-->
+  98,8 %
+  <!--[[[end]]]--></strong>
+  tiene año de construcción. De los demás edificios, el Catastro da un contorno, pero no un
+  año. El mapa dibuja esos contornos en violeta. La mayoría son edificios, pero en
+  tres de cada diez (30&nbsp;%) de los cuadrados que se pudieron comprobar no había ningún edificio.
+  Los cuadrados comprobados representan el 69&nbsp;% de esta parte del mapa, y el resto está sin comprobar
+  (<a href="#accuracy">sección 10</a>).</p>
+
+    <!-- en 79bbd4eb f14dcc88: <strong>The map draws the shape of a building only roughly.</strong> The layer is made of squares 5 m wide, and a square is coloured only if a building covers its centre (<a href="#figure-3">Figure 3</a>). -->
+    <p><strong>El mapa dibuja la forma de un edificio solo de manera aproximada.</strong> La capa está hecha de
+  cuadrados de 5&nbsp;m de lado, y un cuadrado se colorea solo si un edificio cubre su centro
+  (<a href="#figure-3">figura 3</a>).</p>
+
+  <figure id="figure-3">
+    <div class="panels two">
+    <div class="panel">
+      <!-- en 5a9f195f d2fd8b58: <strong>What is on the ground</strong> -->
+      <p><strong>Lo que hay en el terreno</strong></p>
+      <svg viewBox="0 0 60 40" aria-hidden="true"><path class="empty" d="M0 0h60v40h-60z"></path><path class="lines" d="M10 0v40M20 0v40M30 0v40M40 0v40M50 0v40M0 10h60M0 20h60M0 30h60"></path><path class="surface" d="M11 6h27v21h-27zM41 22h8v8h-8zM46 6h8v8h-8zM6 31h8v8h-8z"></path><path class="dots" d="M4.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0"></path></svg>
+      <!-- en 44bc418f b68a9035: One house and three garden sheds. The dots are the centres of the squares. -->
+      <p>Una casa y tres cobertizos de jardín. Los puntos son los centros de los cuadrados.</p>
+    </div>
+    <div class="panel">
+      <!-- en 281a5b6e 25e0e563: <strong>What the map draws</strong> -->
+      <p><strong>Lo que dibuja el mapa</strong></p>
+      <svg viewBox="0 0 60 40" aria-hidden="true"><path class="empty" d="M0 0h60v40h-60z"></path><path class="surface" d="M10 10h10v10h-10zM10 20h10v10h-10zM20 10h10v10h-10zM20 20h10v10h-10zM30 10h10v10h-10zM30 20h10v10h-10zM40 20h10v10h-10z"></path><path class="lines" d="M10 0v40M20 0v40M30 0v40M40 0v40M50 0v40M0 10h60M0 20h60M0 30h60"></path><path class="missed" d="M46 6h8v8h-8zM6 31h8v8h-8z"></path><path class="dots" d="M4.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M4.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M14.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M24.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M34.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M44.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 5a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 15a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 25a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0M54.2 35a.8 .8 0 1 0 1.6 0a.8 .8 0 1 0 -1.6 0"></path></svg>
+      <!-- en 9071aa02 d6bbeeb3: Only squares with a building on their dot are coloured. Two of the sheds (dashed) cover no dot, so they are missing. -->
+      <p>Solo se colorean los cuadrados que tienen un edificio sobre su punto. Dos de los cobertizos (con línea discontinua) no cubren ningún punto, así que faltan.</p>
+    </div>
+    </div>
+    <!-- en 1f366b38 1af51775: Figure 3. How the map draws a building, and why a very small one can be missing (an invented example, seen from above). Each square is 5 m wide. -->
+    <figcaption>Figura 3. Cómo dibuja el mapa un edificio, y por qué puede faltar uno muy pequeño (un
+    ejemplo inventado, visto desde arriba). Cada cuadrado tiene 5&nbsp;m de lado.</figcaption>
+  </figure>
+
+  <!-- en ee5d87ea a6262760: Very few registered buildings are lost in the drawing: 1.0 % (2.5 % on La Gomera, 2.1 % on El Hierro). How many buildings are not in the register at all, we do not know (<a href="#accuracy">Section 10</a>). The total area comes out right, because some buildings are drawn a little too large and others a little too small. But houses that touch each other look like one block. So use this layer to measure built area, not to count houses. -->
+  <p>Al dibujarlos se pierden muy pocos de los edificios que constan en el Catastro: el 1,0&nbsp;% (el 2,5&nbsp;% en La Gomera y el 2,1&nbsp;% en
+  El Hierro). No se sabe cuántos edificios no constan en el Catastro
+  (<a href="#accuracy">sección 10</a>). El área total sale bien, porque unos edificios se dibujan
+  un poco más grandes de lo que son y otros un poco más pequeños. Pero las casas que se tocan parecen
+  un solo bloque. Por eso, use esta capa para medir la superficie cubierta, no para contar casas.</p>
+
+  <!-- en 6d801eb7 42791b9d: <strong>Before 1980, read the year as “by about then”.</strong> Far too many buildings have a round year, especially up to 1980, probably because nobody knew the exact one. Ten round years hold <strong>33.8 % of all dated buildings</strong> in our layer: 1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1975 and 1980. -->
+  <p><strong>Antes de 1980, lea el año como «construido hacia esa fecha, o
+  antes».</strong> Hay demasiados edificios
+  con un año redondo, sobre todo hasta 1980, probablemente porque nadie
+  sabía el año exacto. Diez años redondos reúnen el <strong>33,8&nbsp;% de todos los edificios con año</strong>
+  de la capa: 1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1975 y 1980.</p>
+
+  <!-- en ad73e218 5a9342b2: The year 1900 is the extreme case. On this map it means “1900 or earlier”, and often simply “old, date unknown” (<a href="#appendix-years">Appendix D</a>). -->
+  <p>El año 1900 es el caso extremo. En este mapa significa «1900 o antes», y a menudo
+  simplemente «antiguo, de fecha desconocida»
+  (<a href="#appendix-years">anexo D</a>).</p>
+
+  <!-- en 6809eb79 892ae6b3: Two things help: -->
+  <p>Hay dos cosas que ayudan:</p>
+  <ul>
+    <!-- en c8b14903 73a862be: <strong>It improves after 1980.</strong> The 46 years from 1981 to 2026 hold 44.8 % of all dated buildings, and none of the ten round years. Some rounding remains: 1990 and 2000 hold about twice as many buildings as the years next to them (1.9–2.4×), and 1985 and 1995 stand out too. A year after 1980 can also be the year of a rebuild (<a href="#accuracy">Section 10</a>). -->
+    <li><strong>Mejora después de 1980.</strong> Los 46 años que van de 1981 a 2026 reúnen el
+    44,8&nbsp;% de todos los edificios con año, y entre ellos no está ninguno de los diez años redondos. Algo de redondeo
+    queda: 1990 y 2000 tienen cerca del doble de edificios que los años contiguos (1,9-2,4 veces), y también destacan
+    1985 y 1995. Además, un año posterior a 1980 puede ser el de una rehabilitación integral
+    (<a href="#accuracy">sección 10</a>).</li>
+    <!-- en d8f15b41 e9ac9549: <strong>Not every older year is rounded.</strong> About a third (32 %) of the buildings dated before 1981 have a year that does not look rounded. (Some other years, such as 1955 and 1965, look rounded too, and we left them out.) We have not checked that those years are right. -->
+    <li><strong>No todos los años antiguos son redondos.</strong> Cerca de un tercio (32&nbsp;%) de los
+    edificios con un año anterior a 1981 tiene un año que no parece redondeado. (Otros años, como
+    1955 y 1965, también parecen redondeados, y no se han contado aquí.) No se ha comprobado que esos
+    años sean correctos.</li>
+  </ul>
+
+  <!-- en ff6bc7d3 e1561b74: The register also has two limits of its own. It lists only <em>what still stands</em>, so buildings demolished before today are missing. And its year can be that of a major renovation, not of the first construction. A building that was extended later appears in full from its first year. So <strong>the past on this layer is approximate</strong>, and we cannot say yet how complete the layer is even for today (<a href="#accuracy">Section 10</a>). -->
+  <p>El Catastro tiene además dos limitaciones propias. Recoge solo <em>lo que sigue en
+  pie</em>, así que faltan los edificios demolidos antes de hoy. Y su año puede
+  ser el de una rehabilitación integral, no el de la primera construcción. Un edificio
+  que se amplió más tarde aparece entero desde su primer año. Por eso, <strong>el pasado en esta
+  capa es aproximado</strong>, y todavía no se puede decir hasta qué punto la capa está completa,
+  ni siquiera para hoy (<a href="#accuracy">sección 10</a>).</p>
+
+  <!-- en 82aa888b fe412b43: <strong>The newest years are incomplete.</strong> The register adds a building some time after it is finished, so its last years, {cog.out("{}–{}".format(*f.unsettled_years()))} most of all, show fewer buildings than were really built. We read the register on {cog.out(f.cadastre_read_date() + ",")} so its last year was not over yet. A drop in the last year or two may only be late registration. -->
+  <p><strong>Los años más recientes están incompletos.</strong> El Catastro incorpora un edificio
+  algún tiempo después de que se termine, así que en sus últimos años, y más en
+  <!--[[[cog cog.out("{}–{}".format(*f.unsettled_years())) ]]]-->
+  2025-2026
+  <!--[[[end]]]-->
+  que en los anteriores, constan menos edificios de los que se construyeron en realidad. El Catastro se consultó el
+  <!--[[[cog cog.out(f.cadastre_read_date() + ",") ]]]-->
+  2026-09-19,
+  <!--[[[end]]]-->
+  así que su último año aún no había terminado. Una caída en el último año o en los dos últimos puede deberse
+  solo a un alta tardía.</p>
+
+  <!-- en 2af34b0a f5c068a6: The slowdown after the 2008 crash is real, though. The register has about 7,000 buildings a year from 2004 to 2007, and about 800 a year from 2013 to 2022. -->
+  <p>La desaceleración posterior a la crisis de 2008 sí es real. El Catastro recoge unos 7000
+  edificios al año de 2004 a 2007, y unos 800 al año de 2013 a 2022.</p>
+
+  <div class="takeaway">
+    <!-- en 1e6e457d c5a69a40: <strong>How far to trust a year in this layer:</strong> -->
+    <p><strong>Hasta qué punto fiarse de un año en esta capa:</strong></p>
+    <ul>
+      <!-- en 811261db 26942357: <strong>Before 1980:</strong> only roughly. The map reminds you of this, and warns you when you land on one of the ten round years. -->
+      <li><strong>Antes de 1980:</strong> solo de forma aproximada. El mapa se lo recuerda, y le avisa cuando el año elegido es uno de los diez años redondos.</li>
+      <!-- en 0f55a32a bb71f5e3: <strong>Before 2015:</strong> the exact year is not checked. Spain’s national aerial photographs could test the years from 2005, but we have not done it yet. For older years we would need the regional photographs, which we have not used either. -->
+      <li><strong>Antes de 2015:</strong> el año exacto no está comprobado. Las fotografías aéreas nacionales
+      permitirían comprobar los años desde 2005, pero aún no se ha hecho. Para los años anteriores harían
+      falta las fotografías regionales, que tampoco se han usado.</li>
+      <!-- en 4990c25a dd9665ab: <strong>From 2015 to 2024:</strong> some of what the map shows as new is not new. About a quarter (25.9 ± 9.6 %) of the squares that we could check already had a building in 2015. They stand for 75 % of what the map shows as new, and the rest is unchecked (<a href="#accuracy">Section 10</a>). -->
+      <li><strong>De 2015 a 2024:</strong> parte de lo que el mapa muestra como nuevo no es nuevo.
+      Cerca de una cuarta parte (25,9 ± 9,6&nbsp;%) de los cuadrados que se pudieron comprobar ya tenía un edificio en
+      2015. Los cuadrados comprobados representan el 75&nbsp;% de lo que el mapa muestra como nuevo, y el resto está sin comprobar
+      (<a href="#accuracy">sección 10</a>).</li>
+      <!-- en c370d97b 5dd74c21: <strong>The newest years:</strong> incomplete. -->
+      <li><strong>Los años más recientes:</strong> incompletos.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="loss">
+  <!-- en cddb8c2e ee0d6568: Most layers cannot show a building disappear -->
+  <h2>La mayoría de las capas no puede mostrar que un edificio desaparece</h2>
+
+  <!-- en da7c9fa8 09761f6f: The two settlement layers and the GHSL layer can only grow. Once a place counts as built, it stays built for ever. That comes from how the original datasets are made. -->
+  <p>Las dos capas de zonas construidas y la capa GHSL solo pueden crecer. Una vez que un lugar cuenta como
+  construido, sigue contando como tal para siempre. Se debe a cómo se hacen los conjuntos de datos originales.</p>
+
+  <!-- en 7bfed82c 37a0d18b: How much does this hide? The Copernicus datasets made to record change show little loss: only <strong>0.017–0.052 %</strong> of the built-up land per year, between 2018 and 2024. But they miss some real losses, so the true rate is probably higher, and we do not know it for earlier decades. -->
+  <p>¿Cuánto oculta esto? Los conjuntos de datos de Copernicus hechos para registrar cambios muestran poca pérdida: cada año se perdió
+  solo el <strong>0,017-0,052&nbsp;%</strong> del suelo construido, entre 2018 y 2024. Pero se les escapan algunas
+  pérdidas reales, así que la tasa verdadera es probablemente mayor, y no se conoce para las décadas
+  anteriores.</p>
+
+  <!-- en 10515bbf e5599a12: One layer is different. <em>Built-up gained and lost</em>, from Copernicus, records both gain and loss between two dates. It records part of what the Tajogaite eruption buried on La Palma in 2021, including in the village of Todoque. Between 2021 and 2024, <strong>0.060 km²</strong> of built-up land was lost inside the lava flow, most of the 0.094 km² lost in all the islands in those years. -->
+  <p>Una capa es distinta. <em>Suelo construido ganado y perdido</em>, de Copernicus, registra
+  tanto lo ganado como lo perdido entre dos fechas. Recoge parte de lo que
+  sepultó la erupción del Tajogaite en La Palma en 2021, también en el barrio de Todoque.
+  Entre 2021 y 2024 se perdieron
+  <strong>0,060&nbsp;km²</strong> de suelo construido dentro de la colada, la mayor parte de los
+  0,094&nbsp;km² perdidos en todas las islas en esos años.</p>
+
+  <!-- en 59e32dde 3c974c6b: <strong>Do not read this as the size of the disaster.</strong> The real loss was larger. Copernicus’s own map for 2021 already lacks much of the village, but this layer shows no loss on La Palma for 2018–2021. So part of the loss appears in neither period. -->
+  <p><strong>No lo interprete como la magnitud de la catástrofe.</strong> La pérdida real fue
+  mayor. En el propio mapa de Copernicus de 2021 ya falta buena parte del barrio, pero esta capa
+  no muestra ninguna pérdida en La Palma en 2018-2021. Así que una parte de la pérdida no aparece en ninguno de los dos periodos.</p>
+
+  <!-- en 3ffe3980 6266012e: No other layer shows this. The satellite settlement layers still show the buried village. The building layer is mixed: the register has removed many of the buildings that the lava destroyed, from every year, even the years when they were there. But it still lists others. -->
+  <p>Ninguna otra capa lo muestra. Las capas de zonas construidas, hechas con satélite, siguen mostrando el
+  barrio sepultado. La capa de edificios lo muestra solo en parte: el Catastro ha dado de baja muchos de los edificios que
+  destruyó la lava, y han desaparecido de todos los años, incluso de aquellos en los que existían. Pero otros
+  siguen constando.</p>
+
+  <!-- en d11facf3 51e95ed1: Copernicus also publishes maps of what is built in a single year, and the 2018 one shows 0.909 km² inside the lava flow. Do not subtract a later map from it to work out the loss. The method changes from one release to the next, so the difference would mix real loss with a change of method. Only the gained-and-lost layer measures change. -->
+  <p class="warn">Copernicus publica también mapas de lo que hay construido en un solo año, y
+  el de 2018 muestra 0,909&nbsp;km² dentro de la colada. No le reste un mapa posterior
+  para calcular la pérdida. El método cambia de una edición a otra, así que la
+  diferencia mezclaría la pérdida real con un cambio de método. Solo la capa de suelo construido ganado y perdido
+  mide el cambio.</p>
+</section>
+
+<section id="greenhouses">
+  <!-- en 4d8564c1 46cc3073: Greenhouses have their own layer -->
+  <h2>Los invernaderos tienen su propia capa</h2>
+
+  <!-- en 8b0f64eb 914350ec: Satellite datasets disagree about greenhouses. Gran Canaria has {cog.out(km2(area("covered-agriculture", "Gran Canaria")))} km² of greenhouse parcels, and WSF Tracker, the dataset behind our settlement layer from 2016, marks <strong>{cog.out(f"{f.greenhouse_flagged_share('Gran Canaria'):.1f} %")}</strong> of that area as built-up. The 2021 edition of Copernicus Impervious Built-Up marked only <strong>9.5 %</strong>. -->
+  <p>Los conjuntos de datos de satélite no coinciden en los invernaderos. Gran Canaria tiene
+  <!--[[[cog cog.out(km2(area("covered-agriculture", "Gran Canaria"))) ]]]-->
+  27,06
+  <!--[[[end]]]-->
+  km² de parcelas con invernadero, y WSF Tracker, el conjunto de datos en que se basa la capa de zonas construidas desde 2016, marca como construido el
+  <strong><!--[[[cog cog.out(f"{f.greenhouse_flagged_share('Gran Canaria'):.1f} %") ]]]-->
+  72,6 %
+  <!--[[[end]]]--></strong>
+  de ese terreno. La edición de 2021 de Copernicus Impervious Built-Up marcaba solo el
+  <strong>9,5&nbsp;%</strong>.</p>
+
+  <!-- en ba8d00e4 8927b49d: If we left the greenhouses in, they would add {cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2", "Gran Canaria"), 1))} km² to the settled land of Gran Canaria in the layer <em>Settlement extent 2016 →</em>, and {cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1))} km² to that of all the islands. If we deleted them, we would hide ground that really is covered, which matters if you study habitats. So we <strong>take them out of the settlement and sealed-surface layers and publish them separately</strong>, where you can study them on their own. -->
+  <p>Si los invernaderos se dejaran dentro, añadirían
+  <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2", "Gran Canaria"), 1)) ]]]-->
+  19,6
+  <!--[[[end]]]-->
+  km² al terreno en zonas construidas de Gran Canaria en la capa <em>Zonas construidas, 2016 →</em>, y
+  <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1)) ]]]-->
+  42,8
+  <!--[[[end]]]-->
+  km² al del conjunto de las islas. Si se borraran, se ocultaría terreno que está cubierto de
+  verdad, algo que importa a quien estudia los hábitats. Por eso <strong>se quitan
+  de las capas de zonas construidas y de suelo sellado y se publican aparte</strong>, donde
+  se pueden estudiar por separado.</p>
+</section>
+
+<section id="islands">
+  <!-- en 8526b5ab 7e40572d: Some islands have better data than others -->
+  <h2>Unas islas tienen mejores datos que otras</h2>
+
+  <!-- en 25608662 dcb74e35: La Gomera, La Palma and El Hierro, the small western islands, have weaker records in <em>both</em> of our sources for the years before 2016. In the first column of <a href="#table-4">Table 4</a> lower is better, and in the second higher is better: -->
+  <p>La Gomera, La Palma y El Hierro, las pequeñas islas occidentales, tienen peores datos en <em>las dos</em> fuentes para los años anteriores a 2016. En la primera
+  columna de la <a href="#table-4">tabla 4</a>, cuanto más bajo, mejor; en la segunda, cuanto más alto, mejor:</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-4"><table>
+    <!-- en 8dd7bcc4 f8e8c69a: Table 4. How well buildings and settlement can be dated, by island -->
+    <caption id="table-4">Tabla 4. Hasta qué punto se pueden fechar los edificios y las zonas construidas, por isla</caption>
+    <thead><tr>
+    <!-- en 28cd2c5c c15e1d9e: island -->
+    <th>isla</th>
+    <!-- en a68226dc 949471f0: buildings dated up to 1980 that have a round year -->
+    <th class="num">edificios con año hasta 1980 cuyo año es redondo</th>
+    <!-- en 8450223b bf766022: settled land that has a year, in <em>Settlement extent to 2015</em> -->
+    <th class="num">parte del terreno que tiene año, en la capa <em>Zonas construidas hasta 2015</em></th></tr></thead>
+    <tbody>
+      <tr>
+      <!-- en d7496e73 d2acc1aa same: La Gomera -->
+      <td>La Gomera</td><td class="num">72,8&nbsp;%</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'La Gomera'):.1f} %") ]]]-->
+21,5 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en 923056e5 3d2fe926 same: La Palma -->
+      <td>La Palma</td><td class="num">74,5&nbsp;%</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'La Palma'):.1f} %") ]]]-->
+36,7 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en a9bde39a 0bf4872f same: El Hierro -->
+      <td>El Hierro</td><td class="num">75,0&nbsp;%</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'El Hierro'):.1f} %") ]]]-->
+24,1 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en fcd4af62 f0d5693b same: Gran Canaria -->
+      <td>Gran Canaria</td><td class="num">58,4&nbsp;%</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Gran Canaria'):.1f} %") ]]]-->
+68,0 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en b96eff99 86e75001 same: Tenerife -->
+      <td>Tenerife</td><td class="num">59,3&nbsp;%</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Tenerife'):.1f} %") ]]]-->
+58,4 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en b2c73dc5 97a66b4f same: Lanzarote -->
+      <td>Lanzarote</td><td class="num">64,2&nbsp;%</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Lanzarote'):.1f} %") ]]]-->
+85,1 %
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en b7df0d67 36a35769 same: Fuerteventura -->
+      <td>Fuerteventura</td><td class="num">63,7&nbsp;%</td><td class="num">
+<!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Fuerteventura'):.1f} %") ]]]-->
+68,8 %
+<!--[[[end]]]-->
+      </td></tr>
+    </tbody>
+  </table></div>
+
+  <!-- en 69c75575 0d24e854: La Graciosa is not in the table because it is too small to compare: it has only 253 buildings dated up to 1980, and 92.9 % of them have a round year. -->
+  <p>La Graciosa no está en la tabla porque es demasiado pequeña para compararla: solo tiene 253
+  edificios con un año hasta 1980, y el 92,9&nbsp;% de ellos tiene un año redondo.</p>
+
+  <!-- en 18239bf6 7c1c3b7e: The satellite dataset, WSF Evolution, misses many buildings on the three small western islands. They are scattered, and many stand on steep ground. Both probably make them harder to detect. -->
+  <p>El conjunto de datos de satélite, WSF Evolution, no detecta muchos edificios en las tres pequeñas islas occidentales. Están
+  dispersos, y muchos se levantan en terreno empinado. Probablemente las dos cosas los hacen más difíciles de
+  detectar.</p>
+
+  <!-- en 960f1fa0 0c667950: Having a year does not make it the right year. On Fuerteventura and Lanzarote most of the settled land has one, but many places got it too late (<a href="#extent-surface">Section 3</a>). On the other islands of <a href="#table-4">Table 4</a>, {lo, hi = f.baseline_year_share_range(); cog.out(f"{lo:.0f}–{hi:.0f} %")} of that land has the year 1985, the first of the dataset, which means “1985 or earlier”. -->
+  <p class="takeaway">Que haya un año no significa que sea el correcto. En Fuerteventura y
+  Lanzarote, la mayor parte del terreno en zonas construidas tiene año, pero a muchos lugares se les asignó un año demasiado tardío
+  (<a href="#extent-surface">sección 3</a>). En las demás islas de la <a href="#table-4">tabla 4</a>, el <!--[[[cog lo, hi = f.baseline_year_share_range(); cog.out(f"{lo:.0f}–{hi:.0f} %") ]]]-->
+  87-95 %
+  <!--[[[end]]]-->
+  de ese terreno tiene el año 1985, el primero del conjunto de datos, que significa «1985 o antes».</p>
+</section>
+
+<section id="accuracy">
+  <!-- en 0bbb4135 140b3845: How accurate is the map? -->
+  <h2>¿Cuánto acierta el mapa?</h2>
+
+  <!-- en f6ac9b5a b7d1abf5: We have checked one of the seven layers so far: <em>Buildings, dated (cadastre)</em>. The results are for all the islands together, because no single island has enough checked squares for a result of its own. They say nothing about the other layers. -->
+  <p>Hasta ahora se ha comprobado una de las siete capas: <em>Edificios según su año
+  (Catastro)</em>. Los resultados son para el conjunto de las islas, porque ninguna isla por separado
+  tiene suficientes cuadrados comprobados para dar un resultado propio. No dicen nada de las demás
+  capas.</p>
+
+  <!-- en a7166f5c 25366226: One person did the check, in September 2026: the author of this project. A computer picked 911 squares at random, each 30 m wide. The author looked at aerial photographs of each one, from 2015 and from 2024, and answered one question: <em>is there a building here?</em> The map’s own answer was hidden. <a href="#appendix-check">Appendix C</a> describes the check in detail. -->
+  <p>La comprobación la hizo una sola persona, en septiembre de 2026: el autor de este proyecto. Un ordenador
+  eligió 911 cuadrados al azar, cada uno de 30&nbsp;m de lado. El autor miró fotografías aéreas de
+  cada uno, de 2015 y de 2024, y respondió a una sola pregunta: <em>¿hay aquí un
+  edificio?</em> La respuesta del propio mapa estaba oculta. El <a href="#appendix-check">anexo C</a> describe la comprobación
+  en detalle.</p>
+
+  <!-- en 7d082882 be7ed387: <strong>The squares were picked from an earlier version of the map</strong>, made of larger pixels (10 m). The photographs still say what stands in each square, but the map now shows a building in some squares where it showed none before. Almost none of those squares were checked. So we can only say how often the map is right in the squares where both versions say the same. -->
+  <p><strong>Los cuadrados se eligieron sobre una versión anterior del mapa</strong>, hecha de
+  píxeles más grandes (10&nbsp;m). Las fotografías siguen diciendo qué hay en cada cuadrado, pero el mapa
+  muestra ahora un edificio en algunos cuadrados donde antes no mostraba ninguno. Casi ninguno de esos
+  cuadrados se comprobó. Por eso solo se puede decir cuántas veces acierta el mapa en los cuadrados en los que
+  las dos versiones dicen lo mismo.</p>
+
+  <!-- en 38552cba c56506fe: The map makes four different claims, and <strong>they are not equally reliable</strong>. <a href="#table-5">Table 5</a> says how often each one was right, and how much of the land where the map makes that claim we could check. The rest is unchecked, so three of the claims have no figure for the whole map: -->
+  <p>El mapa hace cuatro afirmaciones distintas, y <strong>no todas son igual de
+  fiables</strong>. La <a href="#table-5">tabla 5</a> dice cuántas veces acertó cada una, y qué parte
+  del terreno en el que el mapa hace esa afirmación se pudo comprobar. El resto está sin comprobar, así que tres de las
+  afirmaciones no tienen una cifra para todo el mapa:</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-5"><table>
+    <!-- en a005bd6e 5776da0d: Table 5. How often each claim of the map is right, where we could check it -->
+    <caption id="table-5">Tabla 5. Cuántas veces acierta cada afirmación del mapa, donde se pudo comprobar</caption>
+    <thead><tr>
+    <!-- en 1f433787 7a2a0cf2: what the map says about a 30 m square -->
+    <th>lo que dice el mapa de un cuadrado de 30&nbsp;m</th>
+    <!-- en a415a1a1 cbe25402: how often it is right -->
+    <th class="num">cuántas veces acierta</th>
+    <!-- en 6d379bdd 54e7a7b4: how much of it we could check -->
+    <th class="num">qué parte se pudo comprobar</th></tr></thead>
+    <tbody>
+      <tr>
+      <!-- en 7f8cd1e3 406b2e0a: “nothing is built here” -->
+      <td>«aquí no hay nada construido»</td><td class="num"><strong>98 de cada 100</strong> <span class="pm">± 1,1</span></td>
+      <!-- en 07630777 54ffc7cb: all of it -->
+      <td class="num">toda</td></tr>
+      <tr>
+      <!-- en e233ed77 2bc0fc20: “a building stood here before 2015” -->
+      <td>«aquí ya había un edificio antes de 2015»</td><td class="num"><strong>98 de cada 100</strong> <span class="pm">± 2,7</span></td>
+      <!-- en e0f477bb afa63113: 79 % of<br>the land -->
+      <td class="num">79&nbsp;% del<br>terreno</td></tr>
+      <tr>
+      <!-- en 6fca7680 f7d1db80: “a building appeared here, 2015–2024” -->
+      <td>«aquí apareció un edificio, 2015-2024»</td><td class="num"><strong>70 de cada 100</strong> <span class="pm">± 10,0</span></td>
+      <!-- en 9f4281ed 97b4da9f: 75 % of<br>the land -->
+      <td class="num">75&nbsp;% del<br>terreno</td></tr>
+      <tr>
+      <!-- en 6d4860b3 1159d88a: “a building is here, age unknown” -->
+      <td>«aquí hay un edificio, de año desconocido»</td><td class="num"><strong>70 de cada 100</strong> <span class="pm">± 10,4</span></td>
+      <!-- en e0d05861 dbc0d9cc: 69 % of<br>the land -->
+      <td class="num">69&nbsp;% del<br>terreno</td></tr>
+    </tbody>
+  </table></div>
+
+  <!-- en cd24f0a1 398b9026: The <strong>±</strong> is the margin of error, in percentage points. The real uncertainty is larger, for two reasons: some squares were too hard to call, and only one person judged them. For example, if every unclear square counted against the map, the third row would fall to 56 %. <a href="#appendix-check">Appendix C</a> gives these ranges for every row. -->
+  <p>El <strong>±</strong> es el margen de error, en puntos porcentuales. La incertidumbre
+  real es mayor, por dos razones: algunos cuadrados eran demasiado difíciles de juzgar, y los juzgó
+  una sola persona. Por ejemplo, si todos los cuadrados dudosos contaran en contra del mapa, la
+  tercera fila bajaría al 56&nbsp;%. El <a href="#appendix-check">anexo C</a> da estos márgenes para cada fila.</p>
+
+  <!-- en f3e909a6 af82277d: We checked whether a <strong>30-metre square</strong> holds a building, not where in the square the building stands. -->
+  <p>Se comprobó si un <strong>cuadrado de 30 metros</strong> contiene un edificio, no en qué parte
+  del cuadrado está.</p>
+
+  <!-- en 80428c3e b5dd1824: <strong>Before you use the time slider, read the third row of <a href="#table-5">Table 5</a>.</strong> Of the 81 squares behind that row, about a quarter (25.9 ± 9.6 %) already had a building in 2015, and {cog.out(str(f.judged_squares("new_2015_2024", "new_2015_2024", "not_built")))} had no building at all. We looked again at the ones that already had a building, and found two likely reasons: -->
+  <p><strong>Antes de usar el control de los años, lea la tercera fila de la <a href="#table-5">tabla 5</a>.</strong> De los 81
+  cuadrados en que se basa esa fila, cerca de una cuarta parte (25,9 ± 9,6&nbsp;%) ya tenía un edificio en 2015, y
+  <!--[[[cog cog.out(str(f.judged_squares("new_2015_2024", "new_2015_2024", "not_built"))) ]]]-->
+  3
+  <!--[[[end]]]--> no tenían ningún edificio. Se volvieron a mirar los que ya tenían un edificio, y se
+  encontraron dos razones probables:</p>
+  <ul>
+    <!-- en 041ae116 a22cb798: <strong>A building stood unfinished for years</strong>, probably since the 2008 crash, and was completed later. The register gives it the year it was completed. -->
+    <li><strong>Un edificio quedó sin terminar durante años</strong>, probablemente desde la crisis de
+    2008, y se completó más tarde. El Catastro le da el año en que se completó.</li>
+    <!-- en 93a5963e c6282fd0: <strong>An older building was replaced, or perhaps comprehensively renovated.</strong> The cadastre then gives it a new year (<a href="#appendix-years">Appendix D</a>). -->
+    <li><strong>Un edificio más antiguo se sustituyó por otro, o quizá se rehabilitó
+    integralmente.</strong> El
+    Catastro le da entonces otro año (<a href="#appendix-years">anexo D</a>).</li>
+  </ul>
+
+  <!-- en bda639f3 ccd9a06f: These do not explain every square. Some of the buildings look unchanged since 2005, and we do not know why their year is recent. -->
+  <p>Estas razones no explican todos los cuadrados. Algunos de los edificios no parecen haber cambiado desde 2005, y
+  no se sabe por qué su año es reciente.</p>
+
+  <!-- en 229163e0 1c658390: So <strong>read every year in this layer as “built, finished or comprehensively rebuilt”</strong>. Recent growth is not all new ground: part of it is older buildings that were completed, replaced or renovated later. This matters if you are measuring habitat loss. -->
+  <p class="takeaway">Por eso, <strong>lea cada año de esta capa como «construido, terminado o
+  rehabilitado integralmente»</strong>. No todo el crecimiento
+  reciente ocupa terreno nuevo: una parte son edificios más antiguos que se completaron, se sustituyeron o se rehabilitaron
+  integralmente después.
+  Esto importa si usted está midiendo la pérdida de hábitat.</p>
+
+  <!-- en cf5e4700 7d6677d5: <strong>We do not know yet how many buildings are missing from the register, and so from the map.</strong> In a few squares where the map shows nothing, our check found a building. But on a second look, most of those squares showed none. Until they are judged again, we publish no figure. -->
+  <p><strong>Todavía no se sabe cuántos edificios faltan en el Catastro y, por tanto, en el
+  mapa.</strong> En unos pocos cuadrados donde el mapa no muestra nada, la comprobación encontró un edificio. Pero
+  al mirarlos por segunda vez, en la mayoría de esos cuadrados no se vio ninguno. Hasta que se vuelvan a juzgar, no se publica
+  ninguna cifra.</p>
+
+  <!-- en 8dc7a4dd 21c503dd: <strong>Three in ten (30 %) of the “age unknown” squares that we could check have no building</strong> (the fourth row of <a href="#table-5">Table 5</a>). These are the few outlines in the building layer that have no usable year, not the much larger area without a year in the satellite layer (<a href="#year-unknown">Section 5</a>). Most of these outlines (97 %) have no information at all in the register: no date, no condition, no use. Most of the empty ones are very large outlines, which may be plots of land and not buildings, and some are public land such as roads. -->
+  <p><strong>Tres de cada diez (30&nbsp;%) de los cuadrados «de año desconocido» que se pudieron comprobar no tienen
+  ningún edificio</strong> (la cuarta fila de la <a href="#table-5">tabla 5</a>). Se trata de los pocos contornos de la capa de edificios que no tienen un año
+  utilizable, no el terreno sin año de la capa de satélite, que es mucho mayor (<a href="#year-unknown">sección 5</a>).
+  La mayoría de estos contornos (97&nbsp;%) no tiene ninguna información en el Catastro: ni fecha, ni
+  estado, ni uso. La mayoría de los que están
+  vacíos son contornos muy grandes, que pueden ser parcelas y no edificios, y algunos son
+  suelo público, como carreteras.</p>
+
+  <!-- en c7eb0f07 3da7077b: <strong>The biggest limit: most of the years are unchecked.</strong> The check above is about whether a building is <em>there</em>, and says much less about whether its <em>year</em> is right. The national photographs cover the Canary Islands about every three years, and only since 2005. So {cog.out(f"{100 * area_by('buildings-dated', 2004) / f.prop_sum('buildings-dated', 'dated by the source'):.0f} %")} of the dated area in this layer, and 90 % of its dated buildings, is from before the first of those photographs, so they cannot check its year. The years from 2005 to 2014 could be checked with them, but so far we have tested only one date, 2015, with the result above. We also know that the years before 1980 are often rounded (<a href="#buildings">Section 6</a>). -->
+  <p><strong>La limitación más importante: la mayoría de los años está sin comprobar.</strong> La comprobación descrita en esta sección trata de si un edificio <em>está ahí</em>, y dice mucho menos sobre si su
+  <em>año</em> es correcto. Las fotografías nacionales cubren Canarias cada
+  tres años, más o menos, y solo desde 2005. Así que el
+  <!--[[[cog cog.out(f"{100 * area_by('buildings-dated', 2004) / f.prop_sum('buildings-dated', 'dated by the source'):.0f} %") ]]]-->
+  85 %
+  <!--[[[end]]]-->
+  de la superficie cubierta que tiene año en esta capa, y el 90&nbsp;% de sus edificios con año, son anteriores a la primera de
+  esas fotografías, y con ellas no se puede comprobar su año. Los años de 2005 a 2014
+  sí se podrían comprobar con ellas, pero hasta ahora solo se ha probado una fecha, 2015, con el resultado que
+  se acaba de dar. También se sabe que los años anteriores a 1980 están a menudo redondeados (<a href="#buildings">sección 6</a>).</p>
+
+  <!-- en 82b69e01 39de32cd: The years before 2005 can be checked in other ways, which we have not tried yet. The Canary government’s GRAFCAN archive has aerial photographs going back to the 1950s, and the cadastre publishes a set from 1987–1999 that covers most of the islands. -->
+  <p>Los años anteriores a 2005 se pueden comprobar de otras maneras, que aún no se han probado. El
+  archivo de GRAFCAN, del Gobierno de Canarias,
+  tiene fotografías aéreas desde la década de 1950, y el Catastro
+  publica una colección de 1987-1999 que cubre la mayor parte de las islas.</p>
+
+  <!-- en 91dab94f 1915602f: So: where we could check, a building that the map shows with a year was almost always there, to within a 30-metre square. We could not check 21 % of the land that the map shows as built before 2015, and 25 % of the land it shows as built from 2015 to 2024. Treat every year as an estimate: we have tested only whether a building stood before or after 2015. -->
+  <p class="takeaway">En resumen: donde se pudo comprobar, un edificio que el mapa muestra con año estaba allí
+  casi siempre, dentro de un cuadrado de 30 metros. No se pudo comprobar el 21&nbsp;% del terreno que el
+  mapa muestra como construido antes de 2015, ni el 25&nbsp;% del terreno que muestra como
+  construido de 2015 a 2024. Trate cada
+  año como una estimación: solo se ha probado si un edificio existía antes o después de 2015.</p>
+</section>
+
+<section id="sources">
+  <!-- en d4a3f13f 4c6e9c5d: Sources, licences and reuse -->
+  <h2>Fuentes, licencias y reutilización</h2>
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-6"><table>
+    <!-- en f27972b7 a6ca916f: Table 6. Sources, their producers and their licences -->
+    <caption id="table-6">Tabla 6. Las fuentes, sus productores y sus licencias</caption>
+    <thead><tr>
+    <!-- en 41cf6794 9e7c4c74: source -->
+    <th>fuente</th>
+    <!-- en d1990f97 4441090f: producer -->
+    <th>productor</th>
+    <!-- en 8178ac72 1aba56bf: licence -->
+    <th>licencia</th></tr></thead>
+    <tbody>
+      <tr>
+      <!-- en b0a6a2c6 76d91d93: Cadastre (INSPIRE Buildings) — the building layer is derived from it -->
+      <td>Catastro (edificios INSPIRE): de él se deriva la capa de edificios</td>
+      <!-- en 995f107e 0c6a80af: <a href="https://www.catastro.hacienda.gob.es/webinspire/index.html">Dirección General del Catastro</a>, Spain; accessed 2026-09-19 -->
+      <td><a href="https://www.catastro.hacienda.gob.es/webinspire/index.html">Dirección General del Catastro</a>, España; consultado el 2026-09-19</td>
+      <!-- en e6d87daa 980eb37c: reuse of transformed data, including commercial, naming the Dirección General del Catastro as source and the date the data was accessed (INSPIRE licence v1.0); the result is never to be presented as cadastral cartography or cadastral information -->
+      <td>reutilización de datos transformados, también con fines comerciales, citando como fuente a la Dirección General del Catastro y la fecha de consulta de los datos (licencia INSPIRE v1.0); el resultado no se puede presentar nunca como cartografía catastral ni como información catastral</td></tr>
+      <tr>
+      <!-- en 40833273 558e72a8: HISDAC-ES — the cadastre summarised on a 100 m grid; the source of the footprint total in <a href="#definitions">Section 2</a> -->
+      <td>HISDAC-ES: el Catastro resumido en una cuadrícula de 100&nbsp;m; de ahí sale el total de los edificios de la <a href="#definitions">sección 2</a></td>
+      <!-- en db43ccee bf193b4e: Uhl et&nbsp;al. (2023): <a href="https://essd.copernicus.org/articles/15/4713/2023/">article</a>, and data at <a href="https://doi.org/10.6084/m9.figshare.22009643">doi:10.6084/m9.figshare.22009643</a> -->
+      <td>Uhl et&nbsp;al. (2023): <a href="https://essd.copernicus.org/articles/15/4713/2023/">artículo</a>, y datos en <a href="https://doi.org/10.6084/m9.figshare.22009643">doi:10.6084/m9.figshare.22009643</a></td>
+      <!-- en 95e6224c c46701fb same: CC BY 4.0 -->
+      <td>CC BY 4.0</td></tr>
+      <tr>
+      <!-- en b74349fb 6d2282d1 same: World Settlement Footprint (Evolution, 2019) -->
+      <td>World Settlement Footprint (Evolution, 2019)</td>
+      <!-- en b7adc41b ee1eaca3: <a href="https://geoservice.dlr.de/web/datasets/wsf_evo">DLR (German Aerospace Center)</a> -->
+      <td><a href="https://geoservice.dlr.de/web/datasets/wsf_evo">DLR (Centro Aeroespacial Alemán)</a></td>
+      <!-- en 95e6224c c46701fb same: CC BY 4.0 -->
+      <td>CC BY 4.0</td></tr>
+      <tr>
+      <!-- en e8dfdb2a b4b77682 same: WSF Tracker -->
+      <td>WSF Tracker</td>
+      <!-- en f29f6711 3b99a563: DLR + <a href="https://source.coop/mindearth/wsf">MindEarth</a>; cite the WSF Tracker and acknowledge MindEarth -->
+      <td>DLR + <a href="https://source.coop/mindearth/wsf">MindEarth</a>; hay que citar WSF Tracker y mencionar a MindEarth</td>
+      <!-- en 95e6224c c46701fb same: CC BY 4.0 -->
+      <td>CC BY 4.0</td></tr>
+      <tr>
+      <!-- en ef28a930 515a298e same: GHS-BUILT-S -->
+      <td>GHS-BUILT-S</td>
+      <!-- en 80decd6b e99ce13e: <a href="https://human-settlement.emergency.copernicus.eu/download.php">EU Joint Research Centre</a>; cite Pesaresi &amp; Politis (2023) -->
+      <td><a href="https://human-settlement.emergency.copernicus.eu/download.php">Centro Común de Investigación de la UE (JRC)</a>; hay que citar a Pesaresi y Politis (2023)</td>
+      <!-- en 95e6224c c46701fb same: CC BY 4.0 -->
+      <td>CC BY 4.0</td></tr>
+      <tr>
+      <!-- en 9c105765 a8e33768 same: Imperviousness, Impervious Built-Up, CORINE -->
+      <td>Imperviousness, Impervious Built-Up, CORINE</td>
+      <!-- en 18f6e499 be699df8: Copernicus Land Monitoring Service / EEA (land.copernicus.eu) -->
+      <td>Servicio de Vigilancia Terrestre de Copernicus / Agencia Europea de Medio Ambiente (land.copernicus.eu)</td>
+      <!-- en 52c6f9d8 c977185c: Regulation (EU) 1159/2013 — attribution; modifications stated; no EU endorsement implied -->
+      <td>Reglamento Delegado (UE) n.º 1159/2013: citar la fuente, decir que los datos se han modificado y no dar a entender que la UE respalda el resultado</td></tr>
+      <tr>
+      <!-- en ffca9a72 3a89fbf4 same: Mapa de Cultivos -->
+      <td>Mapa de Cultivos</td>
+      <!-- en 34c3ac90 6d027808: <a href="https://opendata.sitcan.es/">Gobierno de Canarias</a>; credit “Fuente: Gobierno de Canarias” -->
+      <td><a href="https://opendata.sitcan.es/">Gobierno de Canarias</a>; se cita como «Fuente: Gobierno de Canarias»</td>
+      <!-- en 95e6224c c46701fb same: CC BY 4.0 -->
+      <td>CC BY 4.0</td></tr>
+      <tr>
+      <!-- en d323db67 33e3e589: Protected areas (ENP) -->
+      <td>Espacios Naturales Protegidos (ENP)</td>
+      <!-- en 34c3ac90 6d027808: <a href="https://opendata.sitcan.es/">Gobierno de Canarias</a>; credit “Fuente: Gobierno de Canarias” -->
+      <td><a href="https://opendata.sitcan.es/">Gobierno de Canarias</a>; se cita como «Fuente: Gobierno de Canarias»</td>
+      <!-- en 95e6224c c46701fb same: CC BY 4.0 -->
+      <td>CC BY 4.0</td></tr>
+      <tr>
+      <!-- en 1d73a1d4 a8fe1a24: Island boundaries — every layer is cut to them -->
+      <td>Contornos de las islas: todas las capas se recortan con ellos</td>
+      <!-- en e883b1f1 b72abd45: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> -->
+      <td>© <a href="https://www.openstreetmap.org/copyright">Colaboradores de OpenStreetMap</a></td>
+      <!-- en dd324eca c50b1d26: Open Database Licence (ODbL): attribution, and share-alike for derived databases (explained in <a href="#cite">How to cite</a>) -->
+      <td>Open Database License (ODbL): atribución, y compartir igual en el caso de las bases de datos derivadas (se explica en <a href="#cite">Cómo citar</a>)</td></tr>
+      <tr>
+      <!-- en f7b3cf97 c8a410f5: PNOA aerial photographs — the reference for <a href="#accuracy">Section 10</a>, and two of the map’s backgrounds -->
+      <td>Fotografías aéreas del PNOA: la referencia de la <a href="#accuracy">sección 10</a>, y dos de los mapas de fondo</td>
+      <!-- en 7c402379 52566de5 same: <a href="https://pnoa.ign.es/">Instituto Geográfico Nacional de España</a> -->
+      <td><a href="https://pnoa.ign.es/">Instituto Geográfico Nacional de España</a></td>
+      <!-- en 3591e2b7 d13d2543 same: CC BY 4.0 scne.es -->
+      <td>CC BY 4.0 scne.es</td></tr>
+      <tr>
+      <!-- en fbfd3cf1 df8bc3a0: Dynamic World — quoted in <a href="#appendix-rejected">Appendix B</a>, used in no layer -->
+      <td>Dynamic World: citado en el <a href="#appendix-rejected">anexo B</a>, no se usa en ninguna capa</td>
+      <!-- en 579d1350 7faa0b7f: <a href="https://dynamicworld.app/">Google</a>, with the National Geographic Society and the World Resources Institute -->
+      <td><a href="https://dynamicworld.app/">Google</a>, con la National Geographic Society y el World Resources Institute</td>
+      <!-- en 95e6224c c46701fb same: CC BY 4.0 -->
+      <td>CC BY 4.0</td></tr>
+    </tbody>
+  </table></div>
+  <!-- en 89c00b0d c0f34902: The map’s backgrounds (basemaps) come from Esri and from IGN, and the map shows the credit of whichever one is on screen. The open-source code the map runs on is listed, with its licences, in the <a href="THIRD-PARTY-NOTICES.txt">third-party notices</a>. -->
+  <p>Los mapas de fondo son de Esri y del IGN, y el mapa muestra
+  los créditos del que esté en pantalla. El código abierto con el que funciona el mapa
+  está listado, con sus licencias, en los
+  <a href="../THIRD-PARTY-NOTICES.txt">avisos de terceros</a> (en inglés).</p>
+  <!-- en 166b6b54 1815a179: Every number on this page comes from these datasets, or from the accuracy check in <a href="#accuracy">Section 10</a>. The code, the tables behind each number and our working notes are at <a href="https://github.com/LucaLovagnini/sensi-sat">github.com/LucaLovagnini/sensi-sat</a>. An automatic test stops us from publishing a number whose origin is not recorded. The counts of buildings in <a href="#buildings">Section 6</a>, <a href="#islands">Section 9</a> and <a href="#appendix-years">Appendix D</a> were made in September 2026, except the share of buildings lost in the drawing (December 2026), and are not recalculated when the map is updated. -->
+  <p>Todas las cifras de esta página vienen de estos conjuntos de datos, o de la comprobación de la
+  <a href="#accuracy">sección 10</a>. El código, las tablas de las que sale cada cifra y las notas de trabajo están en
+  <a href="https://github.com/LucaLovagnini/sensi-sat">github.com/LucaLovagnini/sensi-sat</a> (en inglés).
+  Una prueba automática impide publicar una cifra cuyo origen no esté registrado. Los
+  recuentos de edificios de la <a href="#buildings">sección 6</a>, la <a href="#islands">sección 9</a> y el <a href="#appendix-years">anexo D</a> se hicieron en septiembre de 2026, salvo el porcentaje de edificios que se pierden al dibujarlos (diciembre de 2026), y no se
+  vuelven a calcular cuando se actualiza el mapa.</p>
+
+  <!-- en 08eec082 29439c42: Get the data -->
+  <h3 id="data">Descargar los datos</h3>
+  <!-- en 04220693 238b2067: Every layer on the map can be downloaded, free and without an account. Each one is a <strong>GeoTIFF</strong>: an image file that also records where on Earth it sits, and whose pixels hold numbers instead of colours. Each covers all eight islands, and opens in any mapping program (a GIS, geographic information system) and in R or Python. Some files hold several <em>bands</em>: sets of values for the same pixels, one per date for example. <a href="#table-7">Table 7</a> names the layers as the map’s menu does. Most of the files have the same name, <code>archipelago.tif</code>, so rename each one as you save it. -->
+  <p>Todas las capas del mapa se pueden descargar, gratis y sin crear una cuenta. Cada una es un <strong>GeoTIFF</strong>: un archivo de imagen que registra además en qué lugar de la Tierra está,
+  y cuyos píxeles contienen números en vez de colores. Cada archivo abarca las ocho islas, y
+  se abre con cualquier programa de mapas (un SIG, sistema de información geográfica) y con R o
+  Python. Algunos archivos contienen varias <em>bandas</em>: grupos de valores para los mismos píxeles, uno por
+  fecha, por ejemplo. La <a href="#table-7">tabla 7</a> llama a las capas como el menú del mapa. La mayoría de los archivos
+  tiene el mismo nombre, <code>archipelago.tif</code>, así que cambie el nombre de cada uno al guardarlo.</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-7"><table>
+    <!-- en df521dad 69b9a034: Table 7. The seven layers: files, and what a pixel’s value means -->
+    <caption id="table-7">Tabla 7. Las siete capas: los archivos, y qué significa el valor de un píxel</caption>
+    <thead><tr>
+    <!-- en 1ca60451 903869e5: layer, linked to its file -->
+    <th>capa, con el enlace a su archivo</th>
+    <!-- en b68fdd22 554f6164: what a pixel’s value means -->
+    <th>qué significa el valor de un píxel</th></tr></thead>
+    <tbody>
+      <tr>
+      <!-- en b890c2fa 57828682: <a href="https://data.sensisat.org/buildings-dated/archipelago-5m.tif">Buildings, dated (cadastre)</a> -->
+      <td class="layer"><a href="https://data.sensisat.org/buildings-dated/archipelago-5m.tif">Edificios según su año (Catastro)</a></td>
+      <!-- en ed416059 50efd50b: {cog.outl(f.pixel_meaning("buildings-dated")) → # = no building drawn. # to # = the year it was built or comprehensively rebuilt: add #, so # is # or earlier and # is #. # = a registered outline without a year, which may not be a building. Pixel size: about # m.} -->
+      <td>
+<!--[[[cog cog.outl(f.pixel_meaning("buildings-dated", language="es")) ]]]-->
+0 = ningún edificio dibujado. De 1 a 127 = el año en que se construyó o se rehabilitó integralmente: sume 1899, de modo que 1 es 1900 o antes y 127 es 2026. 255 = contorno que consta en el Catastro sin año, y que puede no ser un edificio. Tamaño del píxel: unos 5 m.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en e91755cb 1fcb5cba: <a href="https://data.sensisat.org/settlement-era-a/archipelago-aligned.tif">Settlement extent to 2015</a> -->
+      <td class="layer"><a href="https://data.sensisat.org/settlement-era-a/archipelago-aligned.tif">Zonas construidas hasta 2015</a></td>
+      <!-- en b6a7fbb2 bdcb0a0e: {cog.outl(f.pixel_meaning("settlement-era-a")) → # = no settlement. # to # = the year the satellite record first shows settlement there: add #, so # is # or earlier and # is #. # = settled by #, year unknown. A second band only says whether the year is known: # = yes, # = no, # = no settlement. Pixel size: about # m.} -->
+      <td>
+<!--[[[cog cog.outl(f.pixel_meaning("settlement-era-a", language="es")) ]]]-->
+0 = sin zona construida. De 86 a 116 = el año en que los datos de satélite muestran por primera vez una zona construida en ese punto: sume 1899, de modo que 86 es 1985 o antes y 116 es 2015. 255 = ya era zona construida en 2016-07, de año desconocido. Una segunda banda solo dice si se conoce el año: 1 = sí, 2 = no, 0 = sin zona construida. Tamaño del píxel: unos 10 m.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en ecc9da09 bd799766: <a href="https://data.sensisat.org/settlement-era-b/archipelago.tif">Settlement extent 2016 →</a> -->
+      <td class="layer"><a href="https://data.sensisat.org/settlement-era-b/archipelago.tif">Zonas construidas, 2016 →</a></td>
+      <!-- en 41f0aa26 273775e6: {cog.outl(f.pixel_meaning("settlement-era-b")) → # = no settlement. # to # = the half-yearly satellite map in which settlement first appears: # is # and holds everything standing by then, # is #, and so on to #, which is #. Pixel size: about # m.} -->
+      <td>
+<!--[[[cog cog.outl(f.pixel_meaning("settlement-era-b", language="es")) ]]]-->
+0 = sin zona construida. De 1 a 20 = el mapa semestral de satélite en el que la zona construida aparece por primera vez: 1 es 2016-07 y contiene todo lo que ya existía entonces, 2 es 2017-01, y así hasta 20, que es 2026-01. Tamaño del píxel: unos 10 m.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en 180da8e9 824979ce: <a href="https://data.sensisat.org/covered-agriculture/archipelago.tif">Covered agriculture (greenhouses)</a> -->
+      <td class="layer"><a href="https://data.sensisat.org/covered-agriculture/archipelago.tif">Invernaderos</a></td>
+      <!-- en 81d0ad1c 14e9db35: {cog.outl(f.pixel_meaning("covered-agriculture")) → # = greenhouse parcel. # = anything else. Pixel size: about # m.} -->
+      <td>
+<!--[[[cog cog.outl(f.pixel_meaning("covered-agriculture", language="es")) ]]]-->
+1 = parcela con invernadero. 0 = cualquier otra cosa. Tamaño del píxel: unos 10 m.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en 80f9ebba 32c93bc3: <a href="https://data.sensisat.org/density-current/archipelago.tif">Sealed surface, 2024</a> -->
+      <td class="layer"><a href="https://data.sensisat.org/density-current/archipelago.tif">Suelo sellado, 2024</a></td>
+      <!-- en ba1b0544 e42e46fb: {cog.outl(f.pixel_meaning("density-current")) → # to # = the percentage of the pixel that is sealed, meaning covered by something water cannot pass through. Greenhouses are set to #. Pixel size: about # m.} -->
+      <td>
+<!--[[[cog cog.outl(f.pixel_meaning("density-current", language="es")) ]]]-->
+De 0 a 100 = el porcentaje del píxel que está sellado, es decir, cubierto por algo que el agua no puede atravesar. Los invernaderos se han puesto a 0. Tamaño del píxel: unos 10 m.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en a9f67be4 512fc5a3: <a href="https://data.sensisat.org/density-trend/archipelago.tif">Built surface trend (GHSL)</a> -->
+      <td class="layer"><a href="https://data.sensisat.org/density-trend/archipelago.tif">Tendencia de los edificios (GHSL)</a></td>
+      <!-- en 6ee4bdaf 9a5c77b3: {cog.outl(f.pixel_meaning("density-trend")) → Square metres of built surface in the cell. # bands, one per date: band # is #, then every # years to band #, #. Only #, # and # were observed; the other dates are interpolated, meaning estimated from images of other years, so never use this layer to date recent growth. Cell size: about # m.} -->
+      <td>
+<!--[[[cog cog.outl(f.pixel_meaning("density-trend", language="es")) ]]]-->
+Metros cuadrados cubiertos por edificios en la celda. 10 bandas, una por fecha: la banda 1 es 1975, y después cada 5 años hasta la banda 10, 2020. Solo se observaron 1975, 1990 y 2000; las demás fechas están interpoladas, es decir, estimadas a partir de imágenes de otros años, así que no use nunca esta capa para fechar el crecimiento reciente. Tamaño de la celda: unos 92 m.
+<!--[[[end]]]-->
+      </td></tr>
+      <tr>
+      <!-- en b86829fc 859b340c: <a href="https://data.sensisat.org/loss-events/archipelago.tif">Built-up gained and lost</a> -->
+      <td class="layer"><a href="https://data.sensisat.org/loss-events/archipelago.tif">Suelo construido ganado y perdido</a></td>
+      <!-- en 3a55aab0 5890861b: {cog.outl(f.pixel_meaning("loss-events")) → One band per period: band # covers # and band # covers #. In both, with “cover” meaning built-up land: # = unchanged non-built-up, # = new cover, # = loss of cover, # = unchanged built-up, # = increased built-up density, # = decreased built-up density. The sea, and ground the producer could not map, are also #. Pixel size: about # m.} -->
+      <td>
+<!--[[[cog cog.outl(f.pixel_meaning("loss-events", language="es")) ]]]-->
+Una banda por periodo: la banda 1 cubre 2018-2021 y la banda 2 cubre 2021-2024. En ambas: 0 = suelo sin construir que no cambia, 1 = suelo construido nuevo, 2 = suelo construido perdido, 10 = suelo construido que no cambia, 11 = suelo construido que se hizo más denso, 12 = suelo construido que se hizo menos denso. El mar, y el terreno que el productor no pudo cartografiar, también son 0. Tamaño del píxel: unos 20 m.
+<!--[[[end]]]-->
+      </td></tr>
+    </tbody>
+  </table></div>
+
+  <!-- en d64880bc 69318bd8: <strong>To open one in QGIS</strong>, a free mapping program, without downloading it: choose <em>Layer → Add Layer → Add Raster Layer…</em>, set the source type to <em>Protocol: HTTP(S), cloud, etc.</em> and the type to <em>HTTP/HTTPS/FTP</em>, and paste the file’s address as the URI (in <a href="#table-7">Table 7</a>, right-click a layer and copy its link). QGIS then fetches only the part you look at. In a program that asks for a path instead, put <code>/vsicurl/</code> in front of the address. -->
+  <p><strong>Para abrir una en QGIS</strong>, un programa de mapas gratuito, sin descargarla:
+  elija <em>Capa → Añadir capa → Añadir capa ráster…</em>, ponga el tipo de fuente en
+  <em>Protocolo: HTTP(S), cloud, etc.</em> y el tipo en <em>HTTP/HTTPS/FTP</em>, y
+  pegue la dirección del archivo como URI (en la <a href="#table-7">tabla 7</a>, haga clic con el botón derecho en una capa y copie su
+  enlace). QGIS descarga entonces solo la parte que está mirando. En un programa que pida una ruta
+  en lugar de una dirección, escriba <code>/vsicurl/</code> delante de ella.</p>
+
+  <div class="warn">
+    <!-- en d91aa9c1 bd27c8c8: <strong>Before you compute anything from a file:</strong> -->
+    <p><strong>Antes de calcular algo con un archivo:</strong></p>
+    <ul>
+      <!-- en b96dc0c8 bfa64445: <strong>An area is not a count of pixels.</strong> Pixels here are a fixed number of degrees, not of metres: one in the 10 m layers covers {lo, hi = f.pixel_area_range(); cog.out(f"{lo:.0f}–{hi:.0f} m²")} of ground, and one in the building layer, 5 m wide, about {lo, hi = f.pixel_area_range("buildings-dated"); cog.out(f"{(lo + hi) / 2:.0f} m².")} Counting them as full squares overstates the area by {lo, hi = f.pixel_area_overstatement(); cog.out(f"{lo:.0f}–{hi:.0f} %.")} First convert the layer to an equal-area projection, a way of flattening the globe that keeps areas true, such as EPSG:3035. For <em>resampling</em> (how the new pixels get their values) choose “nearest neighbour”, which copies values and never averages two years. Then multiply the count by the new pixel’s area. For Sealed surface, 2024, add up the percentages instead of counting pixels, and divide by a hundred. -->
+      <li><strong>Un área no es un recuento de píxeles.</strong> Aquí los píxeles miden un número fijo
+      de grados, no de metros: uno de las capas de 10&nbsp;m cubre
+      <!--[[[cog lo, hi = f.pixel_area_range(); cog.out(f"{lo:.0f}–{hi:.0f} m²") ]]]-->
+      87-89 m²
+      <!--[[[end]]]-->
+      de terreno, y uno de la capa de edificios, de 5&nbsp;m de lado, unos
+      <!--[[[cog lo, hi = f.pixel_area_range("buildings-dated"); cog.out(f"{(lo + hi) / 2:.0f} m².") ]]]-->
+      22 m².
+      <!--[[[end]]]-->
+      Si se cuentan como cuadrados completos, el área resulta exagerada en un
+      <!--[[[cog lo, hi = f.pixel_area_overstatement(); cog.out(f"{lo:.0f}–{hi:.0f} %.") ]]]-->
+      13-15 %.
+      <!--[[[end]]]-->
+      Primero convierta la capa a una proyección equivalente, una forma de aplanar el globo
+      que conserva las áreas, como EPSG:3035. Para el <em>remuestreo</em> (cómo reciben su valor los píxeles
+      nuevos), elija «vecino más próximo», que copia los valores y nunca hace la media de
+      dos años. Después multiplique el recuento por el área del píxel nuevo. En la capa Suelo
+      sellado, 2024, sume los porcentajes en lugar de contar píxeles, y divida entre
+      cien.</li>
+      <!-- en 023de405 824be7e5: <strong>Built surface trend (GHSL) is the exception.</strong> Its cells already hold square metres: add them up as downloaded, and do not convert it. It is also drawn slightly out of place (<a href="#appendix-ghsl">Appendix E</a>). -->
+      <li><strong>Tendencia de los edificios (GHSL) es la excepción.</strong> Sus celdas ya
+      contienen metros cuadrados: súmelos tal como se descargan, y no convierta la capa. Además, está dibujada
+      un poco fuera de su sitio (<a href="#appendix-ghsl">anexo E</a>).</li>
+      <!-- en 29255302 534d1528: <strong>Empty pixels may be skipped.</strong> <span id="nodata-layers">Buildings, dated (cadastre); Settlement extent to 2015; Settlement extent 2016 →; Covered agriculture (greenhouses); Built-up gained and lost</span>: these files mark empty pixels as “no data”, and mapping programs leave those out, so the greenhouse share of an island comes out as all of it. Before a share or an average, set them to zero: in QGIS, run <em>Fill NoData cells</em> and change its fill value to zero. Then count only inside a coastline, because the sea is zero too. -->
+      <li><strong>Los píxeles vacíos pueden quedar fuera.</strong> <span id="nodata-layers">Edificios
+      según su año (Catastro); Zonas construidas hasta 2015; Zonas construidas, 2016 →;
+      Invernaderos; Suelo construido ganado y perdido</span>: estos archivos marcan los píxeles
+      vacíos como «sin datos», y los programas de mapas no los cuentan, de modo que los invernaderos
+      parecen ocupar una isla entera. Antes de calcular un porcentaje o una media, póngalos a cero: en
+      QGIS, ejecute <em>Rellenar celdas sin datos</em> y cambie el valor de relleno a cero. Después, cuente solo
+      dentro de una línea de costa, porque el mar también es cero.</li>
+    </ul>
+  </div>
+
+  <!-- en 92a9d164 50c3e378: Three more files describe all of the above for a program to read: -->
+  <p>Otros tres archivos describen todo lo anterior para que lo lea un programa:</p>
+  <ul>
+    <!-- en aaede07f 911d588b: <a href="https://data.sensisat.org/catalog.json">catalog.json</a>, the <strong>STAC catalogue</strong> (SpatioTemporal Asset Catalog, a standard way of listing map files). It leads to a description of each layer, with the dates it covers, its sources and their terms. -->
+    <li><a href="https://data.sensisat.org/catalog.json">catalog.json</a>, el <strong>catálogo STAC</strong>
+    (SpatioTemporal Asset Catalog, una forma estándar de listar archivos de mapas). Lleva a una
+    descripción de cada capa, con las fechas que abarca, sus fuentes y las condiciones de estas.</li>
+    <!-- en b9109cca 5cdfc8b3: <a href="https://data.sensisat.org/index.json">index.json</a>, the short list the map itself reads: each layer’s file, dates and areas. -->
+    <li><a href="https://data.sensisat.org/index.json">index.json</a>, la lista corta que lee el propio mapa:
+    el archivo, las fechas y las áreas de cada capa.</li>
+    <!-- en 1e3dc6bd 5e1732d1: <a href="https://data.sensisat.org/statistics/layers.json">statistics/layers.json</a>, the measured areas per layer, island and year behind the computed figures on this page. -->
+    <li><a href="https://data.sensisat.org/statistics/layers.json">statistics/layers.json</a>, las áreas
+    medidas por capa, isla y año, de las que salen las cifras calculadas de esta página.</li>
+  </ul>
+
+  <!-- en ad8da464 128b1255: How to cite -->
+  <h3 id="cite">Cómo citar</h3>
+  <!-- en f6431ac8 d26a947e: The layers, the statistics and this page are published under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. You can use them for any purpose if you credit SensiSat and the sources in <a href="#table-6">Table 6</a>, and say if you changed them. Three sources ask for a little more: -->
+  <p>Las capas, las estadísticas y esta página se publican con la licencia
+  <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Puede usarlas
+  para cualquier fin si cita a SensiSat y las fuentes de la <a href="#table-6">tabla 6</a>, y si indica los cambios que haya hecho. Tres fuentes piden algo más:</p>
+  <ul>
+    <!-- en 0cd5a627 29f582f1: <strong>The cadastre.</strong> The building layer is <em>derived from</em> cadastral data. It is not cadastral cartography or cadastral information, and must not be presented as such. Anything made from it names the Dirección General del Catastro as source and the date the data was accessed (2026-09-19). -->
+    <li><strong>El Catastro.</strong> La capa de edificios es un producto <em>derivado</em>
+    de datos catastrales. No es cartografía catastral ni información catastral, y no se debe
+    presentar como tal. Todo lo que se haga a partir de ella debe citar como fuente a la Dirección General del Catastro
+    y la fecha de consulta de los datos (2026-09-19).</li>
+    <!-- en 9a052240 2d51b61b: <strong>Copernicus.</strong> Our layers made from it are modified data, and the EU has not endorsed them. -->
+    <li><strong>Copernicus.</strong> Las capas de SensiSat hechas con sus datos son datos modificados, y la UE
+    no las ha respaldado.</li>
+    <!-- en 5ce1210a 101b16ee: <strong>OpenStreetMap.</strong> Credit it whenever you redistribute the layers. Its licence, the ODbL, also asks that a <em>database</em> derived from it be shared under the same terms. We use its island outlines only to cut each layer to the coastline, and we do not publish the outlines. We read the OpenStreetMap Foundation’s <a href="https://osmfoundation.org/wiki/Licence/Community_Guidelines">guidelines</a> as not making such a layer a derived database. They do not discuss this exact use, and our reading is not legal advice. -->
+    <li><strong>OpenStreetMap.</strong> Cítelo siempre que redistribuya las capas.
+    Su licencia, la ODbL, pide además que una <em>base de datos</em> derivada de ella se comparta
+    en las mismas condiciones. SensiSat usa sus contornos de las islas solo para recortar cada capa por la
+    línea de costa, y no publica los contornos. Según la lectura que se hace aquí de las
+    <a href="https://osmfoundation.org/wiki/Licence/Community_Guidelines">directrices</a>
+    de la Fundación OpenStreetMap, una capa así no es una base de datos derivada. Las directrices no tratan este uso concreto, y
+    esta lectura no es asesoramiento jurídico.</li>
+  </ul>
+  <!-- en 62abb6d3 54c2a715: Cite the version of the data you used, because the numbers change when we update the sources or the method: -->
+  <p>Cite la versión de los datos que haya usado, porque las cifras cambian cuando se actualizan las
+  fuentes o el método:</p>
+  <!-- en aca5b3a8 84d77764: Lovagnini, L. (2026). <cite>SensiSat — urban expansion in the Canary Islands, 1900–2026</cite> ({cog.out(f.data_version()) → sensisat #, data of #}). https://sensisat.org — accessed [date]. Licence: CC BY 4.0. -->
+  <blockquote class="cite">Lovagnini, L. (2026). <cite>SensiSat — la expansión urbana en
+  Canarias, 1900-2026</cite>
+  (<!--[[[cog cog.out(f.data_version(language="es")) ]]]-->
+  sensisat 0.1.0, datos del 2026-12-25
+  <!--[[[end]]]-->).
+  https://sensisat.org — consultado el [fecha]. Licencia: CC BY 4.0.</blockquote>
+  <!-- en cc6230e7 679054c8: If you quote a single number, name its layer too, as the map does: the same word means different things in different layers (<a href="#definitions">Section 2</a>). -->
+  <p>Si cita una sola cifra, diga también de qué capa es, como hace el mapa: la misma palabra
+  significa cosas distintas en capas distintas (<a href="#definitions">sección 2</a>).</p>
+
+  <!-- en 918bbfff 5d73a4e7: Found an error? Tell us -->
+  <h3 id="report">¿Ha encontrado un error? Avísenos</h3>
+  <!-- en a3c712b8 440fcac7: A wrong year, a missing building, something drawn where nothing stands: a person who knows the place sees what no automatic check can. <a href="https://github.com/LucaLovagnini/sensi-sat/issues/new?template=report-an-error.yml">Fill in the short form</a>, which asks which layer, where, what year the map shows and how you know. It opens on GitHub, the site where this project is developed, and needs a free account there. The report is public, so please leave out personal details, your home address included. -->
+  <p>Un año equivocado, un edificio que falta, algo dibujado donde no hay nada: quien
+  conoce el lugar ve lo que ninguna comprobación automática puede ver. <a href="https://github.com/LucaLovagnini/sensi-sat/issues/new?template=report-an-error.yml">Rellene el breve
+  formulario</a> (está en inglés, pero puede responder en español), que pregunta por la capa, el lugar, el año que muestra el mapa y cómo lo sabe usted. Se
+  abre en GitHub, el sitio donde se desarrolla este proyecto, y hace falta una cuenta gratuita
+  allí. El aviso es público, así que no incluya datos personales, tampoco la dirección de su
+  casa.</p>
+</section>
+
+<section id="appendix-area" class="appendix">
+  <!-- en bd1ab815 469871c8: Appendix A. How we measured built-up area and its growth -->
+  <h2>Anexo A. Cómo se midieron el suelo construido y su crecimiento</h2>
+
+  <!-- en 15dd602c 29ce3ba4: <strong>Built-up area by dataset</strong> (<a href="#table-2">Table 2</a>). We measured the six satellite datasets in the same way, in September 2026: -->
+  <p><strong>Suelo construido según cada conjunto de datos</strong> (<a href="#table-2">tabla 2</a>). Los seis conjuntos de datos de satélite se midieron de la misma
+  manera, en septiembre de 2026:</p>
+  <ol>
+    <!-- en 56452f82 676b60fc: We downloaded each dataset from the organisation that makes it. Of WSF Tracker, which covers the whole world, we read only the parts with the islands. -->
+    <li>Se descargó cada conjunto de datos de la organización que lo produce. De WSF Tracker, que abarca
+    todo el mundo, se leyeron solo las partes donde están las islas.</li>
+    <!-- en 30c51455 56353596: We kept only the part inside the outlines of the islands. -->
+    <li>Se conservó solo la parte que queda dentro de los contornos de las islas.</li>
+    <!-- en 33971224 6945d396: We added up the area it marks as built. Where a dataset says how much of each square is covered, we added up only the covered part. -->
+    <li>Se sumó el área que cada uno marca como construida. Cuando un conjunto de datos dice qué parte de cada
+    cuadrado está cubierta, se sumó solo la parte cubierta.</li>
+  </ol>
+  <!-- en 0def11f9 d1d55083: We did not measure the cadastre’s number. It comes from <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a>, a dataset published by researchers. -->
+  <p>La cifra del Catastro no se midió aquí. Viene de
+  <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a>, un conjunto de datos
+  publicado por investigadores.</p>
+  <!-- en cba4323c 135a5043: <strong>Growth in extent and in surface</strong> (<a href="#table-3">Table 3</a>). We used our layer <em>Buildings, dated (cadastre)</em>, for 1990 and for 2015. Surface is the ground that the buildings cover. Extent is the area of all the 30 m squares with a building in them. We left out the buildings without a year. The cadastre has limits of its own, which are in <a href="#buildings">Section 6</a>. -->
+  <p><strong>Crecimiento de la extensión y de la superficie cubierta</strong> (<a href="#table-3">tabla 3</a>). Se usó
+  la capa <em>Edificios según su año (Catastro)</em>, para 1990 y para 2015. La superficie cubierta es el terreno
+  que cubren los edificios. La extensión es el área de todos los cuadrados de 30&nbsp;m que tienen un
+  edificio. Los edificios sin año se dejaron fuera. El Catastro tiene sus propias limitaciones, que
+  están en la <a href="#buildings">sección 6</a>.</p>
+  <!-- en 730b5100 31960d27: <strong>WSF Evolution against WSF Tracker</strong> (<a href="#method-change">Section 4</a>). We compared the settled land of WSF Evolution in 2015 with that of WSF Tracker in July 2016, with greenhouses taken out. When we count both on the same 30 m squares, and a square counts as soon as WSF Tracker finds anything in it, WSF Tracker covers <em>more</em> land on six of the seven larger islands, and less on Lanzarote. -->
+  <p><strong>WSF Evolution frente a WSF Tracker</strong> (<a href="#method-change">sección 4</a>). Se
+  comparó el terreno en zonas construidas de WSF Evolution en 2015 con el de WSF Tracker en julio de 2016,
+  sin los invernaderos. Cuando los dos se cuentan sobre los mismos cuadrados de 30&nbsp;m, y un cuadrado cuenta en cuanto WSF
+  Tracker encuentra algo en él, WSF Tracker abarca <em>más</em> terreno en seis de las siete islas
+  mayores, y menos en Lanzarote.</p>
+  <!-- en 6c24596d e6062719: Our <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">working notes</a> have the full details. They are more technical. -->
+  <p>Las <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">notas
+  de trabajo</a> (en inglés) dan todos los detalles. Son más técnicas.</p>
+</section>
+
+<section id="appendix-rejected" class="appendix">
+  <!-- en 19fcb356 987692bd: Appendix B. Global datasets we tested and rejected -->
+  <h2>Anexo B. Conjuntos de datos mundiales que se probaron y se descartaron</h2>
+
+  <!-- en 9eb8b9bc 5c512863: Before building the map, we tested other datasets that cover the whole world. We compared how much built-up land each one shows, how it grows over the years, and whether it finds the buildings that are in the cadastre. We rejected the ones in <a href="#table-8">Table 8</a>: -->
+  <p>Antes de hacer el mapa se probaron otros conjuntos de datos que abarcan todo el mundo. Se
+  comparó cuánto suelo construido muestra cada uno, cómo crece con los años y si
+  encuentra los edificios que constan en el Catastro. Se descartaron los de la
+  <a href="#table-8">tabla 8</a>:</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-8"><table>
+    <!-- en 0c97a6e2 fddbf112: Table 8. The rejected datasets, and why -->
+    <caption id="table-8">Tabla 8. Los conjuntos de datos descartados, y por qué</caption>
+    <thead><tr>
+    <!-- en b277fd62 3bec2e68: dataset -->
+    <th>conjunto de datos</th>
+    <!-- en bbdfaf94 2d5609a1: why we rejected it -->
+    <th>por qué se descartó</th></tr></thead>
+    <tbody>
+      <tr>
+      <!-- en 2db10388 9e994543 same: Dynamic World (Google) -->
+      <td>Dynamic World (Google)</td>
+      <!-- en b7bb95db fdb214a1: It marks far too much land as built: 308 km² on Gran Canaria alone, more than double what CORINE, the highest total in <a href="#table-2">Table 2</a>, finds on that island. -->
+      <td>Marca demasiado terreno como construido: 308&nbsp;km² solo en Gran Canaria, más del doble de lo que encuentra en esa isla CORINE, que tiene el total más alto de la <a href="#table-2">tabla 2</a>.</td></tr>
+      <tr>
+      <!-- en b0e1fbfb 443db2ca: Esri land cover -->
+      <td>Cobertura del suelo de Esri</td>
+      <!-- en 4d63ff19 be2931a4: It also marks far too much, and the built area goes up and down from one year to the next. -->
+      <td>También marca demasiado terreno, y lo construido sube y baja de un año a otro.</td></tr>
+      <tr>
+      <!-- en 7ab0ad44 d7b94f65 same: GAIA -->
+      <td>GAIA</td>
+      <!-- en 5eb5d542 a90689e4: It shows almost no growth on Gran Canaria from 1990 to 2015. -->
+      <td>No muestra casi ningún crecimiento en Gran Canaria de 1990 a 2015.</td></tr>
+      <tr>
+      <!-- en f670b4a0 025fd0f9: GISA, first version -->
+      <td>GISA, primera versión</td>
+      <!-- en 3b8d6b34 4f66dcfd: It has no data for Tenerife. -->
+      <td>No tiene datos de Tenerife.</td></tr>
+      <tr>
+      <!-- en 972a864a 1fe8fcee: GISA, newer version -->
+      <td>GISA, versión más reciente</td>
+      <!-- en 9b44dae7 22377e23: Its built area grows in sudden jumps, which the cadastre does not show. -->
+      <td>Lo construido crece a saltos bruscos, que el Catastro no muestra.</td></tr>
+      <tr>
+      <!-- en 5ceec1bd e760c4ab same: GISD30 -->
+      <td>GISD30</td>
+      <!-- en d72647cc 8d02ca34: It misses more of the places where the cadastre has a building than WSF Evolution does. -->
+      <td>De los lugares en los que el Catastro tiene un edificio, se le escapan más que a WSF Evolution.</td></tr>
+    </tbody>
+  </table></div>
+
+  <!-- en 021ea6d1 6412c452: The measurements behind each reason are in our <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">working notes</a>. -->
+  <p>Las mediciones en que se basa cada razón están en las
+  <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">notas de
+  trabajo</a> (en inglés).</p>
+</section>
+
+<section id="appendix-check" class="appendix">
+  <!-- en bd05a6b9 6378ac5b: Appendix C. How we checked the map against aerial photographs -->
+  <h2>Anexo C. Cómo se comprobó el mapa con fotografías aéreas</h2>
+
+  <!-- en 25f238e6 aea976bc: This is how we got the results in <a href="#table-5">Table 5</a>. -->
+  <p>Así se obtuvieron los resultados de la <a href="#table-5">tabla 5</a>.</p>
+
+  <!-- en 6ed7182e e6c3855d: <strong>The photographs.</strong> They come from Spain’s national programme (PNOA). Of the 911 squares, 838 gave a clear answer. The map’s own answer was hidden, but the author already knew the result of an earlier, finer check. We compared the answers with the map by the standard method for this kind of check.<sup><a href="#n1">1</a></sup> -->
+  <p><strong>Las fotografías.</strong> Son del programa nacional de España (PNOA). De
+  los 911 cuadrados, 838 dieron una respuesta clara. La respuesta del propio mapa estaba oculta, pero el autor ya
+  conocía el resultado de una comprobación anterior, más detallada. Las respuestas se compararon con el mapa según el
+  método habitual para este tipo de comprobación.<sup><a href="#n1">1</a></sup></p>
+
+  <!-- en 02a2d5b3 09bfe154: <strong>Two versions of the map.</strong> The squares were picked when the pixels of the building layer were 10 m wide. They are 5 m wide now, and a pixel is coloured only if a building covers its centre. So the map now shows a building in more of the 30 m squares, most often because the edge of a building just enters them. The squares it gained were hardly checked: only {cog.out(str(f.judged_squares("not_built", "built_before_2015")))} of the 911 are among them, and {cog.out(str(f.judged_squares("not_built", "built_before_2015", "unsure")))} of those gave no clear answer. For each claim we therefore used only the squares where both versions say the same. That leaves 815 of the 838 clear answers. In the other 23 the map now makes a different claim. -->
+  <p><strong>Dos versiones del mapa.</strong> Los cuadrados se eligieron cuando los píxeles de la
+  capa de edificios medían 10&nbsp;m de lado. Ahora miden 5&nbsp;m, y un píxel se colorea solo si un
+  edificio cubre su centro. Por eso el mapa muestra ahora un edificio en más cuadrados de 30&nbsp;m, casi siempre
+  porque el borde de un edificio entra apenas en ellos. Los cuadrados que ha ganado casi no se
+  comprobaron: solo
+  <!--[[[cog cog.out(str(f.judged_squares("not_built", "built_before_2015"))) ]]]-->
+  6
+  <!--[[[end]]]--> de los 911 están entre ellos, y
+  <!--[[[cog cog.out(str(f.judged_squares("not_built", "built_before_2015", "unsure"))) ]]]-->
+  3
+  <!--[[[end]]]--> de esos no dieron una respuesta clara. Para
+  cada afirmación se usaron, por tanto, solo los cuadrados en los que las dos versiones dicen lo mismo. Quedan así
+  815 de las 838 respuestas claras. En los otros 23, el mapa hace ahora una afirmación distinta.</p>
+
+  <!-- en 61eefcab cf446bf1: For “nothing is built here” those squares stand for the whole claim. For the other three they stand for 79 %, 75 % and 69 % of the land where the map makes the claim today. -->
+  <p>En el caso de «aquí no hay nada construido», esos cuadrados representan toda la afirmación. En los otros tres casos representan el 79&nbsp;%, el 75&nbsp;% y el 69&nbsp;% del terreno en el que el mapa hace hoy esa afirmación.</p>
+
+  <!-- en 765f33ca 4e99d05a: <strong>The margin of error.</strong> The ± says how far off a result could be just because of which squares were picked (a 95 % confidence interval). It comes from a simple formula that stops working well close to the top: for the second row it would go above 100 times in 100, which is impossible. A more exact calculation, the Clopper–Pearson method, gives that row 93.2 % to 99.8 %. -->
+  <p><strong>El margen de error.</strong> El ± dice cuánto podría desviarse un resultado solo por el azar de qué cuadrados se eligieron (un intervalo de confianza del 95&nbsp;%). Sale de una fórmula
+  sencilla que deja de funcionar bien cerca del máximo: en la segunda fila pasaría de
+  100 de cada 100 veces, algo imposible. Un cálculo más exacto, el método de
+  Clopper-Pearson, da para esa fila entre el 93,2&nbsp;% y el 99,8&nbsp;%.</p>
+
+  <!-- en 202c1600 b7abd377: <strong>The squares that were too hard to call.</strong> <a href="#table-5">Table 5</a> leaves them out. If they all counted against the map, or all in its favour, the first row would be between 96.8 % and 98.4 %, the second between 89.5 % and 98.2 %, the third between 56 % and 76 %, and the fourth between 52 % and 77 %. -->
+  <p><strong>Los cuadrados demasiado difíciles de juzgar.</strong> La <a href="#table-5">tabla 5</a> no los incluye. Si
+  todos contaran en contra del mapa, o todos a su favor, la primera fila estaría entre el
+  96,8&nbsp;% y el 98,4&nbsp;%, la segunda entre el 89,5&nbsp;% y el 98,2&nbsp;%, la tercera entre el 56&nbsp;% y el 76&nbsp;%,
+  y la cuarta entre el 52&nbsp;% y el 77&nbsp;%.</p>
+
+  <!-- en c9d9a4ee d221aaf7: <strong>The second look.</strong> The squares of the first two rows were judged once. The 228 squares picked for the last two claims were judged a second time, by the same person on the same day, already knowing the first result. Knowing a result can influence the second look, so we publish the first one and use the second only as a check. We plan to repeat it without that knowledge, for the rows that matter most. In the squares of <a href="#table-5">Table 5</a>, the second look gave: -->
+  <p><strong>La segunda revisión.</strong> Los cuadrados de las dos primeras filas se juzgaron una vez. Los 228
+  cuadrados elegidos para las dos últimas afirmaciones se juzgaron una segunda vez, por la misma persona y el mismo día,
+  conociendo ya el primer resultado. Conocer un resultado puede influir en la segunda revisión, así que
+  se publica la primera, y la segunda se usa solo como contraste. Está previsto repetirla sin
+  conocer el primer resultado, para las filas que más importan. En los cuadrados de la <a href="#table-5">tabla 5</a>, la segunda
+  revisión dio:</p>
+  <ul>
+    <!-- en 81facf25 e6dbeb9b: 77 % for the third row and 65 % for the fourth; -->
+    <li>un 77&nbsp;% para la tercera fila y un 65&nbsp;% para la cuarta;</li>
+    <!-- en 8d14de51 c999335f: 21 % of the “new” squares already had a building in 2015, against 25.9 ± 9.6 % in the first look; -->
+    <li>un 21&nbsp;% de los cuadrados «nuevos» ya tenía un edificio en 2015, frente al 25,9 ± 9,6&nbsp;% de
+    la primera revisión;</li>
+    <!-- en 5e284f3a 297d24d2: 35 % of the “age unknown” squares had no building, against 30 % in the first look. -->
+    <li>un 35&nbsp;% de los cuadrados «de año desconocido» no tenía ningún edificio, frente al 30&nbsp;% de la primera
+    revisión.</li>
+  </ul>
+
+  <!-- en 7a350b2f 7b0e28a9: <strong>Why squares of 30 metres.</strong> A finer check was not reliable, and we had to throw our first one away. A typical building here covers about 120 m², so it is only about 11 m across, and in a photograph its <em>roof</em> can appear shifted away from its walls. -->
+  <p><strong>Por qué cuadrados de 30 metros.</strong> Una comprobación más detallada no era
+  fiable, y la primera que se hizo hubo que descartarla. Un edificio típico cubre aquí unos
+  120&nbsp;m², así que mide solo unos 11&nbsp;m de lado, y en una fotografía su <em>tejado</em> puede
+  aparecer desplazado respecto a sus muros.</p>
+</section>
+
+<section id="appendix-years" class="appendix">
+  <!-- en b098c84e c6e26e1a: Appendix D. What the cadastre’s construction year means -->
+  <h2>Anexo D. Qué significa el año de construcción del Catastro</h2>
+
+  <!-- en ff6e70ee e2611bd6: <strong>A renovation can change the year.</strong> When a building is comprehensively renovated, the cadastre replaces its year with the year of the renovation. In its own words: <em lang="es">“en el supuesto de rehabilitación integral de una construcción, la fecha de finalización de dicha rehabilitación tiene la consideración de fecha de construcción”</em> (if a building is comprehensively renovated, the date when the renovation ended counts as its construction date).<sup><a href="#n2">2</a></sup> The cadastre’s own map of these years is titled <em lang="es">“Fecha de construcción o reforma integral”</em> (date of construction or comprehensive renovation). -->
+  <p><strong>Una rehabilitación integral puede cambiar el año.</strong> Cuando un edificio se rehabilita
+  integralmente, el Catastro sustituye su año por el de la rehabilitación. En sus propias
+  palabras: <em lang="es">«en el supuesto de rehabilitación integral de una construcción, la
+  fecha de finalización de dicha rehabilitación tiene la consideración de fecha de
+  construcción»</em>.<sup><a href="#n2">2</a></sup> El mapa que el propio Catastro
+  hace con estos años se titula <em lang="es">«Fecha de construcción o reforma
+  integral»</em> (aquí, «reforma integral» es lo mismo que rehabilitación integral).</p>
+
+  <!-- en 1092624d 78042a8c: <strong>Each building has two dates,</strong> one for its oldest part and one for its newest.<sup><a href="#n3">3</a></sup> We use the <em>older</em> one, because it is the less affected by renovation. -->
+  <p><strong>Cada edificio tiene dos fechas,</strong> una de su parte más antigua y otra de la
+  más nueva.<sup><a href="#n3">3</a></sup> SensiSat usa la <em>más antigua</em>, porque es a la
+  que menos afectan las rehabilitaciones integrales.</p>
+
+  <!-- en 9fb00f34 379fbc74: <strong>The year 1900.</strong> The register gives exactly that year to 20,136 buildings, and also uses it for “old, date unknown”. Our layer shows 25,971 there, because we also put the 5,835 buildings that the register dates <em>before</em> 1900 in that year. We do this to stay comparable with HISDAC-ES. -->
+  <p><strong>El año 1900.</strong> El Catastro da exactamente ese año a 20 136
+  edificios, y lo usa también para «antiguo, de fecha desconocida». La capa de SensiSat muestra
+  ahí 25 971, porque pone también en ese año los 5835 edificios que el Catastro fecha
+  <em>antes</em> de 1900. Se hace así para poder comparar con HISDAC-ES.</p>
+</section>
+
+<section id="appendix-ghsl" class="appendix">
+  <!-- en 415b8dc6 e0602844: Appendix E. Why the GHSL layer cannot date recent growth -->
+  <h2>Anexo E. Por qué la capa GHSL no sirve para fechar el crecimiento reciente</h2>
+
+  <!-- en a62c8d96 416883e5: The layer <em>Built surface trend (GHSL)</em> has a value every five years, from 1975 to 2020. That looks like ten measurements, but only 1975, 1990 and 2000 come directly from satellite images of those years. The other values are estimated from images of other years. For 2015 and 2020, the closest images are from 2014 and 2018. -->
+  <p>La capa <em>Tendencia de los edificios (GHSL)</em> tiene un valor cada cinco años, de 1975 a
+  2020. Parecen diez mediciones, pero solo las de 1975, 1990 y 2000 vienen directamente de
+  imágenes de satélite de esos años. Los demás valores se estiman a partir de imágenes de otros
+  años. Para 2015 y 2020, las imágenes más cercanas son de 2014 y 2018.</p>
+
+  <!-- en b532457c 7011fb33: We compared the layer with the cadastre. Until 2010, both show roughly similar growth. From 2010 to 2020 they do not agree at all: this layer grows by {cog.out(km2(f.recent_growth_ghsl(), 0) + " km²,")} while the cadastre records only {cog.out(km2(f.recent_growth_cadastre(), 0) + " km²")} of buildings built or comprehensively rebuilt. -->
+  <p>La capa se comparó con el Catastro. Hasta 2010, los dos muestran un crecimiento más o menos parecido.
+  De 2010 a 2020 no coinciden en absoluto: esta capa crece
+  <!--[[[cog cog.out(km2(f.recent_growth_ghsl(), 0) + " km²,") ]]]-->
+  19 km²,
+  <!--[[[end]]]-->
+  mientras que el Catastro registra solo
+  <!--[[[cog cog.out(km2(f.recent_growth_cadastre(), 0) + " km²") ]]]-->
+  3 km²
+  <!--[[[end]]]-->
+  de edificios construidos o rehabilitados integralmente.</p>
+
+  <!-- en 3e409ae4 064d4e91: For those years we trust the cadastre more. It shows how building collapsed after the 2008 crash, and this layer does not. So use this layer for the long trend, and use <em>Buildings, dated (cadastre)</em> to see when recent building happened. -->
+  <p>Para esos años es más fiable el Catastro. Muestra cómo se desplomó la actividad constructora tras la
+  crisis de 2008, y esta capa no. Por eso, use esta capa para la tendencia a largo plazo, y
+  <em>Edificios según su año (Catastro)</em> para ver cuándo se construyó lo más reciente.</p>
+
+  <!-- en dc95e110 dab57767: The whole layer is also drawn half a square out of place: about 46 m too far north and 41 m too far east. This hardly changes the totals, and we will correct it. -->
+  <p>Además, toda la capa está dibujada medio cuadrado fuera de su sitio: unos 46&nbsp;m demasiado al norte y
+  41&nbsp;m demasiado al este. Esto apenas cambia los totales, y se corregirá.</p>
+</section>
+
+<section id="references" class="appendix">
+  <!-- en 69824d3b eba6fcd0: References -->
+  <h2>Referencias</h2>
+
+  <ol class="notes">
+    <!-- en ce573498 596ee858: Accuracy assessed by the method of Olofsson et&nbsp;al. (2014), <cite>Good practices for estimating area and assessing accuracy of land change</cite>, <a href="https://doi.org/10.1016/j.rse.2014.02.015">doi:10.1016/j.rse.2014.02.015</a>, and scored against the current map by the method of Stehman (2014), <cite>Estimating area and map accuracy for stratified random sampling when the strata are different from the map classes</cite>, <a href="https://doi.org/10.1080/01431161.2014.930207">doi:10.1080/01431161.2014.930207</a>. Every ± on this page is 1.96 standard errors, computed by <code>scripts/m3_rescore.py</code> in the repository. -->
+    <li id="n1">La exactitud del mapa se evaluó con el método de Olofsson et&nbsp;al. (2014),
+      <cite><span lang="en">Good practices for estimating area and assessing accuracy of land
+      change</span></cite>, <a href="https://doi.org/10.1016/j.rse.2014.02.015">doi:10.1016/j.rse.2014.02.015</a>,
+      y se calculó frente al mapa actual con el método de Stehman (2014), <cite><span lang="en">Estimating area and
+      map accuracy for stratified random sampling when the strata are different from the map
+      classes</span></cite>, <a href="https://doi.org/10.1080/01431161.2014.930207">doi:10.1080/01431161.2014.930207</a>.
+      Cada ± de esta página equivale a 1,96 errores estándar, calculados con
+      <code>scripts/m3_rescore.py</code> en el repositorio.</li>
+    <!-- en 69ef6d08 ac54933d same: Dirección General del Catastro, <cite>Metodología — Mapas temáticos, información estadística</cite>, §5 “Fecha de construcción o reforma integral”: <a href="https://www.catastro.hacienda.gob.es/ayuda/METODOLOGIA_MAPAS%20TEMATICOS_DEF.pdf">catastro.hacienda.gob.es</a>. -->
+    <li id="n2">Dirección General del Catastro, <cite>Metodología — Mapas
+      temáticos, información estadística</cite>, §5 «Fecha de construcción o reforma
+      integral»:
+      <a href="https://www.catastro.hacienda.gob.es/ayuda/METODOLOGIA_MAPAS%20TEMATICOS_DEF.pdf">catastro.hacienda.gob.es</a>.</li>
+    <!-- en c977a6d1 28e021e6: Dirección General del Catastro, <cite>Conjunto de datos INSPIRE de la Dirección General del Catastro</cite>: <a href="https://www.catastro.hacienda.gob.es/webinspire/documentos/Conjuntos%20de%20datos_en.pdf">English edition</a>. -->
+    <li id="n3">Dirección General del Catastro, <cite>Conjunto de datos INSPIRE de la
+      Dirección General del Catastro</cite>:
+      <a href="https://www.catastro.hacienda.gob.es/webinspire/documentos/Conjuntos%20de%20datos_en.pdf">edición en inglés</a>.</li>
+  </ol>
+</section>
+
+<footer>
+  <!-- en 02c235be 8f267057: SensiSat · built from open data · maintained by <a href="https://github.com/LucaLovagnini/sensi-sat">Luca Lovagnini</a> · <a href="#report">Found an error? Tell us</a> · <a href="how-it-works.html">How SensiSat works</a> · <a href="index.html">back to the map</a> -->
+  <p>SensiSat · hecho con datos abiertos · mantenido por
+  <a href="https://github.com/LucaLovagnini/sensi-sat">Luca Lovagnini</a> · <a href="#report">¿Ha encontrado un error? Avísenos</a> ·
+  <a href="../how-it-works.html">Cómo funciona SensiSat</a> (en inglés) ·
+  <a href="index.html">volver al mapa</a></p>
+</footer>
+
+</article>
+</body>
+</html>
