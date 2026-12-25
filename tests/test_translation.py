@@ -685,13 +685,13 @@ def test_no_stylesheet_holds_words(tmp_path):
 
 @pytest.mark.parametrize("english,spanish", [
     ("104.33 km²", "104,33 km²"),
-    ("+26–52 %", "+26–52 %"),
-    ("1.9–2.4×", "1,9–2,4×"),
+    ("+26–52 %", "+26-52 %"),
+    ("1.9–2.4×", "1,9-2,4×"),
     ("32.6 ± 9.6 %", "32,6 ± 9,6 %"),
     ("474,292", "474\u202f292"),
     ("1,234,567.89", "1\u202f234\u202f567,89"),
     ("5,835", "5835"),                                  # four digits take no separator
-    ("2026-09-19, 1987–1999", "2026-09-19, 1987–1999"),
+    ("2026-09-19, 1987–1999", "2026-09-19, 1987-1999"),
     ("sensisat 0.1.0, v1.0, CC BY 4.0", "sensisat 0.1.0, v1.0, CC BY 4.0"),
     ("10.1016/j.rse.2014.02.015", "10.1016/j.rse.2014.02.015"),
     ("doi:10.1016/j.rse.2014.02.015 and https://a.org/1.5", "doi:10.1016/j.rse.2014.02.015 and https://a.org/1.5"),
@@ -704,6 +704,8 @@ def test_one_place_writes_numbers_the_spanish_way(english, spanish):
 @pytest.mark.parametrize("text,found", [
     ("un 4,7 % más", {"4.7 %"}),
     ("un 4,7&nbsp;% más", {"4.7 %"}),
+    ("un 26-52 %, de 1,9-2,4×, en 2016-07 y el 2026-09-19", {"26–52 %", "1.9–2.4×"}),   # ranges, not dates
+    ("Reglamento Delegado (UE) n.º 1159/2013", set()),
     ("474 292 o 474\u00a0292 o 474&#8239;292 edificios", {"474,292"}),
     ("32,6 ± 9,6 %", {"32.6 ± 9.6 %"}),
     ("aciertan 98 de cada 100", {"98 times in 100"}),

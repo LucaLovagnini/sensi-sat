@@ -614,7 +614,8 @@ when it was last recorded.
 
 - **Numbers** have a comma for decimals and a space for thousands (four digits have none).
   A point in a number is an error, and so is a number, unit, sign or year that differs
-  from the English. A date can stay as it is or be written out ("de septiembre de").
+  from the English. A range has a hyphen, 1987-1999, where English has a dash. A date can
+  stay as it is or be written out ("de septiembre de").
 - **Generated figures** use the same code as the English page, and `sync_docs.py` writes the
   Spanish notation. Where the code writes a sentence, its function in `sensisat/facts.py`
   needs a Spanish version, asked for with `language="es"`; that is the one difference

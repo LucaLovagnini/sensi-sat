@@ -21,7 +21,7 @@ between extent and surface. So "superficie" is never written alone.
 | English | Spanish | why |
 |---|---|---|
 | extent | extensión | how much land has something built on it |
-| surface | superficie cubierta | how many square metres are really covered. Not "superficie construida", below. Not "superficie ocupada" either: "ocupación del suelo" is the Spanish name of land cover, which is closer to extent |
+| surface | superficie cubierta | how many square metres are really covered. Planning rules in the Canaries also use it for roofed space that is open at the sides, and a lawyer may take it for "superficie construida", so Section 3 of the page says what it is not. For buildings, the planning word is "ocupación"; it is not ours because "ocupación del suelo" is also the Spanish name of land cover, and because the sealed ground is not only buildings |
 | area (a quantity, in km²) | área, or "km²" | the neutral word, for either of the two |
 
 ## Words with a legal meaning
@@ -34,23 +34,23 @@ between extent and surface. So "superficie" is never written alone.
 | asentamiento | in the Canaries, a category of rural land: "suelo rústico de asentamiento rural" and "de asentamiento agrícola" (the same law, articles 34 and 35) | never used, although "asentamiento" is the literal translation of *settlement*. "Zona construida" says the same and belongs to no plan |
 | edificado, edificabilidad | how much building a plot holds or may hold: the same law speaks of "superficie edificada o edificabilidad" | only "edificio", for a building |
 | Registro (de la Propiedad) | another institution: it proves who owns a property. The cadastre's law keeps the two apart ([RDL 1/2004](https://www.boe.es/buscar/act.php?id=BOE-A-2004-4163), article 2) | English says "the register"; Spanish says "el Catastro" every time |
-| rehabilitación integral | works so large that the building's age starts again. RD 1020/1993 counts the years "desde su construcción, reconstrucción o rehabilitación integral" (rule 13, coefficient H) | the word of the page: "construido o rehabilitado integralmente" |
-| reforma | the same rule speaks of "reformas que no puedan interpretarse como rehabilitación integral": lesser works | not used for works that change the year. "Reforma integral" stands only in the title of the cadastre's own map, "Fecha de construcción o reforma integral", which is quoted |
+| rehabilitación integral | the cadastre's own definition of this date: "en el supuesto de rehabilitación integral de una construcción, la fecha de finalización de dicha rehabilitación tiene la consideración de fecha de construcción" (its methodology note, §5). RD 1020/1993 uses the same words for the age of a building: "desde su construcción, reconstrucción o rehabilitación integral" (rule 13, coefficient H) | the word of the page: "construido o rehabilitado integralmente" |
+| reforma | not always the lesser work. The same rule speaks of "reformas que no puedan interpretarse como rehabilitación integral", so some can, and the cadastre's map of this date is called "Fecha de construcción o reforma integral" | the word alone does not say whether the year changes, so it stands only in that title, which is quoted. Appendix D says that there it means "rehabilitación integral" |
 | cartografía catastral, información catastral | official products of the Dirección General del Catastro | only to say that our layer is neither, as its licence asks |
 
 ## The rest
 
 | English | Spanish | why |
 |---|---|---|
-| built or comprehensively rebuilt | construido o rehabilitado integralmente | see "rehabilitación integral". *Rebuilt* and *renovated* are both "rehabilitado" |
+| built or comprehensively rebuilt | construido o rehabilitado integralmente | see "rehabilitación integral". Never without "integralmente": "rehabilitar" alone is also said of a façade. A building pulled down and built again is "construido" or "reconstruido" |
 | construction year | año de construcción | the cadastre calls the field "fecha de construcción" ([its presentation of the INSPIRE buildings](https://www.idee.es/resources/presentaciones/JIIDE17/Apresentacoes_JIIDE2017_Conjunto_datos_edificios_BU_en_la_Direccion_General_del_Catastro_Pablo_Gomez_Dominguez.pdf)). The map keeps only its year |
 | cadastre | el Catastro | with a capital, as its law writes "el Catastro Inmobiliario" |
 | settlement (a place) | zona construida | see "asentamiento" |
 | settled land | terreno en zonas construidas | |
-| built-up land | suelo construido | an ordinary phrase, and no class of the planning law |
-| sealed surface | suelo sellado | the term of the [European Environment Agency](https://www.eea.europa.eu/es/help/preguntas-frecuentes/que-es-el-sellado-del) and the Commission ("sellado del suelo"). It also keeps "superficie" for the other measure |
+| built-up land | suelo construido | the general word, for what any of the datasets counts. An ordinary phrase, and no class of the planning law |
+| sealed surface | suelo sellado | the term of the [European Environment Agency](https://www.eea.europa.eu/es/help/preguntas-frecuentes/que-es-el-sellado-del) and the Commission ("sellado del suelo"). It also keeps "superficie" for the other measure. The page says once "o impermeabilizado", the word many planners know from Copernicus |
 | greenhouse | invernadero | the word of the Mapa de Cultivos, whose column says "Invernadero" |
-| artificial surfaces (CORINE) | «zonas artificiales» | the words of the IGN for that group of classes ([its note on CORINE](https://www.ign.es/web/resources/docs/IGNCnig/actividades/OBS/Programa_Marco_Copernicus_User_Uptake/9_Corine_Land_Cover.pdf)). In quotation marks, always |
+| artificial surfaces (CORINE) | «zonas artificiales» | the IGN's name for that class, in [its book on SIOSE](https://www.ign.es/resources/acercaDe/libDigPub/Libro_Proyecto_SIOSE.pdf) ("A. ZONAS ARTIFICIALES. B. ZONAS AGRARIAS") and in [its note on CORINE](https://www.ign.es/web/resources/docs/IGNCnig/actividades/OBS/Programa_Marco_Copernicus_User_Uptake/9_Corine_Land_Cover.pdf), under "Nomenclatura". "Superficies artificiales" is in use too, and would leave "superficie" alone. In quotation marks, always |
 | dataset | conjunto de datos | |
 | layer | capa | |
 | outline | contorno | |
@@ -60,7 +60,7 @@ between extent and surface. So "superficie" is never written alone.
 | basemap | mapa de fondo | |
 | lava flow | colada | the word used in the Canaries |
 | village (Todoque) | barrio | it was a "barrio" of Los Llanos de Aridane |
-| how often it is right | cuántas veces acierta | "precisión" and "exactitud" are two different things in statistics, and neither is needed |
+| how often it is right | cuántas veces acierta | "precisión" and "exactitud" are two different things in statistics, and neither is needed. "Exactitud" stands only where the page cites the method |
 | estimate, interpolated | estimación, interpolado | |
 | equal-area projection | proyección equivalente | the name in Spanish cartography |
 | Section, Table, Figure, Appendix | sección, tabla, figura, anexo | in small letters inside a sentence, as the RAE writes them |
@@ -80,7 +80,7 @@ when this glossary was written, so the rest comes from the BOE, the IGN and the 
 
 | English | Spanish |
 |---|---|
-| Buildings, dated (cadastre) | Edificios con su año (Catastro) |
+| Buildings, dated (cadastre) | Edificios según su año (Catastro) |
 | Settlement extent to 2015 | Zonas construidas hasta 2015 |
 | Settlement extent 2016 → | Zonas construidas, 2016 → |
 | Covered agriculture (greenhouses) | Invernaderos |
@@ -95,5 +95,6 @@ that was already standing in July 2016.
 <!-- figures: external:RAE, Diccionario panhispánico de dudas, "números" and "porcentajes" @ 2026-12-25 -->
 
 A comma for decimals, a space before "%", and a narrow space that does not break for thousands,
-from five digits up, as the [RAE](https://www.rae.es/dpd/n%C3%BAmeros) recommends. A full date
+from five digits up, as the [RAE](https://www.rae.es/dpd/n%C3%BAmeros) recommends. A range has a
+hyphen, 26-52 %, where English has a dash. A full date
 stays as 2026-09-19, which is how the generated figures print it.
