@@ -320,8 +320,7 @@ defends against the author: the hook covers *you forgot*, never *you decided*.
     And some good Spanish is refused, and needs another wording: a range written out
     ("entre el … y el …") where the English has a dash, a unit repeated where the English
     gives it once, "unos" for the sign "~", "km²" where the English writes the words or the
-    other way round, "veces" for the sign "×", "los
-    ochenta" for the decade in digits, a century in Roman numerals, a percentage with no
+    other way round, "los ochenta" for the decade in digits, a century in Roman numerals, a percentage with no
     space before its sign, and a version number of two parts, which looks like a decimal.
 
 ## 8. What building it found

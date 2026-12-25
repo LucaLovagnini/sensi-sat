@@ -168,7 +168,7 @@ footer {
   table { font-size: 13.5px; }
   th, td { padding: 8px 9px; hyphens: auto; }
   /* The name of an island, beside its numbers, is not cut in two: "Teneri-fe". */
-  [aria-labelledby="table-4"] td:first-child { hyphens: manual; }
+  :is([aria-labelledby="table-3"], [aria-labelledby="table-4"]) td:first-child { hyphens: manual; }
 
   /* A table whose cells hold sentences: its columns would be two or three words wide, so
      each row becomes a block, with its cells one under the other. The header does the same,

@@ -87,8 +87,9 @@ PLACEHOLDERS = ("not yet measured", "TODO", "TBD", "lorem")
 
 
 def page_text(html: str) -> str:
-    """What a reader sees. Script and style bodies are dropped first: a phrase in a
-    stylesheet or a script string is not a thing the reader is told."""
+    """What a reader sees. Comments go first, because on a Spanish page they hold the
+    English, then script and style bodies: a phrase in any of them is not told to a reader."""
+    html = re.sub(r"(?s)<!--.*?-->", " ", html)
     html = re.sub(r"(?is)<(script|style)\b[^>]*>.*?</\1\s*>", " ", html)
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
 
