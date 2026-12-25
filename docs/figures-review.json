@@ -1,7 +1,7 @@
 {
  "counts": {
   "declarations": 88,
-  "generated_regions": 49,
+  "generated_regions": 52,
   "registry_entries": 89,
   "sections_with_figures": 83,
   "token_level_figures": 104
@@ -246,7 +246,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\ncog.outl(f\"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 87 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 88 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 49 |\n| `sensisat/provenance.HISTORICAL` | the registry | 89 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 50 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 87 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 88 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 52 |\n| `sensisat/provenance.HISTORICAL` | the registry | 89 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 50 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -263,7 +263,7 @@
      "| layer | archipelago | independent M0 figure |\n|---|---|---|\n| `buildings-dated` | **101.98 km²** (by 2020) | 100.3 km² — agrees to **1.017×** |\n| `density-trend` | **152.87 km²** (2020) | 152.9 km² — differs by 0.03 km² |\n| `density-current` | 320.9 km² masked / 342.1 incl. greenhouses | 341.5 km² sealed |\n| `settlement-era-a` | 239.1 km² (2016 baseline, masked) | per-island extents reproduce M0 **exactly** |\n| `settlement-era-b` | 262.5 km² masked / 305.2 unmasked — the 42.8 km² gap is the greenhouses | — |\n| `covered-agriculture` | 63.3 km² (27.1 on Gran Canaria alone) | — |\n| `loss-events` | 167.2 km² of change-layer built-up | — |"
     ],
     [
-     "from sensisat.layers import LAYERS\nexcess = f\"{100 * (area_by('buildings-dated', 2020) / 100.3 - 1):.1f} %\"\ncog.outl(f\"The cadastre's {excess} excess over M0 is not an error in either: M0 used HISDAC-ES, \"\n         f\"which sums exact polygon areas, while this rasterises polygons onto {LAYERS['buildings-dated'].resolution_m} m \"\n         \"pixels. A pixel is built when a building covers its centre, so each building comes out a \"\n         \"little large or a little small and the errors cancel. The two measure \"\n         f\"slightly different things and agreeing to {excess} is what should happen.\")",
+     "excess = f\"{100 * (area_by('buildings-dated', 2020) / 100.3 - 1):.1f} %\"\ncog.outl(f\"The cadastre's {excess} excess over M0 is not an error in either: M0 used HISDAC-ES, \"\n         f\"which sums exact polygon areas, while this rasterises polygons onto {f.resolution_m('buildings-dated')} m \"\n         \"pixels. A pixel is built when a building covers its centre, so each building comes out a \"\n         \"little large or a little small and the errors cancel. The two measure \"\n         f\"slightly different things and agreeing to {excess} is what should happen.\")",
      "The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 5 m pixels. A pixel is built when a building covers its centre, so each building comes out a little large or a little small and the errors cancel. The two measure slightly different things and agreeing to 1.7 % is what should happen."
     ],
     [
@@ -377,6 +377,10 @@
      "87–94 %"
     ],
     [
+     "cog.out(str(f.judged_squares(\"new_2015_2024\", \"new_2015_2024\", \"not_built\")))",
+     "3"
+    ],
+    [
      "cog.out(f\"{100 * area_by('buildings-dated', 2004) / f.prop_sum('buildings-dated', 'dated by the source'):.0f} %\")",
      "85 %"
     ],
@@ -423,6 +427,14 @@
     [
      "cog.out(f.data_version())",
      "sensisat 0.1.0, data of 2026-12-25"
+    ],
+    [
+     "cog.out(str(f.judged_squares(\"not_built\", \"built_before_2015\")))",
+     "6"
+    ],
+    [
+     "cog.out(str(f.judged_squares(\"not_built\", \"built_before_2015\", \"unsure\")))",
+     "3"
     ],
     [
      "cog.out(km2(f.recent_growth_ghsl(), 0) + \" km²,\")",
@@ -619,6 +631,7 @@
      "9"
     ],
     "## Current state (2026-09-20)": [
+     "1",
      "1.1",
      "1.2",
      "10 m",
@@ -629,6 +642,7 @@
      "19",
      "2.7",
      "2.7,",
+     "21",
      "21,",
      "228",
      "24",
@@ -644,6 +658,7 @@
      "69.7 %",
      "70.4 %",
      "71.8 %",
+     "81",
      "9.6",
      "9.9",
      "98.0 %",
@@ -2454,6 +2469,7 @@
      "12.8 km²",
      "13",
      "2",
+     "2.",
      "2.53",
      "2.7",
      "20.7 %",
@@ -2881,6 +2897,7 @@
      "12.6",
      "127 years",
      "16",
+     "16.",
      "16×",
      "192",
      "2",
@@ -2945,6 +2962,7 @@
      "4.22 MiB",
      "4.6",
      "4.97",
+     "5",
      "5 m",
      "5m",
      "6",
@@ -3074,12 +3092,12 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "a504cbaa4be2b6c5be618123bcbfc3febb83a3025318ab3932ed0f7b7b79f421",
+ "fingerprint": "4c7bf4cdbc3a5a92b31fcd968da4ddc5ab48bb52c4fea75d5d31fb7c1505156f",
  "judgements": {
-  "declarations_plausible": "Read the declarations of the 16 sections whose figures changed. Opened the CSV files behind validation.md section 11, concepts.md section 2 and data-evaluation.md section 3: they hold the numbers those sections state.",
-  "generated_from_right_fact": "Read every generated region whose code, output or sentence changed: building areas (104.32 and 35.63 km2), the pixel sizes (5 m, 22 m2), the published sizes (47.7 MiB without the confidence files), the zoomed-out table at 8x, 32x and 64x, and the data date. Each comes from the fact its sentence is about.",
-  "registry_holds_no_live_claim": "Read every new, changed and removed entry. The accuracy entries belong to the squares on which the 10 m and 5 m maps agree and were compared with an independent recalculation; 79, 75 and 69 % recomputed from m3_rescore_areas.csv, 1.0, 2.5 and 2.1 % and the growth of Table 3 from their CSV files. All are frozen measurements of the 5 m layer of 2026-12-25 and must be measured again if that layer is rebuilt."
+  "declarations_plausible": "Read the four sections whose figures changed since: their new figures are counts already in words before (21 of 81, 11 doubtful squares, 6 squares, 5 requests), found in m3_rescore_counts.csv and in the text they replace.",
+  "generated_from_right_fact": "Read the generated regions that changed since the earlier review of 2026-12-25: the three small counts of the accuracy check (3, 6 and 3), which come from m3_rescore_counts.csv for exactly the squares their sentences name, and the pixel width in pipeline.md, now read through facts.resolution_m. The rest was read in that review: building areas, pixel sizes, published sizes, the zoomed-out table and the data date.",
+  "registry_holds_no_live_claim": "No entry was added since the earlier review of 2026-12-25. In that one every new, changed and removed entry was read: the accuracy entries belong to the squares on which the 10 m and 5 m maps agree and were compared with an independent recalculation; 79, 75 and 69 % and the shares of buildings not drawn were recomputed from their CSV files. All are frozen measurements of the layer of 2026-12-25 and must be measured again if it is rebuilt."
  },
  "reviewed": "2026-12-25",
- "reviewer": "Claude Opus 5.6 (session lead, not the author; every item that is new or changed since the review of 2026-12-24 read, the rest compared by program and identical)"
+ "reviewer": "Claude Opus 5.6 (session lead; author of the three generated counts, not of the rest; every item that is new or changed since the reviews of 2026-12-24 and 2026-12-25 read, the rest compared by program and identical)"
 }
