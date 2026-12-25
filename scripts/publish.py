@@ -62,6 +62,8 @@ VIEWER_FILES = ["index.html", "about-the-data.html", "how-it-works.html", "style
                 "icon.svg", "favicon.ico", "social-preview.png",
                 # The pictures of the first table: scripts/layer_pictures.py draws them.
                 "pictures/place.jpg", *(f"pictures/{layer}.png" for layer in LAYERS),
+                # One village in two datasets and in the layer made of them, same script.
+                *(f"pictures/years-{name}.jpg" for name in ("place", "tracker", "evolution", "ours")),
                 "_headers"]          # security headers, read by the assets platform
 
 

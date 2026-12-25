@@ -162,6 +162,7 @@ HISTORICAL: dict[str, str] = {
              "repeated by analysis 17, which gets 469.7)",
     "376.9": "WSF Evolution 2015 extent, archipelago (M0, analysis 01)",
     "341.5": "Copernicus Imperviousness 2024 sealed surface (M0, analysis 18)",
+    "900 m": "width of the place in the figure on places without a year (scripts/layer_pictures.py, VILLAGE_M)",
     "305.2": "WSF Tracker, everything detected by January 2026, greenhouses included, 305.23 (M0, analysis 10)",
     "259.3": "Copernicus Impervious Built-Up 2024 (M0, analysis 16)",
     "152.9": "GHSL built surface 2020 (M0, analysis 01)",

@@ -2,19 +2,19 @@
   "viewer/about-the-data.html": {
     "generated": 39,
     "superscript": 3,
-    "citation": 34,
+    "citation": 36,
     "doi": 3,
     "url": 0,
     "entity": 0,
     "css": 0,
     "interpolation": 0,
-    "licence": 11,
+    "licence": 12,
     "issue": 0,
     "regulation": 1,
     "version": 1,
     "comment": 0,
-    "reference": 25,
-    "year": 174,
+    "reference": 26,
+    "year": 171,
     "list_marker": 0
   },
   "viewer/how-it-works.html": {

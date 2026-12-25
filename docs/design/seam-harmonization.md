@@ -258,7 +258,10 @@ adapter pattern keeps era-a a plug-in so swapping it is one module, not a rewrit
 - **Added 2026-12-24 (analysis 23, `m0_seam_same_squares.csv`): the drop is the pixel
   size, not less settlement.** Counted on the same 30 m squares, the masked Tracker
   baseline covers MORE than WSF Evolution on all seven islands, from +6 % on Lanzarote to
-  +94 % on Tenerife and more in the west. Never read the 26–52 % as "sees less".
+  +94 % on Tenerife and more in the west. Never read the 26–52 % as "sees less". *Corrected
+  2026-12-25:* on Lanzarote the sign depends on how a 10 m pixel is given to a 30 m square. Analysis 23
+  counts every square that a pixel touches (+6 %); by the centre of the pixel it is −10 %. Read it as "about
+  the same". The other six keep their sign either way, from +14 % on Fuerteventura.
 - **Loss layer source found (analysis 16):** Copernicus Impervious Built-Up Change
   2021–2024 records 0.060 km² of "loss of cover" inside the Tajogaite lava, and IBU 2024
   shows 0.011 km² built there against 0.909 in 2018. The curated `loss-events`

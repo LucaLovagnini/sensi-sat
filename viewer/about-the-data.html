@@ -42,8 +42,8 @@
       <li><a href="#layers">What the map shows</a></li>
       <li><a href="#definitions">How much is built depends on what you count</a></li>
       <li><a href="#extent-surface">Extent and surface are not the same</a></li>
-      <li><a href="#method-change">The method changes in 2016</a></li>
-      <li><a href="#year-unknown">When we do not know the year, the map says so</a></li>
+      <li><a href="#method-change">Why there are two settlement layers</a></li>
+      <li><a href="#year-unknown">Why some places have no year</a></li>
       <li><a href="#buildings">How far to trust the building layer</a></li>
       <li><a href="#loss">Most layers cannot show a building disappear</a></li>
       <li><a href="#greenhouses">Greenhouses have their own layer</a></li>
@@ -261,18 +261,16 @@
 </section>
 
 <section id="method-change">
-  <h2>The method changes in 2016</h2>
+  <h2>Why there are two settlement layers</h2>
 
-  <p>The map shows settlement in two layers: <em>Settlement extent to 2015</em> and
-  <em>Settlement extent 2016 →</em>. They come from two different satellite datasets:</p>
+  <p>The map shows settlement in two layers, because no satellite dataset covers all the years.
+  We use two, and they do not measure in the same way:</p>
   <ul>
-    <li><strong>WSF Evolution</strong> covers 1985 to 2015, in squares of 30 m.</li>
-    <li><strong>WSF Tracker</strong> covers 2016 to today, in smaller squares of 10 m.</li>
+    <li><strong>WSF Evolution</strong> covers 1985 to 2015. It sees the ground in squares of 30 m.</li>
+    <li><strong>WSF Tracker</strong> covers 2016 to today. It sees it in smaller squares, of 10 m.</li>
   </ul>
-  <p>On our map both layers are drawn in squares of 10 m.</p>
 
-  <p>We compared the two on the five main islands. WSF Tracker, with greenhouses taken out,
-  measures
+  <p>On the five main islands, WSF Tracker measures
   <strong><!--[[[cog
   lo, hi, n = f.seam_drop_range()
   assert n == 5, f"the prose says 'five main islands' but the criterion selects {n}"
@@ -280,52 +278,73 @@
   ]]]-->
   26–52 %
   <!--[[[end]]]--></strong>
-  less settled land than WSF Evolution. That does not mean that it finds less settlement,
-  and nothing was demolished. Its squares are smaller, so each place that it finds adds
-  less area. When we count both on squares of the same size, WSF Tracker finds
-  <em>more</em> settlement, on each of the seven larger islands.</p>
+  less settled land than WSF Evolution. Nothing was demolished. A square counts in full even if
+  only a corner of it is built, so the same houses fill less land when the squares are small
+  (<a href="#appendix-area">Appendix A</a>).</p>
 
-  <p>You will not see a drop on the map in 2016. Both layers draw the same places, the ones that WSF Tracker finds in 2016. WSF Evolution
-  only adds the years before that (<a href="#year-unknown">Section 5</a>).</p>
+  <p>In one timeline, that would look like a real change on the ground. So we keep two layers.
+  You will not see the drop on the map, because both layers draw the places that WSF Tracker
+  finds (<a href="#year-unknown">Section 5</a>).</p>
 
-  <p>We could have blended the two into one smooth timeline, but then nobody could tell
-  the change of method from a real change on the ground. So we keep them as two layers,
-  the map says where one ends and the other starts, and we publish the size of the
-  difference.</p>
-
-  <p class="warn"><strong>Do not add the two settlement layers together.</strong> The
-  first date of the 2016 layer shows everything standing by July 2016, not what was built
-  that year. The earlier layer already covers that same ground, so you would count it
-  twice.</p>
+  <p class="warn"><strong>Do not add the two settlement layers together.</strong> The layer from
+  2016 starts with everything that was already standing in July 2016. The earlier layer shows
+  the same ground, so you would count it twice.</p>
 </section>
 
 <section id="year-unknown">
-  <h2>When we do not know the year, the map says so</h2>
+  <h2>Why some places have no year</h2>
 
-  <p>The layer <em>Settlement extent to 2015</em> needs two satellite datasets, because
-  neither has the whole answer:</p>
-  <ul>
-    <li><strong>WSF Tracker tells us where.</strong> It shows in detail what was built by
-    2016. But it starts in 2016, so it cannot say when.</li>
-    <li><strong>WSF Evolution tells us when.</strong> It gives the year, from 1985 to 2015, in
-    which a satellite first detected each place. But it misses many places.</li>
-  </ul>
+  <p>The layer <em>Settlement extent to 2015</em> shows where something is built, and since when.
+  No satellite dataset knows both well, so we put two together
+  (<a href="#figure-2">Figure 2</a>):</p>
 
-  <p>Some places are in WSF Tracker and not in WSF Evolution. We know that they were built by
-  2016, but not when. They are
+  <figure id="figure-2">
+    <div class="panels two">
+    <div class="panel">
+      <p><strong>A. The place</strong></p>
+      <img src="pictures/years-place.jpg" width="600" height="600" loading="lazy" alt="Aerial photograph of a dry valley: rows of houses at the top left, a larger group at the bottom, and a few houses alone between them.">
+      <p>Two groups of houses on Gran Canaria, and a few houses alone in the fields.</p>
+    </div>
+    <div class="panel">
+      <p><strong>B. Where is something built?</strong></p>
+      <img src="pictures/years-tracker.jpg" width="600" height="600" loading="lazy" alt="The same place. Small yellow squares follow the houses of both groups, and also mark the houses alone.">
+      <p>WSF Tracker sees small squares, so it also finds the houses alone. Its first map is from
+      July 2016. For what was already there, it cannot say since when. For what came later, it
+      can: that is the layer <em>Settlement extent 2016 →</em>.</p>
+    </div>
+    <div class="panel">
+      <p><strong>C. Since when?</strong></p>
+      <img src="pictures/years-evolution.jpg" width="600" height="600" loading="lazy" alt="The same place. Large yellow squares cover the two groups of houses and the land around them, and only one of the houses alone.">
+      <p>WSF Evolution knows the year, from 1985 to 2015. But its squares are large, and it
+      misses most of the houses alone.</p>
+    </div>
+    <div class="panel">
+      <p><strong>D. Our layer</strong></p>
+      <img src="pictures/years-ours.jpg" width="600" height="600" loading="lazy" alt="The same small squares as in picture B. Most of those in the two groups are yellow, and the houses alone are violet.">
+      <p>We keep the places of picture B, and take the year from the same spot in picture C.
+      <strong>Yellow:</strong> there is a year. <strong>Violet:</strong> at that exact spot there is
+      none. It was already there in July 2016, but we do not know since when.</p>
+    </div>
+    </div>
+    <figcaption>Figure 2. How we make the layer <em>Settlement extent to 2015</em>. The place is
+    900 m wide. The aerial photograph is from PNOA (CC BY 4.0 scne.es).</figcaption>
+  </figure>
+
+  <p>Look at the yellow square in the middle of picture C. In picture D it is gone, and there are
+  violet squares beside it. They may be the same buildings: the two datasets do not line up
+  exactly. But they could also be other buildings next to them, so we do not pass the year on.</p>
+
+  <p>In all the islands, the violet part is
   <strong><!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
   37 %
   <!--[[[end]]]--></strong>
   of the settled land in this layer:
   <!--[[[cog cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km²") ]]]-->
   87 km²
-  <!--[[[end]]]-->.</p>
-
-  <p>We could have guessed a year from the pixels around it, or put it all at the
-  earliest date. Both would have invented history that nobody observed. Instead, land
-  with no year is marked <em>built, year unknown</em>, in its own colour. It stays on
-  screen whatever year you choose, and the “Added since” view hides it, because we cannot
-  say when it was added.</p>
+  <!--[[[end]]]-->.
+  We do not guess the year. Land with no year has its own colour, and it stays on the screen
+  whatever year you choose. The “Added since” view hides it, because we cannot say when it was
+  added.</p>
 </section>
 
 <section id="buildings">
@@ -344,9 +363,9 @@
 
     <p><strong>The map draws the shape of a building only roughly.</strong> The layer is made of
   squares 5 m wide, and a square is coloured only if a building covers its centre
-  (<a href="#figure-2">Figure 2</a>).</p>
+  (<a href="#figure-3">Figure 3</a>).</p>
 
-  <figure id="figure-2">
+  <figure id="figure-3">
     <div class="panels two">
     <div class="panel">
       <p><strong>What is on the ground</strong></p>
@@ -359,7 +378,7 @@
       <p>Only squares with a building on their dot are coloured. Two of the sheds (dashed) cover no dot, so they are missing.</p>
     </div>
     </div>
-    <figcaption>Figure 2. How the map draws a building, and why a very small one can be missing (an
+    <figcaption>Figure 3. How the map draws a building, and why a very small one can be missing (an
     invented example, seen from above). Each square is 5 m wide.</figcaption>
   </figure>
 
@@ -850,6 +869,10 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   that the buildings cover. Extent is the area of all the 30 m squares with a building in
   them. We left out the buildings without a year. The cadastre has limits of its own, which
   are in <a href="#buildings">Section 6</a>.</p>
+  <p><strong>WSF Evolution against WSF Tracker</strong> (<a href="#method-change">Section 4</a>). We
+  compared the settled land of WSF Evolution in 2015 with that of WSF Tracker in July 2016,
+  with greenhouses taken out. When we count both on squares of the same size, WSF Tracker finds
+  <em>more</em> settlement on six of the seven larger islands, and about the same on Lanzarote.</p>
   <p>Our <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">working
   notes</a> have the full details. They are more technical.</p>
 </section>

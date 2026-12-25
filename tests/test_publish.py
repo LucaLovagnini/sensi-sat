@@ -831,6 +831,17 @@ def test_the_picture_of_a_layer_was_drawn_from_the_published_one(layer, monkeypa
     assert drawn != layer_pictures.statistics_digest(layer)
 
 
+@pytest.mark.parametrize("name", ["tracker", "evolution", "ours"])
+def test_the_pictures_of_the_village_were_drawn_from_the_published_layers(name):
+    import layer_pictures
+    from PIL import Image
+    with Image.open(VIEWER / "pictures" / f"years-{name}.jpg") as im:
+        drawn = im.info["comment"].decode()
+    assert drawn == f"{layer_pictures.STATISTICS_KEY}: " + " ".join(
+        map(layer_pictures.statistics_digest, layer_pictures.VILLAGE_LAYERS)), (
+        "Redraw the pictures: python scripts/layer_pictures.py")
+
+
 @pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "viewer/how-it-works.html", "README.md"])
 def test_the_report_link_opens_a_form_that_exists(page):
     """GitHub opens the form by its file name, and falls back to an empty issue without

@@ -103,7 +103,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | `sensisat/provenance.py` | where every hand-written figure on the public page came from |
 | `viewer/` | M4: the map. `python viewer/serve.py` then open `/viewer/`. The words on the map are in `viewer/text.en.js`. **The page loads `app.bundle.js`** — after editing `app.js`, `text.en.js` or any other module of the map, run `cd viewer && npm run build` |
 | `scripts/social_image.py` | draws `viewer/social-preview.png`, the picture a shared link shows, and `favicon.ico`; full-resolution pixels only, no basemap, and one figure, the cadastre's access date, because the figure gate cannot read a picture. Redraw after reading the cadastre again |
-| `scripts/layer_pictures.py` | draws `viewer/pictures/`, one town in each layer, for the first table of the public page. Redraw after a rebuild; a test fails until then |
+| `scripts/layer_pictures.py` | draws `viewer/pictures/`: one town in each layer, for the first table of the public page, and one village in the two datasets behind the settlement layer, for the figure on places without a year. Redraw after a rebuild; a test fails until then |
 | `tests/` | the pytest suite over small fixture rasters — `pytest` counts them |
 | `sensisat/figures.py`, `tests/test_documented_numbers.py` | the figure gate: what a figure is, and the tests that every one is accounted for |
 | `scripts/review_figures.py`, `.claude/skills/verify-figures/` | the three judgements the gate cannot make, and their attestation `docs/figures-review.json` |
