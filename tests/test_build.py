@@ -338,6 +338,62 @@ def test_the_recorded_sizes_survive_a_run_without_every_raster(
             "to be measured: loss-events/archipelago.tif") in capsys.readouterr().out
 
 
+def _building_files(folder: Path, *, old: tuple[str, ...]) -> None:
+    """The building layer's island files: 5 m and one band, or as they were before (10 m
+    and two bands) for the islands in `old`."""
+    import numpy as np
+
+    from sensisat.grid import for_island, split
+    from sensisat.raster import write_cog
+
+    for island in ISLANDS:
+        grid = for_island(island)[0], (16, 16)
+        transform, shape = grid if island in old else split(*grid, 2)
+        data = np.ones((2, *shape) if island in old else shape, "uint8")
+        write_cog(folder / "buildings-dated" / f"{island.lower().replace(' ', '-')}.tif", data, transform, "EPSG:4326")
+
+
+@pytest.mark.parametrize("arguments", [["--catalog-only"], ["--layer", "buildings-dated", "--island", "Tenerife"],
+                                       ["--layer", "buildings-dated", "--skip-existing"], ["--layer", "loss-events"]],
+                         ids=lambda a: " ".join(a))
+def test_files_of_an_earlier_version_stop_the_run_before_it_writes(seam, monkeypatch, tmp_path, capsys, arguments):
+    """The island files are not in git, so a checkout can hold the 10 m ones beside the 5 m
+    code. A catalogue-only run would have joined them into archipelago-5m.tif."""
+    _building_files(tmp_path, old=tuple(ISLANDS))
+    (tmp_path / "statistics" / "layers.json").write_text("{}")
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("the run went on")
+    _measure(monkeypatch)
+    assert _run_main(monkeypatch, tmp_path, argv=arguments, layer_steps=forbidden) == 1
+    out = capsys.readouterr().out
+    assert "REFUSED: buildings-dated/" in out and "2 band(s)" in out
+    assert "python scripts/build.py --layer buildings-dated --no-seam" in out
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+
+
+def test_rebuilding_every_island_of_the_layer_is_not_stopped_by_its_old_files(seam, monkeypatch, tmp_path):
+    """It is the command the refusal names, so it has to work."""
+    _building_files(tmp_path, old=tuple(ISLANDS))
+    assert build.files_of_another_version({("buildings-dated", i) for i in ISLANDS}) == []
+    _building_files(tmp_path, old=("Tenerife",))
+    assert [w.split(" has ")[0] for w in build.files_of_another_version(set())] == ["buildings-dated/tenerife.tif"]
+
+
+def test_the_mosaic_step_refuses_old_island_files_by_itself(seam, tmp_path):
+    _building_files(tmp_path, old=("La Palma",))
+    written, gates = build.write_mosaics([{"layer": "buildings-dated"}], {})
+    assert written == [] and not (tmp_path / "buildings-dated" / "archipelago-5m.tif").exists()
+    assert len(gates) == 1 and not gates[0].passed and "la-palma.tif has 2 band(s)" in gates[0].detail
+
+
+@pytest.mark.needs_rasters
+def test_every_island_file_on_disk_is_what_its_layer_declares(monkeypatch):
+    """`bands`, `resolution_m` and `native_pixel_deg` of every layer, against real files."""
+    assert build.files_of_another_version(set()) == []
+
+
 def test_missing_rasters_names_each_published_file_that_is_not_there(seam, tmp_path):
     wanted = [f"{name}/{spec.mosaic_name}.tif" for name, spec in build.layers.LAYERS.items()]
     assert sorted(build._missing_rasters()) == sorted(wanted)

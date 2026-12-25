@@ -127,6 +127,11 @@ class LayerSpec:
     # so the catalogue, the page and CI agree in a clone that never downloaded
     # anything; tests/test_catalog.py pins it to the manifest wherever one exists.
     read: str | None = None
+    # Bands in each file, and the width of its pixels in degrees where that is not a share
+    # of the 10 m grid's. With `resolution_m` they say what a file of this layer looks like,
+    # so one left on disk by an earlier version of the layer is recognised (qa.fits_layer).
+    bands: int = 1
+    native_pixel_deg: float | None = None
     # Block size for the archipelago mosaic. 1024 keeps the tile-offset table small
     # -- a reader fetches it IN FULL before drawing anything, and at 256 the
     # archipelago grid costs 334 KiB of header against 23 KiB at 1024. The exception
@@ -153,6 +158,11 @@ class LayerSpec:
     # are real. Testing it against a no-settlement control measured 0.333 % on La
     # Palma and read as a failure when it was the gate being misapplied.
     commission_risk: bool = True
+
+    @property
+    def pixel_deg(self) -> float:
+        """How wide a pixel of this layer's files is, in degrees."""
+        return self.native_pixel_deg or PIXEL_DEG * self.resolution_m / NOMINAL_M
 
     @property
     def parts(self) -> int | None:
@@ -565,7 +575,7 @@ LAYERS: dict[str, LayerSpec] = {
         "Settlement clusters including roads and infrastructure, dated 1985-2015, draped "
         "from 30 m onto the 10 m footprint. The {undated_pct} % that cannot inherit a "
         "year is kept as an explicit undated class rather than given an invented one.",
-        start="1985-01-01", end="2016-07-01",
+        start="1985-01-01", end="2016-07-01", bands=2,
     ),
     "settlement-era-b": LayerSpec(
         "settlement-era-b", "Settlement extent 2016 onward", "extent", "epoch first built", 10,
@@ -602,14 +612,14 @@ LAYERS: dict[str, LayerSpec] = {
         # Ten pixel-interleaved uint16 epochs: a 1024 tile would decode 20 MB to
         # answer a question about one epoch. The archipelago image is coarse enough
         # (~92 m) that 256 costs little header anyway.
-        mosaic_blocksize=256,
+        mosaic_blocksize=256, bands=len(TREND_EPOCHS), native_pixel_deg=1 / 1200,
     ),
     "loss-events": LayerSpec(
         "loss-events", "Built-up gained and lost", "change", "classes", 20,
         ["Copernicus Impervious Built-Up Change"], _loss_events,
         "Purpose-built change layers for 2018-2021 and 2021-2024, the only source here "
         "able to record built-up disappearing.",
-        start="2018-01-01", end="2024-12-31",
+        start="2018-01-01", end="2024-12-31", bands=len(LOSS_PERIODS),
     ),
 }
 

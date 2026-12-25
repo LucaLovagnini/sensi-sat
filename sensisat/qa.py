@@ -252,6 +252,24 @@ def grid_nesting(layer: str, island: str, fine: tuple[Affine, tuple[int, int]],
                 "" if ok else f"{fine[1]} at {fine[0][:6]} vs {coarse[1]} at {coarse[0][:6]}")
 
 
+def fits_layer(path: Path, spec) -> str | None:
+    """What is wrong with this island file for the layer as it is defined now, or None.
+
+    The island files stay on disk between builds and are not in git, so a checkout can
+    hold those of an earlier version of a layer. When the building layer went from 10 m
+    and two bands to 5 m and one, joining such files would have written the old map under
+    the new file's name (`archipelago-5m.tif`), and every other check compares a mosaic
+    with its island files, which agree with each other.
+    """
+    with rasterio.open(path) as src:
+        step, bands = abs(src.transform.a), src.count
+    if bands == spec.bands and abs(step / spec.pixel_deg - 1) < 1e-6:
+        return None
+    return (f"{path.parent.name}/{path.name} has {bands} band(s) and pixels of {step:.4g} degrees, "
+            f"and the layer is now {spec.bands} band(s) and {spec.pixel_deg:.4g} ({spec.resolution_m} m): "
+            f"rebuild it with python scripts/build.py --layer {spec.name} --no-seam")
+
+
 def cog_valid(path: Path, layer: str = "", island: str = "-") -> Gate:
     """Is the written file a valid Cloud-Optimized GeoTIFF?
 

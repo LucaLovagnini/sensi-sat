@@ -8,18 +8,17 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from rasterio.transform import from_origin
 
 from sensisat import catalog, layers
-from sensisat.grid import PIXEL_DEG
+from sensisat.grid import PIXEL_DEG, for_island, split
 from sensisat.raster import write_cog
 
 
 @pytest.fixture
 def built_layer(tmp_path):
     """A minimal buildings-dated layer, written to disk like a real build would."""
-    transform = from_origin(-15.5, 28.1, PIXEL_DEG, PIXEL_DEG)
-    data = np.zeros((256, 256), "uint8")
+    transform, shape = split(for_island("Gran Canaria")[0], (128, 128), 2)     # 5 m, nested
+    data = np.zeros(shape, "uint8")
     data[10:50, 10:50] = 116              # 2015
     built = layers.Built(
         data=data, transform=transform, crs="EPSG:4326",
@@ -58,6 +57,9 @@ def test_item_declares_its_grid_and_bands(built_layer):
     bands = item.assets["data"].extra_fields["raster:bands"]
     assert [b["description"] for b in bands] == ["year built or comprehensively rebuilt"]
     assert bands[0]["spatial_resolution"] == 5
+    # The step the catalogue publishes is the file's, and it is the 5 m one it declares.
+    step = item.assets["data"].extra_fields["proj:transform"]
+    assert (step[0], step[4]) == pytest.approx((PIXEL_DEG / 2, -PIXEL_DEG / 2))
     assert "10 m grid, each square cut into 2 x 2 (5 m)" in item.properties["processing:lineage"]
 
 

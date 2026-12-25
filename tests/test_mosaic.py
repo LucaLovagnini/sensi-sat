@@ -15,15 +15,16 @@ import rasterio
 from affine import Affine
 from rasterio.enums import Resampling
 
+from sensisat.grid import PIXEL_DEG
 from sensisat.mosaic import archipelago_grid, band_totals, differences, mosaic
 
 PX = 0.001
 
 
-def _write(path, data, col_off, row_off, *, nodata=0):
+def _write(path, data, col_off, row_off, *, nodata=0, px=PX):
     """A small island COG placed at an integer offset on a shared grid."""
     arr = data if data.ndim == 3 else data[np.newaxis, ...]
-    transform = Affine(PX, 0, 10.0 + col_off * PX, 0, -PX, 50.0 - row_off * PX)
+    transform = Affine(px, 0, 10.0 + col_off * px, 0, -px, 50.0 - row_off * px)
     with rasterio.open(path, "w", driver="GTiff", height=arr.shape[1],
                        width=arr.shape[2], count=arr.shape[0], dtype=arr.dtype.name,
                        crs="EPSG:4326", transform=transform, nodata=nodata,
@@ -207,8 +208,8 @@ def test_a_partial_rebuild_that_mixes_nodata_fails_a_gate_instead_of_crashing(
 
     folder = tmp_path / "density-current"
     folder.mkdir()
-    _write(folder / "el-hierro.tif", np.full((4, 4), 7, np.uint8), 0, 0, nodata=None)
-    _write(folder / "la-gomera.tif", np.full((4, 4), 7, np.uint8), 8, 0, nodata=0)
+    _write(folder / "el-hierro.tif", np.full((4, 4), 7, np.uint8), 0, 0, nodata=None, px=PIXEL_DEG)
+    _write(folder / "la-gomera.tif", np.full((4, 4), 7, np.uint8), 8, 0, nodata=0, px=PIXEL_DEG)
     monkeypatch.setattr(build, "PROCESSED", tmp_path)
 
     written, gates = build.write_mosaics([{"layer": "density-current"}], {})

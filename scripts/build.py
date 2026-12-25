@@ -23,7 +23,8 @@ only the one that chose the code:
   0  everything asked for was produced, and no gate failed. With --skip-existing, a
      raster already on disk counts as produced however old it is: nothing checks it,
      and its statistics are not computed again
-  1  something asked for was not produced: a layer build or a seam measurement
+  1  something asked for was not produced: an island file on disk is from an earlier
+     version of its layer (nothing is written then), a layer build or a seam measurement
      failed, or nothing was built. What is on disk for a failed layer can come from
      an earlier run or partly from this one, because `build_one` writes the raster
      before it runs the gates and computes the statistics
@@ -326,6 +327,8 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
             continue
         t0 = time.time()
         try:
+            if old := [why for p in paths if (why := qa.fits_layer(p, layers.LAYERS[name]))]:
+                raise ValueError(old[0])
             out = mosaic(paths, catalog.mosaic_path(PROCESSED, name),
                          blocksize=layers.LAYERS[name].mosaic_blocksize,
                          predictor=layers.LAYERS[name].mosaic_predictor)
@@ -341,6 +344,29 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
                   qa.mosaic_statistics(out, name, layers.LAYERS[name].encoding,
                                        stats.get(name, {}))]
     return written, gates
+
+
+def files_of_another_version(rebuilding: set[tuple[str, str]]) -> list[str]:
+    """What is wrong with the island files this run would keep and catalogue.
+
+    `rebuilding` holds the (layer, island) pairs the run writes again. Asked before
+    anything is written: a run that met an old file halfway would leave new statistics and
+    a catalogue describing two versions of the layer at once.
+    """
+    return [why for name, spec in layers.LAYERS.items() for island in sorted(ISLAND_BBOX)
+            if (name, island) not in rebuilding
+            and (path := PROCESSED / name / f"{catalog._slug(island)}.tif").exists()
+            and (why := qa.fits_layer(path, spec))]
+
+
+def refuse_old_files(rebuilding: set[tuple[str, str]]) -> bool:
+    """Say which files stop the run, one line a layer. True if there are any."""
+    old = files_of_another_version(rebuilding)
+    for why in {w.split("/")[0]: w for w in reversed(old)}.values():
+        print(f"  REFUSED: {why}")
+    if old:
+        print(f"  {len(old)} island file(s) are from an earlier version of their layer. Nothing was written.")
+    return bool(old)
 
 
 def write_catalog(stats: dict) -> Path:
@@ -453,6 +479,8 @@ def main() -> int:
     if args.catalog_only:
         # The catalogue is assembled from disk anyway (CLAUDE.md #15); this is that
         # step alone, for changes to what the catalogue SAYS about unchanged files.
+        if refuse_old_files(set()):
+            return 1
         stats = json.loads((STATS_DIR / "layers.json").read_text())
         # Mosaics first: every item's asset href names one, so assets-resolve would
         # fail against a file that does not exist yet. Rebuilt from the island COGs
@@ -473,6 +501,10 @@ def main() -> int:
 
     chosen_layers = sorted(layers.LAYERS) if args.all else args.layer
     chosen_islands = args.island or sorted(ISLAND_BBOX)
+    # --skip-existing keeps every file it finds, so all of them are asked.
+    rewritten = {(a, b) for a in chosen_layers for b in chosen_islands} if not args.skip_existing else set()
+    if refuse_old_files(rewritten):
+        return 1
 
     print(f"Building {len(chosen_layers)} layer(s) x {len(chosen_islands)} island(s) -> {PROCESSED}\n")
     records, all_gates, failed_builds = [], [], []
