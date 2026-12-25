@@ -290,6 +290,11 @@ test('a browser that does not know the unit dvh still shows the map and the numb
     assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), []);
   }));
 
+test('a browser that does not know :focus-visible still starts the map', () =>
+  openMap({...PHONE, without: 'focus-visible'}, async (page) => {
+    assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), []);
+  }));
+
 for (const colours of ['none', 'active']) {
   test(`the slider and the basemap are drawn, with forced colours: ${colours}`, () => openMap(PHONE, async (page) => {
     await page.emulateMedia({forcedColors: colours});
