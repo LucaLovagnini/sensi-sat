@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+import rasterio.windows
 from rasterio.merge import merge
 from rasterio.transform import Affine, from_bounds
 from rasterio.warp import Resampling, reproject
@@ -39,6 +40,49 @@ def read_window(paths: list[Path] | list[str], bbox: BBox, nodata=0):
     finally:
         for s in srcs:
             s.close()
+
+
+def place_tiles(paths: list[Path] | list[str], transform: Affine, shape: tuple[int, int],
+                crs="EPSG:4326", nodata=0) -> np.ndarray:
+    """The tiles' values on the given grid, each tile placed by itself from its own corner.
+
+    Every pixel of the grid takes the value of the source pixel its centre falls in
+    (nearest-neighbour, so a year is copied and never computed). Where tiles overlap, the
+    first one with a value there wins.
+
+    Why not `read_window`. rasterio's merge has one output grid, whose corner is the corner
+    of the box asked for, and it moves each tile by a whole number of pixels to fit it. So
+    a tile lands up to one pixel from its true place, and two tiles of the same product by
+    different amounts: on Gran Canaria the years south of 28.01 N were drawn one 30 m
+    row further north than the rest (issue #69). Here nothing is moved: positions are
+    compared in degrees, and only the last step picks a pixel.
+    """
+    height, width = shape
+    lons = transform.c + (np.arange(width) + 0.5) * transform.a
+    lats = transform.f + (np.arange(height) + 0.5) * transform.e
+    out = None
+    for path in paths:
+        with rasterio.open(path) as src:
+            if src.crs != rasterio.crs.CRS.from_user_input(crs):
+                raise ValueError(f"{path} is in {src.crs}, the grid in {crs}")
+            if out is None:
+                out = np.full(shape, nodata, dtype=src.dtypes[0])
+            cols = np.floor((lons - src.transform.c) / src.transform.a).astype(int)
+            rows = np.floor((lats - src.transform.f) / src.transform.e).astype(int)
+            in_c = np.flatnonzero((cols >= 0) & (cols < src.width))
+            in_r = np.flatnonzero((rows >= 0) & (rows < src.height))
+            if not in_c.size or not in_r.size:
+                continue
+            c0, r0 = cols[in_c[0]], rows[in_r[0]]
+            data = src.read(1, window=rasterio.windows.Window(
+                c0, r0, cols[in_c[-1]] - c0 + 1, rows[in_r[-1]] - r0 + 1))
+            # The pixels of the grid under this tile are one rectangle.
+            region = out[in_r[0]:in_r[-1] + 1, in_c[0]:in_c[-1] + 1]
+            values = data[np.ix_(rows[in_r] - r0, cols[in_c] - c0)]
+            np.copyto(region, values, where=region == nodata)
+    if out is None:
+        raise ValueError("no tiles were given")
+    return out
 
 
 def pixel_size_deg(transform: Affine) -> tuple[float, float]:

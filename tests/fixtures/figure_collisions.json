@@ -53,5 +53,10 @@
     "file": "docs/data-evaluation.md",
     "figure": "152.9 km²",
     "why": "GHSL's built surface in 2020 as M0 measured it on the original files (analysis 01); our density-trend layer holds the same dataset, so the two agree by construction"
+  },
+  {
+    "file": "docs/pipeline.md",
+    "figure": "36.3 %",
+    "why": "the land without a year right after the years were put in their true place, in the before-and-after table of analysis 27 (issue #69); it is that build, so the two agree until the layer changes again"
   }
 ]

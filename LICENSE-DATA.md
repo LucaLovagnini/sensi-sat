@@ -103,9 +103,10 @@ as "CC BY 4.0 scne.es" in the services' own metadata) are the reference for the
 accuracy assessment and two of the map's basemaps. Esri's World Light Gray Canvas
 and World Imagery are the other two basemaps. None of these is part of the published
 data; the map credits each one, in its provider's own words, while it is on screen.
-The page about the data shows one small PNOA photograph (`viewer/pictures/place.jpg`),
-under its own CC BY 4.0 and with its credit beside the table; the other pictures there
-are drawn from our layers.
+The page about the data shows two small PNOA photographs (`viewer/pictures/place.jpg` and
+`years-place.jpg`), under their own CC BY 4.0 and with the credit beside each. The three
+other `years-*.jpg` pictures are drawn over the second one, from WSF Evolution (DLR,
+CC BY 4.0) and from our layers. The rest are drawn from our layers.
 
 **The map's own code** bundles open-source JavaScript (OpenLayers, BSD-2-Clause;
 geotiff.js, MIT; and their dependencies). Their licence notices are shipped beside

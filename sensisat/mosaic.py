@@ -271,14 +271,16 @@ def differences(out: Path, paths: list[Path], *, rows: int = 1024) -> int:
     return n
 
 
-def band_totals(path: Path, *, classes: tuple[int, ...] = (), rows: int = 1024) -> list[dict]:
+def band_totals(path: Path, *, classes: tuple[int, ...] = (), every_value: bool = False,
+                rows: int = 1024) -> list[dict]:
     """Per band of a written raster, the totals its statistics are made of.
 
     For each band: `nonzero_km2`, the ground area of the pixels holding anything;
     `percent_km2`, each pixel's area weighted by its value / 100 (a sealing
     percentage turned into km2 sealed); `sum`, the plain sum of the values (square
     metres, on a layer whose cells hold m2 built); and `class_km2[c]`, the area of
-    the pixels holding class code `c`, for each code asked for.
+    the pixels holding class code `c`, for each code asked for. With `every_value`, the
+    first band of a one-byte layer also gets `value_km2`: 256 areas, one for each value.
 
     Areas integrate row by row with each row's own pixel area, as `raster.area_km2`
     and `raster.weighted_km2` do (CLAUDE.md #2: a pixel is a fixed size in degrees,
@@ -291,6 +293,8 @@ def band_totals(path: Path, *, classes: tuple[int, ...] = (), rows: int = 1024) 
     with rasterio.open(path) as src:
         totals = [{"nonzero_km2": 0.0, "percent_km2": 0.0, "sum": 0.0,
                    "class_km2": {c: 0.0 for c in classes}} for _ in range(src.count)]
+        if every_value:
+            totals[0]["value_km2"] = np.zeros(256)
         for top in range(0, src.height, rows):
             window = rasterio.windows.Window(0, top, src.width, min(rows, src.height - top))
             data = src.read(window=window)
@@ -298,6 +302,10 @@ def band_totals(path: Path, *, classes: tuple[int, ...] = (), rows: int = 1024) 
             # count times its area, which avoids a strip-sized float product.
             cell = row_areas_m2((data.shape[1], 1),
                                 rasterio.windows.transform(window, src.transform)).ravel() / 1e6
+            if every_value:
+                r, c = np.nonzero(data[0])                  # most of a mosaic is sea
+                counts = np.bincount(r * 256 + data[0][r, c], minlength=256 * data.shape[1])
+                totals[0]["value_km2"] += cell @ counts.reshape(-1, 256)
             for band, t in zip(data, totals, strict=True):
                 t["nonzero_km2"] += float((band != 0).sum(axis=1) @ cell)
                 per_row = band.sum(axis=1, dtype=np.float64)

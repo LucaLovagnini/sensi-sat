@@ -7,6 +7,7 @@ are about what the total is after that point (issue #44).
 
 from __future__ import annotations
 
+import csv
 import json
 import sys
 
@@ -14,7 +15,7 @@ import pytest
 
 from sensisat import facts
 from sensisat.catalog import mosaic_path
-from sensisat.config import PROCESSED, ROOT
+from sensisat.config import FIGURES, PROCESSED, ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
 from publish import archipelago_stats  # noqa: E402
@@ -264,10 +265,13 @@ def test_the_zoomed_out_copies_are_refused_when_the_layer_has_changed(monkeypatc
         assert areas == sorted(areas) and areas[-1] > 10 * areas[0]
         assert facts.zoomed_out(1, place)[1] == 1.0
     before = facts.zoomed_out(8, "Gran Canaria")
+    with (FIGURES / "data" / "zoomed_out_copies.csv").open() as f:
+        row = next((float(r["km2"]), float(r["times_the_real_area"])) for r in csv.DictReader(f)
+                   if (r["place"], r["times_smaller"]) == ("Gran Canaria", "8"))
     changed = json.loads(json.dumps(facts.stats()))
     changed["settlement-era-b"]["El Hierro"]["headline_km2"] += 0.01
     monkeypatch.setattr(facts, "stats", lambda: changed)
-    assert facts.zoomed_out(8, "Gran Canaria") == before == (405.787, 4.9)      # its row in the CSV
+    assert facts.zoomed_out(8, "Gran Canaria") == before == row
     for place in ("all islands", "El Hierro"):
         with pytest.raises(ValueError, match="run scripts/analysis_26_zoomed_out_copies.py"):
             facts.zoomed_out(8, place)

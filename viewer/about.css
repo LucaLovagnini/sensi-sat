@@ -97,6 +97,7 @@ figcaption { margin-top: 12px; font-size: 14px; color: var(--muted); }
 .panel { font-size: 14px; line-height: 1.45; }
 .panel p { margin: 0 0 8px; }
 .panel > svg { display: block; width: 100%; margin-bottom: 10px; }
+.panel > img { display: block; width: 100%; height: auto; margin-bottom: 8px; border-radius: 4px; }
 .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; }
 .bar span { flex: 0 0 3.6em; }
 .bar svg { flex: 1; min-width: 0; height: 8px; }

@@ -149,6 +149,11 @@ gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t
 
 Resolve only after the reply is posted. Push fixes first, so the reply can name the commit.
 
+**Before that push, if the fixes change code, run `/code-review` and wait for its result**
+(CLAUDE.md, "Review lifecycle"). Fix what it finds, and run it again if those fixes change
+code. Only then push and trigger CodeRabbit again: its reviews are rationed, so they are not
+for problems that our own review finds.
+
 ## 4. Teach the reviewer
 
 When the same wrong finding appears a second time, add a sentence to the matching
