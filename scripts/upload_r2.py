@@ -123,19 +123,24 @@ def main() -> int:
         print("  nothing changed — the rasters are immutable, so this is the normal case.")
         return 0
 
-    # index.json last, and only when everything it names has landed: it is what sends a
-    # map to the other files, and it used to go up beside them, four at a time.
-    index = [f for f in todo if f == DATA / "index.json"]
+    # In the order things point at each other: the rasters, then the catalogue and the
+    # statistics, then index.json, which is what sends a map to the rest. When something
+    # fails, what comes after it waits, so nothing public names a file that is not there.
+    index = DATA / "index.json"
+    steps = [[f for f in todo if f.suffix == ".tif"],
+             [f for f in todo if f.suffix != ".tif" and f != index],
+             [f for f in todo if f == index]]
     failed: list[str] = []
+    held: list[str] = []
     done = 0
-    for batch in ([f for f in todo if f not in index], index):
-        if batch == index and index and failed:
-            print("  index.json was NOT uploaded: files it can name are missing from the bucket")
-            failed.append("index.json")
-            now.pop("index.json", None)
-            break
+    for step in steps:
+        if failed:
+            for f in step:
+                held.append(f.relative_to(DATA).as_posix())
+                now.pop(held[-1], None)
+            continue
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            for path, ok, msg in pool.map(lambda f: put(f, args.bucket, args.prefix), batch):
+            for path, ok, msg in pool.map(lambda f: put(f, args.bucket, args.prefix), step):
                 key = path.relative_to(DATA).as_posix()
                 done += 1
                 print(f"  [{done:3d}/{len(todo)}] {'ok  ' if ok else 'FAIL'} {key}"
@@ -147,7 +152,9 @@ def main() -> int:
     if not args.prefix:
         MANIFEST.write_text(json.dumps(now, indent=1, sort_keys=True))
     if failed:
-        print(f"\n  {len(failed)} failed; re-run to retry only those.")
+        waiting = f", and {len(held)} that point at them were not sent" if held else ""
+        print(f"\n  {len(failed)} failed{waiting}. Run the same command again, --allow-index "
+              "included, to send only what is missing.")
         return 2
     print(f"\n  uploaded {len(todo)} objects to {args.bucket}.")
     print("  verify a range before trusting it:  "

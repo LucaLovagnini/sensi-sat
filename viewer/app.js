@@ -932,7 +932,8 @@ function renderReadout(entry) {
   // — without it a city view showed all of Gran Canaria as if it were the view.
   if (def.kind === 'trend' && s.surface_km2) {
     const now = s.surface_km2[state.year], first = s.surface_km2[def.epochs[0]];
-    const growth = first ? Math.round(100 * (now / first - 1)) : null;
+    // Nothing has grown "since 1975" in 1975.
+    const growth = first && state.year !== def.epochs[0] ? Math.round(100 * (now / first - 1)) : null;
     const observed = s.observed?.[state.year];
     show(now, words.areaBy({
       year: state.year, where, since: def.epochs[0],

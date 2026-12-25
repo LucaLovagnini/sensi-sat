@@ -410,12 +410,14 @@ domain since 2026-09-24.
 ```bash
 python scripts/build.py --all     # produce the layers (--layer X for one; see issue #58)
 python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
-python scripts/upload_r2.py       # dist/data/ -> R2, index.json last (only when the layers changed)
+python scripts/upload_r2.py --allow-index   # dist/data/ -> R2 (only when the layers changed)
 npx wrangler deploy               # dist/site/ -> Workers Assets, straight after
 ```
 
 `upload_r2.py` refuses to replace `index.json` without `--allow-index`, to be given when the
-viewer that reads the new one is deployed with it.
+viewer that reads the new one is deployed with it. It sends the rasters first, then the
+catalogue and the statistics, then `index.json`. If a file fails, what comes after it waits,
+and the same command run again sends only what is missing.
 
 **A raster that changes gets a new file name, and the old file stays.** The files are read
 by pages we no longer control: a map somebody opened before the release, and an `index.json`

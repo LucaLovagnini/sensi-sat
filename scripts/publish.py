@@ -614,8 +614,8 @@ def main() -> int:
     print(f"\n  within the {args.budget_mib:.0f} MiB budget (G6)")
     print("\nDeploy in two steps, one straight after the other. The first is skipped unless")
     print("the layers themselves changed — the rasters are immutable and rarely move:")
-    print("  python scripts/upload_r2.py   # dist/data/  -> R2, index.json last")
-    print("  npx wrangler deploy           # dist/site/  -> Workers Assets")
+    print("  python scripts/upload_r2.py --allow-index   # dist/data/  -> R2, index.json last")
+    print("  npx wrangler deploy                         # dist/site/  -> Workers Assets")
     print("Delete nothing from R2 for a release: pages already open, and copies of index.json")
     print("in browsers, still ask for the old files (scripts/prune_r2.py, KEPT).")
     return 0

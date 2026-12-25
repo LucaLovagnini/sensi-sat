@@ -61,7 +61,7 @@ export default {
     'buildings-dated': {
       title: 'Buildings, dated (cadastre)',
       landShare: `${FACTS.land_share_buildings_pct}`,
-      note: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Do not use it to count houses: those that touch look like one block, and 1.0 % of all registered buildings are too small to be drawn. One method from 1900 to ${FACTS.cadastre_last_year}, so there is no seam anywhere in it. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
+      note: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Do not use it to count houses: those that touch look like one block, and 1.0 % of all registered buildings are too small to be drawn. The same source and method are used for every year, from 1900 to ${FACTS.cadastre_last_year}. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`,
       // The cadastre resets a building's year when it is comprehensively rebuilt (a
       // "reforma integral"), so wherever the map names this layer's year it says "built
       // OR comprehensively rebuilt": docs/data-evaluation.md §11, and the page's accuracy
@@ -84,38 +84,39 @@ export default {
       ...SETTLEMENT,
       title: 'Settlement extent to 2015',
       landShare: `${FACTS.land_share_settlement_to_2015_pct}`,
-      note: `Settlement clusters including roads, from WSF Evolution. ${FACTS.undated_pct} % of the footprint has no year and is drawn in its own colour. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none.`,
-      // Said as what is compared. The drop is between the two SOURCE products; both
-      // layers here stand on the same 2016 footprint, so on screen nothing falls at
-      // the join — the method change shows as the undated colour instead.
-      seam: `Ends at 2015. The 2016+ view is a different instrument, resolution and definition: on the ${FACTS.seam_main_islands} main islands it measures ${FACTS.seam_drop_lo_pct}–${FACTS.seam_drop_hi_pct} % less settled land than this layer’s 30 m source, because its squares are smaller, with nothing demolished. Both layers share one 2016 footprint, so here that difference shows as the undated colour, not as a drop.`,
+      note: `Built-up places, often with their streets. The places come from WSF Tracker, and the years from WSF Evolution. ${FACTS.undated_pct} % of the area has no year and is drawn in violet. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none.`,
+      // The two SOURCE datasets disagree on how much is settled, because one has larger
+      // squares; Section 4 of the page gives the figures. On the map nothing drops: both
+      // layers stand on the same 2016 footprint, and the change of method shows as the
+      // violet places.
+      seam: 'The method changes in 2016. The years here come from WSF Evolution, an older dataset with larger squares (30 m), which misses some places: those are the violet ones. The 2016 layer starts from the same places, so do not add the two together.',
       // Measured on THIS layer (facts.growth_pct('settlement-era-a', ...)), and only
       // here does its point hold: a few per cent of growth is invisible between two
       // maps. It used to be printed on every timed layer, beside the cadastre's own
       // +44 % for the same island and years (issue #30).
       sinceNote: `Two states side by side hide change: on this layer Gran Canaria's settlement extent grew ${FACTS.gc_growth_1995_2015_pct} % between 1995 and 2015, and the two maps look identical.`,
       areaBy: ({year, where, undated}) => clauses(
-        `settlement extent to 2015 by ${year}, ${where}`, undatedToo(undated)),
+        `settled land first detected by ${year}, ${where}`, undatedToo(undated)),
       areaAfter: ({year, where}) => clauses(
-        `settlement extent to 2015 appearing after ${year}, ${where}`, UNDATED_EXCLUDED),
+        `settled land first detected after ${year}, ${where}`, UNDATED_EXCLUDED),
       area: areaOf('settlement extent to 2015'),
     },
     'settlement-era-b': {
       ...SETTLEMENT,
       title: 'Settlement extent 2016 →',
       landShare: `${FACTS.land_share_settlement_from_2016_pct}`,
-      note: 'WSF Tracker, twice a year, greenhouses removed. Epoch 1 is a baseline: everything standing by July 2016, not what was built that year.',
-      seam: 'Starts at 2016 and is NOT continuous with the layer above. Do not add the two together — they share the 2016 baseline.',
+      note: 'WSF Tracker, twice a year, greenhouses removed. The first date shows everything standing by July 2016, not what was built that year.',
+      seam: 'The method changes in 2016, so this layer does not continue Settlement extent to 2015. Do not add the two together: both include everything standing by July 2016.',
       areaBy: ({year, where, greenhouses}) => clauses(
-        `settlement extent 2016 → by ${year}, ${where}`,
+        `settled land first detected by ${year}, ${where}`,
         greenhouses && `${greenhouses} km² of greenhouses removed`),
-      areaAfter: ({year, where}) => `settlement extent 2016 → appearing after ${year}, ${where}`,
+      areaAfter: ({year, where}) => `settled land first detected after ${year}, ${where}`,
       area: areaOf('settlement extent 2016 →'),
     },
     'covered-agriculture': {
       title: 'Covered agriculture (greenhouses)',
       landShare: `${FACTS.land_share_greenhouses_pct}`,
-      note: `Removed from the settlement and sealed-surface layers and published separately: WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
+      note: `Removed from the settlement and sealed-surface layers and published separately: on all the islands together, WSF Tracker calls ${FACTS.greenhouse_flagged_pct} % of these parcels built-up.`,
       area: areaOf('covered agriculture (greenhouses)'),
     },
     'density-current': {
@@ -125,7 +126,7 @@ export default {
     },
     'density-trend': {
       title: 'Built surface trend (GHSL)',
-      note: `Square metres of built surface per ~92 m cell. The only source measuring density consistently across the 2015/2016 seam. Do not use it to date recent growth: from ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} it grows by ${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`,
+      note: `Square metres of built surface per ~92 m cell. The only satellite layer that runs from 1975 to 2020 without a change of dataset. Do not use it to date recent growth: from ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} it grows by ${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`,
       // `growth` has its sign; `observed` is one of the words below.
       areaBy: ({year, where, growth, since, observed}) => clauses(
         `built surface in ${year}, ${where}`, growth && `${growth} % since ${since}`, observed),
@@ -140,9 +141,15 @@ export default {
     },
   },
 
-  /** How GHSL knows an epoch, by the word the build publishes for it. */
+  /**
+   * How GHSL knows an epoch, by the word the build publishes for it. The producer names five
+   * sets of images: 1975, 1990, 2000 and 2014 (Landsat) and 2018 (Sentinel-2). So the 2015
+   * and 2020 values are estimates too, near an image and not from one.
+   */
   observed: {
-    observed: 'observed', 'near-observed': 'near-observed', interpolated: 'interpolated',
+    observed: 'from images of that year',
+    'near-observed': 'estimated: the closest images are from 2014 and 2018',
+    interpolated: 'estimated from images of other years',
   },
 
   legend: {
@@ -160,9 +167,9 @@ export default {
 
   /** Under the legend: what the picture on screen can make a reader believe. */
   caption: {
-    zoomedOut: (share) => `Zoomed out, the islands look much fuller than they are: a square is coloured if anything in it is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`,
-    zoomedOutChange: 'Zoomed out, there seems to be much more change than there is: a square is coloured if anything in it is. Zoom in to see it.',
-    recentBuildings: 'Our check against photographs covers 75 % of the places shown as new from 2015 to 2024. About a quarter (25.9 ± 9.6 %) of those already had a building in 2015.',
+    zoomedOut: (share) => `Zoomed out, the islands look much fuller than they are: each point on the screen stands for many squares, and is coloured if any of them is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`,
+    zoomedOutChange: 'Zoomed out, there seems to be much more change than there is: each point on the screen stands for many squares, and is coloured if any of them is. Zoom in to see it.',
+    recentBuildings: 'We checked a sample of the places shown as new from 2015 to 2024. About a quarter (25.9 ± 9.6 %) already had a building in 2015. The sample stands for 75 % of these places, and the rest is unchecked.',
   },
 
   /** The classes of the change layer, by their code in CHANGE_CLASSES (change.js). */

@@ -1052,7 +1052,11 @@ begins in 2005, so **85 % of the building layer's dated area carries a date M3 c
 not check** (`validation.md` §7b; *corrected 2026-12-01: older regional orthophotos
 exist and were not used, so this is unchecked, not uncheckable*). GHSL is the only
 independent source used so far that reaches further back — its **1975, 1990 and 2000
-epochs are observed Landsat**, not interpolation.
+epochs are observed Landsat**, not interpolation. (*Checked again 2026-12-25 in the producer's
+own dataset record:* it names five sets of images, Landsat for 1975, 1990, 2000 and 2014 and
+Sentinel-2 for 2018, and the published dates are interpolated from them. So 2015 and 2020 are
+estimates close to an image, which our statistics call "near-observed", and the map and the
+page now say so in words.)
 
 The two measure different quantities (GHSL = built *surface* m² per ~93 m cell;
 cadastre = building *footprint* area), so levels are not comparable. Shapes are.

@@ -106,11 +106,15 @@ test('the readout calls a layer what the menu calls it', () => {
   for (const [id, {title, area}] of Object.entries(T.layers)) {
     assert.equal(area({where: 'in view'}), `${title.toLowerCase()}, in view`, id);
   }
+});
+
+test('the number and the legend of a settlement layer say the same thing', () => {
+  // The readout said "settlement extent to 2015 by 2015": two years, and neither explained.
   for (const id of ['settlement-era-a', 'settlement-era-b']) {
-    const {title, areaBy, areaAfter} = T.layers[id];
-    assert.equal(areaBy({year: 2016, where: 'in view'}), `${title.toLowerCase()} by 2016, in view`);
-    assert.ok(areaAfter({year: 2016, where: 'in view'})
-      .startsWith(`${title.toLowerCase()} appearing after 2016, in view`));
+    const {legendBy, legendAfter, areaBy, areaAfter} = T.layers[id];
+    const at = {year: 2016, where: 'in view'};
+    assert.equal(areaBy(at), `settled land ${legendBy(2016).toLowerCase()}, in view`, id);
+    assert.ok(areaAfter(at).startsWith(`settled land ${legendAfter(2016).toLowerCase()}, in view`), id);
   }
 });
 
@@ -292,16 +296,21 @@ test('the readout says the whole sentence, on every kind of layer', () => {
   assert.equal(on('buildings-dated', 'state', {extent_by_year: series, undated_km2: 0.004}),
     '2,500.5 km²\nbuildings built or comprehensively rebuilt by 2020, La Palma');
   assert.equal(on('settlement-era-a', 'since', {extent_by_year: series}),
-    '1,500.5 km²\nsettlement extent to 2015 appearing after 2000, La Palma'
+    '1,500.5 km²\nsettled land first detected after 2000, La Palma'
     + ' · undated ground is excluded, it cannot be placed in a period');
   assert.equal(on('settlement-era-b', 'state', {extent_by_epoch: {5: 7}, greenhouse_removed_km2: 3}),
-    '7 km²\nsettlement extent 2016 → by epoch 5, La Palma · 3 km² of greenhouses removed');
+    '7 km²\nsettled land first detected by epoch 5, La Palma · 3 km² of greenhouses removed');
   assert.equal(on('settlement-era-b', 'state', {extent_by_epoch: {5: 7}, greenhouse_removed_km2: 0}),
-    '7 km²\nsettlement extent 2016 → by epoch 5, La Palma');
+    '7 km²\nsettled land first detected by epoch 5, La Palma');
   assert.equal(on('density-trend', 'state', {surface_km2: {1975: 2, 2020: 1}, observed: {2020: 'interpolated'}}),
-    '1 km²\nbuilt surface in 2020, La Palma · -50 % since 1975 · interpolated');
+    '1 km²\nbuilt surface in 2020, La Palma · -50 % since 1975 · estimated from images of other years');
   assert.equal(on('density-trend', 'state', {surface_km2: {1975: 1000, 2020: 999}}),
     '999 km²\nbuilt surface in 2020, La Palma · +0 % since 1975', 'a fall that rounds to zero');
+  // 2020 is not an observation: the page says only 1975, 1990 and 2000 are.
+  assert.match(on('density-trend', 'state', {surface_km2: {1975: 1, 2020: 2}, observed: {2020: 'near-observed'}}),
+    /\+100 % since 1975 · estimated: the closest images are from 2014 and 2018$/);
+  assert.equal(on('density-trend', 'state', {surface_km2: {1975: 76}, observed: {1975: 'observed'}}, {year: 1975}),
+    '76 km²\nbuilt surface in 1975, La Palma · from images of that year', 'no growth since itself');
   assert.equal(on('density-trend', 'state', {surface_km2: {1975: 0, 2020: 0}}),
     '0 km²\nbuilt surface in 2020, La Palma');
   assert.equal(on('covered-agriculture', 'state', {area_km2: 6, survey_year: '2021–2025'}),

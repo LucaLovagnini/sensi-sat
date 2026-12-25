@@ -2,8 +2,8 @@
   "viewer/about-the-data.html": {
     "generated": 34,
     "superscript": 3,
-    "citation": 34,
-    "doi": 2,
+    "citation": 33,
+    "doi": 3,
     "url": 0,
     "entity": 0,
     "css": 0,
@@ -13,8 +13,8 @@
     "regulation": 1,
     "version": 1,
     "comment": 0,
-    "reference": 24,
-    "year": 159,
+    "reference": 25,
+    "year": 170,
     "list_marker": 0
   },
   "README.md": {
@@ -125,8 +125,8 @@
     "regulation": 0,
     "version": 0,
     "comment": 0,
-    "reference": 1,
-    "year": 26,
+    "reference": 0,
+    "year": 24,
     "list_marker": 0
   }
 }

@@ -84,14 +84,10 @@ def render_facts_js() -> str:
     `FACTS_ES` holds the same figures written the Spanish way, for viewer/text.es.js.
     """
     from sensisat import facts as f
-    lo, hi, n = f.seam_drop_range()
     rows = {
         "undated_pct": f"{f.undated_share():.0f}",
         "sealed_vs_built": f"{f.sealed_vs_built_ratio():.1f}",
         "gc_growth_1995_2015_pct": f"{f.growth_pct('settlement-era-a', 'Gran Canaria', 1995, 2015):.0f}",
-        "seam_main_islands": str(n),
-        "seam_drop_lo_pct": f"{lo:.0f}",
-        "seam_drop_hi_pct": f"{hi:.0f}",
         # Archipelago-wide, because the note it fills sits on an archipelago-wide
         # layer: the typed 72 % it replaces was Gran Canaria's share alone.
         "greenhouse_flagged_pct": f"{f.greenhouse_flagged_share():.0f}",
