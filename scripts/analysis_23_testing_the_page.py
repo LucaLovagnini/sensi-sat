@@ -69,12 +69,25 @@ def seam(name: str) -> dict:
     coarse = np.zeros(evo.shape, np.float32)
     reproject(first.astype(np.float32), coarse, src_transform=at, src_crs=code_crs,
               dst_transform=transform, dst_crs=crs, resampling=Resampling.max)
+    # The answer depends on when a 30 m square counts: as soon as a 10 m one touches it (above),
+    # when the centre of one is in it, or when at least half of it is covered.
+    r, c = np.nonzero(first)
+    col = np.floor((at.c + (c + .5) * at.a - transform.c) / transform.a).astype(int)
+    row_ = np.floor((at.f + (r + .5) * at.e - transform.f) / transform.e).astype(int)
+    inside = (row_ >= 0) & (row_ < evo.shape[0]) & (col >= 0) & (col < evo.shape[1])
+    centred = np.zeros(evo.shape, bool)
+    centred[row_[inside], col[inside]] = True
+    half = np.zeros(evo.shape, np.float32)
+    reproject(first.astype(np.float32), half, src_transform=at, src_crs=code_crs,
+              dst_transform=transform, dst_crs=crs, resampling=Resampling.average)
     older = area_km2((evo > 0) & land, transform)
     row = {"island": name, "older_30m_km2": older, "newer_10m_km2": area_km2(first, at),
            "newer_on_30m_km2": area_km2((coarse > 0) & land, transform)}
     row = {k: round(v, 2) if k != "island" else v for k, v in row.items()}
     row["own_squares_pct"] = round(100 * (row["newer_10m_km2"] / older - 1), 1)
     row["same_squares_pct"] = round(100 * (row["newer_on_30m_km2"] / older - 1), 1)
+    row["same_squares_centre_pct"] = round(100 * (area_km2(centred & land, transform) / older - 1), 1)
+    row["same_squares_half_pct"] = round(100 * (area_km2((half >= .5) & land, transform) / older - 1), 1)
     return row
 
 

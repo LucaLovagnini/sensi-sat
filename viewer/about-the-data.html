@@ -315,8 +315,8 @@
     <div class="panel">
       <p><strong>C. Since when?</strong></p>
       <img src="pictures/years-evolution.jpg" width="600" height="600" loading="lazy" alt="The same place. Large yellow squares cover the two groups of houses and the land around them, and only one of the houses alone.">
-      <p>WSF Evolution knows the year, from 1985 to 2015. But its squares are large, and it
-      misses most of the houses alone.</p>
+      <p>WSF Evolution gives a year, from 1985 to 2015. Here it is always 1985, its first one, which
+      means “1985 or earlier”. Its squares are large, and it misses most of the houses alone.</p>
     </div>
     <div class="panel">
       <p><strong>D. Our layer</strong></p>
@@ -330,20 +330,22 @@
     900 m wide. The aerial photograph is from PNOA (CC BY 4.0 scne.es).</figcaption>
   </figure>
 
-  <p>The two datasets do not line up exactly. So the same building can be yellow in picture C and
-  violet in picture D, as may have happened in the middle of the pictures.</p>
+  <p>Notice how the big yellow square in the middle of picture C turns into a few small violet
+  squares in picture D. That is because the two datasets do not line up exactly: WSF Tracker sees
+  buildings right beside the yellow square, not inside it. They may be the same buildings, but
+  we cannot be sure, so we do not give them its year.</p>
 
   <p>In all the islands, the violet part is
   <strong><!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
   37 %
   <!--[[[end]]]--></strong>
   of the settled land in this layer:
-  <!--[[[cog cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km²") ]]]-->
-  87 km²
-  <!--[[[end]]]-->.
-  We do not guess the year. Land with no year has its own colour, and it stays on the screen
-  whatever year you choose. The “Added since” view hides it, because we cannot say when it was
-  added.</p>
+  <!--[[[cog cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².") ]]]-->
+  87 km².
+  <!--[[[end]]]-->
+  Most of it is places that WSF Evolution missed. We do not guess the year. Land with no year has
+  its own colour, and it stays on the screen whatever year you choose. The “Added since” view
+  hides it, because we cannot say when it was added.</p>
 </section>
 
 <section id="buildings">
@@ -870,8 +872,9 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   are in <a href="#buildings">Section 6</a>.</p>
   <p><strong>WSF Evolution against WSF Tracker</strong> (<a href="#method-change">Section 4</a>). We
   compared the settled land of WSF Evolution in 2015 with that of WSF Tracker in July 2016,
-  with greenhouses taken out. When we count both on squares of the same size, WSF Tracker finds
-  <em>more</em> settlement on six of the seven larger islands, and about the same on Lanzarote.</p>
+  with greenhouses taken out. When we count both on the same 30 m squares, and a square counts as soon as WSF
+  Tracker finds anything in it, WSF Tracker covers <em>more</em> land on six of the seven larger
+  islands, and about the same on Lanzarote.</p>
   <p>Our <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">working
   notes</a> have the full details. They are more technical.</p>
 </section>

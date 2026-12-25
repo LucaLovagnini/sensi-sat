@@ -255,13 +255,14 @@ adapter pattern keeps era-a a plug-in so swapping it is one module, not a rewrit
   join that differs by island. Common-grid agreement r 0.63–0.85, Jaccard 0.37–0.61.
   These are the numbers the `seam` record (5.2) carries. Table in
   `docs/data-evaluation.md` §6, data in `docs/figures/data/m0_seam_factors.csv`.
-- **Added 2026-12-24 (analysis 23, `m0_seam_same_squares.csv`): the drop is the pixel
-  size, not less settlement.** Counted on the same 30 m squares, the masked Tracker
-  baseline covers MORE than WSF Evolution on all seven islands, from +6 % on Lanzarote to
-  +94 % on Tenerife and more in the west. Never read the 26–52 % as "sees less". *Corrected
-  2026-12-25:* on Lanzarote the sign depends on how a 10 m pixel is given to a 30 m square. Analysis 23
-  counts every square that a pixel touches (+6 %); by the centre of the pixel it is −10 %. Read it as "about
-  the same". The other six keep their sign either way, from +14 % on Fuerteventura.
+- **Added 2026-12-24, corrected 2026-12-25 (analysis 23, `m0_seam_same_squares.csv`): the
+  drop is mostly the pixel size.** Counted on the same 30 m squares, the answer depends on when
+  a square counts. As soon as a 10 m pixel touches it, the masked Tracker baseline covers more
+  than WSF Evolution on all seven islands (+6 % on Lanzarote, +94 % on Tenerife). With the
+  centre of a pixel inside it, more on six, and 10 % less on Lanzarote. With at least half of
+  it covered, less on six (−33 to −61 %) and more only on La Gomera. So Tracker finds settlement
+  in more places, but fills few 30 m squares. Never read the 26–52 % as "sees less", and never
+  say "more" without the rule.
 - **Loss layer source found (analysis 16):** Copernicus Impervious Built-Up Change
   2021–2024 records 0.060 km² of "loss of cover" inside the Tajogaite lava, and IBU 2024
   shows 0.011 km² built there against 0.909 in 2018. The curated `loss-events`
