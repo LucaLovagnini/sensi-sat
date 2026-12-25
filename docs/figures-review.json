@@ -2,9 +2,9 @@
  "counts": {
   "declarations": 88,
   "generated_regions": 79,
-  "registry_entries": 122,
+  "registry_entries": 123,
   "sections_with_figures": 83,
-  "token_level_figures": 137
+  "token_level_figures": 138
  },
  "figures": {
   "bindings": {
@@ -246,7 +246,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\nfor _rel, _what in zip(g.PAGES, (\"the public page\", \"how SensiSat works, for engineers\"), strict=True):\n    cog.outl(f\"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\nfor _rel, _own in fs[\"page_registries\"].items():\n    cog.outl(f\"| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `{_rel}` alone | {len(_own)} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 88 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 88 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 79 |\n| `sensisat/provenance.HISTORICAL` | the registry | 90 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 51 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 89 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 88 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 79 |\n| `sensisat/provenance.HISTORICAL` | the registry | 91 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 51 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -321,8 +321,8 @@
      "37 %"
     ],
     [
-     "cog.out(f\"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km²\")",
-     "87 km²"
+     "cog.out(f\"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².\")",
+     "87 km²."
     ],
     [
      "cog.out(f\"{f.dated_share():.1f} %\")",
@@ -759,6 +759,7 @@
    "89.5 %",
    "9.5 %",
    "90 %",
+   "900 m",
    "911",
    "92 m",
    "92.9 %",
@@ -2340,6 +2341,7 @@
      "1.24–2.02",
      "1.66×",
      "10",
+     "10 %",
      "10 m",
      "100 m",
      "102",
@@ -2367,6 +2369,7 @@
      "3",
      "30 m",
      "32.4 %",
+     "33",
      "36.5 %",
      "39.7",
      "39.7 km²",
@@ -2390,6 +2393,7 @@
      "6.1 %",
      "60",
      "60,603",
+     "61 %",
      "63 ha",
      "67 %",
      "67.6 %",
@@ -3234,6 +3238,7 @@
     "89.5 %",
     "9.5 %",
     "90 %",
+    "900 m",
     "911",
     "92 m",
     "92.9 %",
@@ -3297,12 +3302,12 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "2aff02de7280212027ac0800ad8f3acaec7fc14f3cc1f14b196dc869ae5eaae7",
+ "fingerprint": "4a598599a967ebe4e675655e4fb71561b50eabd15090ae735996b4732464b466",
  "judgements": {
-  "declarations_plausible": "No declaration changed since the earlier review, in which section 6 of scaling.md and the Layout section of CLAUDE.md were read.",
-  "generated_from_right_fact": "Read the two new regions in about-the-data.html: the area of the settlement layer from 2016 and the greenhouses taken out of it, each beside the sentence that names it; together they give the 305.23 km2 of analysis 10. The 25 regions of how-it-works.html were read in the review made earlier on 2026-12-25 and have not changed. The table in figure-provenance.md counts one more declared number.",
-  "registry_holds_no_live_claim": "One entry was added to the shared list, 305.2: the original dataset with its greenhouses, 305.23 in m0_wsf_tracker.csv, a measurement of September 2026 and not our layer's total, which is generated beside it. The entry of 4.7 now says seven products; 469.5 / 100.3 is unchanged. The entries of how-it-works.html were read in the earlier review; the outside prices were not read again."
+  "declarations_plausible": "Read the corrected bullet in seam-harmonization.md: its figures (+6, +94, -10, -33 to -61 %) are the columns of m0_seam_same_squares.csv, which analysis 23 wrote again with two more columns and the old ones unchanged. The section's declaration still fits.",
+  "generated_from_right_fact": "Read the three regions whose sentence changed in about-the-data.html: 26-52 % is the seam on the five main islands with greenhouses taken out, as its sentence says; 37 % and 87 km2 are the land without a year in the settlement layer to 2015, now called the violet part. The table in figure-provenance.md counts one more declared number.",
+  "registry_holds_no_live_claim": "One entry was added, 900 m: the width of the place in the new figure, VILLAGE_M in scripts/layer_pictures.py, not a claim about a layer. The rest was read in the earlier reviews of 2026-12-25; the outside prices were not read again."
  },
  "reviewed": "2026-12-25",
- "reviewer": "Claude Opus 5.6 (session lead; author of the WSF Tracker row and its two generated numbers, not of the rest; read every item that is new or changed since the review of 2026-12-25 on main, the rest compared by program and identical)"
+ "reviewer": "Claude Opus 5.6 (session lead; author of the rewritten sections 4 and 5; a separate session checked them against the code and the data; every item that is new or changed since the review of the same day for Table 2 read, the rest compared by program and identical)"
 }
