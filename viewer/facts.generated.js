@@ -3,7 +3,7 @@
 // page and the STAC descriptions, so a number cannot be right in one place
 // and wrong in another. Regenerate: python scripts/sync_docs.py
 export const FACTS = {
-  undated_pct: "37",
+  undated_pct: "36",
   sealed_vs_built: "2.1",
   gc_growth_1995_2015_pct: "5",
   greenhouse_flagged_pct: "68",
@@ -22,7 +22,7 @@ export const FACTS = {
 
 // The same figures as Spanish writes them. A date is the same in both.
 export const FACTS_ES = {
-  undated_pct: "37",
+  undated_pct: "36",
   sealed_vs_built: "2,1",
   gc_growth_1995_2015_pct: "5",
   greenhouse_flagged_pct: "68",

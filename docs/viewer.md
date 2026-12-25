@@ -424,7 +424,9 @@ viewer that reads the new one is deployed with it. It sends the rasters first, t
 catalogue and the statistics, then `index.json`. If a file fails, what comes after it waits,
 and the same command run again sends only what is missing.
 
-**A raster that changes gets a new file name, and the old file stays.** The files are read
+**A map file that changes in any way gets a new name, and the old file stays.** Even one
+changed value counts: the blocks are compressed, so it moves the ones behind it, and a map
+that has read the old file's list of blocks would look for them in the wrong place. The files are read
 by pages we no longer control: a map somebody opened before the release, and an `index.json`
 or the first bytes of a raster kept by a browser. Under one name those mix with the new
 file. Both failures were reproduced with the 5 m building layer (issue #86): an old viewer
@@ -434,7 +436,14 @@ blocks it had not read yet. So the layer is `buildings-dated/archipelago-5m.tif`
 (`LayerSpec.mosaic_name`), and `buildings-dated/archipelago.tif` stays on the server for
 the maps that ask for it: `KEPT` in `scripts/prune_r2.py` refuses to delete it.
 
-With both files there, the same view of Las Palmas in every mix, checked in a browser:
+The same day the settlement layer to 2015 became `settlement-era-a/archipelago-aligned.tif`,
+when its years were put in their true place (issue #69), and its old file stays for the same
+reason. There the grid and the codes did not change, so no mix can give a wrong area, but one
+name for both would still let a map read the block index of one file and the blocks of the
+other. Any order is safe for the map, since `index.json` names the new file and the old viewer
+reads it as well as the new one. But upload the data first: the page links to the new file.
+
+With both files of the building layer there, the same view of Las Palmas in every mix, checked in a browser:
 
 | viewer | index.json | raster it reads | the number |
 |---|---|---|---|
@@ -656,8 +665,8 @@ moved them every time.
   slider and the menu are the browser's own. Ours are made of backgrounds, which are taken away.
 - **Everything you press is at least 44 px high**, on small screens and on any screen used by
   touch.
-- **`order` in `style.css` moves the picture, not the Tab key.** So `arrangeControls` in
-  `app.js` also moves the two blocks that hold something to press. It asks `style.css` whether
+- **`order` in `style.css` moves the picture, not the Tab key or a screen reader.** So
+  `arrangePanel` in `app.js` puts the blocks in the same order. It asks `style.css` whether
   the screen is small (`--small-screen`), so the sizes are written in one place.
 - **The chart (§10) comes after the legend**, so the number and the legend stay in sight. As the
   map opens at 390 × 844 the curve is in sight too. With a warning about the year, or in "Added
@@ -692,8 +701,8 @@ CI runs Chromium only. To run the same tests in the engines of Safari and Firefo
 
 ```bash
 npx playwright-core install webkit firefox
-BROWSER=webkit npm run test:browser
-BROWSER=firefox npm run test:browser
+SENSISAT_BROWSER=webkit npm run test:browser
+SENSISAT_BROWSER=firefox npm run test:browser
 ```
 
 In Safari's engine they press Option and Tab together. Safari's Tab key alone goes only to fields

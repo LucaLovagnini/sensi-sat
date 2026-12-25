@@ -134,6 +134,11 @@ greenhouse parcels were masked out (the same footprint as the 115 km² in §2). 
 published layer is masked and clipped to land, so its undated share is smaller; that
 current figure is generated, not typed, in `docs/validation.md` and on the public page.
 
+*Added 2026-12-25 (issue #69):* "the pixel it falls in" was not always the right one. The
+WSF Evolution tiles were joined with a shift of up to one 30 m pixel. They are now placed one
+by one, and the 10 m places are read from the published era-b layer, because the WSF Tracker
+release they came from no longer exists (issue #58). `docs/pipeline.md` §3 has what changed.
+
 **5.4 Numbers that must cross the seam use a bridge, not a splice.** Long-run growth
 from 1985 is reported from products that span the seam with one method: GHSL built
 surface (1975–2020, per P2 it is internally consistent) and, once downloaded,
@@ -177,7 +182,7 @@ adapter pattern keeps era-a a plug-in so swapping it is one module, not a rewrit
    mainland Spain).
 
 ## 7. Open technical items (ours to resolve, not decisions)
-<!-- figures: scripts/analysis_11_undated_roads.py; scripts/analysis_12_undated_vs_crops.py; scripts/analysis_16_copernicus_status.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv; scripts/analysis_23_testing_the_page.py; docs/figures/data/m0_seam_same_squares.csv @ 2026-12-24 -->
+<!-- figures: scripts/analysis_11_undated_roads.py; scripts/analysis_12_undated_vs_crops.py; scripts/analysis_16_copernicus_status.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv; scripts/analysis_23_testing_the_page.py; docs/figures/data/m0_seam_same_squares.csv @ 2026-12-25 -->
 
 - ~~Test the "roads" hypothesis~~ **Tested, not supported** (analysis 11, Gran
   Canaria, 60,603 OSM highway ways, 15 m buffer): 28.7 % of undated pixels lie within
@@ -255,10 +260,16 @@ adapter pattern keeps era-a a plug-in so swapping it is one module, not a rewrit
   join that differs by island. Common-grid agreement r 0.63–0.85, Jaccard 0.37–0.61.
   These are the numbers the `seam` record (5.2) carries. Table in
   `docs/data-evaluation.md` §6, data in `docs/figures/data/m0_seam_factors.csv`.
-- **Added 2026-12-24 (analysis 23, `m0_seam_same_squares.csv`): the drop is the pixel
-  size, not less settlement.** Counted on the same 30 m squares, the masked Tracker
-  baseline covers MORE than WSF Evolution on all seven islands, from +6 % on Lanzarote to
-  +94 % on Tenerife and more in the west. Never read the 26–52 % as "sees less".
+- **Added 2026-12-24, corrected 2026-12-25 (analysis 23, `m0_seam_same_squares.csv`): the
+  drop is mostly the pixel size.** Each 30 m square of WSF Evolution holds exactly nine of our
+  10 m ones, so both can be counted on the same squares. The answer depends on when a square
+  counts. If one settled 10 m square in it is enough, the masked Tracker baseline covers more
+  than WSF Evolution on six of the seven islands (+14 % on Fuerteventura, +24 % on Gran
+  Canaria, +59 % on Tenerife), and 10 % less on Lanzarote. If at least half of it must be
+  settled, it covers less on six (−23 to −58 %) and more only on La Gomera (+38 %). So Tracker
+  finds settlement in more places, but fills few 30 m squares. Never read the 26–52 % as "sees
+  less", and never say "more" without the rule. (An earlier version of this point had three
+  rules and other figures: it was counted on squares that were out of place, issue #69.)
 - **Loss layer source found (analysis 16):** Copernicus Impervious Built-Up Change
   2021–2024 records 0.060 km² of "loss of cover" inside the Tajogaite lava, and IBU 2024
   shows 0.011 km² built there against 0.909 in 2018. The curated `loss-events`

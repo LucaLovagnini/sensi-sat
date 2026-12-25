@@ -219,8 +219,8 @@ than the Workers path it replaced, which was free to ~1.5M visits/month.
 *Note of 2026-12-25.* The 5 million assume 2 reads for each visit. Measured in the browser on
 the release with the 5 m building layer, opening the map takes 4 reads (the index and 3 of the
 first layer). A visit that then zooms in to a town, looks at the other six layers and moves the
-slider of the GHSL layer (Global Human Settlement Layer: built surface at 10 dates, one band
-of the file for each) through its dates makes 50 on a laptop and 40 on a phone. At 50 reads the free
+slider of the GHSL layer (Global Human Settlement Layer: built surface, the ground covered by
+buildings, at 10 dates; each date is one band, a grid of values inside the file) through its dates makes 50 on a laptop and 40 on a phone. At 50 reads the free
 allowance lasts for 10,000,000 / 50 = 200,000 visits a month. A million visits make
 1,000,000 × 50 = 50,000,000 reads, of which 40,000,000 are paid: 40 × $0.36 = about $14.40.
 These are estimates: the reads were counted in a browser on a local copy, not on a bill from R2.

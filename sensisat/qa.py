@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import rasterio
+import rasterio.windows
 from rasterio.transform import Affine
 
 from .config import FIGURES
@@ -356,6 +357,31 @@ def mosaic_readback(path: Path, island_paths: list[Path], layer: str) -> Gate:
                 f"{n:,d} values differ" if n else "")
 
 
+def same_places(era_a: Path, era_b: Path, *, rows: int = 1024) -> Gate:
+    """Do the two settlement layers stand on the same places?
+
+    `settlement-era-a` is drawn on the first map of `settlement-era-b` (code 1), and the
+    page, the map's notes and the figure of the village all say so. Building only the later
+    layer again would break that without a sign: every other check compares a layer with its
+    own files. Run on the published files, whenever either was written and before publishing.
+    """
+    criterion = "built to 2015 == code 1 from 2016"
+    try:
+        with rasterio.open(era_a) as a, rasterio.open(era_b) as b:
+            if not same_grid((a.transform, a.shape), (b.transform, b.shape)):
+                raise ValueError("the two files are not on the same grid")
+            n = 0
+            for top in range(0, a.height, rows):
+                window = rasterio.windows.Window(0, top, a.width, min(rows, a.height - top))
+                n += int(((a.read(1, window=window) != 0) != (b.read(1, window=window) == 1)).sum())
+    except Exception as exc:
+        return Gate("same-places", "settlement-era-a", "archipelago", False, None, criterion,
+                    f"{type(exc).__name__}: {exc}")
+    return Gate("same-places", "settlement-era-a", "archipelago", n == 0, n, criterion,
+                f"{n:,d} squares differ: rebuild it with python scripts/build.py "
+                "--layer settlement-era-a --no-seam" if n else "")
+
+
 def mosaic_statistics(path: Path, layer: str, encoding: str, per_island: dict) -> Gate:
     """Does the map hold the areas its own statistics publish?
 
@@ -372,11 +398,16 @@ def mosaic_statistics(path: Path, layer: str, encoding: str, per_island: dict) -
     Compared: every layer's headline area, in the layer's own measure (as
     `build.headline_km2` defines it), and on the stacked layers every band the
     statistics give a figure for: each period's new cover and loss of cover on
-    `loss-events`, each epoch's built surface on `density-trend`. Each island's
+    `loss-events`, each epoch's built surface on `density-trend`. On the layers that say
+    when, also the area built by each year or half-year. Without it, the island files of
+    before issue #69 could be joined under the new file's name and pass: the places were the
+    same and the total was too, and only the years were old. Each island's
     figure is rounded before it is stored, so the sum may be off by up to 0.5 of
     the last stored digit per island, and that is the tolerance.
     """
     from .datasets.copernicus import LOSS_OF_COVER, NEW_COVER
+    from .encoding import YEAR_OFFSET
+    from .layers import built_by
     from .mosaic import band_totals
 
     criterion = "mosaic areas == summed statistics"
@@ -387,7 +418,11 @@ def mosaic_statistics(path: Path, layer: str, encoding: str, per_island: dict) -
         props = [entry.get("properties", {}) for entry in per_island.values()]
         first = props[0]
         stacked_change = "change_km2" in first
-        totals = band_totals(path, classes=(NEW_COVER, LOSS_OF_COVER) if stacked_change else ())
+        # The running total by date, and what to take from a date to get the value in the file.
+        series, offset = next(((key, off) for key, off in (("extent_by_year", YEAR_OFFSET), ("extent_by_epoch", 0))
+                               if any(key in p for p in props)), (None, 0))
+        totals = band_totals(path, classes=(NEW_COVER, LOSS_OF_COVER) if stacked_change else (),
+                             every_value=series is not None)
 
         def headline(t: list[dict]) -> float:
             if encoding == "percent":
@@ -403,6 +438,11 @@ def mosaic_statistics(path: Path, layer: str, encoding: str, per_island: dict) -
             for i, epoch in enumerate(first["epochs"]):
                 checks.append((f"{epoch} surface", totals[i]["sum"] / 1e6,
                                sum(p["surface_km2"][str(epoch)] for p in props), 3))
+        if series:
+            by_value = np.cumsum(totals[0]["value_km2"])
+            dates = sorted({int(d) for p in props for d in p[series]})
+            checks += [(f"built by {'half-year ' if series == 'extent_by_epoch' else ''}{date}", by_value[date - offset],
+                        sum(built_by(p[series], date) for p in props), 3) for date in dates]
         if stacked_change:
             for i, period in enumerate(first["periods"]):
                 for key, code in (("new_cover_km2", NEW_COVER), ("loss_of_cover_km2", LOSS_OF_COVER)):

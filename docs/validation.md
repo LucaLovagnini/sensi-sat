@@ -358,7 +358,7 @@ dedicated stratum because M0 could not explain it: in the satellite settlement l
 that class is
 
 <!--[[[cog cog.outl(f"**{f.undated_share():.0f} % of the 2016 footprint**") ]]]-->
-**37 % of the 2016 footprint**
+**36 % of the 2016 footprint**
 <!--[[[end]]]-->
 
 (M0 measured 43 % on the raw, unmasked Tracker baseline).

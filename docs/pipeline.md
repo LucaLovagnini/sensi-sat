@@ -173,6 +173,70 @@ or `88-01-01`, which could be 1888 or 1988. A two-digit year is genuinely
 ambiguous, so it stays undated rather than being resolved to whichever century
 looks likelier.
 
+### Where the years were, until 2026-12-25
+<!-- figures: scripts/analysis_27_where_the_years_were.py; docs/figures/data/settlement_years_moved.csv; docs/figures/data/settlement_years_position.csv @ 2026-12-25 -->
+
+WSF Evolution comes in *tiles*, separate files of 2 × 2 degrees each. To cut an island out of
+them, `raster.read_window` joins them with rasterio's `merge`. That function makes one
+picture whose corner is the corner of the box asked for, and moves every tile by a whole
+number of its 30 m pixels to fit. The box never starts at the edge of a pixel, so every
+tile was drawn out of place, and two tiles of one island by different amounts (issue #69).
+
+On our 10 m grid the published years were one square away on most islands, two on the east
+of El Hierro (18 m west), and three on Gran Canaria south of 28.01° N, where one tile ends
+and the next begins: 30 m too far north, and 9 m west. The places were right all along.
+
+Now `raster.place_tiles` puts each tile on the grid by itself, from its own corner. No
+rounding is left: a WSF Evolution pixel is exactly three of ours wide, and its edges fall on
+edges of ours. The places are the same, square by square. The year changed on 22.84 km² of
+239.06 (9.6 %):
+
+| island | settled km² | got a year | lost it | another year | no year, before → after |
+|---|---:|---:|---:|---:|---|
+| El Hierro | 2.48 | 0.04 | 0.05 | 0.03 | 75.5 → 75.9 % |
+| La Palma | 11.40 | 0.29 | 0.50 | 0.13 | 61.4 → 63.3 % |
+| La Gomera | 3.22 | 0.03 | 0.04 | 0.03 | 78.1 → 78.5 % |
+| Tenerife | 95.05 | 1.80 | 2.13 | 1.15 | 41.2 → 41.6 % |
+| Gran Canaria | 75.43 | 3.06 | 2.00 | 2.89 | 33.4 → 32.0 % |
+| Fuerteventura | 23.26 | 0.59 | 0.42 | 3.69 | 31.9 → 31.2 % |
+| Lanzarote | 28.07 | 0.32 | 0.28 | 3.30 | 15.1 → 14.9 % |
+| La Graciosa | 0.16 | 0.01 | 0.00 | 0.05 | 8.8 → 7.7 % |
+| all islands | 239.06 | 6.15 | 5.43 | 11.26 | 36.6 → 36.3 % |
+
+**How we know that they are in place now.** Since every 10 m square lies inside one WSF
+Evolution square, there is one right answer for each, and it can be read in the original
+file. Each tile was put on the grid a second time by GDAL's own reprojection, which our code
+does not use here. In the new file every settled square carries the value of the WSF
+Evolution square around it (100 %). In the old one 9.6 % did not, and they matched best
+one to three squares away, on every island.
+
+**What this does not repair.** WSF Evolution is itself out of line with what stands on the
+ground. In its true position it fits the places of WSF Tracker best when it is moved, and
+the buildings of the cadastre agree on where:
+
+| where | WSF Evolution lies, against WSF Tracker | against the cadastre |
+|---|---|---|
+| Gran Canaria, south of 28.01° N | 14 m north | 12 m north |
+| Gran Canaria, north of it | 15 m north, 3 m east | 16 m north, 4 m east |
+| La Palma | 37 m north, 22 m east | 36 m north, 23 m east |
+| La Gomera | 16 m north, 19 m east | 23 m north, 17 m east |
+| Tenerife, north of 28.01° N | 8 m south, 12 m west | 8 m south, 13 m west |
+| Fuerteventura and Lanzarote | within 5 m | within 4 m |
+
+So the two halves of Gran Canaria now agree, where before the southern one was about 30 m
+further north. But on La Palma, La Gomera and Tenerife the old mistake happened to push the
+years part of the way back. There, putting them where their producer says they are makes them
+fit WSF Tracker slightly less, and a little more land has no year. We do not move the dataset
+to fit another one: the offset differs from island to island, nobody has published a
+correction, and one of our own would be a guess drawn as a measurement.
+
+The other sources that go through `read_window` have the same fault and are not repaired yet
+([issue #69](https://github.com/LucaLovagnini/sensi-sat/issues/69)). Among them is the
+published GHSL layer, `density-trend`: every cell is drawn half a cell too far north (46 m)
+and half a cell too far east (41 m). In its true place the archipelago's total for 2020 would
+be 153.08 km² where we publish 152.87 (counted once on 2026-12-25; no script records it), because some cells at the coast then fall inside the
+outline of the island. The page about the data says that the layer is out of place.
+
 ## 4. The checks that run on every build
 <!-- figures: sensisat/qa.py @ 2026-09-19 -->
 
@@ -188,6 +252,7 @@ number with a confidence interval. These catch the failures that are knowable
 | **growth-only** | a year encoding that has been broken by merging sources in the wrong order |
 | **loss rate** | loss faster than anything physical could produce — which is how a method change disguises itself |
 | **agreement** | our footprint disagreeing with an unrelated producer's beyond what different definitions explain |
+| **same places** | one settlement layer rebuilt without the other: the layer to 2015 must stand exactly on the first map of the layer from 2016 |
 | **grid alignment** | two layers of one island silently half a pixel apart, and a 5 m layer that does not cut the shared pixels exactly in four |
 | **valid COG / valid STAC** | a file a browser or another person's tools cannot read |
 
@@ -233,8 +298,18 @@ python scripts/build.py --all                              # everything
 python scripts/build.py --layer buildings-dated --island "Gran Canaria"
 python scripts/build.py --all --skip-existing               # resume
 python scripts/build.py --seam-only                         # measure only the seam again
+python scripts/build.py --layer settlement-era-a --no-seam  # draw only the years to 2015 again
 pytest                                                      # the unit tests
 ```
+
+**The years to 2015 can be drawn again without WSF Tracker.** The producer deletes each
+release of that dataset when the next one comes out (issue #58), and the one behind the
+published layers is gone. So `settlement-era-a` reads its places from the island files of
+`settlement-era-b` (code 1, the first map: greenhouses already taken out, already clipped to
+the island), and its years from the WSF Evolution tiles in `data/raw/wsf_evolution/`. The
+last command above needs only those, asks no server for the data, and leaves the other six
+layers as they are, byte for byte. `build.py --all` builds the later layer first for the
+same reason. Until issue #58 is closed, never run it, nor any build without `--no-seam`.
 
 The first run of anything cadastral downloads 88 municipality archives from the
 Spanish Catastro. That is the one slow step, it is cached, and only the building

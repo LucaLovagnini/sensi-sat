@@ -92,7 +92,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | | |
 |---|---|
 | `sensisat/` | the package — adapters, grid, encoding, derivation, QA, catalogue |
-| `scripts/analysis_01..26` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
+| `scripts/analysis_01..27` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
 | `scripts/build.py` | M2: produce, check and catalogue the seven layers |
 | `scripts/verify_m2.py` | M2's acceptance criteria as an executable check |
 | `scripts/m3_*.py` | M3: `sample` (draw), `label` via viewer, `score` (Olofsson), `rescore` (the same judgements against the 5 m layer, Stehman), `diagnose`, `recheck`, `review` |
@@ -104,7 +104,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | `viewer/` | M4: the map. `python viewer/serve.py` then open `/viewer/`. The words on the map are in `viewer/text.en.js`. **The page loads `app.bundle.js`** — after editing `app.js`, `text.en.js` or any other module of the map, run `cd viewer && npm run build` |
 | `viewer/browser/` | the pages in a real browser, at phone and desktop size: `cd viewer && npm run test:browser` (needs `npx playwright-core install --only-shell chromium` once). Not part of `npm test` or `pytest`; CI runs it in the `tests` job. After changing a page, `style.css` or `about.css`, run it: `docs/viewer.md` §9 |
 | `scripts/social_image.py` | draws `viewer/social-preview.png`, the picture a shared link shows, and `favicon.ico`; full-resolution pixels only, no basemap, and one figure, the cadastre's access date, because the figure gate cannot read a picture. Redraw after reading the cadastre again |
-| `scripts/layer_pictures.py` | draws `viewer/pictures/`, one town in each layer, for the first table of the public page. Redraw after a rebuild; a test fails until then |
+| `scripts/layer_pictures.py` | draws `viewer/pictures/`: one town in each layer, for the first table of the public page, and one village in the two datasets behind the settlement layer, for the figure on places without a year. Redraw after a rebuild; a test fails until then |
 | `tests/` | the pytest suite over small fixture rasters — `pytest` counts them |
 | `sensisat/figures.py`, `tests/test_documented_numbers.py` | the figure gate: what a figure is, and the tests that every one is accounted for |
 | `scripts/review_figures.py`, `.claude/skills/verify-figures/` | the three judgements the gate cannot make, and their attestation `docs/figures-review.json` |
@@ -171,7 +171,7 @@ These each cost real time to find. Read before touching the data code.
    (issue #86). Read a file's transform; count in 10 m pixels with `grid.parts_of`; make
    a finer grid with `grid.split`, never with `for_island(island, PIXEL_DEG / 2)`, which
    does not line up on every island. In the viewer, `entry.pixelDeg` and `rowAreas()`.
-   **A raster that changes gets a new file name** (`LayerSpec.mosaic_name`,
+   **A map file that changes in any way gets a new name** (`LayerSpec.mosaic_name`,
    `catalog.mosaic_path`; never type `archipelago.tif`), and the old file stays on the
    server, because maps and indexes already in browsers go on reading it.
 3. **Extent and surface are different quantities.** Extent = pixels *containing*
@@ -310,6 +310,11 @@ These each cost real time to find. Read before touching the data code.
     the release.** Change the Spanish, then run
     `python scripts/translation.py accept <file> <text>`. Never edit the `<!-- en … -->`
     comment above a Spanish text by hand.
+28. **Joining tiles with rasterio's `merge` moves them.** It fits every tile to the box asked
+    for, by whole source pixels, and returns the box's corner as if nothing had moved. The
+    years of `settlement-era-a` were up to 30 m away because of it, by a different amount for
+    each tile (issue #69, `docs/pipeline.md` §3). Place tiles with `raster.place_tiles`.
+    `raster.read_window` still has the fault, and GHSL and the seam still use it.
 
 ## Before the site goes public
 <!-- figures: scripts/build.py; scripts/publish.py @ 2026-09-21 -->
@@ -367,16 +372,22 @@ guidelines. It is a different *system* from the Claude sessions that write most 
 the code — its own prompts, retrieval and linters — but not a guaranteed different
 model family: CodeRabbit states that code is sent to "OpenAI and/or Anthropic".
 
-1. Work on a branch, never on `main`; push it and open a pull request.
-2. **Trigger the review by hand** — comment `@coderabbitai review` on the pull request.
+1. Work on a branch, never on `main`.
+2. **Before opening the pull request, always run `/code-review`** on the finished change, in
+   a session that did not write it, and wait for its result. Fix what it finds, and run it
+   again if the fixes change code. Only then push and open the pull request. Never run it at
+   the same time as CodeRabbit, whose reviews are rationed: they are not for problems that
+   our own review finds. (Added 2026-12-25.)
+3. **Trigger the review by hand** — comment `@coderabbitai review` on the pull request.
    Since 2026-11-24 CodeRabbit skips automatic reviews here because the repository
    has too few stars, and its check then concludes *skipped*, which GitHub counts as
    passed. Wait for "Review completed" on the head commit (the merge step has the one
    exception); `/triage-review` has the commands, and re-triggers after every push.
-3. Answer every thread with `/triage-review <PR>`: verify the claim, then **fixed**
+4. Answer every thread with `/triage-review <PR>`: verify the claim, then **fixed**
    (with the commit), **rejected** (with the evidence) or **parked** (with the issue),
-   reply, and only then resolve.
-4. Merge, **only when the commit being merged says "Review completed"**. Branch
+   reply, and only then resolve. **If the answers change code, run `/code-review` again**
+   before pushing and triggering CodeRabbit again.
+5. Merge, **only when the commit being merged says "Review completed"**. Branch
    protection refuses the merge until CodeRabbit's status exists, the `tests` workflow
    has passed (required since 2026-12-03, #55) and every conversation is resolved, but
    it cannot tell a skipped or paused review from a real one, so this check is ours

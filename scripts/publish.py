@@ -62,6 +62,8 @@ VIEWER_FILES = ["index.html", "about-the-data.html", "how-it-works.html", "style
                 "icon.svg", "favicon.ico", "social-preview.png",
                 # The pictures of the first table: scripts/layer_pictures.py draws them.
                 "pictures/place.jpg", *(f"pictures/{layer}.png" for layer in LAYERS),
+                # One village in two datasets and in the layer made of them, same script.
+                *(f"pictures/years-{name}.jpg" for name in ("place", "tracker", "evolution", "ours")),
                 "_headers"]          # security headers, read by the assets platform
 
 
@@ -576,6 +578,8 @@ def main() -> int:
     print("Each map against its statistics:")
     gates = [qa.mosaic_statistics(mosaic_path(PROCESSED, name), name, spec.encoding, stats.get(name, {}))
              for name, spec in sorted(LAYERS.items())]
+    gates.append(qa.same_places(*(mosaic_path(PROCESSED, name)
+                                  for name in ("settlement-era-a", "settlement-era-b"))))
     passed, measured, _ = qa.summarise(gates)
     if passed != measured:
         # The layers by name, never --all: while a satellite source is offline (issue #58)
