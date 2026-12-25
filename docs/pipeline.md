@@ -234,7 +234,7 @@ The other sources that go through `read_window` have the same fault and are not 
 ([issue #69](https://github.com/LucaLovagnini/sensi-sat/issues/69)). Among them is the
 published GHSL layer, `density-trend`: every cell is drawn half a cell too far north (46 m)
 and half a cell too far east (41 m). In its true place the archipelago's total for 2020 would
-be 153.08 km² where we publish 152.87, because some cells at the coast then fall inside the
+be 153.08 km² where we publish 152.87 (counted once on 2026-12-25; no script records it), because some cells at the coast then fall inside the
 outline of the island. The page about the data says that the layer is out of place.
 
 ## 4. The checks that run on every build
