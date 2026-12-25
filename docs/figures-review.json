@@ -2208,11 +2208,13 @@
      "0.06",
      "0.36",
      "1",
+     "1,000,000 ×",
      "1.2,",
      "1.27",
      "1.28 ×",
      "1.5",
      "10",
+     "10,000,000",
      "100,000",
      "100311",
      "1102",
@@ -2234,11 +2236,14 @@
      "4.6",
      "4.88 MiB",
      "40",
+     "40 ×",
+     "40,000,000",
      "403",
      "416",
      "5",
      "5 m",
      "50",
+     "50,000,000",
      "500",
      "6",
      "6.98 MiB",
@@ -3308,11 +3313,11 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "645e835b6025e45b27e043aedfe446b1a9a973c969055cb4ff86369ac66869f6",
+ "fingerprint": "ee5617fe41158bb7a682541794e7d006045d6bf08eb180cb51d8d3bc017ca80f",
  "judgements": {
-  "declarations_plausible": "Read the declaration of scaling.md section 6 with its two dated notes: the reads of a visit come from the browser measurement it now names, and the straight line of the first note was compared with the table above it. In CLAUDE.md, Layout, the range of analysis scripts and the four missing numbers were compared with the files on disk.",
-  "generated_from_right_fact": "Read the 25 generated regions of how-it-works.html, code beside sentence: width and size of each layer in Table 1, the size of a square at 28 degrees and the 13-15 % that follows from it, the seam, the undated share, the greenhouses, the zoomed-out copies (recomputed from zoomed_out_copies.csv, which analysis 26 wrote again byte for byte), and the published sizes. Each fact is the one its sentence names. Also the regenerated table in figure-provenance.md.",
-  "registry_holds_no_live_claim": "Read the 45 entries of the page's own list. The ones measured in this project were traced to their CSV or document, and the arithmetic done again (visits, dollars, 48x, 4x, 1.0 and 15.1 %). None is a live claim: 37 % is what the layer held on 2026-09-21, and 5 %, 49 and 15 equal live values by coincidence. The outside prices (Cloudflare, CloudFront) were not read again: the entries give the date on which the author read them. The shared list has not changed."
+  "declarations_plausible": "Read section 6 of scaling.md, the only section whose figures changed: the new ones are the steps of the note's own arithmetic, 10,000,000 / 50, 1,000,000 x 50 and 40 x 0.36, done again by hand.",
+  "generated_from_right_fact": "No generated region has changed code or output since the review made earlier on 2026-12-25 for this page; one sentence before the published sizes is longer and still about them. In that review the 25 regions of how-it-works.html were read, code beside sentence, and each fact is the one its sentence names.",
+  "registry_holds_no_live_claim": "No entry was added or removed since that review; the text of the 100 MiB entry now says that it is the default limit, which publish.py --budget-mib confirms. In that review the page's 45 entries were read: the ones measured in this project were traced to their CSV or document, none is a live claim, and the outside prices were not read again."
  },
  "reviewed": "2026-12-25",
  "reviewer": "Claude Opus 5.6 (session lead; not the author of the page; read every item that is new or changed since the review of 2026-12-25 on main, the rest compared by program and identical)"
