@@ -199,7 +199,7 @@ cog.outl(f"{km2(area('buildings-dated', 'Gran Canaria'))} km² of buildings on G
 <!--[[[end]]]-->
 
 ## 5. The readout follows the map
-<!-- figures: viewer/count.js; scripts/publish.py; sensisat/raster.py; measured:browser decode timings and a slider sweep in Chrome against the published layers on 2026-09-25; measured:browser-versus-rasterio parity on identical windows over HTTP on 2026-09-25; measured:overview inflation read off the published buildings-dated mosaic at 8x and 32x, and per island, on 2026-09-25 — pinned in tests/test_coverage.py; tests/test_coverage.py @ 2026-09-25 -->
+<!-- figures: viewer/count.js; scripts/publish.py; sensisat/raster.py; measured:browser decode timings and a slider sweep in Chrome against the published layers on 2026-09-25; measured:browser-versus-rasterio parity on identical windows over HTTP on 2026-09-25; measured:overview inflation read off the published buildings-dated mosaic at 8x and 32x, and per island, on 2026-09-25 — pinned in tests/test_coverage.py; tests/test_coverage.py; measured:the same overview inflation, the bytes of every 1024-pixel block and the phone measurements below, on the 5 m building layer and the 10 m one it replaced, 2026-12-25 (issue #86) @ 2026-12-25 -->
 
 The number beside the map describes **what is on screen at that moment** —
 the archipelago, an island, a city, a neighbourhood — and updates as you pan and
@@ -219,19 +219,30 @@ children is full. On `buildings-dated`:
 cog.outl("| what the browser holds | implied built area |")
 cog.outl("|---|---|")
 cog.outl(f"| full resolution | **{km2(area('buildings-dated'))} km²** ← the published figure |")
-cog.outl("| zoomed out 8× | 1,026.7 km² |")
-cog.outl("| zoomed out 32× | **3,310.3 km²** |")
+cog.outl("| zoomed out 8× | 579.7 km² |")
+cog.outl("| zoomed out 32× | 2,012.5 km² |")
+cog.outl("| zoomed out 64× | **3,463.3 km²** |")
 ]]]-->
 | what the browser holds | implied built area |
 |---|---|
 | full resolution | **104.32 km²** ← the published figure |
-| zoomed out 8× | 1,026.7 km² |
-| zoomed out 32× | **3,310.3 km²** |
+| zoomed out 8× | 579.7 km² |
+| zoomed out 32× | 2,012.5 km² |
+| zoomed out 64× | **3,463.3 km²** |
 <!--[[[end]]]-->
 
+(On the 10 m layer it was 1,026.7 km² at 8× and 3,310.3 km² at 32×: about the same at the
+same size of pixel on the ground.)
+
 No correction factor exists, because the error depends on how clustered the
-buildings are: at 32× it is 23.9× on dense Gran Canaria against 101.7× on
-scattered El Hierro. `tests/test_coverage.py` pins both.
+buildings are: at 64× it is 24.6× on dense Gran Canaria against 114.9× on
+scattered El Hierro. `tests/test_coverage.py` pins the principle on made-up islands.
+
+This is also why the map warns that a zoomed-out picture looks too full, from the point
+where one screen pixel covers four of the layer's own. The size of those is read from
+each file when it opens, so on the 5 m building layer the warning comes at half the
+distance it does on the 10 m layers. At that point the picture covers 3.4 times the
+ground that is built; on the 10 m layer it covered 4.6 times.
 
 ### Two regimes, and no new published data
 
@@ -284,6 +295,30 @@ two different ways, for a reason invisible to the reader. `blockSpan()` uses
 `ceil(width / tile)`, which cannot change while the zoom holds still; the real read
 may touch one extra row and column, and the budget is set knowing it.
 
+**On the 5 m building layer the budget is the same view, not the same blocks.** One of
+its blocks covers a quarter (1/4) of the ground. Counted in its own blocks, the number would
+stop following the map at views half as wide, on that layer alone. So `budgetBlock()`
+measures a file's blocks in the ground they would cover at 10 m, and counting ends at the
+same zoom on every layer. The price is bytes, not four times as many, because most of a
+finer picture is empty: for the heaviest view that is still counted, anywhere on Gran
+Canaria or Tenerife, 970 KiB of blocks against 640 KiB at 10 m.
+
+Measured in a simulated phone (390 × 844, three pixels per point, processor slowed four
+times, fast 4G), on local copies, building layer only:
+
+| | 10 m | 5 m |
+|---|---:|---:|
+| opening the map | 192 KiB | 192 KiB |
+| zooming into Las Palmas, four views of it about 6 km wide | 576 KiB | 512, 512, 704 and 704 KiB |
+| zooming into Santa Cruz | 576 KiB | 640 KiB |
+| the two cities in views twice as wide | 576 KiB | 768 and 896 KiB |
+| first count of Las Palmas, download included | 1.1–1.2 s | 1.2–1.5 s |
+| counting again, nothing to download | 0.03–0.04 s | 0.08–0.11 s |
+
+The areas in view agree: 5.93 km² at 10 m and 5.92 at 5 m over Las Palmas, 5.74 and 5.75
+over Santa Cruz. The accepted price was about 0.7 MB for a city (issue #86). Smaller
+blocks were tried and cost more (`sensisat/mosaic.py`).
+
 **Both numbers were set by testing, not by argument.** A first attempt used a 2 km
 threshold, and in use the number then sat unchanged on an island total across a
 tenfold (10×) zoom range, which reads as a broken panel rather than a design.
@@ -317,12 +352,20 @@ east-west at 28°N, about 88 m² rather than 100 (CLAUDE.md #2). The viewer must
 work that out for itself — that would be a second definition of ground area, in a
 language where nothing checks it, and the wrong answer looks entirely plausible.
 
-`publish.py` writes 22 values into `index.json` (250 bytes), generated by
+`publish.py` writes 22 values into `index.json` (under 300 bytes), generated by
 `raster.row_areas_m2`, the same function every published figure comes from; the
-viewer interpolates between them. Sampling every 0.1° is enough because the
+viewer interpolates between them. They are the areas of a 10 m pixel, and the table says
+so (`pixel_deg`). The size of a file's own pixels is read from the file, and
+`rowAreas()` scales one to the other: a 5 m pixel is a quarter of a 10 m one. Nothing in
+the viewer assumes a pixel size. The table's name in `index.json` changed when this did
+(`pixel_area_m2` is now `ground_area`), so that an older map still in a browser's cache
+does not find it and falls back to island totals, instead of reporting four times the
+buildings. Sampling every 0.1° is enough because the
 quantity follows `cos(latitude)` and moves only about 2 % across the archipelago.
 `tests/test_viewer_count.py` runs the real JavaScript lookup over the real table
-and compares it against the Python function at eight latitudes.
+and compares it against the Python function at eight latitudes, for both sizes of pixel,
+and `tests/test_count_real_data.py` counts whole islands of the published files and
+compares every year with the build's own statistics.
 
 ### What is deliberately not counted
 
