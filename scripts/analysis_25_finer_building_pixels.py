@@ -148,6 +148,8 @@ def main() -> None:
     ap.add_argument("--shifts", type=int, default=20, help="random grid positions per pixel size")
     ap.add_argument("--extent-only", action="store_true", help="part 3 alone")
     args = ap.parse_args()
+    if args.shifts < 2:
+        ap.error("--shifts must be 2 or more: one position has no spread to compare a difference with")
     compare_extents()
     if args.extent_only:
         return

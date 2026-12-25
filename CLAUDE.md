@@ -62,10 +62,12 @@ against the 100 km² of footprint.
 definition — a *reforma integral* resets the year (`data-evaluation.md` §11). That is
 one of three observed reasons why about a third (32.6 % ± 9.6) of the squares the 10 m map
 marked as new construction 2015–2024 already held a building in 2015. The other two are
-older registered buildings that raster lost or drew just outside the square (on the 5 m
-layer, 25.9 % ± 9.6 of the squares that both maps call new), and shells left
+older registered buildings that raster lost or drew just outside the square, and shells left
 unfinished in the 2008 crash and completed years later (`validation.md` §5). The
-renovation part is a definition we misread, not a data fault.
+renovation part is a definition we misread, not a data fault. Among the squares that the
+10 m and the 5 m map both call new, 25.9 % ± 9.6 (21 of 81) already held a building in 2015.
+That is another set of squares, not an improved figure, and only 1 of the 21 has an older
+registered building inside it (§11).
 
 **The decisions are in `docs/decisions.md`.** The plan that held them
 (`~/.claude/plans/ok-i-think-that-purrfect-horizon.md`, kept outside the repo on

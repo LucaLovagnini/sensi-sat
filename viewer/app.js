@@ -691,8 +691,8 @@ function renderLegend() {
 
 /**
  * The layers draw their overviews by "coloured if anything inside is" (CLAUDE.md #13), so
- * a coarse pixel paints far more land than is built. From four of the layer's own pixels
- * to one on screen, that is most of what a reader sees.
+ * a coarse pixel paints far more land than is built. From a screen pixel as
+ * wide as 4 of the layer's own, so over 16 of them, that is most of what a reader sees.
  *
  * Its OWN pixels: the building layer's are 5 m, the others' 10 m or more. The size is read
  * from the file by showLayer(), so until the file is open there is no warning, and no

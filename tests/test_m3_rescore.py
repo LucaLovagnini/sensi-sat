@@ -129,7 +129,37 @@ def test_the_same_map_in_finer_pixels_gives_the_same_30_m_squares(monkeypatch, t
         write_cog(tmp_path / "buildings-dated" / "tenerife.tif",
                   year.repeat(parts, 0).repeat(parts, 1), transform, "EPSG:4326")
         areas, pools = m3_sample.survey(["Tenerife"], unit_px=3)
+        steps = [t.a / PIXEL_DEG for p in pools.values() for _, t, *_ in p]
+        assert steps and steps == pytest.approx([3] * len(steps)), "the cells are not three 10 m pixels wide, 30 m"
         found.append((areas, {k: [(r.tolist(), c.tolist(), v.tolist()) for _, _, r, c, v in p] for k, p in pools.items()}))
     assert found[0][1] == found[1][1]
     assert found[0][0] == pytest.approx(found[1][0])
     assert found[0][0]["new_2015_2024"] > 0
+
+
+def test_a_10_m_file_is_not_scored_as_the_new_map(monkeypatch, tmp_path):
+    """The two maps have the same file names, so a checkout that was not rebuilt would
+    compare the 10 m map with itself, find that nothing changed and overwrite the results."""
+    from types import SimpleNamespace
+
+    from sensisat.grid import PIXEL_DEG, for_island, split
+    from sensisat.raster import write_cog
+
+    transform, shape = for_island("La Graciosa")[0], (60, 40)
+    was = SimpleNamespace(transform=transform, shape=shape)
+    monkeypatch.setattr(rescore, "PROCESSED", tmp_path)
+    path = tmp_path / "buildings-dated" / "la-graciosa.tif"
+
+    fine, fine_shape = split(transform, shape, 2)
+    write_cog(path, np.ones(fine_shape, "uint8"), fine, "EPSG:4326")
+    years, at = rescore.new_map("La Graciosa", was)
+    assert years.shape == (120, 80) and at.a == pytest.approx(PIXEL_DEG / 2)
+
+    write_cog(path, np.ones(shape, "uint8"), transform, "EPSG:4326")
+    with pytest.raises(SystemExit, match="--layer buildings-dated"):
+        rescore.new_map("La Graciosa", was)
+
+    # The right size of pixel, half a 10 m pixel off.
+    write_cog(path, np.ones(fine_shape, "uint8"), fine * fine.translation(1, 0), "EPSG:4326")
+    with pytest.raises(SystemExit, match="not the 5 m layer"):
+        rescore.new_map("La Graciosa", was)

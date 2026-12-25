@@ -382,10 +382,9 @@ for name, ours, m0 in rows:
 <!--[[[end]]]-->
 
 <!--[[[cog
-from sensisat.layers import LAYERS
 excess = f"{100 * (area_by('buildings-dated', 2020) / 100.3 - 1):.1f} %"
 cog.outl(f"The cadastre's {excess} excess over M0 is not an error in either: M0 used HISDAC-ES, "
-         f"which sums exact polygon areas, while this rasterises polygons onto {LAYERS['buildings-dated'].resolution_m} m "
+         f"which sums exact polygon areas, while this rasterises polygons onto {f.resolution_m('buildings-dated')} m "
          "pixels. A pixel is built when a building covers its centre, so each building comes out a "
          "little large or a little small and the errors cancel. The two measure "
          f"slightly different things and agreeing to {excess} is what should happen.")

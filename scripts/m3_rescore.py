@@ -157,10 +157,28 @@ def reasons(island: str, coarse, fine, wanted: np.ndarray, built_by: int | None 
     return np.where(wanted, old + 2 * lost, 0)
 
 
+def new_map(island: str, was) -> tuple[np.ndarray, object]:
+    """The published 5 m layer of one island, as (year codes, transform).
+
+    Refused when it is not cut exactly two by two from the 10 m grid of `was`. A checkout
+    that was not rebuilt still holds the 10 m files under the same island names, and
+    scoring one of those would find that nothing changed and overwrite the results.
+    """
+    import rasterio
+
+    from sensisat.grid import nests
+
+    path = PROCESSED / "buildings-dated" / f"{island.lower().replace(' ', '-')}.tif"
+    with rasterio.open(path) as src:
+        if not nests((src.transform, src.shape), (was.transform, was.shape), parts=2):
+            raise SystemExit(f"{path} is not the 5 m layer (its pixels are {src.transform.a:.3e} degrees wide): "
+                             "rebuild it with python scripts/build.py --layer buildings-dated --no-seam")
+        return src.read(1), src.transform
+
+
 def compare_maps() -> tuple[pd.DataFrame, dict[str, str], pd.DataFrame]:
     """Areas by (old class, new class) over the land the sample was drawn from, the new
     map's claim for each judged square, and why squares changed."""
-    import rasterio
     from affine import Affine
     from m3_old_map import ten_metre_map
 
@@ -186,9 +204,8 @@ def compare_maps() -> tuple[pd.DataFrame, dict[str, str], pd.DataFrame]:
         old, frame = claims_on(was.read(1), land, transform)
         frame &= old < n
 
-        path = PROCESSED / "buildings-dated" / f"{island.lower().replace(' ', '-')}.tif"
-        with rasterio.open(path) as src:
-            fine, at, fine_shape = src.read(1), src.transform, src.shape
+        fine, at = new_map(island, was)
+        fine_shape = fine.shape
         new, _ = claims_on(fine, np.ones(fine.shape, bool), at)
         assert new.shape == old.shape, f"{island}: the two maps do not cut into the same squares"
 

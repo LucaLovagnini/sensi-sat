@@ -239,7 +239,7 @@ buildings are: at 64× it is 24.6× on dense Gran Canaria against 114.9× on
 scattered El Hierro. `tests/test_coverage.py` pins the principle on made-up islands.
 
 This is also why the map warns that a zoomed-out picture looks too full, from the point
-where one screen pixel covers four of the layer's own. The size of those is read from
+where one screen pixel is as wide as 4 of the layer's own, and so covers 16. The size of those is read from
 each file when it opens, so on the 5 m building layer the warning comes at half the
 distance it does on the 10 m layers. At that point the picture covers 3.4 times the
 ground that is built; on the 10 m layer it covered 4.6 times.
@@ -309,7 +309,7 @@ times, fast 4G), on local copies, building layer only:
 | | 10 m | 5 m |
 |---|---:|---:|
 | opening the map | 192 KiB | 192 KiB |
-| zooming into Las Palmas, four views of it about 6 km wide | 576 KiB | 512, 512, 704 and 704 KiB |
+| zooming into Las Palmas, 4 views of it about 6 km wide | 576 KiB | 512, 512, 704 and 704 KiB |
 | zooming into Santa Cruz | 576 KiB | 640 KiB |
 | the two cities in views twice as wide | 576 KiB | 768 and 896 KiB |
 | first count of Las Palmas, download included | 1.1–1.2 s | 1.2–1.5 s |
@@ -480,7 +480,7 @@ or it works here and is missing on the site; `tests/test_publish.py` compares th
 ### The thing that nearly stopped this working
 
 **Cloudflare's Workers Assets platform ignores the `Range` header.** Measured on
-the live site: five consecutive requests for the first kilobyte of a 1.5 MB COG
+the live site: 5 consecutive requests for the first kilobyte of a 1.5 MB COG
 all came back `200` with the whole file. Since a Cloud-Optimized GeoTIFF is
 *defined* by being read in slices, and geotiff.js fails outright rather than
 degrading, every data layer silently failed to render while the page itself looked

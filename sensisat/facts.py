@@ -351,6 +351,12 @@ def pixel_metres(lat: float) -> tuple[float, float, float]:
     return ns, ew, ns * ew
 
 
+def resolution_m(layer: str) -> int:
+    """The nominal width of a layer's pixels in metres, as the layer declares it."""
+    from .layers import LAYERS
+    return LAYERS[layer].resolution_m
+
+
 def pixel_area_range(layer: str | None = None) -> tuple[float, float]:
     """(smallest, largest) pixel area in m2 across the archipelago's latitude span: of a
     shared 10 m pixel, or of a layer that cuts those into smaller ones.

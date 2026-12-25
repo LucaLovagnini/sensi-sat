@@ -688,7 +688,7 @@ centres instead of 9 (`concepts.md` §2).
 **Most of the change is at edges.** Asked of the register's own outlines, 73 % of that land
 is squares where only the edge of a building the old map already drew now enters. 23 % is
 squares with only buildings the old map had lost, and 4 % has both. Half (49 %) of the
-squares hold a single 5 m pixel, and 77 % hold one or two.
+squares hold 1 pixel of 5 m, and 77 % hold 1 or 2.
 
 **The method, and why it is not simply the old one.** Squares were drawn separately from
 each class of the *old* map (its strata), so a square stands for as much land as its old
@@ -744,14 +744,14 @@ all right, the ranges become 70.8–98.6 %, 42.6–82.1 % and 36.0–84.4 %, and
 out the luck of the draw.
 
 For "no building" the unsure squares move the figure between 96.8 % and 98.4 %. That figure
-has a caveat of its own: all 9 squares counted as wrong are among the eleven doubtful ones
+has a caveat of its own: all 9 squares counted as wrong are among the 11 doubtful ones
 of issue #24, most of which show no building on a second look (§4). And the step from 98.0
-to 98.4 is two of those eleven changing class, not a measured improvement.
+to 98.4 is 2 of those 11 changing class, not a measured improvement.
 
 **Do not quote 94.7 % ± 7.0 for the pre-2015 class.** It is what the standard formula
-gives, and it rests on six squares, each standing for 12.8 km²: three the photographs
-could not settle, two right, one wrong. Its interval assumes many squares. The formula
-also takes the class for 363.7 km² when it is 408.6, mostly because half (3) of those six are
+gives, and it rests on 6 squares, each standing for 12.8 km²: 3 the photographs
+could not settle, 2 right, 1 wrong. Its interval assumes many squares. The formula
+also takes the class for 363.7 km² when it is 408.6, mostly because 3 of those 6 are
 unsure and left out.
 
 **The new class lost squares that were mostly wrong.** Of the 92 usable squares the old map
@@ -760,7 +760,7 @@ in only 2 of those 11, against 57 of the 81 that stayed new; a difference this l
 come from chance about once in a thousand times (Fisher's exact test, p = 0.001). In the
 other 9 they show a building in 2015, as the new map now says. In 7 of those 9 the older
 building was already on the 10 m map, just outside the square, and the 5 m pixels show that
-its edge enters it. In 2 a building the 10 m map had lost appears, in one of them together
+its edge enters it. In 2 a building the 10 m map had lost appears, in 1 of them together
 with an edge. **Whether the whole class is better is not known:** a quarter (24.4 %) of it
 is unjudged, and the ranges above contain the old 64.1 %.
 

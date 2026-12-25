@@ -25,7 +25,9 @@ they are kept as they were.
   docs/figures/data/m0_wsf_image_quality.csv
 
     python scripts/analysis_22_extent_and_surface_one_source.py [--islands "Lanzarote"]
-    python scripts/analysis_22_extent_and_surface_one_source.py --growth-only    # 1 and 2: no download
+    python scripts/analysis_22_extent_and_surface_one_source.py --growth-only
+        # 1 and 2 only: skips the image quality scores of 3 and their download. It still
+        # needs the WSF Evolution tiles, and fetches those that are not on disk.
 """
 
 from __future__ import annotations

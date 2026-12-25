@@ -226,7 +226,7 @@ function fakeElements() {
                                 dispatchEvent() { this.oninput?.({target: this}); }});
 }
 
-test('the map is zoomed out when one screen pixel covers four of the layer\'s, or more', () => {
+test('the map is zoomed out when one screen pixel is as wide as four of the layer\'s, or more', () => {
   const [, rule] = CODE.match(/const zoomedOut = ([^;]+);/);
   const at = (resolution, layer) => new Function('map', 'state', `return (${rule})();`)(
     {getView: () => ({getResolution: () => resolution})},

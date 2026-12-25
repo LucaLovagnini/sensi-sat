@@ -209,8 +209,8 @@ on the same 30 m pixels:
 *Measured again on 2026-12-25, when the layer went to 5 m pixels (issue #86):* the same
 script now gives +132.0 % and +167.1 % for Fuerteventura, +63.3 % and +78.8 % for
 Lanzarote, +37.6 % and +58.8 % for Gran Canaria, +53.9 % and +72.2 % for Tenerife, and
-on no island does the faster of the two change (`m0_extent_surface_cadastre_5m.csv`). Surface moved by less than
-one point. Extent moved more because finer pixels miss fewer of the squares a building
+on no island does the faster of the two change (`m0_extent_surface_cadastre_5m.csv`). Surface moved by less
+than 1 percentage point. Extent moved more because finer pixels miss fewer of the squares a building
 only just enters, in both years; analysis 25 shows both versions sitting below the extent
 of the outlines themselves, and the finer one nearer.
 
