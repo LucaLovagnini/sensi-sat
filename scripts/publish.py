@@ -578,6 +578,8 @@ def main() -> int:
     print("Each map against its statistics:")
     gates = [qa.mosaic_statistics(mosaic_path(PROCESSED, name), name, spec.encoding, stats.get(name, {}))
              for name, spec in sorted(LAYERS.items())]
+    gates.append(qa.same_places(*(mosaic_path(PROCESSED, name)
+                                  for name in ("settlement-era-a", "settlement-era-b"))))
     passed, measured, _ = qa.summarise(gates)
     if passed != measured:
         # The layers by name, never --all: while a satellite source is offline (issue #58)

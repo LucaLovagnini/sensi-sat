@@ -337,7 +337,7 @@
 
   <p>In all the islands, the violet part is
   <strong><!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
-  37 %
+  36 %
   <!--[[[end]]]--></strong>
   of the settled land in this layer:
   <!--[[[cog cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².") ]]]-->
@@ -524,37 +524,37 @@
     <tbody>
       <tr><td>La Gomera</td><td class="num">72.8 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'La Gomera'):.1f} %") ]]]-->
-21.9 %
+21.5 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>La Palma</td><td class="num">74.5 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'La Palma'):.1f} %") ]]]-->
-38.6 %
+36.7 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>El Hierro</td><td class="num">75.0 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'El Hierro'):.1f} %") ]]]-->
-24.5 %
+24.1 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>Gran Canaria</td><td class="num">58.4 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Gran Canaria'):.1f} %") ]]]-->
-66.6 %
+68.0 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>Tenerife</td><td class="num">59.3 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Tenerife'):.1f} %") ]]]-->
-58.8 %
+58.4 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>Lanzarote</td><td class="num">64.2 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Lanzarote'):.1f} %") ]]]-->
-84.9 %
+85.1 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>Fuerteventura</td><td class="num">63.7 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Fuerteventura'):.1f} %") ]]]-->
-68.1 %
+68.8 %
 <!--[[[end]]]-->
       </td></tr>
     </tbody>
@@ -570,7 +570,7 @@
   <p class="takeaway">Having a year does not make it the right year. On Fuerteventura and
   Lanzarote most of the settled land has one, but many places got it too late
   (<a href="#extent-surface">Section 3</a>). On the other islands of <a href="#table-4">Table 4</a>, <!--[[[cog lo, hi = f.baseline_year_share_range(); cog.out(f"{lo:.0f}–{hi:.0f} %") ]]]-->
-  87–94 %
+  87–95 %
   <!--[[[end]]]-->
   of that land has the year 1985, the first of the dataset, which means “1985 or earlier”.</p>
 </section>
@@ -726,7 +726,7 @@
 0 = no building drawn. 1 to 127 = the year it was built or comprehensively rebuilt: add 1899, so 1 is 1900 or earlier and 127 is 2026. 255 = a registered outline without a year, which may not be a building. Pixel size: about 5 m.
 <!--[[[end]]]-->
       </td></tr>
-      <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-a/archipelago.tif">Settlement extent to 2015</a></td><td>
+      <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-a/archipelago-aligned.tif">Settlement extent to 2015</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("settlement-era-a")) ]]]-->
 0 = no settlement. 86 to 116 = the year the satellite record first shows settlement there: add 1899, so 86 is 1985 or earlier and 116 is 2015. 255 = settled by 2016-07, year unknown. A second band only says whether the year is known: 1 = yes, 2 = no, 0 = no settlement. Pixel size: about 10 m.
 <!--[[[end]]]-->

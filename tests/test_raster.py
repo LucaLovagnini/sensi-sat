@@ -10,7 +10,7 @@ import rasterio
 
 from sensisat.config import EARTH_EQUATORIAL_M_PER_DEG, EARTH_MERIDIONAL_M_PER_DEG, pixel_area_m2
 from sensisat.grid import PIXEL_DEG
-from sensisat.raster import area_km2, fraction_grid, iou, row_areas_m2, write_cog
+from sensisat.raster import area_km2, fraction_grid, iou, place_tiles, row_areas_m2, write_cog
 
 
 def test_pixel_area_shrinks_with_latitude():
@@ -52,6 +52,55 @@ def test_fraction_grid_preserves_total_area(tiny_transform, square_mask):
     # row_areas_m2 already reflects the coarse cell size, so no extra factor here.
     coarse_total = (frac * row_areas_m2(frac.shape, coarse)).sum()
     assert math.isclose(fine, coarse_total, rel_tol=1e-3)
+
+
+def _tile(path, west, north, step, values):
+    """A tile on a grid of its own: no declared nodata, like WSF Evolution's."""
+    from rasterio.transform import from_origin
+    with rasterio.open(path, "w", driver="GTiff", height=values.shape[0], width=values.shape[1], count=1,
+                       dtype="int32", crs="EPSG:4326", transform=from_origin(west, north, step, step)) as dst:
+        dst.write(values.astype("int32"), 1)
+    return path
+
+
+def test_each_tile_is_placed_from_its_own_corner(tmp_path, tiny_transform):
+    """Issue #69. Two tiles whose grids do not line up, one above the other. On the joined
+    way every tile was moved by a whole number of its pixels to fit one common grid, so
+    each landed in a wrong place of its own. Checked against the plain definition, one
+    pixel at a time: the value of the tile's pixel under the centre of ours."""
+    step = 3 * PIXEL_DEG
+    west, top = tiny_transform.c, tiny_transform.f
+    rng = np.random.default_rng(69)
+    upper, lower = rng.integers(1985, 2016, (2, 8, 14))
+    lower[2:4, 3:5] = 0                                     # never settled
+    corners = [(west - 1.4 * step, top + 1.8 * step), (west - 0.7 * step, top - 5.45 * step)]
+    paths = [_tile(tmp_path / f"{i}.tif", *corner, step, values)
+             for i, (corner, values) in enumerate(zip(corners, (upper, lower), strict=True))]
+
+    shape = (33, 30)
+    placed = place_tiles(paths, tiny_transform, shape)
+    from_upper = from_lower = 0
+    for row in range(shape[0]):
+        for col in range(shape[1]):
+            lon, lat = tiny_transform * (col + .5, row + .5)
+            want = 0
+            for (w, n), values in zip(corners, (upper, lower), strict=True):
+                r, c = math.floor((n - lat) / step), math.floor((lon - w) / step)
+                if want == 0 and 0 <= r < 8 and 0 <= c < 14:
+                    want = values[r, c]
+                    from_upper, from_lower = from_upper + (values is upper), from_lower + (values is lower)
+            assert placed[row, col] == want, (row, col)
+    assert min(from_upper, from_lower) > 300, "one of the two tiles was hardly used"
+
+
+def test_a_tile_outside_the_grid_or_in_another_projection_is_not_drawn(tmp_path, tiny_transform):
+    import pytest
+    far = _tile(tmp_path / "far.tif", 0.0, 0.0, PIXEL_DEG, np.full((4, 4), 1990))
+    assert not place_tiles([far], tiny_transform, (5, 5)).any()
+    with pytest.raises(ValueError, match="the grid in EPSG:3857"):
+        place_tiles([far], tiny_transform, (5, 5), crs="EPSG:3857")
+    with pytest.raises(ValueError, match="no tiles"):
+        place_tiles([], tiny_transform, (5, 5))
 
 
 def test_iou_ignores_the_empty_background():

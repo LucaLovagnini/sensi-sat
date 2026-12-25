@@ -4,6 +4,9 @@
     python scripts/build.py --all
     python scripts/build.py --all --skip-existing        # resume an interrupted run
     python scripts/build.py --seam-only                  # measure only the 2015/2016 seam again
+    python scripts/build.py --layer settlement-era-a --no-seam   # only the years to 2015: their
+                                                         # places come from settlement-era-b's
+                                                         # island files, not from WSF Tracker
 
 Everything lands in data/processed/ and is verified locally. There is no cloud and
 no server in M2: the output is exactly the set of files M4 would upload, so the
@@ -343,6 +346,9 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
         gates += [qa.cog_valid(out, name, "archipelago"), qa.mosaic_readback(out, paths, name),
                   qa.mosaic_statistics(out, name, layers.LAYERS[name].encoding,
                                        stats.get(name, {}))]
+    settled = [catalog.mosaic_path(PROCESSED, name) for name in ("settlement-era-a", "settlement-era-b")]
+    if set(settled) & set(written) and all(p.exists() for p in settled):   # a first build makes one at a time
+        gates.append(qa.same_places(*settled))
     return written, gates
 
 
@@ -499,7 +505,7 @@ def main() -> int:
             return 1
         return 0 if passed == measured else 2
 
-    chosen_layers = sorted(layers.LAYERS) if args.all else args.layer
+    chosen_layers = layers.build_order(layers.LAYERS if args.all else set(args.layer))
     chosen_islands = args.island or sorted(ISLAND_BBOX)
     # --skip-existing keeps every file it finds, so all of them are asked.
     rewritten = {(a, b) for a in chosen_layers for b in chosen_islands} if not args.skip_existing else set()

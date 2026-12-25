@@ -92,7 +92,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | | |
 |---|---|
 | `sensisat/` | the package — adapters, grid, encoding, derivation, QA, catalogue |
-| `scripts/analysis_01..26` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
+| `scripts/analysis_01..27` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
 | `scripts/build.py` | M2: produce, check and catalogue the seven layers |
 | `scripts/verify_m2.py` | M2's acceptance criteria as an executable check |
 | `scripts/m3_*.py` | M3: `sample` (draw), `label` via viewer, `score` (Olofsson), `rescore` (the same judgements against the 5 m layer, Stehman), `diagnose`, `recheck`, `review` |
@@ -309,6 +309,11 @@ These each cost real time to find. Read before touching the data code.
     the release.** Change the Spanish, then run
     `python scripts/translation.py accept <file> <text>`. Never edit the `<!-- en … -->`
     comment above a Spanish text by hand.
+28. **Joining tiles with rasterio's `merge` moves them.** It fits every tile to the box asked
+    for, by whole source pixels, and returns the box's corner as if nothing had moved. The
+    years of `settlement-era-a` were up to 30 m away because of it, by a different amount for
+    each tile (issue #69, `docs/pipeline.md` §3). Place tiles with `raster.place_tiles`.
+    `raster.read_window` still has the fault, and GHSL and the seam still use it.
 
 ## Before the site goes public
 <!-- figures: scripts/build.py; scripts/publish.py @ 2026-09-21 -->

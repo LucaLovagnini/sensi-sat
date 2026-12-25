@@ -558,6 +558,17 @@ def test_the_ten_metre_file_stays_on_the_server_when_nothing_links_to_it():
     assert "10 m building layer" in refusals([old], set(), set(), set())[old]
 
 
+def test_the_file_with_the_years_out_of_place_stays_on_the_server():
+    """The same for the settlement layer: a map left open over the release would read the old
+    file's index of blocks and then blocks of the new one (issue #69)."""
+    from prune_r2 import refusals
+
+    from sensisat.catalog import mosaic_file
+
+    old = "settlement-era-a/archipelago.tif"
+    assert mosaic_file("settlement-era-a") != "archipelago.tif"
+    assert "out of place" in refusals([old], set(), set(), set())[old]
+
 
 def test_prune_does_not_read_a_failed_check_as_absence(monkeypatch):
     """Only a 404 means "gone". A 403 or a timeout means "unknown", and stops.

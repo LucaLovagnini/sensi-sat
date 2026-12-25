@@ -434,7 +434,14 @@ blocks it had not read yet. So the layer is `buildings-dated/archipelago-5m.tif`
 (`LayerSpec.mosaic_name`), and `buildings-dated/archipelago.tif` stays on the server for
 the maps that ask for it: `KEPT` in `scripts/prune_r2.py` refuses to delete it.
 
-With both files there, the same view of Las Palmas in every mix, checked in a browser:
+The same day the settlement layer to 2015 became `settlement-era-a/archipelago-aligned.tif`,
+when its years were put in their true place (issue #69), and its old file stays for the same
+reason. There the grid and the codes did not change, so no mix can give a wrong area, but one
+name for both would still let a map read the block index of one file and the blocks of the
+other. Any order of upload and deploy is safe: `index.json` names the new file, which the old
+viewer reads as well as the new one.
+
+With both files of the building layer there, the same view of Las Palmas in every mix, checked in a browser:
 
 | viewer | index.json | raster it reads | the number |
 |---|---|---|---|

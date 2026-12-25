@@ -393,3 +393,21 @@ def test_a_map_with_no_statistics_or_no_file_fails_rather_than_skipping(tmp_path
     gate = qa.mosaic_statistics(tmp_path / "absent.tif", "loss-events", "epoch first built",
                                 {"x": {"headline_km2": 1.0, "properties": {}}})
     assert not gate.passed and not gate.skipped
+
+
+def test_the_two_settlement_layers_must_stand_on_the_same_places(tmp_path, tiny_transform):
+    """The layer to 2015 is drawn on the first map of the later one. Rebuilding only the later
+    one would leave the first on places that no longer match, and nothing else would say so."""
+    later = np.zeros((1, 32, 32), "uint8")
+    later[0, 4:20, 4:20], later[0, 4:8, 4:8] = 1, 7                   # 7: built after 2016
+    years = np.zeros((2, 32, 32), "uint8")
+    years[:, later[0] == 1] = 90
+    b = _island_file(tmp_path / "b.tif", later, tiny_transform)
+    good = qa.same_places(_island_file(tmp_path / "a.tif", years, tiny_transform), b, rows=5)
+    assert good.passed and good.value == 0
+    years[0, 30, 30] = 255
+    bad = qa.same_places(_island_file(tmp_path / "bad.tif", years, tiny_transform), b, rows=5)
+    assert not bad.passed and bad.value == 1 and "--layer settlement-era-a --no-seam" in bad.detail
+    moved = _island_file(tmp_path / "moved.tif", years, tiny_transform * tiny_transform.translation(1, 0))
+    assert "not on the same grid" in qa.same_places(moved, b).detail
+    assert not qa.same_places(tmp_path / "absent.tif", b).passed

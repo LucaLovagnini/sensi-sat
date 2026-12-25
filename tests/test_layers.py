@@ -277,6 +277,94 @@ def test_the_density_layers_declare_no_nodata(monkeypatch, tiny_transform):
             assert "nodata" not in inspect.getsource(spec.build), name
 
 
+@pytest.fixture
+def two_tiles(tmp_path, monkeypatch):
+    """A small island over the edge between two WSF Evolution tiles, with nothing on disk but
+    them and the island's file of `settlement-era-b`. Nothing may ask the producer's server."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from sensisat.datasets import crops, wsf
+    from sensisat.grid import PIXEL_DEG, snap
+    from sensisat.raster import write_cog
+
+    transform, shape = snap((-15.52, 27.99, -15.50, 28.03))
+    raw, processed = tmp_path / "raw", tmp_path / "processed"
+    (raw / "wsf_evolution").mkdir(parents=True)
+    step, rng = 3 * PIXEL_DEG, np.random.default_rng(7)
+    tiles = {}
+    # Two corners that are not a whole number of tile pixels apart, nor from our grid.
+    for (lat, south), shift in {(26, 27.985): .85, (28, 28.0101): .3}.items():
+        values = rng.integers(1984, 2018, (100, 120)).astype("int32")      # 1984: written as 0
+        values[values == 1984] = 0
+        corner = from_origin(-15.525 + shift * step, south + (100 + shift) * step, step, step)
+        path = raw / "wsf_evolution" / f"WSFevolution_v1_-16_{lat}.tif"
+        with rasterio.open(path, "w", driver="GTiff", height=100, width=120, count=1, dtype="int32",
+                           crs="EPSG:4326", transform=corner) as dst:
+            dst.write(values, 1)
+        tiles[lat] = (corner, values)
+    epochs = rng.integers(0, 4, shape).astype("uint8")
+    write_cog(processed / "settlement-era-b" / "gran-canaria.tif", epochs, transform, "EPSG:4326")
+
+    monkeypatch.setattr(layers, "PROCESSED", processed)
+    monkeypatch.setattr(layers, "for_island", lambda island: (transform, shape))
+    monkeypatch.setattr(wsf, "RAW", raw)
+    monkeypatch.setattr(wsf, "head", lambda url: pytest.fail("the producer's server was asked"))
+    monkeypatch.setattr(crops, "survey_year", lambda island: 2024)
+
+    def true_years():
+        out = np.zeros(shape, int)
+        rows, cols = np.indices(shape)
+        for lat in (26, 28):
+            corner, values = tiles[lat]
+            c = np.floor((transform.c + (cols + .5) * transform.a - corner.c) / corner.a).astype(int)
+            r = np.floor((transform.f + (rows + .5) * transform.e - corner.f) / corner.e).astype(int)
+            here = (r >= 0) & (r < 100) & (c >= 0) & (c < 120) & (out == 0)
+            out[here] = values[r[here], c[here]]
+        return np.where(out > 2015, 0, out)
+    return epochs, true_years(), raw
+
+
+def test_the_settlement_years_come_from_the_ground_they_belong_to(two_tiles):
+    """Issue #69, on the layer itself: the places are code 1 of the later layer, square by
+    square, and each year is that of the satellite square it lies in, in both tiles."""
+    import numpy as np
+
+    from sensisat import encoding as enc
+
+    epochs, truth, _ = two_tiles
+    years, known = layers.build("settlement-era-a", "Gran Canaria").data
+    places = epochs == 1
+    assert np.array_equal(years != enc.NOT_BUILT, places)
+    assert np.array_equal(enc.decode_year(years[places & (truth > 0)]), truth[places & (truth > 0)])
+    assert (years[places & (truth == 0)] == enc.UNDATED).all()
+    assert np.array_equal(known, np.select([~places, truth > 0], [enc.P_NOT_BUILT, enc.P_DATED], enc.P_UNDATED))
+
+
+def test_a_missing_tile_or_later_layer_stops_the_build(two_tiles, monkeypatch):
+    """Skipped, a missing tile would read as land without a year (issue #58)."""
+    from sensisat.datasets import wsf
+
+    raw = two_tiles[2]
+    monkeypatch.setattr(wsf, "head", lambda url: (404, None))
+    (raw / "wsf_evolution" / "WSFevolution_v1_-16_28.tif").unlink()
+    with pytest.raises(FileNotFoundError, match="tile -16,28"):
+        layers.build("settlement-era-a", "Gran Canaria")
+    (layers.PROCESSED / "settlement-era-b" / "gran-canaria.tif").unlink()
+    with pytest.raises(FileNotFoundError, match="build settlement-era-b first"):
+        layers.build("settlement-era-a", "Gran Canaria")
+
+
+def test_a_layer_drawn_from_another_is_built_after_it():
+    order = layers.build_order(layers.LAYERS)
+    assert sorted(order) == sorted(layers.LAYERS)
+    for name, spec in layers.LAYERS.items():
+        if spec.drawn_from:
+            assert order.index(spec.drawn_from) < order.index(name)
+    assert layers.LAYERS["settlement-era-a"].drawn_from == "settlement-era-b"
+
+
 def test_the_layers_checked_against_empty_ground_do_not_depend_on_what_they_measure():
     """The build looks for buildings on ground where none may stand. That check used to
     ask for measure "extent", so naming the building layer's measure correctly would

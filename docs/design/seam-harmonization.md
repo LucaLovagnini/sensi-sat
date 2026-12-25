@@ -134,6 +134,11 @@ greenhouse parcels were masked out (the same footprint as the 115 km² in §2). 
 published layer is masked and clipped to land, so its undated share is smaller; that
 current figure is generated, not typed, in `docs/validation.md` and on the public page.
 
+*Added 2026-12-25 (issue #69):* "the pixel it falls in" was not always the right one. The
+WSF Evolution tiles were joined with a shift of up to one 30 m pixel. They are now placed one
+by one, and the 10 m places are read from the published era-b layer, because the WSF Tracker
+release they came from no longer exists (issue #58). `docs/pipeline.md` §3 has what changed.
+
 **5.4 Numbers that must cross the seam use a bridge, not a splice.** Long-run growth
 from 1985 is reported from products that span the seam with one method: GHSL built
 surface (1975–2020, per P2 it is internally consistent) and, once downloaded,

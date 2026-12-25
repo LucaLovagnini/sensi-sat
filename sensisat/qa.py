@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import rasterio
+import rasterio.windows
 from rasterio.transform import Affine
 
 from .config import FIGURES
@@ -354,6 +355,31 @@ def mosaic_readback(path: Path, island_paths: list[Path], layer: str) -> Gate:
                     f"{type(exc).__name__}: {exc}")
     return Gate("read-back", layer, "archipelago", n == 0, n, criterion,
                 f"{n:,d} values differ" if n else "")
+
+
+def same_places(era_a: Path, era_b: Path, *, rows: int = 1024) -> Gate:
+    """Do the two settlement layers stand on the same places?
+
+    `settlement-era-a` is drawn on the first map of `settlement-era-b` (code 1), and the
+    page, the map's notes and the figure of the village all say so. Building only the later
+    layer again would break that without a sign: every other check compares a layer with its
+    own files. Run on the published files, whenever either was written and before publishing.
+    """
+    criterion = "built to 2015 == code 1 from 2016"
+    try:
+        with rasterio.open(era_a) as a, rasterio.open(era_b) as b:
+            if not same_grid((a.transform, a.shape), (b.transform, b.shape)):
+                raise ValueError("the two files are not on the same grid")
+            n = 0
+            for top in range(0, a.height, rows):
+                window = rasterio.windows.Window(0, top, a.width, min(rows, a.height - top))
+                n += int(((a.read(1, window=window) != 0) != (b.read(1, window=window) == 1)).sum())
+    except Exception as exc:
+        return Gate("same-places", "settlement-era-a", "archipelago", False, None, criterion,
+                    f"{type(exc).__name__}: {exc}")
+    return Gate("same-places", "settlement-era-a", "archipelago", n == 0, n, criterion,
+                f"{n:,d} squares differ: rebuild it with python scripts/build.py "
+                "--layer settlement-era-a --no-seam" if n else "")
 
 
 def mosaic_statistics(path: Path, layer: str, encoding: str, per_island: dict) -> Gate:
