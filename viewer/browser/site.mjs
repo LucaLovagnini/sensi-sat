@@ -146,12 +146,19 @@ export async function stop() {
 }
 
 /**
+ * What a page without its data is right to do: ask for the two lists of the data, in the places
+ * where they can be, and say in the console that there is none. Firefox says only "Error".
+ */
+const NO_DATA = [/(127\.0\.0\.1:\d+\/data\/(processed\/)?|https:\/\/data\.sensisat\.org\/)(index|catalog)\.json\b/,
+                 /^console: Error(: no catalogue found in [^]*)? \(http:\/\/127\.0\.0\.1:\d+\/app\.bundle\.js\)$/];
+
+/**
  * Open a page on a screen, hand it to `use`, and then require that nothing went wrong on it:
  * no error in the console, and no request to another machine.
  *
  * `without` takes something away from the visitor: 'script', the 'data', a CSS unit, 'dvh', or
  * the 'chart' from index.html, as in a copy older than the script.
- * Without the data the console must have errors, so there they are not counted.
+ * Without the data some problems must come, and only those are not counted: NO_DATA.
  * `old` names files to serve as they were at BEFORE, for a visitor who loads the page during
  * a release and gets a part of each.
  */
@@ -160,6 +167,7 @@ export async function open(path, {width, height, touch = false, without, old = [
     ...(touch && ENGINE !== 'firefox' && {isMobile: true}), javaScriptEnabled: without !== 'script'});
   context.setDefaultTimeout(10_000);
   const problems = [];
+  const note = (problem) => { if (without !== 'data' || !NO_DATA.some((known) => known.test(problem))) problems.push(problem); };
   const listed = () => problems.map((problem) => `\n  ${problem}`).join('');
   try {
     await context.route((url) => url.origin !== origin, (route) => {
@@ -168,7 +176,7 @@ export async function open(path, {width, height, touch = false, without, old = [
       if (BASEMAPS.includes(url.hostname)) {
         return route.fulfill({contentType: 'image/png', body: GREY, headers: {'Access-Control-Allow-Origin': '*'}});
       }
-      problems.push(`a request to another machine: ${url}`);
+      note(`a request to another machine: ${url}`);
       return route.abort();
     });
     if (without === 'data') await context.route(/\/data\//, (route) => route.abort());
@@ -192,8 +200,8 @@ export async function open(path, {width, height, touch = false, without, old = [
                           (route) => route.fulfill({headers: headersFor(name), body}));
     }
     const page = await context.newPage();
-    page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()} (${m.location().url})`); });
-    page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
+    page.on('console', (m) => { if (m.type() === 'error') note(`console: ${m.text()} (${m.location().url})`); });
+    page.on('pageerror', (error) => note(`uncaught: ${error.message}`));
     await page.goto(origin + path);
     await use(page);
   } catch (error) {
@@ -203,7 +211,7 @@ export async function open(path, {width, height, touch = false, without, old = [
   } finally {
     await context.close();
   }
-  if (problems.length && without !== 'data') throw new Error(`the page had problems:${listed()}`);
+  if (problems.length) throw new Error(`the page had problems:${listed()}`);
 }
 
 /** The map page, once its first layer is drawn and its number has settled. */

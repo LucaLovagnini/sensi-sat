@@ -655,16 +655,16 @@ the number. It comes and goes with the zoom, and above the number it moved it ev
 - **The layer's note is folded** behind a button that says it holds the layer's limits, on every
   screen lower than 1080 px. On a laptop, 1280 × 800, the number was 144 px below the edge of
   the panel, and now it is in sight when a layer opens. In "Added since", the notes of that mode
-  stand between the slider and the number and can still push it down. From 1080 px up the note
-  is open and there is no button.
+  stand between the slider and the number and can still push it down. From 1080 px of height up
+  the note is open and there is no button, except where the screen is up to 760 px wide.
 - **The button is hidden until `app.js` can answer it.** Without the script, the note and the
   link in it are simply there.
 - **Warnings that depend on the year or the zoom are never folded.** When there is more below,
   the bottom edge of the panel is lighter on a small screen, because phones show no scroll bar.
 - **With forced colours** (high contrast, where the system replaces the colours of the page) the
   slider and the menu are the browser's own. Ours are made of backgrounds, which are taken away.
-- **Everything you press is at least 44 px high**, on small screens and on any screen used by
-  touch.
+- **Everything you press is at least 44 px high**, on small screens and on any screen that can
+  be touched, a laptop's too.
 - **`order` in `style.css` moves the picture, not the Tab key or a screen reader.** So
   `arrangePanel` in `app.js` puts the blocks in the same order. It asks `style.css` whether
   the screen is small (`--small-screen`), so the sizes are written in one place.

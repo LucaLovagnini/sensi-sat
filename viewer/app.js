@@ -1163,7 +1163,8 @@ let arrangedForSmall = false;
  * Tab key would still go to the basemap first, which a small screen shows last, and a screen
  * reader would reach the number after the warnings about it. The notes that leave
  * #time-controls are empty on a layer without a slider, so they need not be hidden with it.
- * Not on every resize, because a control that moves loses the keyboard focus.
+ * Not on every resize, because a control that moves loses the keyboard focus. When it does
+ * move, it gets the focus back.
  */
 function arrangePanel() {
   // For a moment after a release, a visitor can have the new script and the page before it,
@@ -1173,6 +1174,7 @@ function arrangePanel() {
   // An older page can lack one of them, such as the chart.
   const blocks = (...ids) => ids.map(el).filter(Boolean);
   const footer = el('panel').querySelector('footer'), yearRow = document.querySelector('.year-row');
+  const focused = document.activeElement;
   if (arrangedForSmall) {
     footer.before(...blocks('readout', 'precision-note', 'legend', 'caption', 'growth', 'mode-note',
                             'seam-note', 'basemap-field'));
@@ -1182,6 +1184,7 @@ function arrangePanel() {
     yearRow.after(el('precision-note'), el('seam-note'));
     footer.before(...blocks('legend', 'readout', 'caption', 'growth'));
   }
+  if (document.activeElement !== focused && focused?.getClientRects().length) focused.focus({preventScroll: true});
 }
 
 /* ------------------------------------------------------------------- wiring */

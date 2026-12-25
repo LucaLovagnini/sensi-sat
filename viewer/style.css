@@ -168,8 +168,8 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
 .attrib a { color: var(--accent); text-decoration: none; font-size: 11.5px; }
 .attrib a:hover { text-decoration: underline; }
 
-/* A finger needs about 44 px. For small screens, and for any screen used by touch. */
-@media (max-width: 760px), (max-height: 500px), (pointer: coarse) {
+/* A finger needs about 44 px. For small screens, and for any screen that can be touched. */
+@media (max-width: 760px), (max-height: 500px), (any-pointer: coarse) {
   select, .modes button, #notes-toggle:not([hidden]) { min-height: 44px; }
   select { font-size: 16px; }      /* under 16 px an iPhone zooms the page in when it is touched */
   #play { width: 44px; height: 44px; }

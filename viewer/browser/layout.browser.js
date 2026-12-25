@@ -8,6 +8,7 @@
  */
 import test, {after, before} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {ENGINE, drawn, open, openMap, publishedTotal, start, stop} from './site.mjs';
 import {numberFormat} from '../number.js';
 import {textsOf} from '../text.js';
@@ -16,13 +17,14 @@ const PHONE = {width: 390, height: 844, touch: true};
 const SMALL_PHONE = {width: 360, height: 640, touch: true};
 const ON_ITS_SIDE = {width: 844, height: 390, touch: true};
 const DESKTOP = {width: 1280, height: 800};
+const TOUCH_LAPTOP = {...DESKTOP, touch: true};
 const LARGE_DESKTOP = {width: 1920, height: 1080};      // high enough for the layer's note too
 // What is left of an upright phone when the page is enlarged to twice its size, and of a very
 // small one between the bars of its browser. Upright, and lower than a phone on its side.
 const ENLARGED = {width: 195, height: 422, touch: true};
 const SHORT_PHONE = {width: 320, height: 454, touch: true};
 const PHONES = {'a phone': PHONE, 'a small phone': SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE};
-const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP};
+const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a laptop with a touch screen': TOUCH_LAPTOP, 'a large desktop': LARGE_DESKTOP};
 const LAYERS = Object.keys(textsOf('en').layers);
 const UNTIMED = ['covered-agriculture', 'density-current', 'loss-events'];
 const number = numberFormat('en'), hundredths = numberFormat('en', 2);
@@ -129,7 +131,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
         if (UNTIMED.includes(id) || id === 'density-trend') continue;
         // On a desktop the notes of this mode stand between the slider and the number, and
         // can push it below the edge.
-        if (!screen.touch) continue;
+        if (!screen.touch || screen === TOUCH_LAPTOP) continue;
         await page.click('#viewmodes [data-mode=since]');
         assert.deepEqual(await hidden(page, screen === PHONE ? [...wanted, '#legend'] : wanted), [], `${id}, Added since`);
       }
@@ -164,8 +166,8 @@ for (const [name, screen] of Object.entries(SCREENS)) {
   test(`${name}: the Tab key goes through the controls in the order they are seen`, () =>
     openMap(screen, async (page) => {
       await page.click('#viewmodes [data-mode=since]');      // its note holds a link
-      const order = await page.evaluate(() => [...document.querySelectorAll('#panel :is(a, button, select, input, summary)')]
-        .filter((e) => e.checkVisibility()).map((e) => {
+      const order = await page.evaluate(() => (window.controls = [...document.querySelectorAll('#panel :is(a, button, select, input, summary)')]
+        .filter((e) => e.checkVisibility())).map((e) => {
           const box = e.getBoundingClientRect();
           return {name: e.id || e.textContent.trim(), top: box.top, bottom: box.bottom, left: box.left};
         }));
@@ -176,6 +178,18 @@ for (const [name, screen] of Object.entries(SCREENS)) {
         const sameRow = next.top < last.bottom && last.top < next.bottom;
         assert.ok(sameRow ? next.left > last.left : next.top > last.top, `${next.name} comes after ${last.name}, and is drawn before it`);
       }
+      // And the key itself: every control is reached, one press after the one before.
+      await page.evaluate(() => window.controls[0].focus());
+      const reached = [order[0].name];
+      while (reached.length < order.length) {
+        await page.keyboard.press(TAB);
+        reached.push(await page.evaluate(() => {
+          const e = document.activeElement;
+          return window.controls.includes(e) ? e.id || e.textContent.trim() : `not a control of the panel: ${e.tagName}`;
+        }));
+      }
+      assert.deepEqual(reached, order.map(({name: control}) => control));
+      assert.ok(reached.includes('play'));
     }));
 }
 
@@ -477,6 +491,46 @@ test('turning a tablet, or resizing a window, puts the blocks in order both ways
   await firstControl('basemap-field');
   assert.deepEqual(await all(), opened);
 }));
+
+for (const [name, control] of Object.entries({'a basemap button': '#basemaps [data-base=satellite]',
+                                             'the link in a note': '#mode-note a', 'the decades': '#growth summary'})) {
+  test(`turning a tablet, or resizing a window, leaves the keyboard on ${name}`, () => openMap(DESKTOP, async (page) => {
+    await page.click('#viewmodes [data-mode=since]');
+    await page.focus(control);
+    for (const screen of [PHONE, DESKTOP]) {
+      // From the top, where some of these controls are out of sight: it must stay there.
+      await page.locator('#panel').evaluate((panel) => { panel.scrollTop = 0; });
+      await page.setViewportSize(screen);
+      await page.waitForFunction((small) => (document.querySelector('#basemap-field').nextElementSibling?.tagName === 'FOOTER') === small,
+                                 screen === PHONE);
+      assert.equal(await page.evaluate((wanted) => document.activeElement === document.querySelector(wanted), control), true,
+                   `${screen.width} px wide: the focus is on ${await page.evaluate(() => document.activeElement.tagName)}`);
+      assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0, 'the panel scrolled');
+    }
+  }));
+}
+
+test('what must fail does, on a page without the data too', async () => {
+  const visit = (use) => open('/', {...PHONE, without: 'data'}, async (page) => {
+    await page.locator('#status.error').waitFor({state: 'attached'});
+    await use(page);
+  });
+  // The page's own policy allows this address, so only the test can notice the request.
+  await assert.rejects(visit((page) => page.evaluate(() => fetch('https://data.sensisat.org/another.json').catch(() => {}))),
+                       /another machine: https:\/\/data\.sensisat\.org\/another\.json/);
+  await assert.rejects(visit(async (page) => {
+    await page.evaluate(() => { setTimeout(() => { throw new Error('made up'); }); });
+    await page.waitForTimeout(200);
+  }), /uncaught: made up/);
+});
+
+test('the size of what one presses follows any screen that can be touched, not only the first pointer', () => {
+  // A laptop with a mouse and a touch screen. No browser can be told to be one: with touch,
+  // Playwright makes the finger the first pointer too. So the rule is read.
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.match(css, /\(any-pointer: coarse\)/);
+  assert.doesNotMatch(css, /\(pointer: coarse\)/);
+});
 
 for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: a link in a note has the colour of the site`, () => openMap(screen, async (page) => {
