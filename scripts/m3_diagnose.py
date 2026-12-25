@@ -18,7 +18,11 @@ questions, each answered from data the interpreter never saw:
    predates the building and the map is right — an artefact of the reference, not
    an error. Spread evenly, it is a real failure mode.
 
-Run: python scripts/m3_diagnose.py --labels ~/Downloads/m3-labels.json
+The map asked is the one the sample was drawn from, with 10 m pixels, drawn again from
+the register (`m3_old_map.py`): the published layer has had 5 m pixels since 2026-12-25.
+
+    python scripts/m3_diagnose.py --labels docs/figures/data/m3_labels_30m.json \\
+        --sample data/processed/m3_30m/map_claims.json
 """
 
 from __future__ import annotations
@@ -36,9 +40,11 @@ from rasterio.windows import Window
 
 warnings.filterwarnings("ignore")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from m3_old_map import ten_metre_map  # noqa: E402
 
 from sensisat.config import PROCESSED  # noqa: E402
-from sensisat.grid import parts_of  # noqa: E402
 
 _OPEN: dict[str, rasterio.DatasetReader] = {}
 
@@ -46,6 +52,8 @@ _OPEN: dict[str, rasterio.DatasetReader] = {}
 def _src(layer: str, island: str) -> rasterio.DatasetReader | None:
     slug = island.lower().replace(" ", "-")
     key = f"{layer}/{slug}"
+    if layer == "buildings-dated":
+        return ten_metre_map(island)
     if key not in _OPEN:
         path = PROCESSED / layer / f"{slug}.tif"
         _OPEN[key] = rasterio.open(path) if path.exists() else None
@@ -59,11 +67,8 @@ def reference_class(a: str | None, b: str | None) -> str | None:
         "new_2015_2024" if b == "built" else "not_built")
 
 
-def nearest_built_m(lon: float, lat: float, island: str, reach: int = 20) -> float | None:
+def nearest_built_m(lon: float, lat: float, island: str, half: int = 20) -> float | None:
     """Metres from this pixel to the nearest pixel `buildings-dated` calls built.
-
-    `reach` is how far to look, in shared 10 m pixels (about 200 m), whatever the layer's
-    own pixel size: the text below calls anything not found "beyond 200 m".
 
     The window is taken in integer pixels around the point's own row/col. Using
     `from_bounds` instead returns a fractional window whose transform is offset
@@ -73,7 +78,6 @@ def nearest_built_m(lon: float, lat: float, island: str, reach: int = 20) -> flo
     src = _src("buildings-dated", island)
     if src is None:
         return None
-    half = reach * parts_of(src.transform)
     r, c = src.index(lon, lat)
     a = src.read(1, window=Window(c - half, r - half, 2 * half + 1, 2 * half + 1),
                  boundless=True, fill_value=0)

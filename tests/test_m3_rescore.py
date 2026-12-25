@@ -81,7 +81,7 @@ def test_the_tables_hold_every_judged_square_and_the_whole_frame():
 def test_with_no_change_of_map_it_gives_back_the_published_figures(capsys):
     """`report` stops if it does not; and the figures are the ones in validation.md §3."""
     areas, counts = _tables()
-    rescore.report(areas, counts)
+    rescore.report(areas, counts, pd.read_csv(rescore.REASONS))
     assert "gives back the published figures" in capsys.readouterr().out
     same = areas.assign(km2=areas.groupby("old")["km2"].transform("sum").where(areas["old"] == areas["new"], 0.0))
     first = counts[counts["reading"] == "first"]

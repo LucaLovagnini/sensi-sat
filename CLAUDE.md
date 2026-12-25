@@ -47,7 +47,8 @@ layer has had 5 m pixels since 2026-12-25; §11 there scores the same judgements
 it. Only "holds no building" can be scored whole (**98.4 % ± 1.1**). The other three
 classes gained land that no judged square, or only three, stands for (21, 24 and 31 % of
 their area), so they have a figure only where both maps agree: 98.1 % ± 2.7, 70.4 % ± 10.0 and 69.7 % ± 10.4.
-The 10 m results, user's accuracy, first reading: **98.1 % ± 2.7**
+Always give the share with the figure, and never say the finer map is more accurate: that
+is not shown. The 10 m results, user's accuracy, first reading: **98.1 % ± 2.7**
 for "holds a pre-2015 building" and **98.0 % ± 1.2** for "holds no building" (both
 read once), **64.1 % ± 9.9** for "holds a building that appeared 2015–2024" and
 **71.8 % ± 9.6** for the undated class. A second, non-blind reading of those two weak
@@ -61,8 +62,8 @@ against the 100 km² of footprint.
 definition — a *reforma integral* resets the year (`data-evaluation.md` §11). That is
 one of three observed reasons why about a third (32.6 % ± 9.6) of the squares the 10 m map
 marked as new construction 2015–2024 already held a building in 2015. The other two are
-older registered buildings too small for that raster to draw (the 5 m layer draws them:
-25.9 % ± 9.6 of the squares new on both maps), and shells left
+older registered buildings that raster lost or drew just outside the square (on the 5 m
+layer, 25.9 % ± 9.6 of the squares that both maps call new), and shells left
 unfinished in the 2008 crash and completed years later (`validation.md` §5). The
 renovation part is a definition we misread, not a data fault.
 
@@ -166,6 +167,9 @@ These each cost real time to find. Read before touching the data code.
    (issue #86). Read a file's transform; count in 10 m pixels with `grid.parts_of`; make
    a finer grid with `grid.split`, never with `for_island(island, PIXEL_DEG / 2)`, which
    does not line up on every island. In the viewer, `entry.pixelDeg` and `rowAreas()`.
+   **A raster that changes gets a new file name** (`LayerSpec.mosaic_name`,
+   `catalog.mosaic_path`; never type `archipelago.tif`), and the old file stays on the
+   server, because maps and indexes already in browsers go on reading it.
 3. **Extent and surface are different quantities.** Extent = pixels *containing*
    settlement (saturates); surface = m² of built cover (keeps growing). Never compare
    one against the other, and compare their growth only when both come from **one

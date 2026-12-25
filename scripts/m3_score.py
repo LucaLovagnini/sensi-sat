@@ -29,9 +29,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from sensisat.config import PROCESSED  # noqa: E402
-
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # What the pair of photo judgements implies about the ground.
 #
@@ -68,7 +66,7 @@ def main() -> int:
     ap.add_argument("--claims", default="data/processed/m3/map_claims.json")
     ap.add_argument("--tolerance-px", type=int, default=0,
                     help="count a point as agreeing if the map holds the reference "
-                         "class within this many 10 m pixels (0 = strict)")
+                         "class within this many pixels (0 = strict)")
     args = ap.parse_args()
 
     labels = {r["id"]: r for r in json.loads(Path(args.labels).read_text())["labels"]}
@@ -95,29 +93,22 @@ def main() -> int:
     # strict run is the lower bound. The honest statement is the pair.
     nearby: dict[str, set[str]] = {}
     if args.tolerance_px:
-        import rasterio
+        # The 10 m map the sample was drawn from, drawn again: not the published layer,
+        # which has had 5 m pixels since 2026-12-25.
+        from m3_old_map import ten_metre_map
         from rasterio.windows import Window
 
         from sensisat import encoding as enc2
-        from sensisat.grid import parts_of
         pts_f = Path(args.claims).parent / "points.json"
         coords = {p["id"]: p for p in json.loads(pts_f.read_text())["points"]}
-        opened: dict[str, object] = {}
         k = args.tolerance_px
         for c in claims.values():
             p = coords.get(c["id"])
             if not p:
                 continue
-            slug = c["island"].lower().replace(" ", "-")
-            if slug not in opened:
-                opened[slug] = rasterio.open(PROCESSED / "buildings-dated" / f"{slug}.tif")
-            src = opened[slug]
+            src = ten_metre_map(c["island"])
             r, col = src.index(p["lon"], p["lat"])
-            # The tolerance is in 10 m pixels. On a finer layer, take the whole 10 m
-            # pixel the point is in and the k around it, not k of the layer's own.
-            parts = parts_of(src.transform)
-            r, col, side = (r // parts - k) * parts, (col // parts - k) * parts, (2 * k + 1) * parts
-            a = src.read(1, window=Window(col, r, side, side),
+            a = src.read(1, window=Window(col - k, r - k, 2 * k + 1, 2 * k + 1),
                          boundless=True, fill_value=0)
             found = set()
             for v in np.unique(a):

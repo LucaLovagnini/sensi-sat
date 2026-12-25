@@ -20,7 +20,7 @@ with area N_h and n_h usable squares, square u gets
     x_u = 1 if the new map calls it k, else 0
     y_u = 1 if the new map calls it k AND the photographs agree, else 0
 
-    R    = Σ_h N_h ȳ_h / Σ_h N_h x̄_h                                  (his eq. 27)
+    R    = Σ_h N_h ȳ_h / Σ_h N_h x̄_h
     V(R) = 1/X² Σ_h N_h² (s²_y + R² s²_x - 2 R s_xy) / n_h             (his eq. 28)
 
 where ȳ_h, x̄_h are the means in h, s²_y, s²_x, s_xy their variances and covariance (each
@@ -28,6 +28,9 @@ divided by n_h - 1) and X the denominator of R. The ± is 1.96 √V. His V also 
 for having judged part of a finite population; it is left out, as `m3_score.py` leaves it
 out, because at most 1 square in 43 was judged: it would narrow the widest ± by 1 %. When
 no square changes class this is `m3_score.py`'s formula, and the script checks that it is.
+The paper itself was not opened. Both formulas were compared with the source of the CRAN
+package `mapaccuracy` 0.1.2, which numbers the second one 28 and reproduces the paper's
+worked example, and an independent program found the same results (2026-12-25).
 
 **What the formula cannot see, and why three classes are not given one number.** We know
 the whole new map, not only the judged squares, so we know what each new class is made of:
@@ -37,8 +40,15 @@ absent, and its ± says nothing about it. So for every part of every new class t
 the area and the usable squares in it, and calls a part scored only with 30 or more, the
 floor `m3_score.py` already uses for "too few to say anything". A class is scored as a
 whole only if its scored parts cover 99 % of it. For the others the result is: the
-accuracy of the scored part, how much of the class that part is, and the two extremes the
-whole class can reach (the rest all wrong, the rest all right).
+accuracy of the scored part, how much of the class that part is, and how far the whole class
+could be from it: with the rest all wrong or all right, and then with every unsure square
+counted the same way too. Neither range holds the luck of the draw, so the truth can lie
+outside even the wider one.
+
+**Why squares changed.** For the land the old map called empty and the new one does not,
+and for the squares whose older building only the new map shows, this also asks the
+register whether that building was on the old map at all. If it was, only its edge has
+come into the square; if it covered no centre of a 10 m pixel, the old map had lost it.
 
 The old map is drawn again here from the register, at 10 m. It has to give back every one
 of the 911 claims and the four areas recorded when the sample was drawn, or this stops.
@@ -47,9 +57,10 @@ Outputs (counts only: no list of which square moved, so that a second reader can
 judge the squares blind)
   docs/figures/data/m3_rescore_areas.csv      km² and 30 m squares, old class by new class
   docs/figures/data/m3_rescore_counts.csv     judged squares: old class, new class, photographs, reading
+  docs/figures/data/m3_rescore_reasons.csv    why squares changed: an edge, or a building the old map lost
 
     python scripts/m3_rescore.py                  # needs the sample and the published layer
-    python scripts/m3_rescore.py --from-counts    # the arithmetic alone, from the two CSVs
+    python scripts/m3_rescore.py --from-counts    # the arithmetic alone, from the CSVs
 """
 
 from __future__ import annotations
@@ -72,6 +83,7 @@ from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED  # noqa: E402
 
 OUT = FIGURES / "data"
 AREAS, COUNTS = OUT / "m3_rescore_areas.csv", OUT / "m3_rescore_counts.csv"
+REASONS = OUT / "m3_rescore_reasons.csv"
 READINGS = {"first": OUT / "m3_labels_30m.json", "second": OUT / "m3_labels_30m_pass2.json"}
 CLASSES = ["not_built", "built_before_2015", "new_2015_2024", "undated"]
 #: A square whose only buildings are dated after the newest photographs. It was never part
@@ -100,33 +112,83 @@ def claims_on(year: np.ndarray, land: np.ndarray, transform) -> tuple[np.ndarray
     return np.select([masks[c] for c in CLASSES], range(len(CLASSES)), default=len(CLASSES)), mostly_land
 
 
-def compare_maps() -> tuple[pd.DataFrame, dict[str, str]]:
-    """Areas by (old class, new class) over the land the sample was drawn from, and the
-    new map's claim for each judged square."""
+def covers_a_centre(shapes: np.ndarray, transform, shape: tuple[int, int]) -> np.ndarray:
+    """Which outlines cover the centre of a pixel of this grid, so that they are drawn."""
+    import shapely
+    from rasterio.features import rasterize
+
+    ids = rasterize(zip(shapes, range(1, len(shapes) + 1), strict=True),
+                    out_shape=shape, transform=transform, fill=0, dtype="int32")
+    drawn = np.isin(np.arange(1, len(shapes) + 1), ids)
+    # Two outlines can share a pixel and only one keeps it, so the rest are tried alone.
+    for i in np.flatnonzero(~drawn):
+        x0, y0, x1, y1 = shapes[i].bounds
+        cols = np.arange(int((x0 - transform.c) / transform.a) - 1, int((x1 - transform.c) / transform.a) + 2)
+        rows = np.arange(int((y1 - transform.f) / transform.e) - 1, int((y0 - transform.f) / transform.e) + 2)
+        x, y = np.meshgrid(transform.c + (cols + .5) * transform.a, transform.f + (rows + .5) * transform.e)
+        drawn[i] = shapely.contains_xy(shapes[i], x.ravel(), y.ravel()).any()
+    return drawn
+
+
+def reasons(island: str, coarse, fine, wanted: np.ndarray, built_by: int | None = None) -> np.ndarray:
+    """For each `wanted` 30 m square: 1 if every building the 5 m map draws in it was on
+    the 10 m map too, 2 if none was, 3 if some were. 0 elsewhere. `coarse` and `fine` are
+    (transform, shape); `built_by` leaves out buildings with a later year or none."""
+    from rasterio.features import rasterize
+
+    from sensisat.datasets import cadastre
+
+    side = UNIT_PX * 2
+    old = np.zeros(wanted.shape, bool)
+    lost = np.zeros(wanted.shape, bool)
+    for code in cadastre.codes_for(island):
+        g = cadastre.buildings(code).to_crs("EPSG:4326")
+        g = g[~(g.geometry.isna() | g.geometry.is_empty)]
+        if built_by:
+            g = g[(g["year"] > 0) & (g["year"] <= built_by)]
+        if g.empty:
+            continue
+        shapes = g.geometry.to_numpy()
+        on_old = covers_a_centre(shapes, *coarse)
+        for target, chosen in ((old, shapes[on_old]), (lost, shapes[~on_old])):
+            if len(chosen):
+                rows, cols = np.nonzero(rasterize(chosen, out_shape=fine[1], transform=fine[0], dtype="uint8"))
+                target[rows // side, cols // side] = True
+    return np.where(wanted, old + 2 * lost, 0)
+
+
+def compare_maps() -> tuple[pd.DataFrame, dict[str, str], pd.DataFrame]:
+    """Areas by (old class, new class) over the land the sample was drawn from, the new
+    map's claim for each judged square, and why squares changed."""
     import rasterio
     from affine import Affine
+    from m3_old_map import ten_metre_map
 
-    from sensisat import encoding as enc
-    from sensisat.datasets import cadastre
     from sensisat.derive import island_mask
-    from sensisat.grid import for_island
     from sensisat.raster import row_areas_m2
 
     sample = PROCESSED / "m3_30m"
     claims = json.loads((sample / "map_claims.json").read_text())["claims"]
+    seen = {r["id"]: reference_class(r["label_2015"], r["label_2024"])
+            for r in json.loads(READINGS["first"].read_text())["labels"]}
     points = {p["id"]: p for p in json.loads((sample / "points.json").read_text())["points"]}
     n, m = len(CLASSES), len(CLASSES) + 1
     km2, squares, now, wrong = np.zeros((n, m)), np.zeros((n, m), int), {}, []
+    empty, before, recent = (CLASSES.index(c) for c in ("not_built", "built_before_2015", "new_2015_2024"))
+    kinds = ["only the edge of a building the old map draws", "only a building the old map lost", "both"]
+    why = {(what, k): [0.0, 0] for what in ("no building before, a building now",
+                                            "judged: new before, older now, and older in the photographs") for k in kinds}
+    small = {k: 0 for k in ("1", "2", "3 or more")}
     for island in sorted(ISLAND_BBOX):
-        transform, shape = for_island(island)
-        year, _, crs = cadastre.year_first_built(island, transform=transform, shape=shape, progress=False)
-        land = island_mask(island, transform, shape, crs)
-        old, frame = claims_on(np.where(land, year, enc.NOT_BUILT), land, transform)
+        was = ten_metre_map(island)
+        transform, shape = was.transform, was.shape
+        land = island_mask(island, transform, shape, was.crs)
+        old, frame = claims_on(was.read(1), land, transform)
         frame &= old < n
 
         path = PROCESSED / "buildings-dated" / f"{island.lower().replace(' ', '-')}.tif"
         with rasterio.open(path) as src:
-            fine, at = src.read(1), src.transform
+            fine, at, fine_shape = src.read(1), src.transform, src.shape
         new, _ = claims_on(fine, np.ones(fine.shape, bool), at)
         assert new.shape == old.shape, f"{island}: the two maps do not cut into the same squares"
 
@@ -135,6 +197,19 @@ def compare_maps() -> tuple[pd.DataFrame, dict[str, str]]:
         both = old[frame] * m + new[frame]
         km2 += np.bincount(both, weights=cell[frame], minlength=n * m).reshape(n, m)
         squares += np.bincount(both, minlength=n * m).reshape(n, m)
+        gained = frame & (old == empty) & (new != empty)
+        found = reasons(island, (transform, shape), (at, fine.shape), gained)
+        assert (found[gained] > 0).all(), f"{island}: a square gained a building the register does not have"
+        for i, k in enumerate(kinds, 1):
+            entry = why["no building before, a building now", k]
+            entry[0] += cell[found == i].sum()
+            entry[1] += int((found == i).sum())
+        side = UNIT_PX * 2
+        fine = np.pad(fine, [(0, s * side - f) for s, f in zip(old.shape, fine.shape, strict=True)])
+        pixels = (fine > 0).reshape(old.shape[0], side, old.shape[1], side).sum(axis=(1, 3))[gained]
+        for k, hit in (("1", pixels == 1), ("2", pixels == 2), ("3 or more", pixels > 2)):
+            small[k] += int(hit.sum())
+        disputed = np.zeros(old.shape, bool)
         for c in (c for c in claims if c["island"] == island):
             col, row = (int(v) for v in ~squares_at * (points[c["id"]]["lon"], points[c["id"]]["lat"]))
             now[c["id"]] = [*CLASSES, LATER][new[row, col]]
@@ -142,14 +217,23 @@ def compare_maps() -> tuple[pd.DataFrame, dict[str, str]]:
             # the script that drew it (repaired since).
             if [*CLASSES, LATER][old[row, col]] != c["stratum"]:
                 wrong.append(c["id"])
+            disputed[row, col] |= (old[row, col] == recent and new[row, col] == before
+                                   and seen[c["id"]] == "built_before_2015")
+        if disputed.any():
+            found = reasons(island, (transform, shape), (at, fine_shape), disputed, built_by=2015)
+            for i, k in enumerate(kinds, 1):
+                why["judged: new before, older now, and older in the photographs", k][1] += int((found == i).sum())
 
     recorded = {c["stratum"]: c["stratum_km2"] for c in claims}
     off = {c: (recorded[c], a) for c, a in zip(CLASSES, km2.sum(axis=1), strict=True) if abs(recorded[c] - a) > 0.001}
     if wrong or off:
         raise SystemExit(f"the old map is not the one the sample was drawn from: {len(wrong)} claims differ, areas {off}")
     print(f"The old map, drawn again, gives back all {len(claims)} claims and the four areas.\n")
+    table = [{"what": what, "how": k, "km2": round(a, 4), "squares": s} for (what, k), (a, s) in why.items()]
+    table += [{"what": "no building before: 5 m pixels now drawn in the square", "how": k, "km2": np.nan, "squares": s}
+              for k, s in small.items()]
     return pd.DataFrame([{"old": a, "new": b, "km2": round(km2[i, j], 4), "squares": squares[i, j]}
-                         for i, a in enumerate(CLASSES) for j, b in enumerate([*CLASSES, LATER])]), now
+                         for i, a in enumerate(CLASSES) for j, b in enumerate([*CLASSES, LATER])]), now, pd.DataFrame(table)
 
 
 def count_judgements(now: dict[str, str]) -> pd.DataFrame:
@@ -206,11 +290,17 @@ def score(areas: pd.DataFrame, counts: pd.DataFrame, cls: str, unsure: str = "le
     scored = [p for p in parts if p["usable"] >= FEWEST]
     covered = sum(p["km2"] for p in scored) / total
     low = sum(p["km2"] * p["right"] / p["usable"] for p in scored) / total
-    return {"class": cls, "km2": total, "estimate": R, "ci": 1.96 * se, "km2_estimated": X, "parts": parts,
+    for p in parts:
+        d = counts[(counts["old"] == p["old"]) & (counts["new"] == cls)]
+        p["judged"] = int(d["squares"].sum())
+    # The same two ends with the unsure squares of the scored parts all wrong, all right.
+    low_all = sum(p["km2"] * p["right"] / p["judged"] for p in scored) / total
+    high_all = sum(p["km2"] * (p["right"] + p["judged"] - p["usable"]) / p["judged"] for p in scored) / total
+    return {"lowest_all": low_all, "highest_all": high_all + 1 - covered, "class": cls, "km2": total, "estimate": R, "ci": 1.96 * se, "km2_estimated": X, "parts": parts,
             "covered": covered, "whole": covered >= WHOLE, "lowest": low, "highest": low + 1 - covered}
 
 
-def report(areas: pd.DataFrame, counts: pd.DataFrame) -> None:
+def report(areas: pd.DataFrame, counts: pd.DataFrame, why: pd.DataFrame) -> None:
     print("km² by old class (rows) and new class (columns)")
     print(areas.pivot(index="old", columns="new", values="km2").loc[CLASSES, [*CLASSES, LATER]].round(3).to_string(), "\n")
 
@@ -250,7 +340,8 @@ def report(areas: pd.DataFrame, counts: pd.DataFrame) -> None:
         else:
             print(f"  -> NOT SCORED AS A WHOLE: only {100 * s['covered']:.1f} % of its area has {FEWEST} squares or more. "
                   f"The whole class can be anywhere from {100 * s['lowest']:.1f} % to {100 * s['highest']:.1f} %, "
-                  "before any sampling error")
+                  f"or {100 * s['lowest_all']:.1f} % to {100 * s['highest_all']:.1f} % with the unsure squares "
+                  "counted the same way; both before any sampling error")
         print()
 
     def of(d: pd.DataFrame, seen: str | None = None) -> int:
@@ -269,17 +360,30 @@ def report(areas: pd.DataFrame, counts: pd.DataFrame) -> None:
         print(f"  {cls:18s} {right:3d} of {d['squares'].sum():3d}  {100 * k:.1f} % ± {100 * half:.1f}")
 
 
+    moved = second[(second["old"] == "new_2015_2024") & (second["new"] == "built_before_2015")]
+    print("Squares that went from new to before 2015, in the second reading: "
+          + ", ".join(f"{r.photographs} {r.squares}" for r in moved.itertuples()))
+
+    print("\nWhy squares changed, asked of the register")
+    for what, d in why.groupby("what", sort=False):
+        print(f"  {what}: {d['squares'].sum():,} squares")
+        for r in d.itertuples():
+            area = "" if np.isnan(r.km2) or not r.km2 else f"  {r.km2:6.2f} km² ({100 * r.km2 / d['km2'].sum():.0f} %)"
+            print(f"    {r.how:46s} {r.squares:7,d} ({100 * r.squares / d['squares'].sum():.0f} %){area}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--from-counts", action="store_true", help="read the two CSVs instead of the maps")
     if ap.parse_args().from_counts:
-        areas, counts = pd.read_csv(AREAS), pd.read_csv(COUNTS)
+        areas, counts, why = (pd.read_csv(p) for p in (AREAS, COUNTS, REASONS))
     else:
-        areas, now = compare_maps()
+        areas, now, why = compare_maps()
         counts = count_judgements(now)
         areas.to_csv(AREAS, index=False)
         counts.to_csv(COUNTS, index=False)
-    report(areas, counts)
+        why.to_csv(REASONS, index=False)
+    report(areas, counts, why)
 
 
 if __name__ == "__main__":
