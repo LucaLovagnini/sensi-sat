@@ -312,8 +312,9 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   // "1 234,5 km²" or "1,234.5 km²", as a number.
   const amount = (text) => Number(screen.language === 'es'
     ? text.replace(/ km²|\s/g, '').replace(',', '.') : text.replace(/ km²|,/g, ''));
-  test(`${name}: the chart is in sight as the map opens, and its dot is the number`, () => openMap(screen, async (page) => {
-    assert.deepEqual(await hidden(page, ['#growth-title', '#growth-curve']), []);
+  test(`${name}: the dot of the chart is the number`, () => openMap(screen, async (page) => {
+    // On a phone the warning about the picture comes first, and takes the room.
+    if (screen.width === DESKTOP.width) assert.deepEqual(await hidden(page, ['#growth-title', '#growth .plot']), []);
     const last = Number(await page.locator('#year-out').innerText());
     const total = publishedTotal('buildings-dated', 'extent_by_year', last);
     const set = (year) => page.locator('#year').evaluate((slider, value) => {
@@ -335,7 +336,12 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: nothing moves when the map does, or while it counts, and there is no empty chart`, () => openMap(screen, async (page) => {
     const places = () => page.evaluate(() => Object.fromEntries(['.year-row', '#readout', '#legend', '#growth', '#growth details']
       .map((s) => [s, document.querySelector(s).getBoundingClientRect().top])));
+    // The chart comes after the warning about a zoomed-out picture, and moves when that goes.
+    const opened = await places();
+    await moveTo(page, TENERIFE, 0.05, 'near');
+    assert.equal(await page.locator('#caption').isVisible(), false);
     const before = await places();
+    for (const block of ['.year-row', '#readout', '#legend']) assert.equal(before[block], opened[block], block);
     // Every step of a move is looked at, not only the end: the number of the whole islands is
     // there first, if the count takes long.
     await page.evaluate(() => {
@@ -345,9 +351,9 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       new MutationObserver(() => { if (Math.abs(top() - first) > 0.5) window.moved.push(document.querySelector('#readout').innerText); })
         .observe(document.querySelector('#readout'), {childList: true, subtree: true});
     });
-    await moveTo(page, TENERIFE, 0.05, 'near');
+    await moveTo(page, [-15.6, 28], 0.05, 'near');
     assert.ok((await page.locator('#growth-title').innerText()).endsWith(words.inView));
-    assert.deepEqual(await places(), before, 'a town');
+    assert.deepEqual(await places(), before, 'another town');
     // Everything in the invented rasters is of 1900, so here no decade has a bar.
     const bars = await page.evaluate(() => {
       const details = document.querySelector('#growth details');
@@ -435,6 +441,35 @@ for (const colours of ['none', 'active']) {
     assert.ok(curve.others > 3000, `only ${curve.others} pixels of the curve differ from what is behind it`);
     const bar = await picture(page, '#growth tr:nth-child(12) .bar');
     assert.ok(bar.others > 500, `only ${bar.others} pixels of the bar and its number differ`);
+  }));
+}
+
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP})) {
+  test(`${name}: the warning that the picture looks too full is in sight as the map opens`, () => openMap(screen, async (page) => {
+    assert.match(await page.locator('#caption').innerText(), /^Zoomed out, the islands look much fuller than they are/);
+    assert.deepEqual(await hidden(page, ['#caption', '#year', '#readout', '#legend']), []);
+  }));
+}
+
+for (const [name, screen] of Object.entries({'a very small phone': {width: 320, height: 568, touch: true},
+                                             'a very small phone on its side': {width: 568, height: 320, touch: true}})) {
+  test(`${name}: the longest caption has room, and the chart does not jump`, () => openMap(screen, async (page) => {
+    await page.click('#viewmodes [data-mode=since]');
+    const measure = () => page.evaluate(() => {
+      const caption = document.querySelector('#readout .cap'), half = document.querySelector('#growth-half');
+      const text = document.createRange();
+      return [caption, half].map((e) => {
+        text.selectNodeContents(e);
+        return {room: e.getBoundingClientRect().height, text: text.getBoundingClientRect().height};
+      });
+    });
+    await moveTo(page, TENERIFE, 0.05, 'near');
+    const short = await measure();
+    await moveTo(page, [-13.85, 29.0], 1.1, 'far');
+    assert.match(await page.locator('#readout').innerText(), /Fuerteventura, Lanzarote and La Graciosa|Fuerteventura, La Graciosa and Lanzarote/);
+    const long = await measure();
+    assert.ok(long[0].text > short[0].text, 'the longer caption has no more lines, so this test sees nothing');
+    assert.deepEqual(long.map(({room}) => room), short.map(({room}) => room));
   }));
 }
 

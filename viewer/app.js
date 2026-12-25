@@ -945,9 +945,12 @@ function renderGrowth(entry) {
   el('growth-years').innerHTML = [from, 1950, 2000, to]
     .map((y) => `<span style="left:${left(y)}%">${y}</span>`).join('');
   el('growth-total').textContent = `${number(total)} km²`;
-  el('growth-svg').innerHTML = curveSvg(growth, year, state.mode === 'since');
-  el('growth-curve').setAttribute('aria-label', words.curve({
-    from, first: number(at(from)), year, now: number(at(year)), to, total: number(total)}));
+  const since = state.mode === 'since';
+  el('growth-svg').innerHTML = curveSvg(growth, year, since);
+  const values = {from, first: number(at(from)), year, now: number(at(year)), to, total: number(total)};
+  el('growth-curve').setAttribute('aria-label', since
+    ? words.curveSince({...values, added: number(addedSince(entry.stats.extent_by_year, year))})
+    : words.curve(values));
 
   if (decadesShown === entry) return;
   decadesShown = entry;
@@ -956,18 +959,18 @@ function renderGrowth(entry) {
     ? words.half({share: share(half.after), year: half.year, rounded: half.rounded})
     : words.most({share: share(half.by), year: half.year, rounded: half.rounded});
   const decimals = decimalsFor(total), amount = numberFormat(LANGUAGE, decimals);
-  const added = (km2) => signedChange('', km2, amount, T.under, 10 ** -decimals);
+  const printed = (km2) => signedChange('', km2, amount, T.under, 10 ** -decimals);
   const most = Math.max(...growth.decades.map(({added}) => added));
   const bar = ({added, rounded}) => {
     if (!(added > 0)) return '<i class="none"></i>';
     const width = 100 * added / most;
     return `<i class="${rounded ? 'rounded' : ''}" style="width:${width}%"></i>`;
   };
-  const row = (years, cell, sum) => `<tr><th scope="row">${years}</th>${cell}<td>${amount(sum)}</td></tr>`;
+  const row = (years, cell, sum) => `<tr><th scope="row">${years}</th>${cell}<td>${printed(sum)}</td></tr>`;
   el('growth-decades').innerHTML = row(words.upTo(from), '<td></td>', at(from))
     + growth.decades.map((d) => row(
-      d.unfinished ? words.since(d.from) : periodLabel(`${d.from}-${d.to}`),
-      `<td><div class="bar">${bar(d)}<span>${added(d.added)}</span></div></td>`,
+      d.unfinished ? words.unfinished({from: d.from, to: d.to}) : periodLabel(`${d.from}-${d.to}`),
+      `<td><div class="bar">${bar(d)}<span>${printed(d.added)}</span></div></td>`,
       d.total)).join('');
   el('growth-rounded').innerHTML = words.rounded(growth.roundUntil);
   const undated = entry.stats.undated_km2;
@@ -1174,13 +1177,13 @@ function arrangePanel() {
   const blocks = (...ids) => ids.map(el).filter(Boolean);
   const footer = el('panel').querySelector('footer'), yearRow = document.querySelector('.year-row');
   if (arrangedForSmall) {
-    footer.before(...blocks('readout', 'precision-note', 'legend', 'growth', 'mode-note', 'caption',
+    footer.before(...blocks('readout', 'precision-note', 'legend', 'caption', 'growth', 'mode-note',
                             'seam-note', 'basemap-field'));
   } else {
     el('layer-field').before(el('basemap-field'));
     yearRow.before(el('mode-note'));
     yearRow.after(el('precision-note'), el('seam-note'));
-    footer.before(...blocks('legend', 'readout', 'growth', 'caption'));
+    footer.before(...blocks('legend', 'readout', 'caption', 'growth'));
   }
 }
 

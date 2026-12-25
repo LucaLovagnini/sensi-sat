@@ -20,8 +20,8 @@ const areaOf = (subject) => ({where, datedShare, greenhouses, survey}) => clause
 
 // en 1703c668 4652fe48: (undated) => undated && `plus ${undated} km² built but undated`
 const undatedToo = (undated) => undated && `más ${undated} km² construidos, sin año`;
-// en 3b50f76b 6a00236a: 'undated ground is excluded, it cannot be placed in a period'
-const UNDATED_EXCLUDED = 'sin el terreno sin año, porque no se sabe su periodo';
+// en 3b50f76b d4923934: 'undated ground is excluded, it cannot be placed in a period'
+const UNDATED_EXCLUDED = 'sin el terreno sin año (no se sabe su periodo)';
 
 /** What the two settlement layers share: their year is when a satellite first saw it. */
 const SETTLEMENT = {
@@ -48,14 +48,14 @@ export default {
       note: `Los edificios que constan en el Catastro, en una capa derivada de sus datos, y el año en que cada uno se construyó o se rehabilitó integralmente: el Catastro da un año nuevo al edificio que se rehabilita integralmente. No la use para contar casas: las que se tocan parecen un solo bloque, y el 1,0 % de los edificios del Catastro son demasiado pequeños para dibujarlos. La fuente y el método son los mismos para todos los años, de 1900 a ${FACTS.cadastre_last_year}. Los años más recientes todavía se están completando, sobre todo ${FACTS.cadastre_unsettled_from}-${FACTS.cadastre_last_year}, porque el Catastro incorpora un edificio algún tiempo después de que se termine, y esta copia se consultó el ${FACTS.cadastre_read_date}: una caída en el último año o en los dos últimos puede deberse solo a un alta tardía.`,
       // en 5b0a1061 14f701ed: (year) => `Built or comprehensively rebuilt by ${year}`
       legendBy: (year) => `Construido o rehabilitado integralmente hasta ${year}`,
-      // en 66f4bbfa ee3d986a: 'In the register without a year. Some may not be buildings'
-      legendUndated: 'Sin año en el Catastro. Quizá no todos sean edificios',
+      // en 66f4bbfa 24e17144: 'In the register without a year. Some may not be buildings'
+      legendUndated: 'Sin año. Algunos pueden no ser edificios',
       // en 24a37f9f 660cd344: (year) => `Built or comprehensively rebuilt after ${year}`
       legendAfter: (year) => `Construido o rehabilitado integralmente después de ${year}`,
       // en 78566b16 7604030c: (year) => `Showing only what was built or comprehensively rebuilt after ${year}.`
       onlyAfter: (year) => `Solo se muestra lo que se construyó o se rehabilitó integralmente después de ${year}.`,
-      // en b59c9ab6 809cd2ba: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).'
-      sinceNote: 'Una parte son rehabilitaciones integrales, no terreno nuevo: el edificio recibe entonces un año nuevo (<a href="about-the-data.html#accuracy">Sobre los datos</a>).',
+      // en b59c9ab6 2970a25f: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).'
+      sinceNote: 'Una parte no es terreno nuevo: un edificio rehabilitado integralmente recibe un año nuevo (<a href="about-the-data.html#accuracy">Sobre los datos</a>).',
       // en 37ab8746 58d9c2f7: ({year, where, undated}) => clauses( `buildings built or comprehensively rebuilt by ${year}, ${where}`, undated && `plus ${undated} km² of outlines without a year`)
       areaBy: ({year, where, undated}) => clauses(
         `edificios construidos o rehabilitados integralmente hasta ${year}, ${where}`,
@@ -73,8 +73,8 @@ export default {
       landShare: `${FACTS.land_share_settlement_to_2015_pct}`,
       // en 7dfd303f 512ac63e: `Built-up places, often with their streets. The places come from WSF Tracker, and the years from WSF Evolution. ${FACTS.undated_pct} % of the area has no year and is drawn in violet. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none.`
       note: `Lugares construidos, a menudo con sus calles. Los lugares vienen de WSF Tracker, y los años, de WSF Evolution. El ${FACTS.undated_pct} % del terreno no tiene año y se dibuja en violeta. Los saltos de Fuerteventura y Lanzarote en 1994 y 2000 no son auges de la construcción: el Catastro no muestra ninguno.`,
-      // en be9ce379 2b9dd514: 'The method changes in 2016. The years here come from WSF Evolution, an older dataset with larger squares (30 m), which misses some places: those are the violet ones. The 2016 layer starts from the same places, so do not add the two together.'
-      seam: 'El método cambia en 2016. Los años de esta capa vienen de WSF Evolution, un conjunto de datos más antiguo, con cuadrados más grandes (30 m), que no detecta algunos lugares: son los de color violeta. La capa de 2016 parte de los mismos lugares, así que no sume las dos.',
+      // en be9ce379 c4803a0e: 'The method changes in 2016. The years here come from WSF Evolution, an older dataset with larger squares (30 m), which misses some places: those are the violet ones. The 2016 layer starts from the same places, so do not add the two together.'
+      seam: 'El método cambia en 2016. Aquí los años vienen de WSF Evolution, un conjunto de datos más antiguo, con cuadrados más grandes (30 m), que no detecta algunos lugares: los violetas. La capa de 2016 parte de los mismos lugares: no sume las dos.',
       // en 35483151 42aad46d: `Two states side by side hide change: on this layer Gran Canaria's settlement extent grew ${FACTS.gc_growth_1995_2015_pct} % between 1995 and 2015, and the two maps look identical.`
       sinceNote: `Ver dos estados por separado oculta el cambio: en esta capa, la extensión de las zonas construidas de Gran Canaria creció un ${FACTS.gc_growth_1995_2015_pct} % entre 1995 y 2015, y los dos mapas parecen idénticos.`,
       // en 7ca70f0d 60143843: ({year, where, undated}) => clauses( `settled land first detected by ${year}, ${where}`, undatedToo(undated))
@@ -177,8 +177,8 @@ export default {
 
   /** Under the legend: what the picture on screen can make a reader believe. */
   caption: {
-    // en 4a24a2e7 8fa41aae: (share) => `Zoomed out, the islands look much fuller than they are: each point on the screen stands for many squares, and is coloured if any of them is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`
-    zoomedOut: (share) => `Con el mapa alejado, las islas parecen mucho más llenas de lo que están: cada punto de la pantalla representa muchos cuadrados, y se colorea si lo está alguno de ellos. En realidad, la capa entera, con todos los años juntos, cubre el ${share} % del terreno. Acerque el mapa para verlo.`,
+    // en 4a24a2e7 d7c7c73d: (share) => `Zoomed out, the islands look much fuller than they are: each point on the screen stands for many squares, and is coloured if any of them is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`
+    zoomedOut: (share) => `Con el mapa alejado, las islas parecen mucho más llenas: cada punto de la pantalla representa muchos cuadrados, y se colorea si lo está alguno. En realidad, la capa entera, con todos los años, cubre el ${share} % del terreno. Acerque el mapa para verlo.`,
     // en 27f6c969 5d08a878: 'Zoomed out, there seems to be much more change than there is: each point on the screen stands for many squares, and is coloured if any of them is. Zoom in to see it.'
     zoomedOutChange: 'Con el mapa alejado, parece que hay mucho más cambio del que hay: cada punto de la pantalla representa muchos cuadrados, y se colorea si lo está alguno de ellos. Acerque el mapa para verlo.',
     // en 70676dd7 bf756164: 'We checked a sample of the places shown as new from 2015 to 2024. About a quarter (25.9 ± 9.6 %) already had a building in 2015. The sample stands for 75 % of these places, and the rest is unchecked.'
@@ -190,14 +190,16 @@ export default {
     title: (where) => `Crecimiento: ${where}`,
     // en 6733c7f4 828542f9: ({from, first, year, now, to, total}) => `Curve of the area of the buildings with a year: ${first} km² up to ${from}, ${now} km² up to ${year}, ${total} km² up to ${to}.`
     curve: ({from, first, year, now, to, total}) => `Curva del área de los edificios con año: ${first} km² hasta ${from}, ${now} km² hasta ${year}, ${total} km² hasta ${to}.`,
-    // en 7784c8cd 060000e0: ({share, year, rounded}) => `Half (${share} %) of what stands here was built or comprehensively rebuilt after ${rounded ? 'about ' : ''}${year}.`
-    half: ({share, year, rounded}) => `La mitad (${share} %) de lo que hay en pie aquí se construyó o se rehabilitó integralmente después de ${year}${rounded ? ', aproximadamente' : ''}.`,
-    // en 6cfd5107 9337e2dd: ({share, year, rounded}) => `${share} % of what stands here was built or comprehensively rebuilt by ${rounded ? 'about ' : ''}${year}.`
-    most: ({share, year, rounded}) => `El ${share} % de lo que hay en pie aquí se construyó o se rehabilitó integralmente ${rounded ? 'hacia' : 'en'} ${year} o antes.`,
+    // en ab0d1bd2 98d061f4: ({from, first, year, now, to, total, added}) => `Curve of the area of the buildings with a year: ${first} km² up to ${from}, ${now} km² up to ${year}, ${total} km² up to ${to}. Added after ${year}: ${added} km².`
+    curveSince: ({from, first, year, now, to, total, added}) => `Curva del área de los edificios con año: ${first} km² hasta ${from}, ${now} km² hasta ${year}, ${total} km² hasta ${to}. Añadido después de ${year}: ${added} km².`,
+    // en 11681e52 721b7a9e: ({share, year, rounded}) => `Of the building area with a year, half (${share} %) was built or comprehensively rebuilt after ${rounded ? 'about ' : ''}${year}.`
+    half: ({share, year, rounded}) => `Del área de los edificios con año, la mitad (${share} %) se construyó o se rehabilitó integralmente después de ${year}${rounded ? ', aproximadamente' : ''}.`,
+    // en 360f7965 e6a548f0: ({share, year, rounded}) => `Of the building area with a year, ${share} % was built or comprehensively rebuilt by ${rounded ? 'about ' : ''}${year}.`
+    most: ({share, year, rounded}) => `Del área de los edificios con año, el ${share} % se construyó o se rehabilitó integralmente ${rounded ? 'hacia' : 'en'} ${year} o antes.`,
     // en 02d2b171 5d24d26c: (year) => `Up to ${year}`
     upTo: (year) => `Hasta ${year}`,
-    // en c8b6e027 d194f57e: (year) => `Since ${year}`
-    since: (year) => `Desde ${year}`,
+    // en 69d70cfb 12090adc: ({from, to}) => `${from}–${to},<br>unfinished`
+    unfinished: ({from, to}) => `${from}-${to},<br>sin terminar`,
     // en 70ff12dc a4f0400a: (until) => `Up to ${until} the register rounded many years. So there the curve is a band and the bars are pale: read them as approximate.`
     rounded: (until) => `Hasta ${until}, el Catastro redondeó muchos años. Por eso, en esa parte la curva es una banda y las barras son pálidas: léalas como aproximadas.`,
     // en 88b290b5 0915c8d1: (km2) => `Not in the chart: ${km2} km² of outlines without a year.`
