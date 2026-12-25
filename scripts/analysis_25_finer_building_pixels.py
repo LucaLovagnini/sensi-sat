@@ -46,6 +46,11 @@ import shapely
 from rasterio.features import rasterize
 from rasterio.transform import Affine
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat import derive, zones
 from sensisat import encoding as enc
 from sensisat.config import EARTH_EQUATORIAL_M_PER_DEG, EARTH_MERIDIONAL_M_PER_DEG, FIGURES, ISLAND_BBOX

@@ -257,7 +257,7 @@ def test_readback_of_a_missing_file_fails_rather_than_skipping(tmp_path):
 
 # --- the map against its own statistics (issue #32, the part the read-backs miss) ---
 
-def _island_file(path, data, transform):
+def _island_file(path, data, transform, **tags):
     """A plain island GeoTIFF, written directly rather than through `write_cog`, so
     a test can put in it exactly what an older writer left on disk."""
     import rasterio
@@ -268,6 +268,7 @@ def _island_file(path, data, transform):
                        transform=transform, nodata=0, tiled=True,
                        blockxsize=16, blockysize=16) as dst:
         dst.write(arr)
+        dst.update_tags(**tags)
     return path
 
 
@@ -454,3 +455,39 @@ def test_the_two_settlement_layers_must_stand_on_the_same_places(tmp_path, tiny_
     moved = _island_file(tmp_path / "moved.tif", years, tiny_transform * tiny_transform.translation(1, 0))
     assert "not on the same grid" in qa.same_places(moved, b).detail
     assert not qa.same_places(tmp_path / "absent.tif", b).passed
+
+
+def test_an_island_file_drawn_the_old_way_is_not_joined(tmp_path, tiny_transform):
+    """Same bands, same grid, same places: only the years were old (issue #69). With their own
+    old statistics beside them nothing else could tell until the site was assembled."""
+    from sensisat.layers import LAYERS
+    from sensisat.mosaic import DRAWING_TAG
+
+    spec, years = LAYERS["settlement-era-a"], np.zeros((2, 32, 32), "uint8")
+    old = _island_file(tmp_path / "old.tif", years, tiny_transform)
+    assert "does not say how it was drawn" in qa.fits_layer(old, spec)
+    assert "--layer settlement-era-a --no-seam" in qa.fits_layer(old, spec)
+    new = _island_file(tmp_path / "new.tif", years, tiny_transform, **{DRAWING_TAG: spec.drawing})
+    assert qa.fits_layer(new, spec) is None
+    other = _island_file(tmp_path / "other.tif", years, tiny_transform, **{DRAWING_TAG: "some other way"})
+    assert "drawn in another way (some other way)" in qa.fits_layer(other, spec)
+    later = _island_file(tmp_path / "later.tif", years[:1], tiny_transform)
+    assert qa.fits_layer(later, LAYERS["settlement-era-b"]) is None, "a layer that names no drawing needs no mark"
+
+
+def test_the_mark_of_the_island_files_is_not_published(tmp_path, tiny_transform):
+    """The published file must keep its bytes: a new byte would need a new name."""
+    import rasterio
+    from rasterio.enums import Resampling
+
+    from sensisat.mosaic import DRAWING_TAG, mosaic
+    years = np.zeros((2, 32, 32), "uint8")
+    years[:, 4:9, 4:9] = 90
+    written = []
+    for name, tags in (("plain", {}), ("marked", {DRAWING_TAG: "some way"})):
+        (tmp_path / name).mkdir()
+        island = _island_file(tmp_path / name / "island.tif", years, tiny_transform, sensisat_layer="x", **tags)
+        written.append(mosaic([island], tmp_path / name / "all.tif", blocksize=16, resampling=Resampling.mode))
+    assert written[0].read_bytes() == written[1].read_bytes()
+    with rasterio.open(written[1]) as src:
+        assert src.tags()["sensisat_layer"] == "x"

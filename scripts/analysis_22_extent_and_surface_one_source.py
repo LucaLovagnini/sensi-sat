@@ -42,6 +42,11 @@ from rasterio.merge import merge
 from rasterio.warp import Resampling, reproject
 from rasterio.windows import from_bounds
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat import zones
 from sensisat.catalog import mosaic_path
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW

@@ -32,6 +32,11 @@ from shapely.ops import unary_union
 
 warnings.filterwarnings("ignore")
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat import zones  # noqa: E402
 from sensisat.config import FIGURES, HTTP_HEADERS, ISLAND_BBOX, ZONES  # noqa: E402
 from sensisat.datasets import wsf, wsf_tracker as wt  # noqa: E402

@@ -18,6 +18,11 @@ Run it again after any rebuild. Each file carries a digest of its layer's publis
 statistics (every area, by island and year) at the time it was drawn, and
 tests/test_publish.py fails when those are no longer the published ones.
 
+What that does not see: it compares statistics, not pixels. Squares moved about inside an
+island, with the same area for every year, would pass. So would another file of WSF Evolution,
+whose own picture shows places that are in no layer of ours. CI has neither the rasters nor
+the tiles, so it cannot look at them; redraw and look at the pictures if either could be new.
+
 The photographs are PNOA, by the Instituto Geográfico Nacional (CC BY 4.0 scne.es), fetched
 from its public map service. They are kept, not redrawn: they show the place, not our data.
 

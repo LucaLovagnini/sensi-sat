@@ -16,6 +16,11 @@ import geopandas as gpd, numpy as np, pandas as pd, rasterio, requests
 from rasterio.features import rasterize
 from shapely.geometry import LineString, Polygon
 warnings.filterwarnings("ignore")
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat import zones
 from sensisat.config import FIGURES, HTTP_HEADERS, ISLAND_BBOX, RAW, ZONES
 from sensisat.datasets import wsf
