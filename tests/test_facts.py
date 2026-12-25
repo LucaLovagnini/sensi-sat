@@ -263,10 +263,11 @@ def test_the_zoomed_out_copies_are_refused_when_the_layer_has_changed(monkeypatc
         areas = [facts.zoomed_out(n, place)[0] for n in (1, 2, 4, 8, 16, 32)]
         assert areas == sorted(areas) and areas[-1] > 10 * areas[0]
         assert facts.zoomed_out(1, place)[1] == 1.0
+    before = facts.zoomed_out(8, "Gran Canaria")
     changed = json.loads(json.dumps(facts.stats()))
     changed["settlement-era-b"]["El Hierro"]["headline_km2"] += 0.01
     monkeypatch.setattr(facts, "stats", lambda: changed)
-    assert facts.zoomed_out(8, "Gran Canaria")
+    assert facts.zoomed_out(8, "Gran Canaria") == before == (405.787, 4.9)      # its row in the CSV
     for place in ("all islands", "El Hierro"):
         with pytest.raises(ValueError, match="run scripts/analysis_26_zoomed_out_copies.py"):
             facts.zoomed_out(8, place)

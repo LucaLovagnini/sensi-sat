@@ -113,8 +113,10 @@
   number in each one. An image file is the same thing. In a photograph the numbers are
   colours. In our layers they are years, percentages or square metres. Some layers show
   only buildings. Others show <strong>settlement</strong>: built-up places, large or small,
-  often with the streets and yards between the buildings. <a href="#table-1">Table 1</a> shows what we make each layer
-  from.</p>
+  often with the streets and yards between the buildings. In the names of the layers,
+  <strong>extent</strong> means that a square counts whole if there is settlement in it, and
+  <strong>built surface</strong> means only the ground that the buildings cover.
+  <a href="#table-1">Table 1</a> shows what we make each layer from.</p>
 
   <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-1"><table class="options">
     <caption id="table-1">Table 1. How each layer is made</caption>
@@ -149,7 +151,8 @@
   Our sources use three different ones, and their squares do not line up. So we move the
   layers to one grid, once, while we build them. After that, the same place is in the same
   position in each layer, and we can compare them. We chose the grid of WSF Tracker, which
-  is plain longitude and latitude, so that this dataset does not have to be moved at all.
+  is plain longitude and latitude (the position east or west, and north or south, in
+  degrees), so that this dataset does not have to be moved at all.
   Two layers have other squares that
   still fit. The building layer cuts each square of the grid into four, because its source
   has exact outlines. <em>Built-up gained and lost</em> joins four squares into one. GHSL is the
@@ -478,7 +481,7 @@ km² of buildings</code></pre></div>
   <p><strong>How we keep it small and safe:</strong></p>
   <ul>
     <li><strong>Size.</strong> The program that puts the site together refuses to publish more
-    than 100 MiB. Today we publish
+    than 100 MiB, unless we raise the limit on purpose. Today we publish
     <!--[[[cog cog.out(km2(f.size_published(), 1) + " MiB,") ]]]-->
     47.7 MiB,
   <!--[[[end]]]-->

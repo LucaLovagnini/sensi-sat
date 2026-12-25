@@ -228,7 +228,7 @@ HOW_IT_WORKS: dict[str, str] = {
     "50,000,000": "reads of a million such visits: 1,000,000 x 50",
     "40,000,000": "of those, the ones to pay for: 50,000,000 - 10,000,000",
     "14.40": "dollars for them: 40 x 0.36",
-    "100 MiB": "the most that publish.py agrees to publish (SIZE_BUDGET_MIB)",
+    "100 MiB": "the most that publish.py agrees to publish by default (SIZE_BUDGET_MIB; --budget-mib overrides it)",
     "64": "JSON files that the map read before there was one index: a catalogue, 7 collections and 56 "
           "items (docs/design/scaling.md §1)",
     "248": "requests to a third party for the map's script before it was one file (docs/design/scaling.md §3)",

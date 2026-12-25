@@ -977,4 +977,4 @@ def test_every_link_from_one_page_into_the_repository_or_another_page_has_a_targ
 def test_the_limit_the_page_states_is_the_one_publish_enforces():
     from publish import SIZE_BUDGET_MIB
     page = " ".join((VIEWER / "how-it-works.html").read_text().split())
-    assert f"refuses to publish more than {SIZE_BUDGET_MIB:.0f} MiB." in page
+    assert f"refuses to publish more than {SIZE_BUDGET_MIB:.0f} MiB, unless" in page

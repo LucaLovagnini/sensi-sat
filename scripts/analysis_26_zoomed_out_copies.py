@@ -23,6 +23,7 @@ import rasterio
 from rasterio.windows import Window, from_bounds
 from rasterio.windows import transform as window_transform
 
+from sensisat.catalog import mosaic_path
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED
 from sensisat.raster import area_km2
 
@@ -48,7 +49,7 @@ def coloured_km2(src: rasterio.DatasetReader, window: Window) -> float:
 def measure() -> pd.DataFrame:
     """One row per place and copy: how many times smaller the copy is (1 = full detail),
     and the km² its coloured pixels cover."""
-    path = PROCESSED / LAYER / "archipelago.tif"
+    path = mosaic_path(PROCESSED, LAYER)
     with rasterio.open(path) as src:
         factors = src.overviews(1)
     rows = []
