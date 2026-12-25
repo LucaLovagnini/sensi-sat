@@ -101,10 +101,18 @@ test('"half" is not said when one year holds too much', () => {
   assert.equal(half({1900: 1, 1987: 51, 2020: 100}).isHalf, true);
   assert.equal(half({1900: 1, 1987: 54, 2020: 100}).isHalf, true);
   assert.equal(half({1900: 1, 1987: 56, 2020: 100}).isHalf, false);
-  assert.deepEqual(half({2005: 3}), {year: 1900, by: 100, after: 0, isHalf: false, rounded: true}, 'a series of one year');
+  assert.deepEqual(half({2005: 3}), {year: 2005, by: 100, after: 0, isHalf: false, rounded: false}, 'a series of one year');
   assert.deepEqual(half({1900: 0, 2005: 3}), {year: 2005, by: 100, after: 0, isHalf: false, rounded: false});
   assert.equal(half({1900: 0, 1980: 5, 2020: 10}).rounded, true);
   assert.equal(half({1900: 0, 1981: 5, 2020: 10}).rounded, false);
+});
+
+test('a series that begins late has nothing before its first year', () => {
+  const growth = growthOf({2005: 3, 2020: 4}, SLIDER);
+  assert.deepEqual(growth.decades.map(({added}) => added), [...Array(10).fill(0), 3, 1, 0]);
+  assert.ok(growth.band.upper.every(([, km2]) => km2 === 0));
+  assert.match(curveSvg(growth, 1950, true), /class="dot" d="M39\.683,100\.000L/);
+  close(growth.total - growth.at(1950), addedSince({2005: 3, 2020: 4}, 1950), 'Added since 1950');
 });
 
 test('with nothing to draw there is no chart', () => {

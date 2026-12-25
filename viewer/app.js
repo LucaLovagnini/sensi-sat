@@ -1052,7 +1052,7 @@ function renderReadout(entry) {
       // everything built after it — a subtraction inside ONE era, never across the
       // 2015/2016 seam, which the two layers share as a baseline (decision 13).
       const from = toEpoch(state.sinceYear);
-      show(addedSince(s.extent_by_epoch, from), words.areaAfter({year: epochLabel(from), where}));
+      show(addedSince(s.extent_by_epoch, from, {stock: true}), words.areaAfter({year: epochLabel(from), where}));
       return;
     }
     const e = toEpoch(state.year), removed = s.greenhouse_removed_km2;

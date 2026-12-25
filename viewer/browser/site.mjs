@@ -166,10 +166,14 @@ const NO_DATA = [
  * the selector 'focus-visible', the functions that no 'browser of 2020' has, or
  * the 'chart' from index.html, as in a copy older than the script.
  * Without the data some problems must come, and only those are not counted: NO_DATA.
+ * `wide` gives the page the widest letters a visitor can have. The font is the system's own, and
+ * that of Linux and of many phones is wider than a Mac's: more lines, less room. DejaVu Sans is
+ * Linux's; Verdana has the same widths, and every Mac has it.
+ *
  * `old` names files to serve as they were at BEFORE, for a visitor who loads the page during
  * a release and gets a part of each.
  */
-export async function open(path, {width, height, touch = false, without, old = []}, use) {
+export async function open(path, {width, height, touch = false, wide = false, without, old = []}, use) {
   const context = await browser.newContext({viewport: {width, height}, hasTouch: touch,
     ...(touch && ENGINE !== 'firefox' && {isMobile: true}), javaScriptEnabled: without !== 'script'});
   context.setDefaultTimeout(10_000);
@@ -210,6 +214,12 @@ export async function open(path, {width, height, touch = false, without, old = [
           return matches.call(this, selector);
         };
         CSS.supports = (...asked) => !asked[0].includes(':focus-visible') && supports.call(CSS, ...asked);
+      });
+    }
+    if (wide) {
+      await context.route(`${origin}/style.css`, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({response, body: `${await response.text()}\nbody { font-family: Verdana, "DejaVu Sans"; }`});
       });
     }
     if (without === 'dvh') {

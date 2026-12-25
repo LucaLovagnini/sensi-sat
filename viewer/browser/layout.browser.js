@@ -24,7 +24,9 @@ const LARGE_DESKTOP = {width: 1920, height: 1080};      // high enough for the l
 // small one between the bars of its browser. Upright, and lower than a phone on its side.
 const ENLARGED = {width: 195, height: 422, touch: true};
 const SHORT_PHONE = {width: 320, height: 454, touch: true};
-const PHONES = {'a phone': PHONE, 'a small phone': SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE};
+const WIDE_PHONE = {...PHONE, wide: true}, WIDE_SMALL_PHONE = {...SMALL_PHONE, wide: true};
+const PHONES = {'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE, 'a small phone': SMALL_PHONE,
+                'a small phone with wide letters': WIDE_SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE};
 const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a laptop with a touch screen': TOUCH_LAPTOP, 'a large desktop': LARGE_DESKTOP};
 /** The same screens, in every language: Spanish needs more room than English. */
 const inSpanish = (screens) => Object.fromEntries(Object.entries(screens)
@@ -48,7 +50,8 @@ const hidden = (page, selectors) => page.evaluate(([all, screen]) => all.filter(
   const element = document.querySelector(selector), box = element.getBoundingClientRect();
   const panel = document.querySelector('#panel').getBoundingClientRect();
   const inside = box.width > 0 && box.height > 0
-    && box.top >= Math.max(0, panel.top) && box.bottom <= Math.min(screen.height, panel.bottom)
+    // Half a pixel, because a panel scrolls by whole ones.
+    && box.top >= Math.max(0, panel.top) - 0.5 && box.bottom <= Math.min(screen.height, panel.bottom) + 0.5
     && box.left >= 0 && box.right <= screen.width;
   // ...and nothing lies over it.
   const top = inside && document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
@@ -71,7 +74,10 @@ const tooWide = (page) => page.evaluate(({width}) => {
 
 /** What an element looks like: the colour of its corner, and how many pixels differ from it. */
 const picture = async (page, selector) => {
-  const png = (await page.locator(selector).screenshot()).toString('base64');
+  // Once more if the element was written again in between, as the table of the chart is when the
+  // view has been measured.
+  const take = () => page.locator(selector).screenshot();
+  const png = (await take().catch(take)).toString('base64');
   return page.evaluate(async (data) => {
     const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
     const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
@@ -131,7 +137,7 @@ for (const [name, screen] of both(SCREENS)) {
         await chooseLayer(page, id);
         const wanted = UNTIMED.includes(id) ? ['#layer', '#readout'] : seen;
         // The legend of the change layer ends in a long note, so it is not asked for whole.
-        const legend = screen.width === PHONE.width && id !== 'loss-events' ? ['#legend'] : [];
+        const legend = screen.touch && screen.height > screen.width && id !== 'loss-events' ? ['#legend'] : [];
         assert.deepEqual(await hidden(page, [...wanted, ...legend]), [], id);
         assert.deepEqual(await tooWide(page), [], id);
         if (UNTIMED.includes(id) || id === 'density-trend') continue;
@@ -139,7 +145,7 @@ for (const [name, screen] of both(SCREENS)) {
         // can push it below the edge.
         if (!screen.touch || screen.width === TOUCH_LAPTOP.width) continue;
         await page.click('#viewmodes [data-mode=since]');
-        assert.deepEqual(await hidden(page, screen.width === PHONE.width ? [...wanted, '#legend'] : wanted), [], `${id}, Added since`);
+        assert.deepEqual(await hidden(page, screen.height === PHONE.height ? [...wanted, '#legend'] : wanted), [], `${id}, Added since`);
       }
     }));
 
@@ -483,14 +489,34 @@ for (const colours of ['none', 'active']) {
   }));
 }
 
-for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP})) {
+for (const [name, screen] of both({'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE,
+                                             'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP})) {
   test(`${name}: the warning that the picture looks too full is in sight as the map opens`, () => openMap(screen, async (page) => {
     // The whole sentence, which holds the share of the land that the layer really covers.
     const {layers, caption} = textsOf(screen.language ?? 'en');
     assert.equal(await page.locator('#caption').innerText(), caption.zoomedOut(layers['buildings-dated'].landShare));
     assert.deepEqual(await hidden(page, ['#caption', '#year', '#readout', '#legend']), []);
+    // With a line to spare on a phone: the letters of the next one can be wider still.
+    if (screen.touch) {
+      const [room, line] = await page.evaluate(() => [
+        document.querySelector('#panel').getBoundingClientRect().bottom - document.querySelector('#caption').getBoundingClientRect().bottom,
+        parseFloat(getComputedStyle(document.querySelector('#caption')).lineHeight)]);
+      assert.ok(room >= line, `only ${room} px are left under the warning, and a line has ${line}`);
+    }
   }));
 }
+
+test('the wide letters are wide', () => openMap(PHONE, async (page) => {
+  // A machine without either font would test the usual letters twice.
+  const [usual, wide] = await page.evaluate(() => {
+    const pen = document.createElement('canvas').getContext('2d');
+    return [getComputedStyle(document.body).fontFamily, 'Verdana, "DejaVu Sans"'].map((family) => {
+      pen.font = `100px ${family}`;
+      return pen.measureText('buildings built or comprehensively rebuilt').width;
+    });
+  });
+  assert.ok(wide > 2000 && wide >= usual, `${wide} px, and the usual letters ${usual}`);
+}));
 
 for (const [name, screen] of Object.entries({'a very small phone': {width: 320, height: 568, touch: true},
                                              'a very small phone on its side': {width: 568, height: 320, touch: true}})) {
