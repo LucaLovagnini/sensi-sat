@@ -25,7 +25,7 @@ const PHONES = {'a phone': PHONE, 'a small phone': SMALL_PHONE, 'a phone on its 
 const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP};
 const LAYERS = Object.keys(textsOf('en').layers);
 const UNTIMED = ['covered-agriculture', 'density-current', 'loss-events'];
-const number = numberFormat('en');
+const number = numberFormat('en'), hundredths = numberFormat('en', 2);
 // Safari's Tab key goes only to fields and menus, unless its settings say otherwise. Option
 // and Tab together go to every control.
 const TAB = ENGINE === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -300,6 +300,15 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESK
     await moveTo(page, TENERIFE, 0.05);
     assert.match(await page.locator('#growth-title').innerText(), /in view/);
     assert.deepEqual(await places(), before, 'a town');
+    // Everything in the invented rasters is of 1900, so here no decade has a bar.
+    const bars = await page.evaluate(() => {
+      const details = document.querySelector('#growth details');
+      details.open = true;                        // not by a press, which would scroll the panel
+      const widths = [...details.querySelectorAll('i')].map((bar) => bar.getBoundingClientRect().width);
+      details.open = false;
+      return widths;
+    });
+    assert.deepEqual(bars, Array(13).fill(0), 'a decade with nothing new has a bar');
     await moveTo(page, [-14.2, 28.8], 1.2);       // three islands with long names
     assert.match(await page.locator('#growth-title').innerText(), /Lanzarote/);
     assert.deepEqual(await places(), before, 'three islands');
@@ -345,11 +354,23 @@ for (const [name, screen] of Object.entries(SCREENS)) {
     const rows = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#growth-decades tr')].map((row) =>
       [row.querySelector('th').innerText, {cells: [...row.querySelectorAll('td')].map((cell) => cell.innerText.trim()),
                                            bar: row.querySelector('i')?.getBoundingClientRect().width}])));
+    // The decimal points of each column stand under each other.
+    const points = await page.evaluate(() => [':nth-child(2)', ':last-child'].map((column) =>
+      [...document.querySelectorAll(`#growth-decades td${column}`)].flatMap((cell) => {
+        const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT).nextNode();
+        if (!text) return [];
+        const range = document.createRange(), at = text.data.indexOf('.');
+        range.setStart(text, at); range.setEnd(text, at + 1);
+        return [range.getBoundingClientRect().left];
+      })));
+    assert.deepEqual(points.map((all) => all.length), [13, 14]);
+    for (const all of points) assert.ok(Math.max(...all) - Math.min(...all) < 0.6, `the points are at ${all}`);
+
     const longest = rows['2001–2010'].bar;
     assert.ok(longest > 35, `the longest bar is ${longest} px`);
     for (const [year, km2] of added) {
       const {cells, bar} = rows[`${year - 9}–${year}`];
-      assert.deepEqual(cells, [number(km2), number(total(year))]);
+      assert.deepEqual(cells, [hundredths(km2), hundredths(total(year))]);
       assert.ok(Math.abs(bar - longest * km2 / added[0][1]) < 1.1, `${year}: ${bar} px of ${longest}`);
     }
   }));

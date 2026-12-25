@@ -125,10 +125,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 #growth td:nth-child(2) { width: 100%; padding-right: 8px; }
 /* The amount takes the same room in every row, or a bar beside a longer one would be shorter
    than it should be. */
-.bar { display: grid; grid-template-columns: minmax(0, 1fr) 5.2em; align-items: center; gap: 6px; }
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) 5.8em; align-items: center; gap: 6px; }
 .bar i { height: 11px; background: var(--accent); border: 1px solid var(--accent); border-radius: 0 3px 3px 0; }
 .bar i.rounded { background: rgba(255, 178, 0, .3); }
-.bar i.none { border: none; }
+.bar i.none { width: 0; border: none; }
 .bar span { text-align: right; }
 #growth ul { margin: 8px 0 0; padding: 0 0 0 16px; color: var(--muted); }
 #growth li:empty { display: none; }

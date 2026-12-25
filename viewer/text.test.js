@@ -12,7 +12,7 @@ import {LANGUAGES, languageOf, textsOf} from './text.js';
 import {numberFormat} from './number.js';
 import {signedChange, CHANGE_CLASSES, periodLabel} from './change.js';
 import {addedSince, totalAt} from './count.js';
-import {growthOf, curveSvg} from './growth.js';
+import {growthOf, curveSvg, decimalsFor} from './growth.js';
 
 const T = textsOf('en');
 const CODE = readFileSync(new URL('./app.js', import.meta.url), 'utf8')
@@ -71,6 +71,15 @@ test('Spanish numbers: a decimal comma, a narrow space for thousands, never a po
   assert.equal(number(7344.65), '7344,65', 'four digits take no separator in Spanish');
   assert.equal(number(-12345), '-12\u202f345');
   for (const n of [0.5, 1000, 9999.99, 10000, 1e9]) assert.ok(!number(n).includes('.'), number(n));
+});
+
+test('with a fixed number of decimals, every number has them', () => {
+  const [two, three] = [2, 3].map((decimals) => numberFormat('en', decimals));
+  assert.deepEqual([1.8, 3, 15.4, 15.806, 0].map(two), ['1.80', '3.00', '15.40', '15.81', '0.00']);
+  assert.deepEqual([0.0676, 0.0004, -0.0004, 1000].map(three), ['0.068', '0.000', '0.000', '1,000.000']);
+  assert.equal(three(0.001), '0.001', 'the smallest amount that is not nothing');
+  assert.equal(numberFormat('es', 2)(12345.6), '12\u202f345,60');
+  assert.equal(two(null), '—');
 });
 
 test('a number that rounds to nothing is 0, without a sign', () => {
@@ -243,7 +252,8 @@ function render(state, scope, texts = T, language = 'en', resolution = 0) {
   const el = (id) => (seen[id] ??= {innerHTML: '', setAttribute(name, value) { this[name] = value; }});
   const deps = {
     LAYERS, T: texts, state, number: numberFormat(language), el, signedChange,
-    addedSince, totalAt, growthOf, curveSvg, decadesShown: null, CHANGE_CLASSES, periodLabel, C: {built: [], added: [], undated: [], green: []},
+    addedSince, totalAt, growthOf, curveSvg, decimalsFor, decadesShown: null,
+    numberFormat, LANGUAGE: language, CHANGE_CLASSES, periodLabel, C: {built: [], added: [], undated: [], green: []},
     toEpoch: (y) => y - 2015, epochLabel: (e) => `epoch ${e}`, sinceLabel: () => state.sinceYear,
     sliderYear: () => state.year, CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010, zoomedOut: () => resolution > 0,
     CADASTRE_MAJOR_BUCKETS: new Set([1900, 1960, 1980]), scope,
@@ -341,11 +351,22 @@ test('the chart says what it shows, of the same area as the number, on the build
   assert.equal(title, 'Growth, La Palma');
   assert.equal(half, '80 % of what stands here was built or comprehensively rebuilt by 2005.');
   const rows = decades.split(/\n(?=\d{4}–|Since)/).map((row) => row.replace('\n', ' | '));
-  assert.deepEqual([rows[0], rows[1], rows[5]], ['Up to 19004', '1901–19100 | 4', '1941–19506 | 10']);
-  assert.deepEqual(rows.slice(-2), ['2011–2020500.5 | 2,500.5', 'Since 2021under 0.01 | 2,500.5']);
+  assert.deepEqual([rows[0], rows[1], rows[5]], ['Up to 19004.00', '1901–19100.00 | 4.00', '1941–19506.00 | 10.00']);
+  assert.deepEqual(rows.slice(-2), ['2011–2020500.50 | 2,500.50', 'Since 2021under 0.01 | 2,500.50']);
   assert.match(rounded, /^Up to 1980 the register rounded many years\./);
   assert.equal(undated, 'Not in the chart: 1.25 km² of outlines without a year.');
   assert.equal(on('buildings-dated', {undated_km2: 0.001})[5], '', 'an amount that would print as 0');
+
+  // Every row of the table has the same decimals, and a small area has one more.
+  const amounts = (extent_by_year) => on('buildings-dated', {extent_by_year})[3]
+    .replace(/^(Up to|Since) \d{4}|^\d{4}–\d{4}/gm, '').match(/[\d.,]+/g);
+  for (const [series, decimals] of [[{1900: 1, 1930: 1.8, 1960: 4.8, 2020: 103.114}, 2],
+                                    [{1900: 0.01, 1930: 0.02, 1960: 0.0202, 2020: 0.3}, 3]]) {
+    const all = amounts(series);
+    assert.equal(all.length, 27);
+    for (const text of all) assert.match(text, new RegExp(`^\\d+\\.\\d{${decimals}}$`), `of ${all}`);
+  }
+  assert.match(on('buildings-dated', {extent_by_year: {1900: 0.01, 1960: 0.0104, 2020: 0.3}})[3], /under 0\.001/);
 
   const halves = (extent_by_year) => on('buildings-dated', {extent_by_year})[2];
   assert.equal(halves({1900: 1, 1987: 51, 2020: 100}), 'Half (49 %) of what stands here was built or comprehensively rebuilt after 1987.');

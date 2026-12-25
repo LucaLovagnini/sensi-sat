@@ -738,6 +738,9 @@ number of 1950, which a reader can check with the slider, and "1900 or earlier" 
 A rounded year can still put a building in the decade beside its own, so those bars are pale with
 an outline, and the text calls them approximate.
 
+**Every amount in the table has the same decimals**, so that the points line up: two, or three
+when the area in view holds less than 1 km². The number above has two at most, and keeps them.
+
 **"Half" is said only when it is true.** The year is the first one by which half of the area
 stood. If one year holds so much that less than 45 % came after it, the sentence gives the share
 built by that year instead.

@@ -24,6 +24,13 @@ import {totalAt} from './count.js';
 /** The smallest area that prints as something else than 0 (number.js). */
 const VISIBLE_KM2 = 0.005;
 
+/**
+ * How many decimals the table of the decades has, the same in all its rows. The number on
+ * screen has two at most. Less than 1 km² split into decades needs a third: in a village most
+ * rows would say 0.01.
+ */
+export const decimalsFor = (total) => (total < 1 ? 3 : 2);
+
 /** Under this share, "half" is not what a reader would call it. */
 const NEARLY_HALF = 0.45;
 
