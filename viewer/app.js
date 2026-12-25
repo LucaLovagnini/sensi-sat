@@ -655,7 +655,7 @@ function sinceLabel() {
 function modeNote() {
   if (state.mode !== 'since') return '';
   const {onlyAfter, sinceNote} = T.layers[state.layer];
-  return [onlyAfter(sinceLabel()), sinceNote].filter(Boolean).join(' ');
+  return [`<span>${onlyAfter(sinceLabel())}</span>`, sinceNote].filter(Boolean).join(' ');
 }
 
 function renderLegend() {
@@ -1164,7 +1164,7 @@ let arrangedForSmall = false;
  * reader would reach the number after the warnings about it. The notes that leave
  * #time-controls are empty on a layer without a slider, so they need not be hidden with it.
  * Not on every resize, because a control that moves loses the keyboard focus. When it does
- * move, it gets the focus back.
+ * move, it gets the focus back, and the panel scrolls to it if it is out of sight.
  */
 function arrangePanel() {
   // For a moment after a release, a visitor can have the new script and the page before it,
@@ -1184,7 +1184,7 @@ function arrangePanel() {
     yearRow.after(el('precision-note'), el('seam-note'));
     footer.before(...blocks('legend', 'readout', 'caption', 'growth'));
   }
-  if (document.activeElement !== focused && focused?.getClientRects().length) focused.focus({preventScroll: true});
+  if (document.activeElement !== focused && focused?.getClientRects().length) focused.focus();
 }
 
 /* ------------------------------------------------------------------- wiring */
@@ -1274,7 +1274,10 @@ function init(catalog) {
     // syncTimeControls names epochs; the live handler has to do the same or the
     // label reverts to a bare "2016.5" as soon as the slider moves.
     el('year-out').textContent = def.kind === 'epoch' ? epochLabel(toEpoch(value)) : value;
-    el('mode-note').innerHTML = modeNote();
+    // Only the sentence with the year: written whole, the note would take the keyboard focus
+    // from its link at every step of Play.
+    const sentence = el('mode-note').querySelector('span');
+    if (sentence) sentence.innerHTML = T.layers[state.layer].onlyAfter(sinceLabel());
     el('precision-note').textContent = precisionNote();
     syncBasemapYear();
     restyle(); renderLegend();

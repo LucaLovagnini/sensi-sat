@@ -18,6 +18,7 @@ const SMALL_PHONE = {width: 360, height: 640, touch: true};
 const ON_ITS_SIDE = {width: 844, height: 390, touch: true};
 const DESKTOP = {width: 1280, height: 800};
 const TOUCH_LAPTOP = {...DESKTOP, touch: true};
+const TABLET = {upright: {width: 744, height: 1133}, across: {width: 1133, height: 744, touch: true}};
 const LARGE_DESKTOP = {width: 1920, height: 1080};      // high enough for the layer's note too
 // What is left of an upright phone when the page is enlarged to twice its size, and of a very
 // small one between the bars of its browser. Upright, and lower than a phone on its side.
@@ -494,21 +495,32 @@ test('turning a tablet, or resizing a window, puts the blocks in order both ways
 
 for (const [name, control] of Object.entries({'a basemap button': '#basemaps [data-base=satellite]',
                                              'the link in a note': '#mode-note a', 'the decades': '#growth summary'})) {
-  test(`turning a tablet, or resizing a window, leaves the keyboard on ${name}`, () => openMap(DESKTOP, async (page) => {
+  test(`turning a tablet, or resizing a window, leaves the keyboard on ${name}, in sight`, () => openMap(TABLET.across, async (page) => {
     await page.click('#viewmodes [data-mode=since]');
     await page.focus(control);
-    for (const screen of [PHONE, DESKTOP]) {
-      // From the top, where some of these controls are out of sight: it must stay there.
+    for (const screen of [TABLET.upright, TABLET.across]) {
+      // From the top, where some of these controls are out of sight.
       await page.locator('#panel').evaluate((panel) => { panel.scrollTop = 0; });
       await page.setViewportSize(screen);
       await page.waitForFunction((small) => (document.querySelector('#basemap-field').nextElementSibling?.tagName === 'FOOTER') === small,
-                                 screen === PHONE);
+                                 screen === TABLET.upright);
       assert.equal(await page.evaluate((wanted) => document.activeElement === document.querySelector(wanted), control), true,
                    `${screen.width} px wide: the focus is on ${await page.evaluate(() => document.activeElement.tagName)}`);
-      assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0, 'the panel scrolled');
+      assert.deepEqual(await hidden(page, [control]), [], `${screen.width} px wide`);
     }
   }));
 }
+
+test('the slider changes the year in the note, and leaves the keyboard on its link', () => openMap(DESKTOP, async (page) => {
+  await page.click('#viewmodes [data-mode=since]');
+  await page.focus('#mode-note a');
+  await page.evaluate(() => {
+    const slider = document.querySelector('#year');
+    slider.value = 1999; slider.dispatchEvent(new Event('input'));      // as Play does
+  });
+  assert.match(await page.locator('#mode-note').innerText(), /after 1999\. Some of it is renovation/);
+  assert.equal(await page.evaluate(() => document.activeElement.closest('#mode-note')?.id), 'mode-note');
+}));
 
 test('what must fail does, on a page without the data too', async () => {
   const visit = (use) => open('/', {...PHONE, without: 'data'}, async (page) => {
@@ -522,14 +534,15 @@ test('what must fail does, on a page without the data too', async () => {
     await page.evaluate(() => { setTimeout(() => { throw new Error('made up'); }); });
     await page.waitForTimeout(200);
   }), /uncaught: made up/);
+  await assert.rejects(visit((page) => page.evaluate(() => console.error('index.json was read, and is wrong'))),
+                       /console: index\.json was read, and is wrong/);
 });
 
-test('the size of what one presses follows any screen that can be touched, not only the first pointer', () => {
+test('a laptop that can be touched has the large controls too, where there is room', () => {
   // A laptop with a mouse and a touch screen. No browser can be told to be one: with touch,
   // Playwright makes the finger the first pointer too. So the rule is read.
   const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.match(css, /\(any-pointer: coarse\)/);
-  assert.doesNotMatch(css, /\(pointer: coarse\)/);
+  assert.match(css, /\(pointer: coarse\), \(any-pointer: coarse\) and \(min-height: 800px\) \{/);
 });
 
 for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {

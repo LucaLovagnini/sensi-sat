@@ -147,10 +147,16 @@ export async function stop() {
 
 /**
  * What a page without its data is right to do: ask for the two lists of the data, in the places
- * where they can be, and say in the console that there is none. Firefox says only "Error".
+ * where they can be, and say in the console that there is none. Each message whole, as the
+ * browsers write it: of the last one, Firefox says only "Error".
  */
-const NO_DATA = [/(127\.0\.0\.1:\d+\/data\/(processed\/)?|https:\/\/data\.sensisat\.org\/)(index|catalog)\.json\b/,
-                 /^console: Error(: no catalogue found in [^]*)? \(http:\/\/127\.0\.0\.1:\d+\/app\.bundle\.js\)$/];
+const LIST = String.raw`(http://127\.0\.0\.1:\d+/data(/processed)?|https://data\.sensisat\.org)/(index|catalog)\.json`;
+const NO_DATA = [
+  String.raw`a request to another machine: ${LIST}`,
+  String.raw`console: Failed to load resource: net::ERR_FAILED \(${LIST}\)`,
+  String.raw`console: \[JavaScript Error: "Cross-Origin Request Blocked: [^"]* at ${LIST}\. \(Reason: [^"]*"\] \(\)`,
+  String.raw`console: Error(: no catalogue found in [^]*)? \(http://127\.0\.0\.1:\d+/app\.bundle\.js\)`,
+].map((message) => new RegExp(`^${message}$`));
 
 /**
  * Open a page on a screen, hand it to `use`, and then require that nothing went wrong on it:

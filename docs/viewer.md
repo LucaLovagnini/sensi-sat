@@ -664,7 +664,7 @@ the number. It comes and goes with the zoom, and above the number it moved it ev
 - **With forced colours** (high contrast, where the system replaces the colours of the page) the
   slider and the menu are the browser's own. Ours are made of backgrounds, which are taken away.
 - **Everything you press is at least 44 px high**, on small screens and on any screen that can
-  be touched, a laptop's too.
+  be touched. A laptop with a mouse too has them only from 800 px of height up.
 - **`order` in `style.css` moves the picture, not the Tab key or a screen reader.** So
   `arrangePanel` in `app.js` puts the blocks in the same order. It asks `style.css` whether
   the screen is small (`--small-screen`), so the sizes are written in one place.
