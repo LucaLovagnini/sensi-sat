@@ -76,10 +76,15 @@ def test_the_crossover_is_a_block_budget_that_matches_the_published_tiling():
     This pins the budget to a view width, so it cannot quietly stop meaning what the
     design decided. If `mosaic_blocksize` is ever changed, the same number of blocks
     covers a different amount of ground, and that is exactly what should fail here.
+
+    The pixel here is the shared 10 m one for every layer, the 5 m building layer too:
+    `budgetBlock` measures a file's blocks in shared pixels, so the view at which the
+    count stops is the same on all of them (checked in viewer/count.test.js).
     """
     budget = _const("NEAR_MAX_BLOCKS")
-    block = LAYERS["buildings-dated"].mosaic_blocksize
-    assert block == 1024, "the measurements behind NEAR_MAX_BLOCKS assume 1024"
+    blocks = {LAYERS[n].mosaic_blocksize for n in ("buildings-dated", "settlement-era-a", "settlement-era-b")}
+    assert blocks == {1024}, "the measurements behind NEAR_MAX_BLOCKS assume 1024"
+    block = 1024
 
     ew_m = PIXEL_DEG * EARTH_EQUATORIAL_M_PER_DEG * math.cos(math.radians(CROSSOVER_LAT))
     # A square view of `budget` blocks, in the worst case where none is shared.
@@ -156,11 +161,16 @@ def test_the_shipped_pixel_area_table_agrees_with_the_function_it_came_from():
     # them, because the edges are where an interpolation is wrong.
     lats = [27.5, 27.53, 27.87, 28.0, 28.049, 28.5, 29.111, 29.6]
 
+    # Every pixel size we publish that is counted: the shared one and the building layer's.
+    sizes = [PIXEL_DEG, PIXEL_DEG / LAYERS["buildings-dated"].parts]
+    assert sizes[1] == PIXEL_DEG / 2
+
     script = (
-        "import {pixelAreaM2} from './count.js';"
+        "import {rowAreas} from './count.js';"
         f"const t = {json.dumps(table)};"
-        f"const lats = {json.dumps(lats)};"
-        "console.log(JSON.stringify(lats.map((l) => pixelAreaM2(t, l))));"
+        f"const lats = {json.dumps(lats)}, sizes = {json.dumps(sizes)};"
+        "console.log(JSON.stringify(sizes.map((p) => lats.map((l) =>"
+        " rowAreas(t, {north: l + p / 2, pixelDeg: p, height: 1})[0]))));"
     )
     result = subprocess.run(
         [shutil.which("node") or "node", "--input-type=module", "-e", script],
@@ -169,14 +179,15 @@ def test_the_shipped_pixel_area_table_agrees_with_the_function_it_came_from():
     assert result.returncode == 0, result.stderr
     from_js = json.loads(result.stdout)
 
-    for lat, js in zip(lats, from_js, strict=True):
-        # A one-row raster whose single row CENTRE sits exactly on `lat`.
-        transform = Affine(PIXEL_DEG, 0.0, 0.0, 0.0, -PIXEL_DEG, lat + PIXEL_DEG / 2)
-        truth = float(row_areas_m2((1, 1), transform)[0, 0])
-        assert np.isclose(js, truth, rtol=1e-5), (
-            f"at {lat} degN the viewer would use {js:.4f} m2 and the build uses "
-            f"{truth:.4f} m2"
-        )
+    for px, by_lat in zip(sizes, from_js, strict=True):
+        for lat, js in zip(lats, by_lat, strict=True):
+            # A one-row raster whose single row CENTRE sits exactly on `lat`.
+            transform = Affine(px, 0.0, 0.0, 0.0, -px, lat + px / 2)
+            truth = float(row_areas_m2((1, 1), transform)[0, 0])
+            assert np.isclose(js, truth, rtol=1e-5), (
+                f"at {lat} degN, for a pixel of {px} degrees, the viewer would use "
+                f"{js:.4f} m2 and the build uses {truth:.4f} m2"
+            )
 
 
 def test_the_table_is_small_enough_to_ship_on_every_page_load():

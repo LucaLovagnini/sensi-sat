@@ -238,6 +238,10 @@ def pixel_area_table(step_deg: float = 0.1) -> dict:
     and so is smooth: across the archipelago's 27.5–29.6 degN span it moves about
     2 %, and linear interpolation between samples this close is accurate to roughly
     one part in three million. Twenty-two numbers.
+
+    The areas are those of a shared 10 m pixel, and `pixel_deg` says so. The building
+    layer's pixels are half as wide, and the viewer scales by the size it reads from each
+    file (`rowAreas` in viewer/count.js).
     """
     import math
 
@@ -266,7 +270,7 @@ def pixel_area_table(step_deg: float = 0.1) -> dict:
         # The nearest row centre is at most half a pixel (4.5e-05 deg) away, which
         # moves the area by about one part in ten million.
         values.append(round(float(native[int(np.abs(centres - lat).argmin())]), 6))
-    return {"lat0": round(lat0, 6), "step": step_deg, "values": values}
+    return {"lat0": round(lat0, 6), "step": step_deg, "pixel_deg": PIXEL_DEG, "values": values}
 
 
 def runtime_index() -> dict:
@@ -343,7 +347,14 @@ def runtime_index() -> dict:
             # written before the contract.
             "shape": "archipelago",
             "stac": "catalog.json",
-            "pixel_area_m2": pixel_area_table(), "layers": layers}
+            # Renamed from `pixel_area_m2` when the building layer went to 5 m, on
+            # purpose. A viewer from before that takes every pixel for a 10 m one, and a
+            # browser can hold such a viewer in its cache next to these files: it would
+            # report four times the buildings. Not finding the table, it falls back to
+            # the published island totals, which are right. The other way round, a new
+            # viewer beside an old index.json, ends the same way. So the two can be
+            # deployed in either order without a wrong number on screen.
+            "ground_area": pixel_area_table(), "layers": layers}
 
 
 def index_json(index: dict) -> str:

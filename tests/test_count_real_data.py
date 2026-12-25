@@ -28,6 +28,11 @@ that. Every one of the six layer-island pairs checked here lands at exactly that
 boundary — which is what agreement looks like, not what drift looks like. See
 `TOLERANCE_KM2` for the one case that needs a hair more and why.
 
+**Two pixel sizes.** The building layer has 5 m pixels and the settlement layers 10 m,
+and the areas come from one table made for 10 m ones. So the building layer's cases are
+also the check that the browser scales that table by the size it reads from the file: a
+viewer that did not would report four times the published area here.
+
 **What is covered.** Three layers across the two encodings we publish — the
 cadastre's years, WSF Evolution's years draped to 10 m, and WSF Tracker's
 observation epochs — over two islands whose bounding boxes hold no other island.
@@ -45,6 +50,8 @@ import pytest
 import rasterio
 
 from sensisat.config import PROCESSED, ROOT
+from sensisat.grid import PIXEL_DEG
+from sensisat.layers import LAYERS
 
 # Every test here reads the published rasters and index.json, which are not in git:
 # @pytest.mark.needs_index (tests/conftest.py) skips them on a checkout without the
@@ -114,6 +121,7 @@ def _near_path(layer_id: str, island: str, tmp_path, kind: str = "year") -> dict
         window = rasterio.windows.Window(col_left, row_top, col_right - col_left, row_bot - row_top)
         band = src.read(1, window=window)
         pixel_deg = src.transform.a
+        assert round(PIXEL_DEG / pixel_deg) == LAYERS[layer_id].parts, "not the pixel size this layer declares"
         # transform.e is negative (north-up), so this walks DOWN from the file's
         # north edge to the window's own north edge.
         window_north = src.transform.f + row_top * src.transform.e
@@ -128,7 +136,7 @@ def _near_path(layer_id: str, island: str, tmp_path, kind: str = "year") -> dict
         "import {readFileSync} from 'node:fs';"
         "import {rowAreas, areaHistogram, statsFromHistogram} from './count.js';"
         f"const values = new Uint8Array(readFileSync({json.dumps(str(raw))}));"
-        f"const areas = rowAreas({json.dumps(index['pixel_area_m2'])}, "
+        f"const areas = rowAreas({json.dumps(index['ground_area'])}, "
         f"{{north: {window_north!r}, pixelDeg: {pixel_deg!r}, height: {height}}});"
         f"const hist = areaHistogram(values, {{width: {width}, height: {height}, areas}});"
         f"const stats = statsFromHistogram(hist, "

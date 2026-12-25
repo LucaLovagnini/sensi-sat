@@ -32,7 +32,7 @@ import GeoTIFF from 'ol/source/GeoTIFF.js';
 import { fromUrl, Pool } from 'geotiff';
 import {
   YEAR_OFFSET, UNDATED, FAR_ONLY_KINDS,
-  regimeFor, blockSpan, rowAreas, areaHistogram, statsFromHistogram, addedSince,
+  regimeFor, blockSpan, budgetBlock, rowAreas, areaHistogram, statsFromHistogram, addedSince,
   islandsInView, sumStats, describe, emptyStats,
 } from './count.js';
 import { CHANGE_CLASSES, periodsOf, bandOf, periodLabel, changeColour, signedChange } from './change.js';
@@ -180,7 +180,7 @@ async function loadCatalog() {
     // it the readout cannot turn a pixel count into square kilometres, and it must
     // never work the value out for itself (CLAUDE.md #2), so its absence disables
     // the counting path rather than licensing a guess.
-    state.areaTable = index.pixel_area_m2 || null;
+    state.areaTable = index.ground_area || null;
     const out = {};
     for (const [id, layer] of Object.entries(index.layers)) {
       // One asset per layer: the map draws the whole archipelago from a single COG,
@@ -590,8 +590,11 @@ async function showLayer() {
     // Another layer was chosen while this file was opening: its own call moves the
     // map and writes the status line, and this one must not name the old layer.
     if (dataLayer !== layer) return;
+    // The finest level of the file is its own pixel, in degrees (zoomedOut).
+    entry.pixelDeg = source.getTileGrid().getResolutions().at(-1);
     map.getView().fit(entry.bbox ?? view.extent, {padding: [30, 30, 30, 30], duration: 350});
     layer.set('ready', true);
+    el('caption').textContent = caption();      // it can say "zoomed out" from here on
     status(readyText());
   } catch (err) {
     console.error(err);
@@ -690,9 +693,12 @@ function renderLegend() {
  * The layers draw their overviews by "coloured if anything inside is" (CLAUDE.md #13), so
  * a coarse pixel paints far more land than is built. From four of the layer's own pixels
  * to one on screen, that is most of what a reader sees.
+ *
+ * Its OWN pixels: the building layer's are 5 m, the others' 10 m or more. The size is read
+ * from the file by showLayer(), so until the file is open there is no warning, and no
+ * picture for it to be about.
  */
-const LAYER_PIXEL_DEG = 8.983e-5;
-const zoomedOut = () => map.getView().getResolution() >= 4 * LAYER_PIXEL_DEG;
+const zoomedOut = () => map.getView().getResolution() >= 4 * (state.catalog?.[state.layer]?.pixelDeg ?? Infinity);
 
 /** What the picture on screen can make a reader believe, and is not so. One at a time. */
 function caption() {
@@ -849,7 +855,7 @@ async function updateScope() {
     // smaller than one block still costs a whole one. blockSpan() measures the
     // window's SIZE, never its alignment, so panning at a fixed zoom cannot change
     // which regime answers (see count.js).
-    const tile = {width: image.getTileWidth(), height: image.getTileHeight()};
+    const tile = budgetBlock(image.getTileWidth(), win.pixelDeg, state.areaTable);
     if (regimeFor(def.kind, blockSpan(win, tile)) !== 'near') {
       clearTimeout(slow);
       settle(far());

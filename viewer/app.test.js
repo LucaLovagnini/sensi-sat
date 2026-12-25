@@ -227,15 +227,27 @@ function fakeElements() {
 }
 
 test('the map is zoomed out when one screen pixel covers four of the layer\'s, or more', () => {
-  const [, pixel] = CODE.match(/const LAYER_PIXEL_DEG = ([\d.e-]+);/);
   const [, rule] = CODE.match(/const zoomedOut = ([^;]+);/);
-  const at = (resolution) => new Function('map', 'LAYER_PIXEL_DEG', `return (${rule})();`)(
-    {getView: () => ({getResolution: () => resolution})}, Number(pixel));
-  assert.ok(Math.abs(Number(pixel) - 8.983e-5) < 1e-8, 'the shared grid is 8.983e-05 degrees');
-  assert.equal(at(pixel * 1), false);
-  assert.equal(at(pixel * 3.9), false);
-  assert.equal(at(pixel * 4), true);
-  assert.equal(at(pixel * 64), true);
+  const at = (resolution, layer) => new Function('map', 'state', `return (${rule})();`)(
+    {getView: () => ({getResolution: () => resolution})},
+    {layer, catalog: {coarse: {pixelDeg: 2}, fine: {pixelDeg: 1}, unopened: {}}});
+  assert.equal(at(2, 'coarse'), false);
+  assert.equal(at(7.9, 'coarse'), false);
+  assert.equal(at(8, 'coarse'), true);
+  assert.equal(at(64, 'coarse'), true);
+  // The same view of a layer with pixels half as wide is already zoomed out at half that.
+  assert.equal(at(3.9, 'fine'), false);
+  assert.equal(at(4, 'fine'), true);
+  // Not opened yet: nothing is drawn, so nothing can mislead.
+  assert.equal(at(64, 'unopened'), false);
+});
+
+test('the size of a layer\'s pixels is read from its file, and nowhere assumed', () => {
+  const show = functionSource('showLayer');
+  const read = show.indexOf('entry.pixelDeg = source.getTileGrid().getResolutions().at(-1);');
+  assert.ok(read > show.indexOf('await source.getView()'), 'read before the file is open');
+  assert.ok(show.indexOf("el('caption').textContent = caption();") > read, 'the warning is not written again');
+  assert.ok(!/8\.983/.test(CODE.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), 'app.js holds a pixel size');
 });
 
 test('the caption is written with the legend and again after every move of the map', () => {

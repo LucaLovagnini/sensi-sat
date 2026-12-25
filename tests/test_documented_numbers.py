@@ -283,7 +283,7 @@ def test_no_text_for_a_visitor_is_written_outside_the_text_file() -> None:
     provider's own words, one CSS selector, and messages only a developer sees."""
     allowed = {"viewer/app.js": ("Esri, HERE", "PNOA ©", "PNOA histórico ©", "Source: Esri",
                                  "#basemaps button.on", "no decode pool"),
-               "viewer/count.js": ("pixelAreaM2: ", "areaHistogram: ", "statsFromHistogram: ",
+               "viewer/count.js": ("pixelAreaM2: ", "rowAreas: ", "areaHistogram: ", "statsFromHistogram: ",
                                    "dated by the source")}
     found = []
     for rel, js in viewer_js_surfaces().items():
