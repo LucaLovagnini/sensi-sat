@@ -9,7 +9,9 @@ This script asks the same question using no labels at all.
 
 **The instrument.** WSF 2015 (DLR, 10 m, single date) states whether settlement was
 present in 2015. It is built from satellite imagery, knows nothing about the
-Spanish cadastre, and is at our own resolution -- which matters, because the 30 m
+Spanish cadastre, and was at our layer's own resolution (10 m, until the building layer
+went to 5 m; each of its pixels now takes the value of the 10 m one around it) -- which
+matters, because the 30 m
 WSF Evolution would light up for a *neighbouring* building and confound everything.
 
 **The confound this is designed to kill.** A genuinely new infill building in an
@@ -46,6 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sensisat import encoding as enc  # noqa: E402
 from sensisat.config import PROCESSED, RAW  # noqa: E402
 from sensisat.derive import island_mask  # noqa: E402
+from sensisat.grid import parts_of  # noqa: E402
 
 ISLANDS = ["Gran Canaria", "Tenerife", "Fuerteventura", "Lanzarote",
            "La Palma", "La Gomera", "El Hierro", "La Graciosa"]
@@ -89,7 +92,10 @@ def main() -> None:
         empty = (cad == 0) & land
 
         # local density of PRE-2015 buildings — independent of the new/empty split
-        dens = uniform_filter(old.astype("float32"), size=7, mode="constant")
+        # Over 7 x 7 shared pixels, about 70 m, whatever the layer's own pixel size.
+        parts = parts_of(transform)
+        dens = uniform_filter(old.astype("float32"), size=7 * parts, mode="constant")
+        fewest = 50 * parts ** 2          # the ground of 50 pixels of 10 m
 
         for key, m in (("new", new), ("old", old), ("empty", empty)):
             grand[key][0] += int((m & wsf).sum())
@@ -98,7 +104,7 @@ def main() -> None:
         for i in range(len(BINS) - 1):
             band = (dens >= BINS[i]) & (dens < BINS[i + 1])
             n_m, o_m, e_m = new & band, old & band, empty & band
-            if n_m.sum() < 50 or o_m.sum() < 50 or e_m.sum() < 50:
+            if n_m.sum() < fewest or o_m.sum() < fewest or e_m.sum() < fewest:
                 continue
             r_n = (n_m & wsf).sum() / n_m.sum()
             r_o = (o_m & wsf).sum() / o_m.sum()

@@ -38,6 +38,7 @@ warnings.filterwarnings("ignore")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensisat.config import PROCESSED  # noqa: E402
+from sensisat.grid import parts_of  # noqa: E402
 
 _OPEN: dict[str, rasterio.DatasetReader] = {}
 
@@ -58,8 +59,11 @@ def reference_class(a: str | None, b: str | None) -> str | None:
         "new_2015_2024" if b == "built" else "not_built")
 
 
-def nearest_built_m(lon: float, lat: float, island: str, half: int = 20) -> float | None:
+def nearest_built_m(lon: float, lat: float, island: str, reach: int = 20) -> float | None:
     """Metres from this pixel to the nearest pixel `buildings-dated` calls built.
+
+    `reach` is how far to look, in shared 10 m pixels (about 200 m), whatever the layer's
+    own pixel size: the text below calls anything not found "beyond 200 m".
 
     The window is taken in integer pixels around the point's own row/col. Using
     `from_bounds` instead returns a fractional window whose transform is offset
@@ -69,6 +73,7 @@ def nearest_built_m(lon: float, lat: float, island: str, half: int = 20) -> floa
     src = _src("buildings-dated", island)
     if src is None:
         return None
+    half = reach * parts_of(src.transform)
     r, c = src.index(lon, lat)
     a = src.read(1, window=Window(c - half, r - half, 2 * half + 1, 2 * half + 1),
                  boundless=True, fill_value=0)

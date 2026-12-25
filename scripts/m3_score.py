@@ -68,7 +68,7 @@ def main() -> int:
     ap.add_argument("--claims", default="data/processed/m3/map_claims.json")
     ap.add_argument("--tolerance-px", type=int, default=0,
                     help="count a point as agreeing if the map holds the reference "
-                         "class within this many pixels (0 = strict)")
+                         "class within this many 10 m pixels (0 = strict)")
     args = ap.parse_args()
 
     labels = {r["id"]: r for r in json.loads(Path(args.labels).read_text())["labels"]}
@@ -99,6 +99,7 @@ def main() -> int:
         from rasterio.windows import Window
 
         from sensisat import encoding as enc2
+        from sensisat.grid import parts_of
         pts_f = Path(args.claims).parent / "points.json"
         coords = {p["id"]: p for p in json.loads(pts_f.read_text())["points"]}
         opened: dict[str, object] = {}
@@ -112,7 +113,11 @@ def main() -> int:
                 opened[slug] = rasterio.open(PROCESSED / "buildings-dated" / f"{slug}.tif")
             src = opened[slug]
             r, col = src.index(p["lon"], p["lat"])
-            a = src.read(1, window=Window(col - k, r - k, 2 * k + 1, 2 * k + 1),
+            # The tolerance is in 10 m pixels. On a finer layer, take the whole 10 m
+            # pixel the point is in and the k around it, not k of the layer's own.
+            parts = parts_of(src.transform)
+            r, col, side = (r // parts - k) * parts, (col // parts - k) * parts, (2 * k + 1) * parts
+            a = src.read(1, window=Window(col, r, side, side),
                          boundless=True, fill_value=0)
             found = set()
             for v in np.unique(a):
