@@ -186,7 +186,8 @@ def main() -> None:
     print(beyond.round(4).to_string(index=False))
 
     if shifts != SHIFTS:
-        print(f"\ntables not written: they record {SHIFTS} positions, and this run used {shifts}")
+        print(f"\nnot written: m5_pixel_size_area_by_island.csv and m5_pixel_size_area_by_year.csv. They record "
+              f"{SHIFTS} positions, and this run used {shifts}")
         return
     by_island.round(4).to_csv(OUT / "m5_pixel_size_area_by_island.csv", index=False)
     by_year.round(5).to_csv(OUT / "m5_pixel_size_area_by_year.csv", index=False)

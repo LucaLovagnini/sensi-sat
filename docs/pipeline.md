@@ -607,7 +607,8 @@ layer went from 13.7 MB to 4.3 MB. The eight files were then the largest object 
 project, larger than any map layer. The map never read them and the page never mentioned
 them, so since 2026-12-25 they are not built, published or catalogued (issue #86). Two
 numbers per island stay in the statistics: the mean confidence and the share of land below
-80 %. The copies already on the server were left there.
+80 %. The copies on the server were deleted the
+same day, after the release.
 
 **To make them again** from the Copernicus originals (order 110282, "Imperviousness Density
 Confidence Layer 2024", in `data/raw/hrl/`): for each island,

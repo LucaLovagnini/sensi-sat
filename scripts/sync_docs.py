@@ -34,13 +34,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from sensisat.figures import spanish_notation, spanish_pages  # noqa: E402
+from sensisat.figures import PAGES, spanish_notation, spanish_pages  # noqa: E402
 
 #: Files carrying live figures. Adding one here is all it takes for its numbers to
 #: be regenerated and guarded; a file not listed is simply never touched.
 DOCUMENTS = [
     # published, token-level
-    "viewer/about-the-data.html",
+    *PAGES,
     *spanish_pages(),        # none yet; their numbers are printed the Spanish way, below
     "README.md",
     # NOT the viewer's modules: cog cannot parse JavaScript whose nested array literals end

@@ -1,5 +1,5 @@
-/* Styling for the public "about the data" page. Deliberately a reading page, not
-   an app: generous measure, high contrast, no chrome competing with the text. */
+/* Styling for the public pages: about the data, and how it works. Deliberately reading
+   pages, not an app: generous measure, high contrast, no chrome competing with the text. */
 :root {
   /* Tells the browser the page is dark, so anything left unstyled (a default
      link, a form control, a scrollbar) gets dark-theme defaults instead of
@@ -108,6 +108,35 @@ figure .lines { fill: none; stroke: var(--bg); stroke-width: 1; }
 figure .dots { fill: #fff; }
 figure .missed { fill: none; stroke: var(--warn); stroke-width: .8; stroke-dasharray: 2 1.2; }
 
+/* The page on how SensiSat works. The diagram of the whole system: a column of boxes, with
+   the list that describes them beside it, or below it on a phone. */
+.beside { display: grid; grid-template-columns: 26rem 1fr; gap: 28px; align-items: start; }
+.beside > * { min-width: 0; }
+.system { display: block; width: 100%; height: auto; }
+.system text { fill: var(--text); font-size: 13.5px; }
+.system .group { fill: rgba(154, 171, 188, .08); stroke: var(--line); }
+.system .box { fill: var(--bg); stroke: #5a6b7c; }
+.system .yours { stroke: var(--accent); }
+.system .mark { fill: var(--accent); }
+.system .letter { fill: var(--bg); font-size: 12.5px; font-weight: 700; text-anchor: middle; }
+.system .name { font-weight: 600; }
+.system .sub, .system .where { fill: #b9c6d3; font-size: 13px; }
+.system .arrow { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.system .tip { fill: var(--muted); }
+.letters { list-style: upper-alpha; font-size: 14.5px; line-height: 1.5; }
+.letters li::marker { color: var(--accent); font-weight: 700; }
+.panel > svg.wide { max-width: 26rem; }
+.panel > svg.years { max-width: 20rem; }
+.panel > svg.few { max-width: 13rem; }
+.wide text { fill: var(--muted); font-size: 11.5px; }
+.years text { font-size: 13px; text-anchor: middle; }
+.years .on { fill: var(--bg); font-weight: 600; }
+figure .store { fill: #46566a; }
+.options td:first-child { width: 34%; }
+code { font-size: .92em; }
+.code { max-width: 50rem; }
+.code pre { margin: 0; padding: 12px 14px; font-size: 13.5px; line-height: 1.5; }
+
 .takeaway, .warn, .pending {
   margin: 16px 0; padding: 12px 15px; border-radius: 8px;
   border-left: 3px solid var(--accent); background: rgba(255, 178, 0, .07); font-size: 15px;
@@ -121,8 +150,13 @@ footer {
   color: var(--muted); font-size: 13.5px;
 }
 
+@media (max-width: 860px) {
+  .beside { grid-template-columns: 1fr; }
+  .system { max-width: 26rem; }
+}
 @media (max-width: 640px) {
   .panels, .panels.two { grid-template-columns: 1fr; }
+  .options td:first-child { width: 40%; }
   td.layer img { width: 118px; }
   .panel > svg { max-width: 220px; }
   article { padding: 28px 16px 56px; }

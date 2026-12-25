@@ -1,7 +1,7 @@
 """Where every published number comes from — the extractor behind the figure gate.
 
 Numbers reach readers through three kinds of surface, and every one is a copy of
-something the pipeline computed: prose (`viewer/about-the-data.html`, `README.md`,
+something the pipeline computed: prose (the pages in `PAGES`, `README.md`,
 `docs/*.md`, `CLAUDE.md`), the viewer's strings (`viewer/text.en.js`, and every other
 module of the map), and the STAC descriptions. A copy goes stale in silence, so every
 figure a reader can see must be one of three things:
@@ -495,7 +495,10 @@ def generated_regions(text: str) -> list[list[str]]:
 # The surfaces
 # ---------------------------------------------------------------------------
 
-PAGE = ROOT / "viewer" / "about-the-data.html"
+#: The public pages in English. The map's own page is not here: its words are in
+#: `text.en.js`, and `index.html` states no figure but years and one date.
+PAGES = ["viewer/about-the-data.html", "viewer/how-it-works.html"]
+PAGE = ROOT / PAGES[0]
 APP_JS = ROOT / "viewer" / "app.js"
 README = ROOT / "README.md"
 
@@ -543,7 +546,7 @@ def is_spanish(rel: str) -> bool:
 
 
 PROSE_SURFACES = [
-    "viewer/about-the-data.html", *spanish_pages(), "README.md", "CLAUDE.md",
+    *PAGES, *spanish_pages(), "README.md", "CLAUDE.md",
     *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs").rglob("*.md")),
 ]
 SECTION_SURFACES = ["CLAUDE.md",
@@ -571,21 +574,29 @@ def _spanish_page_figures(text: str) -> set[str]:
     return {as_registered(t) for t in figures_in(as_english(text), html=True)}
 
 
-def token_level_figures() -> dict[str, set[str]]:
+def token_level_figures(texts: dict[str, str] | None = None) -> dict[str, set[str]]:
     out = {
-        "viewer/about-the-data.html": figures_in(PAGE.read_text(), html=True),
-        "README.md": figures_in(README.read_text(), html=False),
+        **{rel: figures_in(read(rel, texts), html=True) for rel in PAGES},
+        "README.md": figures_in(read("README.md", texts), html=False),
     }
     for rel in spanish_pages():
-        out[rel] = _spanish_page_figures(read(rel))
-    for rel, js in viewer_js_surfaces().items():
-        out[rel] = _js_figures(rel, js)
+        out[rel] = _spanish_page_figures(read(rel, texts))
+    # Every hand-written viewer module, not just app.js: see viewer_js_sources().
+    for rel in viewer_js_surfaces():
+        out[rel] = _js_figures(rel, read(rel, texts))
     return out
+
+
+def unaccounted(texts: dict[str, str] | None = None) -> dict[str, list[str]]:
+    """{file: the figures that are not in ITS registry}, for the files that have any."""
+    from .provenance import registry
+    found = {rel: sorted(toks - set(registry(rel))) for rel, toks in token_level_figures(texts).items()}
+    return {rel: toks for rel, toks in found.items() if toks}
 
 
 def current_exemptions() -> dict[str, dict[str, int]]:
     out = {
-        "viewer/about-the-data.html": exemption_counts(PAGE.read_text(), html=True),
+        **{rel: exemption_counts(read(rel), html=True) for rel in PAGES},
         "README.md": exemption_counts(README.read_text(), html=False),
     }
     for rel in spanish_pages():
@@ -705,7 +716,8 @@ def live_values() -> list[tuple[str, float, str]]:
     for layer in f.stats():
         out += [(f"area({layer})", f.area(layer), "km2"), (f"size_mib({layer})", f.size_mib(layer), "mib")]
         out += [(f"area({layer}, {isl})", f.area(layer, isl), "km2") for isl in f.stats()[layer]]
-    out += [("size_six_layers()", f.size_six_layers(), "mib"), ("size_published()", f.size_published(), "mib"), ("dated_share()", f.dated_share(), "pct"),
+    out += [("size_six_layers()", f.size_six_layers(), "mib"), ("size_published()", f.size_published(), "mib"),
+            ("size_layers()", f.size_layers(), "mib"), ("dated_share()", f.dated_share(), "pct"),
             ("undated_share()", f.undated_share(), "pct"), ("sealed_vs_built_ratio()", f.sealed_vs_built_ratio(), "x"),
             ("crash_pct()", f.crash_pct(), "pct"),
             ("greenhouse_flagged_share()", f.greenhouse_flagged_share(), "pct"),
@@ -717,10 +729,10 @@ def live_values() -> list[tuple[str, float, str]]:
     return out
 
 
-def live_figures_in(text: str) -> dict[str, list[str]]:
+def live_figures_in(text: str, registry: dict[str, str] | None = None) -> dict[str, list[str]]:
     """figure -> the facts that currently produce it, for every headline value the
     build computes that appears typed in `text`, outside a cog region and not
-    declared historical in the registry.
+    declared historical in the registry (the shared one, unless another is given).
 
     Values below 1 are skipped — at two decimals they collide by coincidence
     ($0.36/million matched La Graciosa's extent) — and a unit must be attached, so a
@@ -734,7 +746,7 @@ def live_figures_in(text: str) -> dict[str, list[str]]:
     from sensisat.provenance import HISTORICAL
     # With its unit: "2.1 %", a measurement in the registry, says nothing about a "2.1×"
     # typed in a document. Compared without units until 2026-12-25, one hid the other.
-    declared = {re.sub(r"\s", "", k) for k in HISTORICAL}
+    declared = {re.sub(r"\s", "", k) for k in (HISTORICAL if registry is None else registry)}
     body = strip_generated(text)
     hits: dict[str, list[str]] = {}
     for name, v, u in live_values():
@@ -751,8 +763,10 @@ def live_figures_in(text: str) -> dict[str, list[str]]:
 
 def hand_typed_live_figures() -> dict[tuple[str, str], list[str]]:
     """(file, figure) -> facts that produce it, over every published prose surface."""
+    from .provenance import registry
     return {(rel, fig): names for rel in PROSE_SURFACES
-            for fig, names in live_figures_in(as_english(read(rel)) if is_spanish(rel) else read(rel)).items()}
+            for fig, names in live_figures_in(as_english(read(rel)) if is_spanish(rel) else read(rel),
+                                              registry(rel)).items()}
 
 
 # ---------------------------------------------------------------------------
@@ -818,24 +832,15 @@ def figure_set(texts: dict[str, str] | None = None) -> dict:
 
     Per token-level surface: its figures. Per section-level surface: each section's
     figures, keyed by heading. Every generated region's code and output. Every
-    registry key. Every declaration. Every live value the build currently gives. Every
+    registry key, and those of a page with its own list. Every declaration. Every live value the build currently gives. Every
     fact the map's texts use, by the entry that uses it.
     """
-    from .provenance import HISTORICAL
-    page, readme = (read(r, texts) for r in ("viewer/about-the-data.html", "README.md"))
-    tokens = {
-        "viewer/about-the-data.html": sorted(figures_in(page, html=True)),
-        "README.md": sorted(figures_in(readme, html=False)),
-    }
-    for rel in spanish_pages():
-        tokens[rel] = sorted(_spanish_page_figures(read(rel, texts)))
-    # Every hand-written viewer module, not just app.js — see viewer_js_sources().
-    for rel in viewer_js_surfaces():
-        tokens[rel] = sorted(_js_figures(rel, read(rel, texts)))
+    from .provenance import HISTORICAL, PAGE_REGISTRIES
     out: dict = {
-        "tokens": dict(sorted(tokens.items())),
+        "tokens": {rel: sorted(toks) for rel, toks in sorted(token_level_figures(texts).items())},
         "sections": {}, "generated": {}, "declarations": {},
         "registry": sorted(HISTORICAL),
+        "page_registries": {rel: sorted(r) for rel, r in PAGE_REGISTRIES.items()},
         "bindings": {rel: fact_bindings(rel, texts) for rel in viewer_js_surfaces()
                      if re.fullmatch(r"viewer/text\.\w+\.js", rel)},
     }
@@ -845,7 +850,7 @@ def figure_set(texts: dict[str, str] | None = None) -> dict:
                                 if figures_in(b, html=False)}
         out["declarations"][rel] = [m.group("sources") + " @ " + m.group("date")
                                     for m in declarations(md)]
-    for rel in ["viewer/about-the-data.html", *spanish_pages(), "README.md", *SECTION_SURFACES]:
+    for rel in [*PAGES, *spanish_pages(), "README.md", *SECTION_SURFACES]:
         regions = generated_regions(read(rel, texts))
         if regions:
             out["generated"][rel] = regions

@@ -665,12 +665,13 @@ def test_every_runtime_package_has_its_notice_in_the_shipped_file():
     assert "Permission is hereby granted" in text, "no MIT notice text was included"
 
 
-# --- the two pages: what they link to, and what they tell other sites ---------
+# --- the pages: what they link to, and what they tell other sites ---------
 
 #: page -> the address it is served at. The host drops ".html" and redirects the long
 #: form (/about-the-data.html answers 307 to /about-the-data), and a canonical address
 #: must be one that answers itself, not one that redirects.
 URLS = {"index.html": "https://sensisat.org/", "about-the-data.html": "https://sensisat.org/about-the-data",
+        "how-it-works.html": "https://sensisat.org/how-it-works",
         "es/index.html": "https://sensisat.org/es/",
         "es/about-the-data.html": "https://sensisat.org/es/about-the-data"}
 #: The pages there are. The Spanish ones join the day they are added (issue #80).
@@ -830,7 +831,7 @@ def test_the_picture_of_a_layer_was_drawn_from_the_published_one(layer, monkeypa
     assert drawn != layer_pictures.statistics_digest(layer)
 
 
-@pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "README.md"])
+@pytest.mark.parametrize("page", ["viewer/index.html", "viewer/about-the-data.html", "viewer/how-it-works.html", "README.md"])
 def test_the_report_link_opens_a_form_that_exists(page):
     """GitHub opens the form by its file name, and falls back to an empty issue without
     a word when no such file is there."""
@@ -906,10 +907,15 @@ def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, c
     assert "a Spanish text is not current" in capsys.readouterr().out
 
 
-def test_the_contents_of_the_page_list_every_heading_in_order():
+#: The pages to read, with sections, tables and figures that cite each other.
+READING_PAGES = ["about-the-data.html", "how-it-works.html"]
+
+
+@pytest.mark.parametrize("name", READING_PAGES)
+def test_the_contents_of_the_page_list_every_heading_in_order(name):
     """Each heading's text stands twice in the page, so a reworded or added one could
     leave the contents behind. The numbers are the browser's, by position, in both."""
-    page = (VIEWER / "about-the-data.html").read_text()
+    page = (VIEWER / name).read_text()
     contents = re.search(r'<nav class="toc".*?</nav>', page, re.S).group(0)
     headings = re.findall(r'<section id="([^"]+)"[^>]*>\s*<h2>(.*?)</h2>|<h3 id="([^"]+)">(.*?)</h3>', page, re.S)
     assert len(headings) == len(re.findall(r"<h[23]\b", page)), "a heading without an id"
@@ -917,14 +923,15 @@ def test_the_contents_of_the_page_list_every_heading_in_order():
             == [(a or c, b or d) for a, b, c, d in headings])
 
 
-def test_every_section_table_and_appendix_is_cited_by_its_own_number():
+@pytest.mark.parametrize("name", READING_PAGES)
+def test_every_section_table_and_appendix_is_cited_by_its_own_number(name):
     """A section moved or a table added renumbers the rest, and "Section 7" would then
     send a reader to another subject. So the number in a citation is checked against the
     place it links to, and a section or an appendix is never cited without a link."""
-    page = re.sub(r"<!--.*?-->", "", (VIEWER / "about-the-data.html").read_text(), flags=re.S)
+    page = re.sub(r"<!--.*?-->", "", (VIEWER / name).read_text(), flags=re.S)
     place = {i: f"Section {n}" for n, i in enumerate(re.findall(r'<section id="([^"]+)">', page), 1)}
     tables = re.findall(r'<caption id="([^"]+)">(Table \d+)\. ', page)
-    assert [name for _, name in tables] == [f"Table {n}" for n in range(1, page.count("<table>") + 1)]
+    assert [name for _, name in tables] == [f"Table {n}" for n in range(1, len(re.findall(r"<table\b", page)) + 1)]
     appendices = re.findall(r'<section id="([^"]+)" class="appendix">\s*<h2>(Appendix [A-Z])\. ', page)
     assert [name for _, name in appendices] == [f"Appendix {c}" for c in "ABCDEFGH"[:len(appendices)]]
     pictures = re.findall(r'<figure id="([^"]+)">.*?<figcaption>(Figure \d+)\. ', page, re.S)
@@ -939,3 +946,35 @@ def test_every_section_table_and_appendix_is_cited_by_its_own_number():
     assert {int(n) for n in re.findall(r"\bTable\s+(\d+)", page)} <= set(range(1, len(tables) + 1))
     notes = re.findall(r'<li id="n(\d+)">', page)
     assert re.findall(r'<sup><a href="#n(\d+)">\1</a></sup>', page) == notes, "numbered in the order cited"
+
+
+def test_the_two_reading_pages_and_the_readme_link_to_each_other():
+    how, data = ((VIEWER / n).read_text() for n in ("how-it-works.html", "about-the-data.html"))
+    assert 'href="how-it-works.html"' in data and 'href="about-the-data.html"' in how
+    assert "https://sensisat.org/how-it-works" in (ROOT / "README.md").read_text()
+    assert 'href="https://github.com/LucaLovagnini/sensi-sat#readme"' in how
+
+
+def test_every_link_from_one_page_into_the_repository_or_another_page_has_a_target():
+    """scripts/verify_m4b.py opens the links on the network; this runs without one. A file
+    or a heading renamed here would otherwise leave a link on the site that leads nowhere."""
+    def anchor(heading: str) -> str:                       # as GitHub makes it
+        return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+    for name in READING_PAGES:
+        page = re.sub(r"<!--.*?-->", "", (VIEWER / name).read_text(), flags=re.S)
+        ids = set(re.findall(r'\bid="([^"]+)"', page))
+        assert {h for h in re.findall(r'href="#([^"]+)"', page)} <= ids, name
+        for other, place in re.findall(r'href="([\w-]+\.html)#([^"]+)"', page):
+            assert f'id="{place}"' in (VIEWER / other).read_text(), f"{name}: {other}#{place}"
+        for path, _, place in re.findall(r'sensi-sat/blob/main/([^"#]+)(#([^"]+))?"', page):
+            assert (ROOT / path).exists(), f"{name}: {path}"
+            if place:
+                headings = re.findall(r"(?m)^#+ (.+)$", (ROOT / path).read_text())
+                assert place in map(anchor, headings), f"{name}: {path}#{place}"
+
+
+def test_the_limit_the_page_states_is_the_one_publish_enforces():
+    from publish import SIZE_BUDGET_MIB
+    page = " ".join((VIEWER / "how-it-works.html").read_text().split())
+    assert f"refuses to publish more than {SIZE_BUDGET_MIB:.0f} MiB, unless" in page

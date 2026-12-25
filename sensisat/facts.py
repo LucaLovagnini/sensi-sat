@@ -145,6 +145,11 @@ def size_six_layers() -> float:
     return sum(size_mib(x) for x in SIX)
 
 
+def size_layers() -> float:
+    """The files of all the layers, without what is published beside them."""
+    return sum(size_mib(x) for x in stats())
+
+
 def size_published() -> float:
     """What a host would actually serve.
 
@@ -399,6 +404,44 @@ def pixel_area_overstatement() -> tuple[float, float]:
     lo_area, hi_area = pixel_area_range()
     nominal = NOMINAL_M ** 2
     return (nominal / hi_area - 1) * 100, (nominal / lo_area - 1) * 100
+
+
+def square_size(layer: str) -> str:
+    """The nominal width of a layer's squares, as `layers.py` declares it: "10 m"."""
+    from .layers import LAYERS
+    return f"{LAYERS[layer].resolution_m} m"
+
+
+@cache
+def _zoomed_out_copies() -> dict[tuple[str, int], tuple[float, float]]:
+    import csv
+
+    from .config import FIGURES
+    with (FIGURES / "data" / "zoomed_out_copies.csv").open() as f:
+        return {(r["place"], int(r["times_smaller"])): (float(r["km2"]), float(r["times_the_real_area"]))
+                for r in csv.DictReader(f)}
+
+
+def zoomed_out(times_smaller: int, place: str = "all islands") -> tuple[float, float]:
+    """(km², times the real area) that the coloured squares of a zoomed-out copy of the
+    settlement layer from 2016 seem to cover. Measured by analysis 26; 1 is full detail.
+
+    An error when the layer has changed since it was measured. The page calls this, so
+    build.py and publish.py stop there (`sync_docs.run`), and so does the figure gate.
+    """
+    layer = "settlement-era-b"
+    copies = _zoomed_out_copies()
+    measured, now = copies[place, 1][0], area(layer, None if place == "all islands" else place)
+    if abs(measured - now) > 0.0005 * (ISLANDS + 1):           # each island is rounded to 3 decimals
+        raise ValueError(f"{layer} covers {now:.3f} km² ({place}) and docs/figures/data/zoomed_out_copies.csv "
+                         f"was measured on {measured:.3f}: run scripts/analysis_26_zoomed_out_copies.py")
+    return copies[place, times_smaller]
+
+
+def zoomed_out_land_share(times_smaller: int) -> float:
+    """The same, for all the islands, as % of their land."""
+    from .config import CANARIES_LAND_KM2
+    return 100 * zoomed_out(times_smaller)[0] / CANARIES_LAND_KM2
 
 
 # --- what a pixel's value means, for a reader who downloads the file ----------

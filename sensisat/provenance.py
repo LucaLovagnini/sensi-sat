@@ -1,4 +1,4 @@
-"""Where every hand-written figure on the public page came from.
+"""Where every hand-written figure on the public pages came from.
 
 Cog generates the LIVE figures — anything derived from the current build — and
 those cannot go stale. It is a generator, though, not a scanner: it is blind to a
@@ -18,6 +18,12 @@ and a 2026 re-measurement of it would say nothing about a decision made in 2026-
 
 The key is the figure as the reader reads it, with one spelling per unit
 ("30 metres" and "30-metre" both resolve to "30 m").
+
+`HISTORICAL` is shared by "About the data", the map's texts, the README and the pages in
+Spanish. A page can have a list of its own instead, in `PAGE_REGISTRIES`, and then only that
+list counts for it and it counts for no other file. "How SensiSat works" needs that: it uses
+bare numbers such as "50", and "37 %" for what a layer held one day. In the shared list they
+would let anyone type today's share by hand on the other pages.
 """
 
 from __future__ import annotations
@@ -156,12 +162,13 @@ HISTORICAL: dict[str, str] = {
              "repeated by analysis 17, which gets 469.7)",
     "376.9": "WSF Evolution 2015 extent, archipelago (M0, analysis 01)",
     "341.5": "Copernicus Imperviousness 2024 sealed surface (M0, analysis 18)",
+    "305.2": "WSF Tracker, everything detected by January 2026, greenhouses included, 305.23 (M0, analysis 10)",
     "259.3": "Copernicus Impervious Built-Up 2024 (M0, analysis 16)",
     "152.9": "GHSL built surface 2020 (M0, analysis 01)",
     "100.3": "HISDAC-ES cadastral footprint (Uhl et al. 2023, CC BY 4.0) — the published "
              "derivative, credited as such on the page, not our 10 m rasterisation, which "
              "reads higher (M0, analysis 08)",
-    "4.7": "the spread across those six products, 469.5 / 100.3 (M0)",
+    "4.7": "the spread across those seven products, 469.5 / 100.3 (M0)",
     "4.7×": "the same spread, written as a factor (M0)",
 
     # --- the cadastre's own counts -------------------------------------------
@@ -181,3 +188,61 @@ HISTORICAL: dict[str, str] = {
     "1 %": "lower end of the sealed-surface legend — the range of a percentage (viewer)",
     "100 %": "upper end of the same legend (viewer)",
 }
+
+#: The figures of viewer/how-it-works.html. What decided each choice, as measured then.
+#: Where the page says what the layers or the published files hold today, the number is
+#: generated instead.
+HOW_IT_WORKS: dict[str, str] = {
+    # The same measurements as on the other pages.
+    **{figure: HISTORICAL[figure] for figure in (
+        "308 km²", "0.017–0.052 %", "5 m", "10 m", "1.0 %")},
+    "15.1 %": "registered buildings that covered no centre of a 10 m pixel, so not drawn until 2026-12-25: 71,382 "
+              "of 474,292 (analysis 24, docs/figures/data/m0_buildings_not_drawn.csv)",
+    "4×": "how many times the buildings an old map with an old index reported when it read the 5 m file: 19.89 km² "
+          "for 4.97 (Chrome on local copies, 2026-12-25, docs/viewer.md §7)",
+    "37 %": "land with no known year in the settlement layer to 2015, as published on 2026-09-21, when "
+            "the site said 43 % (docs/design/figure-provenance.md §1). The page also states today's "
+            "share, which is generated",
+    "43 %": "the same share in the raw WSF Tracker map of July 2016 (M0, analysis 03), which the site "
+            "gave for our own layer until 2026-09-21",
+    "0.13 MiB": "what the browser read of settlement-era-b/archipelago.tif to draw all the islands: 2 range "
+                "requests, 128.6 KiB (Chrome's resource timings, local copy, 2026-12-25), the same at "
+                "1280x800 and at 390x844 with 3 device pixels per CSS pixel",
+    "22 %": "how much larger the layer files became when the islands were joined, 33.9 to 41.5 MiB on "
+            "2026-09-24 (docs/pipeline.md §7)",
+    "5 %": "bytes saved by a sparse file, 1.435 against 1.513 MiB: Gran Canaria's building layer at 10 m, "
+           "2026-09-20 (docs/viewer.md §3)",
+    "8×": "the zoomed-out copy with 8 times fewer pixels in each direction, a property of the file (analysis 26)",
+    "32×": "the one with 32 times fewer, the smallest in the file (analysis 26)",
+    "1,400": "registry entries that a rule for every single number would have needed, estimated on "
+             "2026-09-21 (docs/design/figure-provenance.md §3)",
+    "1,000": "visitors a month that the hosting is designed for (decision 4)",
+    "10,000,000": "reads a month that Cloudflare R2 gives free (its price list, read 2026-12-25)",
+    "0.36": "dollars per million reads after those (the same price list)",
+    "50": "reads of one visit: 4 to open the map, 17 to zoom in to a town, 17 for the other six layers and 12 "
+          "for the GHSL slider. On a phone 40 (Chrome at 1280x800 and 390x844, local copy of the 5 m release, "
+          "2026-12-25)",
+    "200,000": "visits that the free reads cover: 10,000,000 / 50",
+    "50,000,000": "reads of a million such visits: 1,000,000 x 50",
+    "40,000,000": "of those, the ones to pay for: 50,000,000 - 10,000,000",
+    "14.40": "dollars for them: 40 x 0.36",
+    "100 MiB": "the most that publish.py agrees to publish by default (SIZE_BUDGET_MIB; --budget-mib overrides it)",
+    "64": "JSON files that the map read before there was one index: a catalogue, 7 collections and 56 "
+          "items (docs/design/scaling.md §1)",
+    "248": "requests to a third party for the map's script before it was one file (docs/design/scaling.md §3)",
+    "4,000": "GB a month in the comparison of hosts: ten million visits of 400 KiB (docs/design/scaling.md §2)",
+    "255": "dollars for them on Amazon CloudFront, list price: the first 1,000 GB free, then 0.085 a GB "
+           "(read 2026-09-20, docs/design/scaling.md §2)",
+    "100 m²": "the area of a 10 m square, if it were one: the mistake that the sentence is about",
+    "149.8 km²": "CORINE's artificial surfaces on Gran Canaria, 149.79 (M0, docs/figures/data/m0_corine_2018.csv)",
+    "20": "km, the widest round view that the panel still counts on a window of 1280x800: 20 km was counted "
+          "and 25 km was not (Chrome, 2026-12-25; the limit is NEAR_MAX_BLOCKS in viewer/count.js)",
+    "15": "dollars a month for a flat plan of Amazon CloudFront (its price list, read 2026-12-25)",
+}
+
+PAGE_REGISTRIES: dict[str, dict[str, str]] = {"viewer/how-it-works.html": HOW_IT_WORKS}
+
+
+def registry(surface: str) -> dict[str, str]:
+    """The figures that this file may state without generating them."""
+    return PAGE_REGISTRIES.get(surface, HISTORICAL)

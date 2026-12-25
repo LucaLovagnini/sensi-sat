@@ -28,7 +28,7 @@ done
 # numbers the pushed commit does not contain.
 # Git, not the shell, expands `viewer/*.js` (set -f): the shell would leave out a deleted file.
 set -f
-surfaces="docs CLAUDE.md README.md viewer/about-the-data.html viewer/index.html viewer/es viewer/*.js sensisat/provenance.py sensisat/facts.py data/processed/statistics"
+surfaces="docs CLAUDE.md README.md viewer/about-the-data.html viewer/how-it-works.html viewer/index.html viewer/es viewer/*.js sensisat/provenance.py sensisat/facts.py scripts/analysis_26_zoomed_out_copies.py data/processed/statistics"
 if ! git diff --quiet HEAD -- $surfaces; then
   echo "pre-push: figure-bearing files differ from the commit being pushed:" >&2
   git diff --name-only HEAD -- $surfaces | sed 's/^/  /' >&2

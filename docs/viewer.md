@@ -22,6 +22,11 @@ map with a different threshold. Moving the slider changes one number in a GPU
 shader applied to pixels already in memory. **No request is made. No tile is
 rendered. Nothing is fetched.**
 
+*Two exceptions, seen in the browser's network panel on 2026-12-25.* The GHSL layer holds
+square metres per date and not a year, so each step of its slider reads another band of the
+file (`restyle` in `viewer/app.js`). And the aerial photograph that follows the slider is a
+new picture from IGN whenever another flight becomes the nearest to the year.
+
 The alternative — a raster per year — would mean 120 pre-rendered tile sets per
 layer and a server to cut them. Instead there is one file per layer, a mosaic covering
 the whole archipelago (`docs/pipeline.md` §7 gives the sizes), read straight off
@@ -463,7 +468,7 @@ title, a sentence and a picture. Three things about ours are easy to undo by acc
 - **The canonical address of the data page has no `.html`.** (Canonical: the one
   address a page asks to be known by, when several lead to it.) The host redirects
   `/about-the-data.html` to `/about-the-data` and `/index.html` to `/`, and
-  `www.sensisat.org` answers with the same pages, so both pages name the short
+  `www.sensisat.org` answers with the same pages, so every page names the short
   `sensisat.org` form.
 - **The picture is drawn from full-resolution pixels, never from the zoomed-out copies
   inside the file** (`scripts/social_image.py`). Those keep a lone building visible by
@@ -474,7 +479,7 @@ title, a sentence and a picture. Three things about ours are easy to undo by acc
   between tags; it sees neither pixels nor attributes. The date is generated, and
   `tests/test_publish.py` fails when the picture was drawn with an older one.
 
-A new file for either page must also be added to `VIEWER_FILES` in `scripts/publish.py`,
+A new file for any page must also be added to `VIEWER_FILES` in `scripts/publish.py`,
 or it works here and is missing on the site; `tests/test_publish.py` compares the two.
 
 ### The thing that nearly stopped this working
@@ -542,6 +547,10 @@ not assemble the site. How it works is explained in `sensisat/translation.py`.
 | `viewer/index.html` | `viewer/es/index.html` |
 | `viewer/about-the-data.html` | `viewer/es/about-the-data.html` |
 | `viewer/text.en.js`, the map's words | `viewer/text.es.js` |
+
+`viewer/how-it-works.html`, the page for software engineers, is in English only. It is listed
+in `ENGLISH_ONLY` in `sensisat/translation.py`, and a page that is in neither list fails the
+tests.
 
 A Spanish text looks like this. The comment is written by the tool, never by hand:
 

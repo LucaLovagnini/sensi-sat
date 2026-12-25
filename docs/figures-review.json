@@ -1,10 +1,10 @@
 {
  "counts": {
   "declarations": 88,
-  "generated_regions": 52,
-  "registry_entries": 89,
+  "generated_regions": 79,
+  "registry_entries": 122,
   "sections_with_figures": 83,
-  "token_level_figures": 104
+  "token_level_figures": 138
  },
  "figures": {
   "bindings": {
@@ -175,7 +175,7 @@
     "external:Cloudflare / AWS / Netlify list prices read 2026-09-20; measured:arithmetic on §1's per-visit cost @ 2026-09-20",
     "measured:Chrome DevTools network panel on 2026-09-20 @ 2026-09-20",
     "scripts/publish.py; viewer/package.json; measured:curl range-request pre-flight against the live site on 2026-09-20; measured:Chrome DevTools network panel on the live site on 2026-09-20 (cold-load requests, module count, bundle size) @ 2026-09-20",
-    "scripts/publish.py; scripts/upload_r2.py; external:Cloudflare R2 pricing and documentation read 2026-09-20; external:Cloudflare Workers platform limits read 2026-09-23; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:R2 range pre-flight on r2.dev and on data.sensisat.org, 2026-09-24 @ 2026-09-24"
+    "scripts/publish.py; scripts/upload_r2.py; external:Cloudflare R2 pricing and documentation read 2026-09-20; external:Cloudflare Workers platform limits read 2026-09-23; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:R2 range pre-flight on r2.dev and on data.sensisat.org, 2026-09-24; measured:requests of a visit in Chrome on a local copy, 2026-12-25 @ 2026-12-25"
    ],
    "docs/design/seam-harmonization.md": [
     "scripts/analysis_01_totals.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_totals.csv; docs/figures/data/m0_seam_factors.csv @ 2026-09-19",
@@ -245,8 +245,8 @@
      "**About the numbers in this document.** Figures fall into two kinds.\n\n*Live figures* are generated from the current build — the same `data/processed/statistics/layers.json` that produced the 7 published layers — by `scripts/sync_docs.py`. They cannot be stale: `scripts/build.py` regenerates them, `pytest` checks them, and `scripts/publish.py` refuses to assemble the site while any disagrees.\n\n*Historical measurements* are recorded as they were when they were taken, and are deliberately NOT updated. They are the evidence for a decision — the number that disqualified a dataset, or justified a threshold — and rewriting them to match a later build would destroy the reasoning they exist to support. Where one is reported, its analysis script is named, so it can be re-run and compared rather than trusted."
     ],
     [
-     "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\ncog.outl(f\"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 87 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 88 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 52 |\n| `sensisat/provenance.HISTORICAL` | the registry | 89 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 50 files, 13 in the manifest |"
+     "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\nfor _rel, _what in zip(g.PAGES, (\"the public page\", \"how SensiSat works, for engineers\"), strict=True):\n    cog.outl(f\"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\nfor _rel, _own in fs[\"page_registries\"].items():\n    cog.outl(f\"| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `{_rel}` alone | {len(_own)} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 88 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 10 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 88 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 79 |\n| `sensisat/provenance.HISTORICAL` | the registry | 90 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 51 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -303,6 +303,14 @@
     [
      "cog.out(km2(area(\"density-current\")))",
      "320.95"
+    ],
+    [
+     "cog.out(km2(area(\"settlement-era-b\"), 1))",
+     "262.5"
+    ],
+    [
+     "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\"), 1))",
+     "42.8"
     ],
     [
      "lo, hi, n = f.seam_drop_range()\n  assert n == 5, f\"the prose says 'five main islands' but the criterion selects {n}\"\n  cog.out(f\"{lo:.0f}–{hi:.0f} %\")",
@@ -444,6 +452,108 @@
      "cog.out(km2(f.recent_growth_cadastre(), 0) + \" km²\")",
      "3 km²"
     ]
+   ],
+   "viewer/how-it-works.html": [
+    [
+     "cog.out(f.square_size(\"buildings-dated\") + \"<br>\" + km2(f.size_mib(\"buildings-dated\"), 1) + \" MiB\")",
+     "5 m<br>13.3 MiB"
+    ],
+    [
+     "cog.out(f.square_size(\"settlement-era-a\") + \"<br>\" + km2(f.size_mib(\"settlement-era-a\"), 1) + \" MiB\")",
+     "10 m<br>6.6 MiB"
+    ],
+    [
+     "cog.out(f.square_size(\"settlement-era-b\") + \"<br>\" + km2(f.size_mib(\"settlement-era-b\"), 1) + \" MiB\")",
+     "10 m<br>4.7 MiB"
+    ],
+    [
+     "cog.out(f.square_size(\"covered-agriculture\") + \"<br>\" + km2(f.size_mib(\"covered-agriculture\"), 1) + \" MiB\")",
+     "10 m<br>1.8 MiB"
+    ],
+    [
+     "cog.out(f.square_size(\"density-current\") + \"<br>\" + km2(f.size_mib(\"density-current\"), 1) + \" MiB\")",
+     "10 m<br>12.5 MiB"
+    ],
+    [
+     "cog.out(f.square_size(\"density-trend\") + \"<br>\" + km2(f.size_mib(\"density-trend\"), 1) + \" MiB\")",
+     "92 m<br>6.1 MiB"
+    ],
+    [
+     "cog.out(f.square_size(\"loss-events\") + \"<br>\" + km2(f.size_mib(\"loss-events\"), 1) + \" MiB\")",
+     "20 m<br>1.9 MiB"
+    ],
+    [
+     "cog.out(\"{:.2f} by {:.2f} metres, or {:.0f} m².\".format(*f.pixel_metres(28)))",
+     "9.98 by 8.83 metres, or 88 m²."
+    ],
+    [
+     "cog.out(\"{:.0f}–{:.0f} %\".format(*f.pixel_area_overstatement()))",
+     "13–15 %"
+    ],
+    [
+     "cog.out(\"{:.0f}–{:.0f} %\".format(*f.seam_drop_range()[:2]))",
+     "26–52 %"
+    ],
+    [
+     "cog.out(f\"{f.undated_share():.0f} %\")",
+     "37 %"
+    ],
+    [
+     "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\"), 1) + \" km²\")",
+     "42.8 km²"
+    ],
+    [
+     "cog.out(km2(f.size_mib(\"settlement-era-b\"), 1) + \" MiB.\")",
+     "4.7 MiB."
+    ],
+    [
+     "cog.out(km2(area(\"settlement-era-b\"), 1))",
+     "262.5"
+    ],
+    [
+     "cog.out(f\"{f.zoomed_out(8)[0]:,.1f}\")",
+     "1,415.4"
+    ],
+    [
+     "cog.out(f\"{f.zoomed_out(8)[1]:.1f}×\")",
+     "5.4×"
+    ],
+    [
+     "cog.out(f\"{f.zoomed_out(32)[0]:,.1f}\")",
+     "4,022.6"
+    ],
+    [
+     "cog.out(f\"{f.zoomed_out(32)[1]:.1f}×\")",
+     "15.3×"
+    ],
+    [
+     "cog.out(f\"{f.zoomed_out_land_share(32):.0f} %\")",
+     "54 %"
+    ],
+    [
+     "cog.out(f\"{f.zoomed_out(32, 'Gran Canaria')[1]:.0f}×\")",
+     "12×"
+    ],
+    [
+     "cog.out(f\"{f.zoomed_out(32, 'El Hierro')[1]:.0f}×\")",
+     "43×"
+    ],
+    [
+     "cog.out(km2(area(\"buildings-dated\")))",
+     "104.32"
+    ],
+    [
+     "cog.out(km2(f.size_published(), 1) + \" MiB,\")",
+     "47.7 MiB,"
+    ],
+    [
+     "cog.out(km2(f.size_layers(), 1) + \" MiB\")",
+     "46.9 MiB"
+    ],
+    [
+     "cog.out(km2(max(f.size_mib(x) for x in f.stats()), 1) + \" MiB,\")",
+     "13.3 MiB,"
+    ]
    ]
   },
   "live": {
@@ -521,6 +631,7 @@
    "recent_growth_cadastre()": 2.999,
    "recent_growth_ghsl()": 19.257,
    "sealed_vs_built_ratio()": 2.1,
+   "size_layers()": 46.925,
    "size_mib(buildings-dated)": 13.319,
    "size_mib(covered-agriculture)": 1.808,
    "size_mib(density-current)": 12.519,
@@ -531,6 +642,42 @@
    "size_published()": 47.732,
    "size_six_layers()": 34.406,
    "undated_share()": 36.557
+  },
+  "page_registries": {
+   "viewer/how-it-works.html": [
+    "0.017–0.052 %",
+    "0.13 MiB",
+    "0.36",
+    "1,000",
+    "1,400",
+    "1.0 %",
+    "10 m",
+    "10,000,000",
+    "100 MiB",
+    "100 m²",
+    "14.40",
+    "149.8 km²",
+    "15",
+    "15.1 %",
+    "20",
+    "200,000",
+    "22 %",
+    "248",
+    "255",
+    "308 km²",
+    "32×",
+    "37 %",
+    "4,000",
+    "40,000,000",
+    "43 %",
+    "4×",
+    "5 %",
+    "5 m",
+    "50",
+    "50,000,000",
+    "64",
+    "8×"
+   ]
   },
   "registry": [
    "0.017–0.052 %",
@@ -568,6 +715,7 @@
    "259.3",
    "30 %",
    "30 m",
+   "305.2",
    "308 km²",
    "32 %",
    "33.8 %",
@@ -666,10 +814,14 @@
      "98.4 %"
     ],
     "## Layout": [
+     "04,",
+     "05,",
+     "06",
      "13 GiB",
+     "15",
      "18",
      "1980 years",
-     "25",
+     "26",
      "5 m",
      "7",
      "8"
@@ -713,6 +865,7 @@
      "29 %",
      "3",
      "30 m",
+     "305.2",
      "31 %",
      "32.6 %",
      "324 km²",
@@ -2052,13 +2205,18 @@
      "0.06",
      "0.36",
      "1",
+     "1,000,000 ×",
+     "1.2,",
      "1.27",
+     "1.28 ×",
      "1.5",
      "10",
+     "10,000,000",
      "100,000",
      "100311",
      "1102",
      "12.43 MiB",
+     "14.40.",
      "140",
      "15",
      "165",
@@ -2066,20 +2224,33 @@
      "2.20 MiB",
      "20,000",
      "200",
+     "200,000",
      "206",
+     "3",
      "4",
      "4.135",
      "4.22 MiB",
      "4.6",
      "4.88 MiB",
+     "40",
+     "40 ×",
+     "40,000,000",
      "403",
      "416",
      "5",
+     "5 m",
+     "50",
+     "50,000,000",
      "500",
      "6",
      "6.98 MiB",
      "7",
-     "8.5 MiB"
+     "7.9 MiB",
+     "8",
+     "8.5 MiB",
+     "8.8 MiB",
+     "9 MiB",
+     "9.0."
     ]
    },
    "docs/design/seam-harmonization.md": {
@@ -2981,6 +3152,7 @@
     "152.9",
     "259.3",
     "30 m",
+    "305.2",
     "308 km²",
     "341.5",
     "376.9",
@@ -3020,6 +3192,7 @@
     "259.3",
     "30 %",
     "30 m",
+    "305.2",
     "308 km²",
     "32 %",
     "33.8 %",
@@ -3078,6 +3251,40 @@
    "viewer/app.js": [],
    "viewer/change.js": [],
    "viewer/count.js": [],
+   "viewer/how-it-works.html": [
+    "0.017–0.052 %",
+    "0.13 MiB",
+    "0.36",
+    "1,000",
+    "1,400",
+    "1.0 %",
+    "10 m",
+    "10,000,000",
+    "100 MiB",
+    "100 m²",
+    "14.40",
+    "149.8 km²",
+    "15",
+    "15.1 %",
+    "20",
+    "200,000",
+    "22 %",
+    "248",
+    "255",
+    "308 km²",
+    "32×",
+    "37 %",
+    "4,000",
+    "40,000,000",
+    "43 %",
+    "4×",
+    "5 %",
+    "5 m",
+    "50",
+    "50,000,000",
+    "64",
+    "8×"
+   ],
    "viewer/number.js": [],
    "viewer/text.en.js": [
     "1 %",
@@ -3092,12 +3299,12 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "4c7bf4cdbc3a5a92b31fcd968da4ddc5ab48bb52c4fea75d5d31fb7c1505156f",
+ "fingerprint": "66e37b785b6b0d57acd0512aecbc5469e71460f59113f576b1e8d81c1858f4fd",
  "judgements": {
-  "declarations_plausible": "Read the four sections whose figures changed since: their new figures are counts already in words before (21 of 81, 11 doubtful squares, 6 squares, 5 requests), found in m3_rescore_counts.csv and in the text they replace.",
-  "generated_from_right_fact": "Read the generated regions that changed since the earlier review of 2026-12-25: the three small counts of the accuracy check (3, 6 and 3), which come from m3_rescore_counts.csv for exactly the squares their sentences name, and the pixel width in pipeline.md, now read through facts.resolution_m. The rest was read in that review: building areas, pixel sizes, published sizes, the zoomed-out table and the data date.",
-  "registry_holds_no_live_claim": "No entry was added since the earlier review of 2026-12-25. In that one every new, changed and removed entry was read: the accuracy entries belong to the squares on which the 10 m and 5 m maps agree and were compared with an independent recalculation; 79, 75 and 69 % and the shares of buildings not drawn were recomputed from their CSV files. All are frozen measurements of the layer of 2026-12-25 and must be measured again if it is rebuilt."
+  "declarations_plausible": "Read point 4 of CLAUDE.md's list, which gained the same 305.2 with its condition, greenhouses included; the section's declaration still fits. No other declaration changed.",
+  "generated_from_right_fact": "The only generated region that changed since the review for Table 2 is the table in figure-provenance.md, which counts one more declared number in README.md. In that review the two regions under Table 2 were read, and the 25 of how-it-works.html earlier the same day.",
+  "registry_holds_no_live_claim": "No entry changed. README.md now states 305.2 as well, which is the entry read in the review for Table 2: WSF Tracker with its greenhouses, 305.23 in m0_wsf_tracker.csv. The outside prices were not read again."
  },
  "reviewed": "2026-12-25",
- "reviewer": "Claude Opus 5.6 (session lead; author of the three generated counts, not of the rest; every item that is new or changed since the reviews of 2026-12-24 and 2026-12-25 read, the rest compared by program and identical)"
+ "reviewer": "Claude Opus 5.6 (session lead; author of the WSF Tracker row and its two generated numbers, not of the rest; read every item that is new or changed since the review of 2026-12-25 on main, the rest compared by program and identical)"
 }

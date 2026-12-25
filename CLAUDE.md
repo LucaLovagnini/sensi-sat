@@ -92,7 +92,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | | |
 |---|---|
 | `sensisat/` | the package — adapters, grid, encoding, derivation, QA, catalogue |
-| `scripts/analysis_01..25` | the evidence; every number in the docs is reproducible from these |
+| `scripts/analysis_01..26` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
 | `scripts/build.py` | M2: produce, check and catalogue the seven layers |
 | `scripts/verify_m2.py` | M2's acceptance criteria as an executable check |
 | `scripts/m3_*.py` | M3: `sample` (draw), `label` via viewer, `score` (Olofsson), `rescore` (the same judgements against the 5 m layer, Stehman), `diagnose`, `recheck`, `review` |
@@ -134,6 +134,7 @@ a question not indexed here is a question a fresh session will not know to look 
 | `docs/design/scaling.md` | hosting cost, guardrails G1–G7, the R2 migration and the pre-flight that de-risked it | internal |
 | `docs/design/figure-provenance.md` | M4c: how every published number is generated, declared or excepted; the limits; what building it found | internal |
 | `viewer/about-the-data.html` | **the public page** — every figure with its conditions, for a cold reader | **PUBLISHED** |
+| `viewer/how-it-works.html` | the page for software engineers — the whole system and what was decided against. English only (`ENGLISH_ONLY` in `sensisat/translation.py`). It sums up the documents above, so a change of design there may need a change here | **PUBLISHED** |
 
 **The repo is public since 2026-09-21** (github.com/LucaLovagnini/sensi-sat; the
 going-public checklist below was walked in full, `verify_m4b.py` 18/18). `docs/`
@@ -181,8 +182,8 @@ These each cost real time to find. Read before touching the data code.
    islands (analysis 22, on the 5 m layer). WSF Evolution's 1994 and 2000 jumps on Fuerteventura and
    Lanzarote are late detection, not building.
 4. **Every product means something different by "built".** Archipelago totals:
-   CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, Copernicus built-up
-   259.3, GHSL 152.9, cadastre 100.3 km². None is wrong. State the definition.
+   CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, WSF Tracker 305.2 (with
+   greenhouses), Copernicus built-up 259.3, GHSL 152.9, cadastre 100.3 km². None is wrong. State the definition.
 5. **Never resample a category.** Years, epochs and class codes move with
    nearest-neighbour only; averaging 1994 and 2006 gives a date nothing happened.
 6. **A COG is defined by its byte layout**, not by having overviews. Write through

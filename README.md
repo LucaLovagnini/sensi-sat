@@ -13,16 +13,21 @@ public page: [sensisat.org/about-the-data.html](https://sensisat.org/about-the-d
 The numbers below are M0's measurements of the *source* products (2026-09-19), not
 the totals of the layers SensiSat publishes; the page states the difference.
 
+**How it is built, and why, is on a page for software engineers:
+[sensisat.org/how-it-works](https://sensisat.org/how-it-works).** It has the whole system in
+one diagram, and what we decided against.
+
 ## The finding that shapes everything else
 
 There is no single number for "how much of the Canaries is built". Measured across
-the archipelago by six independent, respected products:
+the archipelago by seven respected products:
 
 | source | what it counts | km² |
 |---|---|---|
 | CORINE 2018 | "artificial surfaces", incl. quarries and sports grounds | 469.5 |
 | WSF Evolution | 30 m pixels containing any settlement | 376.9 |
 | Copernicus Imperviousness | m² sealed by anything, incl. roads and paving | 341.5 |
+| WSF Tracker | 10 m pixels containing any settlement up to January 2026, many greenhouses included | 305.2 |
 | Copernicus Impervious Built-Up | 10 m pixels containing buildings | 259.3 |
 | GHSL | m² of built surface | 152.9 |
 | Spanish cadastre, as summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0) | building footprints | 100.3 |
@@ -31,7 +36,7 @@ None of these is wrong. Each is a stricter idea of what "built" means, and they
 sit in a consistent order. Choosing between them *is* the design of this project,
 so every layer SensiSat publishes states which definition it uses.
 
-A seventh product, Google Dynamic World, reported 308 km² for **Gran Canaria
+An eighth product, Google Dynamic World, reported 308 km² for **Gran Canaria
 alone** — more than double every artificial thing CORINE can find on that island.
 It was disqualified, along with five other global candidates, in `docs/data-evaluation.md`.
 
@@ -82,7 +87,7 @@ Next is M5: a per-zone statistics panel, attribution, releases.
 ## Licence
 
 Code: MIT (`LICENSE`). Published layers, statistics, evidence tables, documentation
-and the public page: **CC BY 4.0** (`LICENSE-DATA.md`, which also lists every
+and the public pages: **CC BY 4.0** (`LICENSE-DATA.md`, which also lists every
 source's own terms and the attribution to give when reusing). Two things inside them
 are not ours to license: the island outlines every layer is clipped to are
 © OpenStreetMap contributors under the ODbL, and three documentation figures carry

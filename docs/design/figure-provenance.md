@@ -87,7 +87,8 @@ n_gen = sum(len(v) for v in fs["generated"].values())
 n_placeholders = len(g.stac_placeholders())
 cog.outl("| surface | unit of accounting | today |")
 cog.outl("|---|---|---|")
-cog.outl(f"| `viewer/about-the-data.html` — the public page | every token | {len(tok['viewer/about-the-data.html'])} declared tokens, plus generated regions |")
+for _rel, _what in zip(g.PAGES, ("the public page", "how SensiSat works, for engineers"), strict=True):
+    cog.outl(f"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |")
 for _rel in sorted(k for k in tok if k.startswith("viewer/") and k.endswith(".js")):
     cog.outl(f"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |")
 cog.outl(f"| `README.md` | every token | {len(tok['README.md'])} declared tokens |")
@@ -95,23 +96,27 @@ cog.outl(f"| `sensisat/layers.py` → STAC descriptions | templates filled by `c
 cog.outl(f"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |")
 cog.outl(f"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |")
 cog.outl(f"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |")
+for _rel, _own in fs["page_registries"].items():
+    cog.outl(f"| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `{_rel}` alone | {len(_own)} entries |")
 cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |")
 ]]]-->
 | surface | unit of accounting | today |
 |---|---|---|
-| `viewer/about-the-data.html` — the public page | every token | 87 declared tokens, plus generated regions |
+| `viewer/about-the-data.html` — the public page | every token | 88 declared tokens, plus generated regions |
+| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |
 | `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |
 | `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
-| `README.md` | every token | 9 declared tokens |
+| `README.md` | every token | 10 declared tokens |
 | `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |
 | `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 88 declarations |
-| generated regions, all prose | `cog` from `facts.py` | 52 |
-| `sensisat/provenance.HISTORICAL` | the registry | 89 entries |
-| `docs/figures/data/` | a script that names the file, or the manifest | 50 files, 13 in the manifest |
+| generated regions, all prose | `cog` from `facts.py` | 79 |
+| `sensisat/provenance.HISTORICAL` | the registry | 90 entries |
+| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |
+| `docs/figures/data/` | a script that names the file, or the manifest | 51 files, 13 in the manifest |
 <!--[[[end]]]-->
 
 Token-level everywhere would have been about 1,400 registry entries and would have
@@ -150,7 +155,10 @@ Three consumers read it — the DITA `keyref` idea, one definition many referenc
 **The registry.** `sensisat/provenance.HISTORICAL` maps a token to what it is and
 which analysis produced it. Everything in it is a measurement frozen on purpose —
 the number that disqualified a dataset — and must never be updated to match a
-later build. An entry for a figure on no surface fails as dead.
+later build. An entry for a figure on no surface fails as dead. A page can have a list of its
+own (`PAGE_REGISTRIES`), which then is the only one that counts for it, and counts for no
+other file: "How SensiSat works" says what a layer held on one day, and in the shared list
+that number would hide a hand-typed copy of today's value on the other pages.
 
 **Section declarations.** `<!-- figures: <source>[; <source>…] @ <YYYY-MM-DD> -->`
 under a heading; a section needs one iff it holds a token that is neither

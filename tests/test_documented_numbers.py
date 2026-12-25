@@ -30,6 +30,7 @@ from sensisat.figures import (  # noqa: E402
     LIST_MARKER_AT_LINE_START,
     MANIFEST,
     PAGE,
+    PAGES,
     PROSE_SURFACES,
     README,
     SECTION_SURFACES,
@@ -51,6 +52,7 @@ from sensisat.figures import (  # noqa: E402
     read,
     spanish_pages,
     token_level_figures,
+    unaccounted,
     viewer_js_sources,
     viewer_js_surfaces,
 )
@@ -147,28 +149,42 @@ def test_exemption_counts_match_the_baseline() -> None:
 
 def test_no_unaccounted_figure_on_any_published_surface() -> None:
     """Per file, so a regression names where it is rather than that it exists."""
-    from sensisat.provenance import HISTORICAL
-
-    problems = []
-    for surface, toks in token_level_figures().items():
-        unaccounted = sorted(toks - set(HISTORICAL))
-        if unaccounted:
-            problems.append(f"  {surface}: {', '.join(unaccounted)}")
+    problems = [f"  {surface}: {', '.join(toks)}" for surface, toks in unaccounted().items()]
     assert not problems, (
         "figures with no declared source:\n" + "\n".join(problems) + "\n\n"
         "Every number a reader sees must be one of two things. If it comes from the "
         "current build, generate it (a cog marker calling sensisat/facts.py in prose; "
         "a key in viewer/facts.generated.js for the viewer). If it is a historical "
-        "measurement, add it to sensisat/provenance.HISTORICAL saying what it is and "
-        "which analysis produced it.")
+        "measurement, add it to sensisat/provenance.HISTORICAL (or to the page's own list, "
+        "if it has one there) saying what it is and which analysis produced it.")
+
+
+@pytest.mark.parametrize("figure", ["37 %", "43 %", "5 %", "22 %", "50", "64", "248", "15", "0.13 MiB"])
+def test_the_list_of_one_page_accounts_for_nothing_elsewhere(figure: str) -> None:
+    """"How SensiSat works" may say "37 %", what a layer held on one day. While its figures
+    were in the shared list, anyone could type today's 37 % by hand on the other pages,
+    which is how the site came to say 43 %."""
+    from sensisat.provenance import PAGE_REGISTRIES
+
+    page = "viewer/how-it-works.html"
+    assert figure in PAGE_REGISTRIES[page] and unaccounted() == {}
+    for rel, before in (("viewer/about-the-data.html", "</p>"), ("README.md", "\n## Licence"),
+                        ("viewer/text.en.js", "Removed from the settlement")):
+        typed = read(rel).replace(before, f" It is {figure} here. {before}", 1)
+        assert typed != read(rel)
+        assert unaccounted({rel: typed}) == {rel: [figure]}
+    typed = read(page).replace("</p>", f" It is {figure} here, and 41.7 %.</p>", 1)
+    assert unaccounted({page: typed}) == {page: ["41.7 %"]}
 
 
 def test_the_registry_has_no_dead_entries() -> None:
     """An entry for a figure on no surface is a claim nobody makes any more."""
-    from sensisat.provenance import HISTORICAL
+    from sensisat.provenance import HISTORICAL, PAGE_REGISTRIES
 
-    present = set().union(*token_level_figures().values())
+    figures = token_level_figures()
+    present = set().union(*(toks for rel, toks in figures.items() if rel not in PAGE_REGISTRIES))
     dead = sorted(set(HISTORICAL) - present)
+    dead += [f"{k} ({rel})" for rel, own in PAGE_REGISTRIES.items() for k in sorted(set(own) - figures[rel])]
     assert not dead, ("registered in sensisat/provenance but on no published surface: "
                       + ", ".join(dead) + " — delete the entries.")
 
@@ -329,7 +345,7 @@ def test_quantity_word_rule_fixtures(text: str, ok: bool) -> None:
     assert (quantity_words_without_digits(text, html=False) == []) is ok, text
 
 
-@pytest.mark.parametrize("name", ["index.html", "about-the-data.html",
+@pytest.mark.parametrize("name", ["index.html", *(p.removeprefix("viewer/") for p in PAGES),
                                   *(p.removeprefix("viewer/") for p in spanish_pages())])
 def test_the_link_preview_states_no_figure(name: str) -> None:
     """What a shared link shows is written in `<meta content="…">`. The gate removes
@@ -361,7 +377,8 @@ def test_the_preview_picture_draws_one_figure_the_access_date() -> None:
 def test_page_headings_are_numbered_by_css_not_by_hand() -> None:
     """A typed "3." in a heading is a digit the gate must either except or account
     for. Rendered by a CSS counter it is neither — it is not in the source at all."""
-    assert not re.search(r"<h2>\s*\d", PAGE.read_text()), "a page heading carries a typed number"
+    for rel in PAGES:
+        assert not re.search(r"<h2>\s*\d", read(rel)), f"{rel}: a heading carries a typed number"
     css = (ROOT / "viewer" / "about.css").read_text()
     assert "counter-increment: section" in css and "content: counter(section)" in css
 
@@ -410,6 +427,16 @@ def test_the_tracked_sizes_still_describe_the_build() -> None:
         f"{SIZES.relative_to(ROOT)} no longer describes the files under data/processed. "
         "Rewrite it with `python scripts/build.py --catalog-only`, then run "
         "`python scripts/sync_docs.py` and review the diff.")
+
+
+@pytest.mark.needs_rasters      # reads the settlement layer from 2016
+def test_the_zoomed_out_copies_are_still_what_the_file_holds() -> None:
+    """The table on "How SensiSat works" comes from a measurement of the file itself.
+    `facts.zoomed_out` refuses it when the layer's area has moved; this is the rest: the
+    smaller copies, which a change in how they are made would alter with the area equal."""
+    import pandas as pd
+    from analysis_26_zoomed_out_copies import OUT, measure
+    pd.testing.assert_frame_equal(measure(), pd.read_csv(OUT))
 
 
 @pytest.mark.needs_rasters      # reads the STAC items under data/processed
@@ -626,7 +653,7 @@ def test_a_generated_figure_taken_elsewhere_first_is_found(old: str, new: str) -
 
 def test_no_exception_matches_a_token_carrying_a_unit() -> None:
     """If it has km² or % beside it, it is a measurement whatever its shape."""
-    for surface, text, html in (("page", PAGE.read_text(), True),
+    for surface, text, html in (*((rel, read(rel), True) for rel in PAGES),
                                 ("README", README.read_text(), False)):
         for m in TOKEN.finditer(_prose(text, html=html)):
             tok = m.group().strip()
