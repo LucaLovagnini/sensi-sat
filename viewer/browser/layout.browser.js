@@ -76,6 +76,13 @@ const picture = async (page, selector) => {
   }, png);
 };
 
+/** The blocks of the panel that are on show, in the order of the page, and where each is drawn. */
+const blocks = (page) => page.evaluate(() => [...document.querySelectorAll('#panel :is(header, #layer-field, '
+  + '#notes-toggle, #period-control, #view-field, .year-row, #readout, #precision-note, #legend, #mode-note, '
+  + '#caption, #seam-note, #basemap-field, footer)')].map((e) => [e.id || e.className || e.tagName, e.getBoundingClientRect()])
+  .filter(([, box]) => box.height).map(([block, box]) => ({block, top: box.top})));
+const names = (read) => read.map(({block}) => block);
+
 const chooseLayer = async (page, id) => {
   await page.selectOption('#layer', id);
   await drawn(page, id);
@@ -146,6 +153,34 @@ for (const [name, screen] of Object.entries(SCREENS)) {
         if (!last) continue;
         const sameRow = next.top < last.bottom && last.top < next.bottom;
         assert.ok(sameRow ? next.left > last.left : next.top > last.top, `${next.name} comes after ${last.name}, and is drawn before it`);
+      }
+    }));
+}
+
+for (const [name, screen] of Object.entries(SCREENS)) {
+  test(`${name}: a screen reader meets the blocks of the panel in the order they are drawn`, () =>
+    openMap(screen, async (page) => {
+      // Between them, these show every block there is.
+      for (const [id, mode] of [['buildings-dated', 'since'], ['settlement-era-a', 'since'], ['loss-events', null]]) {
+        await chooseLayer(page, id);
+        if (mode) await page.click(`#viewmodes [data-mode=${mode}]`);
+        const read = await blocks(page);
+        assert.ok(read.some(({block}) => block === 'readout') && read.length >= 7, `${id}: only ${read.length} blocks`);
+        assert.deepEqual(names(read), names(read.toSorted((a, b) => a.top - b.top)), id);
+      }
+    }));
+}
+
+for (const old of [['index.html', 'style.css'], ['index.html']]) {
+  test(`during a release: the new script starts with the old ${old.join(' and ')}`, () =>
+    openMap({...PHONE, old}, async (page) => {
+      assert.equal(await page.locator('#notes-toggle').count(), 0, 'this is not the old page');
+      assert.match(await page.locator('#status').textContent(), /Canary Islands$/);
+      assert.match(await shownNumber(page), /^[\d.]+ km²$/);
+      for (const screen of [DESKTOP, PHONE]) {
+        await page.setViewportSize(screen);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        assert.doesNotMatch(await page.locator('#panel').innerText(), /null|undefined/);
       }
     }));
 }
@@ -244,14 +279,20 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESK
     }));
 }
 
-test('turning a tablet, or resizing a window, moves the controls both ways', () => openMap(PHONE, async (page) => {
+test('turning a tablet, or resizing a window, puts the blocks in order both ways', () => openMap(DESKTOP, async (page) => {
+  await page.click('#viewmodes [data-mode=since]');
   const firstControl = (id) => page.waitForFunction((wanted) =>
     document.querySelector('#panel :is(button, select)').closest('.field')?.id === wanted, id, {timeout: 5000});
-  await firstControl('layer-field');
-  await page.setViewportSize(DESKTOP);
-  await firstControl('basemap-field');
+  // Every element of the panel, shown or not, and what it is inside.
+  const all = () => page.evaluate(() => [...document.querySelectorAll('#panel [id]')].map((e) => `${e.parentElement.id} > ${e.id}`));
+  const opened = await all();
   await page.setViewportSize(PHONE);
   await firstControl('layer-field');
+  const read = await blocks(page);
+  assert.deepEqual(names(read), names(read.toSorted((a, b) => a.top - b.top)));
+  await page.setViewportSize(DESKTOP);
+  await firstControl('basemap-field');
+  assert.deepEqual(await all(), opened);
 }));
 
 for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {

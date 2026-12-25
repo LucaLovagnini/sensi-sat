@@ -1098,24 +1098,29 @@ const smallScreen = () => getComputedStyle(el('panel')).getPropertyValue('--smal
 let arrangedForSmall = false;
 
 /**
- * Put the controls in the order they are seen in, for the keyboard and for screen readers.
+ * Put the blocks of the panel in the order they are seen in, for the keyboard and for screen
+ * readers.
  *
- * style.css alone decides where each block is drawn. But `order` moves only the picture:
- * the Tab key would still go to the basemap first, which a small screen shows last. Only
- * the two blocks that hold something to press, and that are drawn elsewhere, have to move.
+ * style.css alone decides where each block is drawn. But `order` moves only the picture: the
+ * Tab key would still go to the basemap first, which a small screen shows last, and a screen
+ * reader would reach the number after the warnings about it. The notes that leave
+ * #time-controls are empty on a layer without a slider, so they need not be hidden with it.
  * Not on every resize, because a control that moves loses the keyboard focus.
  */
-function arrangeControls() {
-  if (smallScreen() === arrangedForSmall) return;
+function arrangePanel() {
+  // For a moment after a release, a visitor can have the new script and the page before it,
+  // where the blocks have no names. They stay where they are.
+  if (!el('basemap-field') || smallScreen() === arrangedForSmall) return;
   arrangedForSmall = !arrangedForSmall;
-  const basemap = el('basemap-field'), note = el('mode-note');
-  const yearRow = document.querySelector('.year-row');
+  const footer = el('panel').querySelector('footer'), yearRow = document.querySelector('.year-row');
   if (arrangedForSmall) {
-    el('panel').querySelector('footer').before(basemap);
-    yearRow.after(note);
+    footer.before(...['readout', 'precision-note', 'legend', 'mode-note', 'caption', 'seam-note',
+                      'basemap-field'].map(el));
   } else {
-    el('layer-field').before(basemap);
-    yearRow.before(note);
+    el('layer-field').before(el('basemap-field'));
+    yearRow.before(el('mode-note'));
+    yearRow.after(el('precision-note'), el('seam-note'));
+    footer.before(el('legend'), el('caption'), el('readout'));
   }
 }
 
@@ -1178,8 +1183,8 @@ function init(catalog) {
 
   layerSel.onchange = () => setLayer(layerSel.value);
 
-  arrangeControls();
-  window.addEventListener('resize', arrangeControls);
+  arrangePanel();
+  window.addEventListener('resize', arrangePanel);
 
   // Scoped to #viewmodes, NOT to `.modes button`. The basemap switcher reuses the
   // `.modes` class for its styling, so the broad selector matched those buttons too
@@ -1244,10 +1249,14 @@ function init(catalog) {
 el('stalled')?.remove();
 
 // The fold of the layer's note. Here and not in init(), so that it works without a catalogue:
-// the note holds the link to the page about the data.
-el('notes-toggle').onclick = ({currentTarget: button}) =>
-  button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
-el('notes-toggle').hidden = false;
+// the note holds the link to the page about the data. The page before this button existed can
+// still be in a browser when this script arrives (see arrangePanel).
+const notesToggle = el('notes-toggle');
+if (notesToggle) {
+  notesToggle.onclick = () =>
+    notesToggle.setAttribute('aria-expanded', String(notesToggle.getAttribute('aria-expanded') !== 'true'));
+  notesToggle.hidden = false;
+}
 
 (async () => {
   try {

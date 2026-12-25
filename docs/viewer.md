@@ -654,8 +654,8 @@ larger screen the order is the old one.
   slider and the menu are the browser's own. Ours are made of backgrounds, which are taken away.
 - **Everything you press is at least 44 px high**, on small screens and on any screen used by
   touch.
-- **`order` in `style.css` moves the picture, not the Tab key.** So `arrangeControls` in
-  `app.js` also moves the two blocks that hold something to press. It asks `style.css` whether
+- **`order` in `style.css` moves the picture, not the Tab key or a screen reader.** So
+  `arrangePanel` in `app.js` puts the blocks in the same order. It asks `style.css` whether
   the screen is small (`--small-screen`), so the sizes are written in one place.
 - **There is room for the small chart of issue #83** between the number and the legend. As the
   map opens at 390 × 844, about 120 px are free below the legend; only the "zoomed out" warning
@@ -690,8 +690,8 @@ CI runs Chromium only. To run the same tests in the engines of Safari and Firefo
 
 ```bash
 npx playwright-core install webkit firefox
-BROWSER=webkit npm run test:browser
-BROWSER=firefox npm run test:browser
+SENSISAT_BROWSER=webkit npm run test:browser
+SENSISAT_BROWSER=firefox npm run test:browser
 ```
 
 In Safari's engine they press Option and Tab together. Safari's Tab key alone goes only to fields

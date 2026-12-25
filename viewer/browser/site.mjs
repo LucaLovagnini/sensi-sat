@@ -11,11 +11,13 @@
  * written down in `problems`, which every test must find empty.
  */
 import http from 'node:http';
+import {execFileSync} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
 import {extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import * as playwright from 'playwright-core';
 import {writeArrayBuffer} from 'geotiff';
+import {textsOf} from '../text.js';
 
 const viewer = new URL('../', import.meta.url);
 const read = (url) => readFileSync(fileURLToPath(url));
@@ -108,8 +110,11 @@ const server = http.createServer((request, response) => {
 const BASEMAPS = ['server.arcgisonline.com', 'www.ign.es'];
 const GREY = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4ceIsAAS5Al5VkNNHAAAAAElFTkSuQmCC', 'base64');
 
-/** CI runs Chromium. The others, for a check by hand: `BROWSER=webkit npm run test:browser`. */
-export const ENGINE = process.env.BROWSER || 'chromium';
+/** CI runs Chromium. The others, for a check by hand: `SENSISAT_BROWSER=webkit npm run test:browser`. */
+export const ENGINE = process.env.SENSISAT_BROWSER || 'chromium';
+
+/** The last commit whose page had no fold and one order for every screen (before issue #84). */
+const BEFORE = 'ea2f64a';
 
 let browser, origin;
 
@@ -140,11 +145,15 @@ export async function stop() {
  *
  * `without` takes something away from the visitor: 'script', the 'data', or a CSS unit, 'dvh'.
  * Without the data the console must have errors, so there they are not counted.
+ * `old` names files to serve as they were at BEFORE, for a visitor who loads the page during
+ * a release and gets a part of each.
  */
-export async function open(path, {width, height, touch = false, without}, use) {
+export async function open(path, {width, height, touch = false, without, old = []}, use) {
   const context = await browser.newContext({viewport: {width, height}, hasTouch: touch,
     ...(touch && ENGINE !== 'firefox' && {isMobile: true}), javaScriptEnabled: without !== 'script'});
+  context.setDefaultTimeout(10_000);
   const problems = [];
+  const listed = () => problems.map((problem) => `\n  ${problem}`).join('');
   try {
     await context.route((url) => url.origin !== origin, (route) => {
       const url = new URL(route.request().url());
@@ -162,20 +171,33 @@ export async function open(path, {width, height, touch = false, without}, use) {
         await route.fulfill({response, body: (await response.text()).replaceAll('dvh', 'unknown')});
       });
     }
+    for (const name of old) {
+      const body = execFileSync('git', ['show', `${BEFORE}:viewer/${name}`], {cwd: fileURLToPath(viewer)});
+      await context.route(name === 'index.html' ? `${origin}/` : `${origin}/${name}`,
+                          (route) => route.fulfill({contentType: TYPES[extname(name)], body}));
+    }
     const page = await context.newPage();
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()} (${m.location().url})`); });
     page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
     await page.goto(origin + path);
     await use(page);
+  } catch (error) {
+    // What the page said is usually the cause, and the failure only what followed from it.
+    if (!problems.length) throw error;
+    throw new Error(`${error.message}\nThe page had problems:${listed()}`, {cause: error});
   } finally {
     await context.close();
   }
-  if (problems.length && without !== 'data') throw new Error(`the page had problems:\n  ${problems.join('\n  ')}`);
+  if (problems.length && without !== 'data') throw new Error(`the page had problems:${listed()}`);
 }
 
 /** The map page, once its first layer is drawn and its number has settled. */
 export const openMap = (screen, use) => open('/', screen, async (page) => {
   await drawn(page, 'buildings-dated');
+  // The number first describes the view the map starts from, which holds only some of the
+  // islands, and is measured again when the map has moved to show them all.
+  await page.waitForFunction((all) => window.sensisat.state.scope?.label === all,
+                             textsOf('en').where.all(Object.keys(ISLANDS).length));
   await use(page);
 });
 
@@ -183,4 +205,7 @@ export const openMap = (screen, use) => open('/', screen, async (page) => {
 export const drawn = (page, id) => page.waitForFunction((wanted) => {
   const map = window.sensisat;
   return map?.state.layer === wanted && map.layer?.get('ready') && !map.map.getView().getAnimating();
-}, id);
+}, id).catch(async (error) => {
+  const said = await page.locator('#status').textContent({timeout: 1000}).catch(() => '(no status line)');
+  throw new Error(`the map has not drawn ${id}, and its status line says "${said}"`, {cause: error});
+});
