@@ -201,7 +201,7 @@ for (const [name, screen] of Object.entries(SCREENS)) {
 for (const [name, screen] of Object.entries({'a phone': PHONE, 'a small phone': SMALL_PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: Tables 1 and 2 can be read, and are tables for a screen reader`, () =>
     open('/about-the-data.html', screen, async (page) => {
-      for (const [id, columns, rows] of [['table-1', 3, 8], ['table-2', 4, 6]]) {
+      for (const [id, columns, rows] of [['table-1', 3, 8], ['table-2', 4, 7]]) {
         const table = page.getByRole('region', {name: /^Table/}).and(page.locator(`[aria-labelledby=${id}]`)).getByRole('table');
         assert.equal(await table.getByRole('columnheader').count(), columns, id);
         assert.equal(await table.getByRole('row').count(), rows + 1, id);

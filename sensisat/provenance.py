@@ -162,12 +162,13 @@ HISTORICAL: dict[str, str] = {
              "repeated by analysis 17, which gets 469.7)",
     "376.9": "WSF Evolution 2015 extent, archipelago (M0, analysis 01)",
     "341.5": "Copernicus Imperviousness 2024 sealed surface (M0, analysis 18)",
+    "305.2": "WSF Tracker, everything detected by January 2026, greenhouses included, 305.23 (M0, analysis 10)",
     "259.3": "Copernicus Impervious Built-Up 2024 (M0, analysis 16)",
     "152.9": "GHSL built surface 2020 (M0, analysis 01)",
     "100.3": "HISDAC-ES cadastral footprint (Uhl et al. 2023, CC BY 4.0) — the published "
              "derivative, credited as such on the page, not our 10 m rasterisation, which "
              "reads higher (M0, analysis 08)",
-    "4.7": "the spread across those six products, 469.5 / 100.3 (M0)",
+    "4.7": "the spread across those seven products, 469.5 / 100.3 (M0)",
     "4.7×": "the same spread, written as a factor (M0)",
 
     # --- the cadastre's own counts -------------------------------------------
@@ -194,10 +195,7 @@ HISTORICAL: dict[str, str] = {
 HOW_IT_WORKS: dict[str, str] = {
     # The same measurements as on the other pages.
     **{figure: HISTORICAL[figure] for figure in (
-        "308 km²", "0.017–0.052 %", "25.9 ± 9.6 %", "75 %", "911", "120 m²", "5 m", "10 m", "30 m", "1.0 %")},
-    "32.6 ± 9.6 %": "squares that the 10 m map dated 2015-2024 whose building already stood in 2015, 30 of 92, "
-                    "with its 95 % interval, first reading (M3, docs/validation.md §5). \"About the data\" gives "
-                    "25.9 ± 9.6 %, for the squares that the 5 m map calls new as well",
+        "308 km²", "0.017–0.052 %", "5 m", "10 m", "1.0 %")},
     "15.1 %": "registered buildings that covered no centre of a 10 m pixel, so not drawn until 2026-12-25: 71,382 "
               "of 474,292 (analysis 24, docs/figures/data/m0_buildings_not_drawn.csv)",
     "4×": "how many times the buildings an old map with an old index reported when it read the 5 m file: 19.89 km² "
@@ -236,15 +234,6 @@ HOW_IT_WORKS: dict[str, str] = {
     "255": "dollars for them on Amazon CloudFront, list price: the first 1,000 GB free, then 0.085 a GB "
            "(read 2026-09-20, docs/design/scaling.md §2)",
     "100 m²": "the area of a 10 m square, if it were one: the mistake that the sentence is about",
-    "500": "squares drawn for the first accuracy check, the one thrown away (M3, docs/validation.md §9)",
-    "64–87 %": "share of those squares that lay on the edge of a class, for the three classes with a "
-               "building: 87, 78 and 64 % (M3, docs/validation.md §9)",
-    "48×": "92.90 / 1.95 km²: what the published change map showed against its statistics, 47.8 before "
-           "rounding (issue #32, docs/viewer.md §3)",
-    "92.9 km²": "new built-up land 2018-2021 on that map (issue #32)",
-    "1.95 km²": "the same in the statistics, which were right (issue #32; Copernicus change layer, analysis 13)",
-    "217": "checks that one build of September 2026 called passed (CLAUDE.md #11)",
-    "49": "of those, the ones that had never run",
     "149.8 km²": "CORINE's artificial surfaces on Gran Canaria, 149.79 (M0, docs/figures/data/m0_corine_2018.csv)",
     "20": "km, the widest round view that the panel still counts on a window of 1280x800: 20 km was counted "
           "and 25 km was not (Chrome, 2026-12-25; the limit is NEAR_MAX_BLOCKS in viewer/count.js)",
