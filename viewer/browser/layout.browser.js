@@ -514,6 +514,19 @@ test('with only the text enlarged, the name of the site is whole', () => openMap
   assert.ok(header >= name && name >= 40, `the name has ${name} px and the header ${header}`);
 }));
 
+for (const [name, screen] of both({'a phone': PHONE})) {
+  test(`${name}, with only the text enlarged: the language link leaves the button of a turned map free`, () => openMap(screen, async (page) => {
+    await page.addStyleTag({content: '.language { font-size: 26px !important; }'});
+    await page.evaluate(() => window.sensisat.map.getView().setRotation(0.5));
+    const button = page.locator('.ol-rotate:not(.ol-hidden) button');
+    await button.waitFor({state: 'visible'});
+    const [turned, link] = await Promise.all([button, page.locator('.language a')].map((e) => e.boundingBox()));
+    assert.ok(turned.y >= link.y + link.height, `the button is at ${turned.y} px and the link ends at ${link.y + link.height}`);
+    await button.tap({timeout: 5000});
+    await page.waitForFunction(() => window.sensisat.map.getView().getRotation() === 0);
+  }));
+}
+
 test('the wide letters are wide', () => openMap(PHONE, async (page) => {
   // A machine without either font would test the usual letters twice.
   const [usual, wide] = await page.evaluate(() => {

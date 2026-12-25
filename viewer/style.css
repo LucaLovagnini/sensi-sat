@@ -242,9 +242,10 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
     display: flex; align-items: center; min-height: 44px; padding: 0 12px; margin: 0; border-radius: 7px;
     background: var(--panel); border: 1px solid var(--line);
   }
-  /* OpenLayers shows a button in this corner while the map is turned (two fingers): beside the
-     link, and over the credits, which on an enlarged page reach up here. */
-  #map .ol-rotate { top: 8px; right: 90px; z-index: 1; }
+  /* OpenLayers shows a button in this corner while the map is turned (two fingers): under the
+     link, whose width grows with enlarged text, and over the credits, which on an enlarged page
+     reach up here. */
+  #map .ol-rotate { top: 60px; right: 8px; z-index: 1; }
   header .sub { margin: 0; font-size: 12px; }
 
   #time-controls { display: contents; }
