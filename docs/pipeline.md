@@ -315,8 +315,11 @@ layers as they are, byte for byte. `build.py --all` builds the later layer first
 same reason. Until issue #58 is closed, never run it, nor any build without `--no-seam`.
 
 Since 2026-12-25 the island files of that layer say how they were drawn. In a checkout whose
-files are older than that mark, every build is refused, even of another layer, until that same
-command has run once. It marks the files and changes no published byte.
+files are older than that mark, any build that would keep one of them is refused, even a build
+of another layer, until that same command has run once. `build.py --all` keeps none, so nothing
+stops it there: the warning above still holds. If the years in the files were already the
+corrected ones, the command marks the files and changes no published byte. If they were the
+old ones, it draws them again, and the map and its statistics change.
 
 **A build that stops halfway** can leave statistics that do not match the files, and a survey
 year from the build before. `publish.py` refuses a map whose areas are not those of its
