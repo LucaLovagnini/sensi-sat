@@ -15,8 +15,9 @@
 //   - the bundle (app.bundle*.js), which is built from the modules counted here;
 //   - label.js, the M3 interpreters' labelling tool: not part of the published map,
 //     and it fetches aerial photographs from the national WMS server (decision D1);
-//   - browser/, the tests in a real browser and the site they open: tests too, and not at
-//     the top of viewer/. They are not run here, so what they execute is not counted.
+//   - browser/, the tests in a real browser and the site they open. No decision names it:
+//     it is left out like the other tests, by the first line of this list. What those tests
+//     execute is not counted yet either; that is step 10 of the plan of issue #42.
 // This file is .mjs so that the `*.js` rule below cannot count it.
 const counted = (path) => /^[^/]+\.js$/.test(path)
     && !path.endsWith('.test.js')

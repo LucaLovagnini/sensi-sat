@@ -476,16 +476,31 @@ export function sumStats(entries) {
  * no year cannot be placed in a period, which is also why the map refuses to draw it
  * in this mode. Clamped at zero because the series is cumulative and monotonic, so a
  * negative result can only be floating-point noise.
+ *
+ * `stock` is for the epochs: the first one holds everything that stood already, so it is never
+ * new, not even for a `from` before it.
  */
-export function addedSince(series, from) {
-  const keys = Object.keys(series || {}).map(Number).sort((a, b) => a - b);
+export function addedSince(series, from, {stock = false} = {}) {
+  const keys = Object.keys(series || {}).map(Number);
   if (!keys.length) return 0;
-  // The running total AT a year is the value of the last key at or before it. An
-  // exact-key lookup would return undefined — and NaN km² — for any year the series
-  // happens not to list; carrying forward is right because the series is cumulative.
-  const at = (v) => series[String(keys.filter((k) => k <= v).pop() ?? keys[0])];
-  const total = series[String(keys[keys.length - 1])];
-  return Math.max(0, round6(total - at(from)));
+  const start = stock ? Math.max(from, Math.min(...keys)) : from;
+  return Math.max(0, round6(totalAt(series, Infinity) - totalAt(series, start)));
+}
+
+/**
+ * The running total of a cumulative series AT a year: the value of the last key at or before
+ * it. Before the first key it is 0: an island's series begins with its oldest dated pixel
+ * (`sensisat/layers.py`). A series without any key has no total.
+ *
+ * An exact-key lookup would return undefined — and NaN km² — for any year the series happens
+ * not to list; carrying forward is right because the series is cumulative. The number on
+ * screen, "Added since" and the chart (growth.js) all read a series through this function.
+ */
+export function totalAt(series, year) {
+  const keys = Object.keys(series || {}).map(Number).sort((a, b) => a - b);
+  if (!keys.length) return undefined;
+  const last = keys.filter((k) => k <= year).pop();
+  return last === undefined ? 0 : series[String(last)];
 }
 
 /* ---------------------------------------------------------------- captions */

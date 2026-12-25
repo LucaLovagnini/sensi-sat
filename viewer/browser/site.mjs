@@ -57,16 +57,20 @@ for (const [id, islands] of Object.entries(statistics)) {
   const one = islands['Gran Canaria'].properties;
   const bands = one.periods?.length ?? (id === 'density-trend' ? one.epochs.length : 1);
   // Fine enough for the "zoomed out" warning, which is long, to be on screen as it is on
-  // the site; coarser for the layers with many bands, which would be large files.
-  files.set(`/data/${id}.tif`, raster({pixel: bands > 1 ? 0.01 : 0.0015, bands, value: 1}));
+  // the site, for the first layer on a large screen too; coarser for the layers with many
+  // bands, which would be large files.
+  const pixel = bands > 1 ? 0.01 : id === 'buildings-dated' ? 0.0008 : 0.0015;
+  files.set(`/data/${id}.tif`, raster({pixel, bands, value: 1}));
   layers[id] = {
     title: id, asset: `${id}.tif`, stats: one,
     islands: Object.fromEntries(Object.entries(ISLANDS)
       .map(([name, bbox]) => [name, {bbox, stats: islands[name].properties}])),
   };
 }
+// The ground a pixel covers. Its size also sets how wide a view is still counted (budgetBlock
+// in count.js): with half a pixel of the site, a town is, and three islands together are not.
 files.set('/data/index.json', Buffer.from(JSON.stringify({
-  layers, ground_area: {lat0: 27.5, step: 2.1, pixel_deg: 360 / 4007501.6686, values: [88.5, 86.8]},
+  layers, ground_area: {lat0: 27.5, step: 2.1, pixel_deg: 180 / 4007501.6686, values: [22.1, 21.7]},
 })));
 
 /** The km² of one layer that the map must show: every island's last total up to `key`. */
@@ -83,6 +87,8 @@ const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
                '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
                '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.tif': 'image/tiff'};
 const policy = read(new URL('_headers', viewer)).toString().match(/^\s+Content-Security-Policy: (.+)$/m)[1];
+/** What every file is sent with, on the site and here, an older copy of it too. */
+const headersFor = (path) => ({'Content-Type': TYPES[extname(path)], 'Content-Security-Policy': policy});
 
 function find(path) {
   if (files.has(path)) return files.get(path);
@@ -96,7 +102,7 @@ const server = http.createServer((request, response) => {
   const path = pathname === '/' ? '/index.html' : pathname;
   const body = find(path);
   if (!body) { response.writeHead(404).end(); return; }
-  const headers = {'Content-Type': TYPES[extname(path)], 'Content-Security-Policy': policy, 'Accept-Ranges': 'bytes'};
+  const headers = {...headersFor(path), 'Accept-Ranges': 'bytes'};
   // Rasters are read in pieces: the browser names the bytes it wants.
   const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
   if (!range) { response.writeHead(200, {...headers, 'Content-Length': body.length}).end(body); return; }
@@ -140,19 +146,39 @@ export async function stop() {
 }
 
 /**
+ * What a page without its data is right to do: ask for the two lists of the data, in the places
+ * where they can be, and say in the console that there is none. Each message whole, as the
+ * browsers write it: of the last one, Firefox says only "Error".
+ */
+const LIST = String.raw`(http://127\.0\.0\.1:\d+/data(/processed)?|https://data\.sensisat\.org)/(index|catalog)\.json`;
+const NO_DATA = [
+  String.raw`a request to another machine: ${LIST}`,
+  String.raw`console: Failed to load resource: net::ERR_FAILED \(${LIST}\)`,
+  String.raw`console: \[JavaScript Error: "Cross-Origin Request Blocked: [^"]* at ${LIST}\. \(Reason: [^"]*"\] \(\)`,
+  String.raw`console: Error(: no catalogue found in [^]*)? \(http://127\.0\.0\.1:\d+/app\.bundle\.js\)`,
+].map((message) => new RegExp(`^${message}$`));
+
+/**
  * Open a page on a screen, hand it to `use`, and then require that nothing went wrong on it:
  * no error in the console, and no request to another machine.
  *
- * `without` takes something away from the visitor: 'script', the 'data', or a CSS unit, 'dvh'.
- * Without the data the console must have errors, so there they are not counted.
+ * `without` takes something away from the visitor: 'script', the 'data', a CSS unit, 'dvh',
+ * the selector 'focus-visible', or
+ * the 'chart' from index.html, as in a copy older than the script.
+ * Without the data some problems must come, and only those are not counted: NO_DATA.
+ * `wide` gives the page the widest letters a visitor can have. The font is the system's own, and
+ * that of Linux and of many phones is wider than a Mac's: more lines, less room. DejaVu Sans is
+ * Linux's; Verdana has the same widths, and every Mac has it.
+ *
  * `old` names files to serve as they were at BEFORE, for a visitor who loads the page during
  * a release and gets a part of each.
  */
-export async function open(path, {width, height, touch = false, without, old = []}, use) {
+export async function open(path, {width, height, touch = false, wide = false, without, old = []}, use) {
   const context = await browser.newContext({viewport: {width, height}, hasTouch: touch,
     ...(touch && ENGINE !== 'firefox' && {isMobile: true}), javaScriptEnabled: without !== 'script'});
   context.setDefaultTimeout(10_000);
   const problems = [];
+  const note = (problem) => { if (without !== 'data' || !NO_DATA.some((known) => known.test(problem))) problems.push(problem); };
   const listed = () => problems.map((problem) => `\n  ${problem}`).join('');
   try {
     await context.route((url) => url.origin !== origin, (route) => {
@@ -161,10 +187,34 @@ export async function open(path, {width, height, touch = false, without, old = [
       if (BASEMAPS.includes(url.hostname)) {
         return route.fulfill({contentType: 'image/png', body: GREY, headers: {'Access-Control-Allow-Origin': '*'}});
       }
-      problems.push(`a request to another machine: ${url}`);
+      note(`a request to another machine: ${url}`);
       return route.abort();
     });
     if (without === 'data') await context.route(/\/data\//, (route) => route.abort());
+    if (without === 'chart') {
+      await context.route((url) => url.pathname === '/', async (route) => {
+        const response = await route.fetch(), page = await response.text();
+        const older = page.replace(/<section id="growth"[\s\S]*?<\/section>/, '');
+        if (older === page) throw new Error('index.html has no chart to take away');
+        await route.fulfill({response, body: older});
+      });
+    }
+    if (without === 'focus-visible') {
+      await context.addInitScript(() => {
+        const {matches} = Element.prototype, {supports} = CSS;
+        Element.prototype.matches = function (selector) {
+          if (selector.includes(':focus-visible')) throw new SyntaxError(`${selector} is not a valid selector`);
+          return matches.call(this, selector);
+        };
+        CSS.supports = (...asked) => !asked[0].includes(':focus-visible') && supports.call(CSS, ...asked);
+      });
+    }
+    if (wide) {
+      await context.route((url) => ['/style.css', '/about.css'].includes(url.pathname), async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({response, body: `${await response.text()}\nbody { font-family: Verdana, "DejaVu Sans"; }`});
+      });
+    }
     if (without === 'dvh') {
       await context.route('**/style.css', async (route) => {
         const response = await route.fetch();
@@ -174,11 +224,11 @@ export async function open(path, {width, height, touch = false, without, old = [
     for (const name of old) {
       const body = execFileSync('git', ['show', `${BEFORE}:viewer/${name}`], {cwd: fileURLToPath(viewer)});
       await context.route(name === 'index.html' ? `${origin}/` : `${origin}/${name}`,
-                          (route) => route.fulfill({contentType: TYPES[extname(name)], body}));
+                          (route) => route.fulfill({headers: headersFor(name), body}));
     }
     const page = await context.newPage();
-    page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()} (${m.location().url})`); });
-    page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
+    page.on('console', (m) => { if (m.type() === 'error') note(`console: ${m.text()} (${m.location().url})`); });
+    page.on('pageerror', (error) => note(`uncaught: ${error.message}`));
     await page.goto(origin + path);
     await use(page);
   } catch (error) {
@@ -188,7 +238,7 @@ export async function open(path, {width, height, touch = false, without, old = [
   } finally {
     await context.close();
   }
-  if (problems.length && without !== 'data') throw new Error(`the page had problems:${listed()}`);
+  if (problems.length) throw new Error(`the page had problems:${listed()}`);
 }
 
 /** The map page, once its first layer is drawn and its number has settled. */

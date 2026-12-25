@@ -641,34 +641,37 @@ who reviews the pull request.
 ## 9. On a phone, and the test in a real browser
 <!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25 -->
 
-On a phone the panel used to open on the basemap buttons, the layer menu and a long note.
-The slider, the number and the legend came after them, so nobody saw them without scrolling.
-On a small screen the order is now: layer, year, number, legend, warnings, basemap, links. A
-small screen is one up to 760 px wide or 500 px high, so a phone on its side counts too. On a
-larger screen the order is the old one.
+On a phone the panel used to open on the basemap buttons, the layer menu and a long note. The
+slider, the number and the legend came after them, so nobody saw them without scrolling. On a
+small screen the order is now: layer, year, number, the warning about the year if there is one,
+legend, the warning about a zoomed-out picture, chart, the other notes, basemap, links. A small
+screen is one up to 760 px wide or 500 px high, so a phone on its side counts too. A larger
+screen keeps the old order, with one change: the warning about a zoomed-out picture comes after
+the number. It comes and goes with the zoom, and above the number it moved it every time.
 
-- **The map keeps 42 % of an upright screen** and the panel takes 58 %, or 360 px if that is
+- **The map keeps 40 % of an upright screen** and the panel takes 60 %, or 360 px if that is
   more: a short phone needs that much to show the number. The panel never takes more than 75 %,
   so that a page enlarged to twice its size still has a map.
 - **The layer's note is folded** behind a button that says it holds the layer's limits, on every
   screen lower than 1080 px. On a laptop, 1280 × 800, the number was 144 px below the edge of
   the panel, and now it is in sight when a layer opens. In "Added since", the notes of that mode
-  stand between the slider and the number and can still push it down. From 1080 px up the note
-  is open and there is no button.
+  stand between the slider and the number and can still push it down. From 1080 px of height up
+  the note is open and there is no button, except where the screen is up to 760 px wide.
 - **The button is hidden until `app.js` can answer it.** Without the script, the note and the
   link in it are simply there.
 - **Warnings that depend on the year or the zoom are never folded.** When there is more below,
   the bottom edge of the panel is lighter on a small screen, because phones show no scroll bar.
 - **With forced colours** (high contrast, where the system replaces the colours of the page) the
   slider and the menu are the browser's own. Ours are made of backgrounds, which are taken away.
-- **Everything you press is at least 44 px high**, on small screens and on any screen used by
-  touch.
+- **Everything you press is at least 44 px high**, on small screens and on any screen that can
+  be touched. A laptop with a mouse too has them only from 800 px of height up.
 - **`order` in `style.css` moves the picture, not the Tab key or a screen reader.** So
   `arrangePanel` in `app.js` puts the blocks in the same order. It asks `style.css` whether
   the screen is small (`--small-screen`), so the sizes are written in one place.
-- **There is room for the small chart of issue #83** between the number and the legend. As the
-  map opens at 390 × 844, about 120 px are free below the legend; only the "zoomed out" warning
-  stands there.
+- **The chart (§10) comes after the legend and the warning about a zoomed-out picture.** What the
+  map can make a reader believe matters more than the chart: the browser test asks for the whole
+  warning in sight as the map opens. At 1280 × 800 the curve is in sight too. On a phone it is
+  one scroll away.
 
 On "About the data", Tables 1 and 2 become blocks, one per row, up to 640 px. Their tags carry
 `role` attributes that repeat what the tags already say: a table that is drawn as something else
@@ -693,7 +696,8 @@ statistics are the published ones.
 
 It is not part of `npm test`, so `pytest` and the publishing scripts do not need a browser. In CI
 it is a step of the `tests` job. A missing browser fails it, and so does a skipped test or fewer
-tests than `run.mjs` records.
+tests than `run.mjs` records. The clone must have the whole history of git: the test of a release,
+when a visitor can get the new script with the old page, takes that page from its commit.
 
 CI runs Chromium only. To run the same tests in the engines of Safari and Firefox, by hand:
 
@@ -706,5 +710,86 @@ SENSISAT_BROWSER=firefox npm run test:browser
 In Safari's engine they press Option and Tab together. Safari's Tab key alone goes only to fields
 and menus, unless the visitor has changed that in the settings.
 
+The letters are the system's own, and those of Linux and of many phones are wider than a Mac's:
+more lines, less room. So the phone tests run a second time with wide letters (`wide` in
+`site.mjs`), and the warning about the picture must have a line to spare. Before that only CI saw
+such letters.
+
 What the tests do not see: a real finger, a real screen reader, and the browser's own bars, which
 take part of a phone's screen.
+
+## 10. The chart of the area on screen
+<!-- figures: viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83) @ 2026-12-25 -->
+
+"Buildings, dated" has a small chart under its number: a curve of the footprint by year, with the
+chosen year marked, and the year after which half of it was built. One press opens the new
+footprint per decade, and what the chart cannot show.
+
+**It counts nothing itself.** It is drawn from `extent_by_year`, the same series the number is
+read from: counted in the view when zoomed in, added up over whole islands when zoomed out, and
+its title says which, as the number's caption does. Both read it with one function, `totalAt` in
+`count.js`. So the dot on the curve is the number: its height in "State at year", and what is
+left from it to the end of the curve in "Added since". `growth.test.js` checks this for every
+year of every island, and the browser test on the page.
+
+**Up to 1980 the curve is a band.** The register rounded many old years (`data-evaluation.md`
+§10). On all the islands together, 1959 adds 0.24 km², 1960 adds 3.96 and 1961 adds 0.28. Drawn
+year by year, that is a building boom in 1960, and others in 1950 and 1970, that never happened.
+Three forms were possible:
+
+| form | why, or why not |
+|---|---|
+| a step for each round year | shows booms that are only rounding |
+| straight lines from one round year to the next | no booms, but in 1955 the dot would be off the line |
+| **a band between two such lines** | no booms, and every yearly total is inside it |
+
+A building registered as 1960 may be somewhat older or younger. So the lower edge of the band
+joins the totals just before each round year, and the upper edge the totals just after it. The
+band is thicker where more years were rounded: on La Gomera it is easy to see. 1900 stands for
+"1900 or earlier", so the curve starts at that total and not at zero. The weaker rounding of 1990
+and 2000 is left in the line.
+
+**A decade is 1951 to 1960, not 1950 to 1959.** Its bar is then the number of 1960 less the
+number of 1950, which a reader can check with the slider, and "1900 or earlier" is in no decade.
+A rounded year can still put a building in the decade beside its own, so those bars are pale with
+an outline, and the text calls them approximate.
+
+**Every amount in the table has the same decimals**, so that the points line up: two, or three
+when the area in view holds less than 1 km². The number above has two at most, and keeps them.
+
+**"Half" is said only when it is true**, and only of the area with a year: in some places many
+outlines have none, and how much they cover is said beside the table. The year is the first one by which half of the area
+stood. If one year holds so much that less than 45 % came after it, the sentence gives the share
+built by that year instead.
+
+**During a release** a visitor can have the new data with the old page, or the reverse. If the data
+then ends in a later year than the page knows, "Added since" counts to that year, while the chart
+ends where the slider does, until the page is loaded again.
+
+**What moves when the map does.** The slider, the number and the legend never do. The chart moves
+only when a warning comes or goes above it: the one about a zoomed-out picture, or, in "Added
+since", the one about recent buildings, from 2014 to 2023. The warnings matter more. It has a fixed height,
+and on this layer the number's caption keeps room for the most lines it needs: three, or four in
+a narrow panel. With no building in view there is no chart.
+
+**For everyone.** The bars are in a real table, with every amount beside its bar, and the curve
+has a sentence that says its values. Pale and solid bars differ by their outline, not by colour
+alone. With forced colours, everything is drawn in the system's own.
+
+**No library.** The curve is five SVG paths, and `growth.js` is about 70 lines of code, tested
+without a browser. Compressed, the bundle grew by 1.6 KB, chart and texts together.
+
+### The other layers have no chart
+
+- **The two settlement layers must never be joined into one curve.** The method changes in 2016,
+  and both start from the same places. *To 2015* could have a curve of its own only if it showed
+  how much has no year, and that the jumps of 1994 and 2000 on Fuerteventura and Lanzarote are
+  late detection. *From 2016* could have one of what was added after its first date, because that
+  date holds everything already standing.
+- **GHSL** could have one, with its estimated years marked. Its growth after 2010 contradicts the
+  register, and a curve would make that the first thing one sees. It would be of whole islands
+  only.
+- **Built-up gained and lost** has two periods that were mapped separately. The number already
+  gives both amounts, and two bars side by side would invite the comparison the legend warns
+  against.
+- **Greenhouses** and **sealed surface** have one date each, so there is nothing to draw.

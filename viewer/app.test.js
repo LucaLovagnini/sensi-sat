@@ -344,9 +344,16 @@ test('the cadastre layer says its year means "built or comprehensively rebuilt"'
   // ...and the legend, both readout captions and the "Added since" sentence take
   // their words from the layer on the map, not from this file.
   for (const use of ['words.legendBy(', 'words.legendAfter(', 'words.areaBy(', 'words.areaAfter(',
-                     '[onlyAfter(sinceLabel())']) {
+                     '<span>${onlyAfter(sinceLabel())}</span>']) {
     assert.ok(CODE.includes(use), `app.js no longer calls ${use}`);
   }
+});
+
+test('the chart is drawn with every readout, and only for the building layer', () => {
+  assert.match(functionSource('renderReadout'), /^function renderReadout\(entry\) \{\s*renderGrowth\(entry\);/);
+  // The two settlement layers must never be joined into one curve, and have none.
+  assert.equal(CODE.split('growth: true').length - 1, 1);
+  assert.ok(/'buildings-dated': \{[^}]*growth: true/.test(CODE));
 });
 
 test('the cadastre\'s end year comes from the build, not from this file', () => {

@@ -86,8 +86,31 @@
   </div>
 
   <div id="legend"></div>
-  <p id="caption" class="warn"></p>
   <div id="readout"></div>
+  <p id="caption" class="warn"></p>
+  <!-- The chart. app.js fills it, and shows it when the layer has a chart and there is something to draw. -->
+  <section id="growth" aria-labelledby="growth-title" hidden>
+    <h2 id="growth-title"></h2>
+    <div id="growth-curve" role="img">
+      <div class="plot"><b id="growth-total"></b><svg id="growth-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div>
+      <div class="years" id="growth-years"></div>
+    </div>
+    <p id="growth-half"></p>
+    <details>
+      <summary>New buildings by decade, and what is missing</summary>
+      <table>
+        <thead><tr><th scope="col">Years</th><th scope="col">New, km²</th><th scope="col">Total, km²</th></tr></thead>
+        <tbody id="growth-decades"></tbody>
+      </table>
+      <ul>
+        <li>Demolished buildings are missing.</li>
+        <li>A building that was comprehensively rebuilt counts in its new year, not in its first.</li>
+        <li id="growth-rounded"></li>
+        <li>The newest years are incomplete: the register records a building some time after it is finished.</li>
+        <li id="growth-undated"></li>
+      </ul>
+    </details>
+  </section>
 
   <footer>
     <!-- Shown by style.css after a wait, and removed by app.js as soon as it runs: the
