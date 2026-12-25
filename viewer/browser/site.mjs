@@ -14,7 +14,7 @@ import http from 'node:http';
 import {existsSync, readFileSync} from 'node:fs';
 import {extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {chromium} from 'playwright-core';
+import * as playwright from 'playwright-core';
 import {writeArrayBuffer} from 'geotiff';
 
 const viewer = new URL('../', import.meta.url);
@@ -106,7 +106,10 @@ const server = http.createServer((request, response) => {
 /* ------------------------------------------------------------------- the browser */
 
 const BASEMAPS = ['server.arcgisonline.com', 'www.ign.es'];
-const GREY = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mO8cePGfwAIfQOUCMFhtwAAAABJRU5ErkJggg==', 'base64');
+const GREY = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4ceIsAAS5Al5VkNNHAAAAAElFTkSuQmCC', 'base64');
+
+/** CI runs Chromium. The others, for a check by hand: `BROWSER=webkit npm run test:browser`. */
+export const ENGINE = process.env.BROWSER || 'chromium';
 
 let browser, origin;
 
@@ -116,7 +119,8 @@ export async function start() {
   }
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch({args: [
+  if (ENGINE !== 'chromium') { browser = await playwright[ENGINE].launch(); return; }
+  browser = await playwright.chromium.launch({args: [
     // The map is drawn with WebGL, in software here: a CI machine has no graphics card.
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     // Below the interception in open(): no name of another machine can be looked up at all.
@@ -133,9 +137,13 @@ export async function stop() {
 /**
  * Open a page on a screen, hand it to `use`, and then require that nothing went wrong on it:
  * no error in the console, and no request to another machine.
+ *
+ * `without` takes something away from the visitor: 'script', the 'data', or a CSS unit, 'dvh'.
+ * Without the data the console must have errors, so there they are not counted.
  */
-export async function open(path, {width, height, touch = false}, use) {
-  const context = await browser.newContext({viewport: {width, height}, hasTouch: touch, isMobile: touch});
+export async function open(path, {width, height, touch = false, without}, use) {
+  const context = await browser.newContext({viewport: {width, height}, hasTouch: touch,
+    ...(touch && ENGINE !== 'firefox' && {isMobile: true}), javaScriptEnabled: without !== 'script'});
   const problems = [];
   try {
     await context.route((url) => url.origin !== origin, (route) => {
@@ -147,6 +155,13 @@ export async function open(path, {width, height, touch = false}, use) {
       problems.push(`a request to another machine: ${url}`);
       return route.abort();
     });
+    if (without === 'data') await context.route(/\/data\//, (route) => route.abort());
+    if (without === 'dvh') {
+      await context.route('**/style.css', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({response, body: (await response.text()).replaceAll('dvh', 'unknown')});
+      });
+    }
     const page = await context.newPage();
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()} (${m.location().url})`); });
     page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
@@ -155,7 +170,7 @@ export async function open(path, {width, height, touch = false}, use) {
   } finally {
     await context.close();
   }
-  if (problems.length) throw new Error(`the page had problems:\n  ${problems.join('\n  ')}`);
+  if (problems.length && without !== 'data') throw new Error(`the page had problems:\n  ${problems.join('\n  ')}`);
 }
 
 /** The map page, once its first layer is drawn and its number has settled. */

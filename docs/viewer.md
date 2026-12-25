@@ -630,19 +630,28 @@ does not read Spanish: that a sentence says what the English says is judged by t
 who reviews the pull request.
 
 ## 9. On a phone, and the test in a real browser
-<!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844 and 360 × 640, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25 -->
+<!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25 -->
 
 On a phone the panel used to open on the basemap buttons, the layer menu and a long note.
 The slider, the number and the legend came after them, so nobody saw them without scrolling.
 On a small screen the order is now: layer, year, number, legend, warnings, basemap, links. A
 small screen is one up to 760 px wide or 500 px high, so a phone on its side counts too. On a
-larger screen nothing moved.
+larger screen the order is the old one.
 
 - **The map keeps 42 % of an upright screen** and the panel takes 58 %, or 360 px if that is
-  more: the shortest phones need that much to show the number.
-- **The layer's note is folded** behind a button that says it holds the layer's limits.
-  Warnings that depend on the year or the zoom are never folded. When there is more below, the
-  bottom edge of the panel is lighter, because phones show no scroll bar.
+  more: a short phone needs that much to show the number. The panel never takes more than 75 %,
+  so that a page enlarged to twice its size still has a map.
+- **The layer's note is folded** behind a button that says it holds the layer's limits, on every
+  screen lower than 1080 px. On a laptop, 1280 × 800, the number was 144 px below the edge of
+  the panel, and now it is in sight when a layer opens. In "Added since", the notes of that mode
+  stand between the slider and the number and can still push it down. From 1080 px up the note
+  is open and there is no button.
+- **The button is hidden until `app.js` can answer it.** Without the script, the note and the
+  link in it are simply there.
+- **Warnings that depend on the year or the zoom are never folded.** When there is more below,
+  the bottom edge of the panel is lighter on a small screen, because phones show no scroll bar.
+- **With forced colours** (high contrast, where the system replaces the colours of the page) the
+  slider and the menu are the browser's own. Ours are made of backgrounds, which are taken away.
 - **Everything you press is at least 44 px high**, on small screens and on any screen used by
   touch.
 - **`order` in `style.css` moves the picture, not the Tab key.** So `arrangeControls` in
@@ -674,8 +683,19 @@ the same Content Security Policy as on the site. The rasters are invented (`site
 statistics are the published ones.
 
 It is not part of `npm test`, so `pytest` and the publishing scripts do not need a browser. In CI
-it is a step of the `tests` job. A missing browser fails it, and so does a skipped test
-(`run.mjs`).
+it is a step of the `tests` job. A missing browser fails it, and so does a skipped test or fewer
+tests than `run.mjs` records.
 
-What it does not see: Safari and Firefox, a real finger, and the browser's own bars, which take
-part of a phone's screen.
+CI runs Chromium only. To run the same tests in the engines of Safari and Firefox, by hand:
+
+```bash
+npx playwright-core install webkit firefox
+BROWSER=webkit npm run test:browser
+BROWSER=firefox npm run test:browser
+```
+
+In Safari's engine they press Option and Tab together. Safari's Tab key alone goes only to fields
+and menus, unless the visitor has changed that in the settings.
+
+What the tests do not see: a real finger, a real screen reader, and the browser's own bars, which
+take part of a phone's screen.

@@ -8,7 +8,7 @@
  */
 import test, {after, before} from 'node:test';
 import assert from 'node:assert/strict';
-import {drawn, open, openMap, publishedTotal, start, stop} from './site.mjs';
+import {ENGINE, drawn, open, openMap, publishedTotal, start, stop} from './site.mjs';
 import {numberFormat} from '../number.js';
 import {textsOf} from '../text.js';
 
@@ -16,13 +16,19 @@ const PHONE = {width: 390, height: 844, touch: true};
 const SMALL_PHONE = {width: 360, height: 640, touch: true};
 const ON_ITS_SIDE = {width: 844, height: 390, touch: true};
 const DESKTOP = {width: 1280, height: 800};
-// On DESKTOP the number is just below the edge of the panel, as it was before issue #84.
-const LARGE_DESKTOP = {width: 1920, height: 1080};
+const LARGE_DESKTOP = {width: 1920, height: 1080};      // high enough for the layer's note too
+// What is left of an upright phone when the page is enlarged to twice its size, and of a very
+// small one between the bars of its browser. Upright, and lower than a phone on its side.
+const ENLARGED = {width: 195, height: 422, touch: true};
+const SHORT_PHONE = {width: 320, height: 454, touch: true};
 const PHONES = {'a phone': PHONE, 'a small phone': SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE};
 const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a large desktop': LARGE_DESKTOP};
 const LAYERS = Object.keys(textsOf('en').layers);
 const UNTIMED = ['covered-agriculture', 'density-current', 'loss-events'];
 const number = numberFormat('en');
+// Safari's Tab key goes only to fields and menus, unless its settings say otherwise. Option
+// and Tab together go to every control.
+const TAB = ENGINE === 'webkit' ? 'Alt+Tab' : 'Tab';
 
 before(start);
 after(stop);
@@ -55,6 +61,21 @@ const tooWide = (page) => page.evaluate(({width}) => {
   return out;
 }, page.viewportSize());
 
+/** What an element looks like: the colour of its corner, and how many pixels differ from it. */
+const picture = async (page, selector) => {
+  const png = (await page.locator(selector).screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    context.drawImage(image, 0, 0);
+    const {data: pixels} = context.getImageData(0, 0, image.width, image.height);
+    const corner = [...pixels.slice(0, 3)];
+    let others = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (corner.some((v, k) => Math.abs(v - pixels[i + k]) > 40)) others += 1;
+    return {corner, others};
+  }, png);
+};
+
 const chooseLayer = async (page, id) => {
   await page.selectOption('#layer', id);
   await drawn(page, id);
@@ -64,12 +85,9 @@ const shownNumber = (page) => page.locator('#readout .big').innerText();
 for (const [name, screen] of Object.entries(SCREENS)) {
   test(`${name}: the year and the number are in sight, on every layer, and nothing runs off the side`, () =>
     openMap(screen, async (page) => {
-      const seen = screen === DESKTOP ? ['#layer', '#year', '#year-out', '#play']
-        : ['#layer', '#year', '#year-out', '#play', '#readout'];
+      const seen = ['#layer', '#year', '#year-out', '#play', '#readout'];
       assert.deepEqual(await hidden(page, seen), [], 'as the map opens');
       assert.deepEqual(await tooWide(page), []);
-      if (screen === DESKTOP || screen === LARGE_DESKTOP) return;
-
       const {width, height} = await page.locator('#map').boundingBox();
       assert.ok(width * height >= 0.4 * screen.width * screen.height, `the map has ${width} x ${height} px`);
       for (const id of LAYERS) {
@@ -80,6 +98,9 @@ for (const [name, screen] of Object.entries(SCREENS)) {
         assert.deepEqual(await hidden(page, [...wanted, ...legend]), [], id);
         assert.deepEqual(await tooWide(page), [], id);
         if (UNTIMED.includes(id) || id === 'density-trend') continue;
+        // On a desktop the notes of this mode stand between the slider and the number, and
+        // can push it below the edge.
+        if (!screen.touch) continue;
         await page.click('#viewmodes [data-mode=since]');
         assert.deepEqual(await hidden(page, screen === PHONE ? [...wanted, '#legend'] : wanted), [], `${id}, Added since`);
       }
@@ -141,32 +162,87 @@ for (const [name, screen] of Object.entries(PHONES)) {
     assert.deepEqual(small, []);
   }));
 
+}
+
+for (const [name, screen] of Object.entries({...PHONES, 'a desktop': DESKTOP})) {
   test(`${name}: the layer's note is one press away, and says that it holds limits`, () => openMap(screen, async (page) => {
-    const button = page.getByRole('button', {name: 'its limits'}), note = page.locator('#layer-note');
+    const note = page.locator('#layer-note');
+    const button = (expanded) => page.getByRole('button', {name: 'its limits', expanded});
     assert.deepEqual(await hidden(page, ['#notes-toggle']), []);
     assert.equal(await note.isVisible(), false);
-    assert.equal(await button.getAttribute('aria-expanded'), 'false');
 
-    await button.tap();
-    assert.equal(await button.getAttribute('aria-expanded'), 'true');
+    await button(false).click({timeout: 5000});
+    assert.equal(await note.isVisible(), true);
     assert.match(await note.innerText(), /Do not use it to count houses/);
-    await button.tap();
+    await button(true).click({timeout: 5000});
     assert.equal(await note.isVisible(), false);
 
     // By keyboard: from the menu to the button, open it, and on to the link inside.
     await page.focus('#layer');
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(TAB);
     await page.keyboard.press('Enter');
     assert.equal(await note.isVisible(), true);
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(TAB);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'layer-about');
   }));
 }
 
-test('a desktop: the note is always there, with no button to fold it', () => openMap(DESKTOP, async (page) => {
+test('a large desktop: the note is always there, with no button to fold it', () => openMap(LARGE_DESKTOP, async (page) => {
   assert.equal(await page.locator('#layer-note').isVisible(), true);
   assert.equal(await page.locator('#notes-toggle').isVisible(), false);
 }));
+
+for (const [name, screen] of Object.entries({'an enlarged page': ENLARGED, 'a short phone': SHORT_PHONE})) {
+  test(`${name}: the slider can be used, and there is still a map`, () => openMap(screen, async (page) => {
+    if (screen === SHORT_PHONE) assert.deepEqual(await hidden(page, ['#layer', '#year', '#readout .big']), []);
+    const map = await page.locator('#map').boundingBox();
+    assert.ok(map.width === screen.width && map.height >= 100, `the map has ${map.width} x ${map.height} px`);
+    for (const id of LAYERS) {
+      await chooseLayer(page, id);
+      assert.deepEqual(await tooWide(page), [], id);
+      if (UNTIMED.includes(id)) continue;
+      const year = page.locator('#year');
+      await year.scrollIntoViewIfNeeded();
+      const box = await year.boundingBox(), before = await shownNumber(page);
+      assert.ok(box.width >= 120, `${id}: the slider is ${box.width} px wide`);
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      assert.notEqual(await shownNumber(page), before, id);
+    }
+  }));
+}
+
+test('a browser that does not know the unit dvh still shows the map and the number', () =>
+  openMap({...PHONE, without: 'dvh'}, async (page) => {
+    assert.ok((await page.locator('#map').boundingBox()).height >= 0.4 * PHONE.height);
+    assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), []);
+  }));
+
+for (const colours of ['none', 'active']) {
+  test(`the slider and the basemap are drawn, with forced colours: ${colours}`, () => openMap(PHONE, async (page) => {
+    await page.emulateMedia({forcedColors: colours});
+    await page.waitForTimeout(300);
+    const {others} = await picture(page, '#year');
+    assert.ok(others > 500, `only ${others} pixels of the slider differ from what is behind it`);
+    const {corner} = await picture(page, '#map');
+    assert.ok(corner.every((v) => v > 150), `the map's corner is ${corner}, not the grey of the basemap`);
+  }));
+}
+
+for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: without the script, the link in the note is there and no button is`, () =>
+    open('/', {...screen, without: 'script'}, async (page) => {
+      assert.equal(await page.locator('#notes-toggle').isVisible(), false);
+      assert.equal(await page.locator('#layer-about').isVisible(), true);
+    }));
+
+  test(`${name}: without the data, the button still opens the note`, () =>
+    open('/', {...screen, without: 'data'}, async (page) => {
+      await page.locator('#status.error').waitFor({state: 'attached', timeout: 10000});
+      assert.equal(await page.locator('#layer-about').isVisible(), false);
+      await page.locator('#notes-toggle').click({timeout: 5000});
+      assert.equal(await page.locator('#layer-about').isVisible(), true);
+    }));
+}
 
 test('turning a tablet, or resizing a window, moves the controls both ways', () => openMap(PHONE, async (page) => {
   const firstControl = (id) => page.waitForFunction((wanted) =>
@@ -206,6 +282,7 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a small phone': 
         assert.equal(await table.getByRole('columnheader').count(), columns, id);
         assert.equal(await table.getByRole('row').count(), rows + 1, id);
         assert.equal(await table.getByRole('cell').count(), rows * columns, id);
+        if (id === 'table-1') assert.equal(await table.getByRole('cell', {name: 'Cadastre. 1900 to 2026.', exact: true}).count(), 1, 'the source and its years');
         const cells = await table.locator('tbody tr').nth(1).locator('td').evaluateAll((all) => all.map((cell) => {
           const {top, bottom, width} = cell.getBoundingClientRect();
           return {top, bottom, width};
