@@ -366,16 +366,22 @@ guidelines. It is a different *system* from the Claude sessions that write most 
 the code — its own prompts, retrieval and linters — but not a guaranteed different
 model family: CodeRabbit states that code is sent to "OpenAI and/or Anthropic".
 
-1. Work on a branch, never on `main`; push it and open a pull request.
-2. **Trigger the review by hand** — comment `@coderabbitai review` on the pull request.
+1. Work on a branch, never on `main`.
+2. **Before opening the pull request, always run `/code-review`** on the finished change, in
+   a session that did not write it, and wait for its result. Fix what it finds, and run it
+   again if the fixes change code. Only then push and open the pull request. Never run it at
+   the same time as CodeRabbit, whose reviews are rationed: they are not for problems that
+   our own review finds. (Added 2026-12-25.)
+3. **Trigger the review by hand** — comment `@coderabbitai review` on the pull request.
    Since 2026-11-24 CodeRabbit skips automatic reviews here because the repository
    has too few stars, and its check then concludes *skipped*, which GitHub counts as
    passed. Wait for "Review completed" on the head commit (the merge step has the one
    exception); `/triage-review` has the commands, and re-triggers after every push.
-3. Answer every thread with `/triage-review <PR>`: verify the claim, then **fixed**
+4. Answer every thread with `/triage-review <PR>`: verify the claim, then **fixed**
    (with the commit), **rejected** (with the evidence) or **parked** (with the issue),
-   reply, and only then resolve.
-4. Merge, **only when the commit being merged says "Review completed"**. Branch
+   reply, and only then resolve. **If the answers change code, run `/code-review` again**
+   before pushing and triggering CodeRabbit again.
+5. Merge, **only when the commit being merged says "Review completed"**. Branch
    protection refuses the merge until CodeRabbit's status exists, the `tests` workflow
    has passed (required since 2026-12-03, #55) and every conversation is resolved, but
    it cannot tell a skipped or paused review from a real one, so this check is ours
