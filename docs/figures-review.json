@@ -1,10 +1,10 @@
 {
  "counts": {
-  "declarations": 88,
+  "declarations": 89,
   "generated_regions": 79,
-  "registry_entries": 123,
+  "registry_entries": 125,
   "sections_with_figures": 83,
-  "token_level_figures": 138
+  "token_level_figures": 141
  },
  "figures": {
   "bindings": {
@@ -78,7 +78,7 @@
     "layers.settlement-era-a.note": [
      [
       "FACTS.undated_pct",
-      "37"
+      "36"
      ]
     ],
     "layers.settlement-era-a.sinceNote": [
@@ -184,13 +184,14 @@
     "scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv @ 2026-09-19",
     "sensisat/derive.py; sensisat/encoding.py; scripts/analysis_03_seam_factors.py @ 2026-09-19",
     "scripts/analysis_03_seam_factors.py; scripts/analysis_12_undated_vs_crops.py @ 2026-09-19",
-    "scripts/analysis_11_undated_roads.py; scripts/analysis_12_undated_vs_crops.py; scripts/analysis_16_copernicus_status.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv; scripts/analysis_23_testing_the_page.py; docs/figures/data/m0_seam_same_squares.csv @ 2026-12-24",
+    "scripts/analysis_11_undated_roads.py; scripts/analysis_12_undated_vs_crops.py; scripts/analysis_16_copernicus_status.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_seam_factors.csv; scripts/analysis_23_testing_the_page.py; docs/figures/data/m0_seam_same_squares.csv @ 2026-12-25",
     "external:the publications cited in this list @ 2026-09-19"
    ],
    "docs/pipeline.md": [
     "sensisat/grid.py; sensisat/config.py; docs/figures/data/m0_buildings_not_drawn.csv @ 2026-12-25",
     "sensisat/layers.py; docs/figures/data/m0_seam_factors.csv; docs/figures/data/m0_undated_vs_crops.csv; docs/figures/data/m0_buildings_not_drawn_5m.csv @ 2026-12-25",
     "scripts/analysis_03_seam_factors.py; sensisat/encoding.py; docs/figures/data/m0_seam_factors.csv @ 2026-09-19",
+    "scripts/analysis_27_where_the_years_were.py; docs/figures/data/settlement_years_moved.csv; docs/figures/data/settlement_years_position.csv @ 2026-12-25",
     "sensisat/qa.py @ 2026-09-19",
     "sensisat/datasets/cadastre.py @ 2026-09-19",
     "scripts/verify_m2.py; scripts/build.py; sensisat/mosaic.py; data/processed/statistics/layers.json; measured:archipelago mosaic sizes and the share of the archipelago bounding box the island boxes cover, 2026-09-24; measured:the building layer's file at 10 m and at 5 m, with and without its second band, 2026-12-25 (issue #86) @ 2026-12-25",
@@ -246,7 +247,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\nfor _rel, _what in zip(g.PAGES, (\"the public page\", \"how SensiSat works, for engineers\"), strict=True):\n    cog.outl(f\"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\nfor _rel, _own in fs[\"page_registries\"].items():\n    cog.outl(f\"| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `{_rel}` alone | {len(_own)} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 89 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 9 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 88 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 79 |\n| `sensisat/provenance.HISTORICAL` | the registry | 91 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 51 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 91 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 10 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 83 sections carrying figures, 89 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 79 |\n| `sensisat/provenance.HISTORICAL` | the registry | 93 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 53 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -282,7 +283,7 @@
     ],
     [
      "cog.outl(f\"**{f.undated_share():.0f} % of the 2016 footprint**\")",
-     "**37 % of the 2016 footprint**"
+     "**36 % of the 2016 footprint**"
     ]
    ],
    "docs/viewer.md": [
@@ -318,7 +319,7 @@
     ],
     [
      "cog.out(f\"{f.undated_share():.0f} %\")",
-     "37 %"
+     "36 %"
     ],
     [
      "cog.out(f\"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².\")",
@@ -354,35 +355,35 @@
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'La Gomera'):.1f} %\")",
-     "21.9 %"
+     "21.5 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'La Palma'):.1f} %\")",
-     "38.6 %"
+     "36.7 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'El Hierro'):.1f} %\")",
-     "24.5 %"
+     "24.1 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Gran Canaria'):.1f} %\")",
-     "66.6 %"
+     "68.0 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Tenerife'):.1f} %\")",
-     "58.8 %"
+     "58.4 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Lanzarote'):.1f} %\")",
-     "84.9 %"
+     "85.1 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Fuerteventura'):.1f} %\")",
-     "68.1 %"
+     "68.8 %"
     ],
     [
      "lo, hi = f.baseline_year_share_range(); cog.out(f\"{lo:.0f}–{hi:.0f} %\")",
-     "87–94 %"
+     "87–95 %"
     ],
     [
      "cog.out(str(f.judged_squares(\"new_2015_2024\", \"new_2015_2024\", \"not_built\")))",
@@ -496,7 +497,7 @@
     ],
     [
      "cog.out(f\"{f.undated_share():.0f} %\")",
-     "37 %"
+     "36 %"
     ],
     [
      "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\"), 1) + \" km²\")",
@@ -623,7 +624,7 @@
    "crash_pct()": 10.436,
    "dated_share()": 98.842,
    "greenhouse_flagged_share()": 67.578,
-   "growth_pct(era-a, Gran Canaria, 1995, 2015)": 5.207,
+   "growth_pct(era-a, Gran Canaria, 1995, 2015)": 5.268,
    "land_share(buildings-dated)": 1.395,
    "land_share(covered-agriculture)": 0.846,
    "land_share(settlement-era-a)": 3.198,
@@ -631,17 +632,17 @@
    "recent_growth_cadastre()": 2.999,
    "recent_growth_ghsl()": 19.257,
    "sealed_vs_built_ratio()": 2.1,
-   "size_layers()": 46.925,
+   "size_layers()": 46.924,
    "size_mib(buildings-dated)": 13.319,
    "size_mib(covered-agriculture)": 1.808,
    "size_mib(density-current)": 12.519,
    "size_mib(density-trend)": 6.104,
    "size_mib(loss-events)": 1.867,
-   "size_mib(settlement-era-a)": 6.601,
+   "size_mib(settlement-era-a)": 6.599,
    "size_mib(settlement-era-b)": 4.708,
-   "size_published()": 47.732,
-   "size_six_layers()": 34.406,
-   "undated_share()": 36.557
+   "size_published()": 47.731,
+   "size_six_layers()": 34.405,
+   "undated_share()": 36.257
   },
   "page_registries": {
    "viewer/how-it-works.html": [
@@ -725,7 +726,9 @@
    "38 %",
    "4.7",
    "4.7×",
+   "41 m",
    "44.8 %",
+   "46 m",
    "46 years",
    "469.5",
    "474,292",
@@ -822,7 +825,7 @@
      "15",
      "18",
      "1980 years",
-     "26",
+     "27",
      "5 m",
      "7",
      "8"
@@ -866,6 +869,7 @@
      "29 %",
      "3",
      "30 m",
+     "305.2",
      "31 %",
      "32.6 %",
      "324 km²",
@@ -2349,6 +2353,7 @@
      "11",
      "11 km²",
      "129 ha",
+     "14 %",
      "14.5",
      "15 m",
      "16 km²",
@@ -2361,6 +2366,8 @@
      "2.4",
      "2.9 %",
      "215",
+     "23",
+     "24 %",
      "259 km²",
      "26.6 %",
      "26–52 %",
@@ -2369,8 +2376,8 @@
      "3",
      "30 m",
      "32.4 %",
-     "33",
      "36.5 %",
+     "38 %",
      "39.7",
      "39.7 km²",
      "4",
@@ -2389,11 +2396,10 @@
      "57 %",
      "57.6 %",
      "58 %",
-     "6 %",
+     "59 %",
      "6.1 %",
      "60",
      "60,603",
-     "61 %",
      "63 ha",
      "67 %",
      "67.6 %",
@@ -2405,7 +2411,6 @@
      "91 %",
      "91.4 %",
      "93.9 %",
-     "94 %",
      "98",
      "98.5 %"
     ],
@@ -2445,19 +2450,95 @@
     ],
     "## 3. How \"we don't know\" survives to the map": [
      "0",
+     "0.00",
+     "0.01",
+     "0.03",
+     "0.04",
+     "0.05",
+     "0.13",
+     "0.16",
+     "0.28",
+     "0.29",
+     "0.32",
+     "0.42",
+     "0.50",
+     "0.59",
      "01",
      "01-01",
      "1",
      "1..200",
+     "1.15",
      "1.3 %",
+     "1.80",
      "10 m",
+     "100 %",
+     "11.26",
+     "11.40",
      "115 km²",
+     "12 m",
      "121",
+     "13 m",
+     "14 m",
+     "14.9 %",
+     "15 m",
+     "15.1",
+     "152.87",
+     "153.08 km²",
+     "16 m",
+     "17 m",
+     "18 m",
+     "19 m",
+     "2",
+     "2 ×",
+     "2.00",
+     "2.13",
+     "2.48",
+     "2.89",
+     "22 m",
+     "22.84 km²",
+     "23 m",
+     "23.26",
+     "239.06",
      "255",
+     "28.01",
+     "28.07",
+     "3 m",
+     "3.06",
+     "3.22",
+     "3.30",
+     "3.69",
      "30 m",
+     "31.2 %",
+     "31.9",
+     "32.0 %",
+     "33.4",
+     "36 m",
+     "36.3 %",
+     "36.6",
+     "37 m",
+     "4 m",
+     "41 m",
+     "41.2",
+     "41.6 %",
+     "46 m",
      "5 m",
+     "5.43",
      "57 %",
-     "88-01"
+     "6.15",
+     "61.4",
+     "63.3 %",
+     "7.7 %",
+     "75.43",
+     "75.5",
+     "75.9 %",
+     "78.1",
+     "78.5 %",
+     "8 m",
+     "8.8",
+     "88-01",
+     "9 m",
+     "9.6 %",
+     "95.05"
     ],
     "## 4. The checks that run on every build": [
      "0.9.",
@@ -2465,6 +2546,7 @@
      "95 %"
     ],
     "## 6. Running it": [
+     "1,",
      "88"
     ],
     "## 7. What M2 actually produced": [
@@ -3155,6 +3237,7 @@
     "152.9",
     "259.3",
     "30 m",
+    "305.2",
     "308 km²",
     "341.5",
     "376.9",
@@ -3204,7 +3287,9 @@
     "38 %",
     "4.7",
     "4.7×",
+    "41 m",
     "44.8 %",
+    "46 m",
     "46 years",
     "469.5",
     "474,292",
@@ -3302,12 +3387,12 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "4a598599a967ebe4e675655e4fb71561b50eabd15090ae735996b4732464b466",
+ "fingerprint": "047cab34f5c33fa01ee6281920ebbe400d2754385cf70dc748f360c7346c88b1",
  "judgements": {
-  "declarations_plausible": "Read the corrected bullet in seam-harmonization.md: its figures (+6, +94, -10, -33 to -61 %) are the columns of m0_seam_same_squares.csv, which analysis 23 wrote again with two more columns and the old ones unchanged. The section's declaration still fits.",
-  "generated_from_right_fact": "Read the three regions whose sentence changed in about-the-data.html: 26-52 % is the seam on the five main islands with greenhouses taken out, as its sentence says; 37 % and 87 km2 are the land without a year in the settlement layer to 2015, now called the violet part. The table in figure-provenance.md counts one more declared number.",
-  "registry_holds_no_live_claim": "One entry was added, 900 m: the width of the place in the new figure, VILLAGE_M in scripts/layer_pictures.py, not a claim about a layer. The rest was read in the earlier reviews of 2026-12-25; the outside prices were not read again."
+  "declarations_plausible": "Read the new section of pipeline.md with settlement_years_moved.csv and settlement_years_position.csv, line by line; the bullet in seam-harmonization.md with m0_seam_same_squares.csv (+14, +24, +59, -10, -23 to -58, +38 %); the Layout section and point 28 of CLAUDE.md; and the notes in scaling.md and viewer.md. 153.08 km2 has no script, and the text says so.",
+  "generated_from_right_fact": "Read the regions of about-the-data.html, how-it-works.html and validation.md that moved with the corrected years: 36 % (was 37) and 87 km2 without a year, seven shares in Table 4, and 87-95 % with the year 1985. Each is still the fact its sentence names, and the shares agree with settlement_years_moved.csv. 26-52 % did not move. The counts in figure-provenance.md follow.",
+  "registry_holds_no_live_claim": "Three entries were added: 900 m, the width of the place in Figure 2, and 46 m and 41 m, half a cell of the GHSL layer to the north and to the east, which are measurements of an offset and not totals of a layer. No other entry changed; the outside prices were not read again."
  },
  "reviewed": "2026-12-25",
- "reviewer": "Claude Opus 5.6 (session lead; author of the rewritten sections 4 and 5; a separate session checked them against the code and the data; every item that is new or changed since the review of the same day for Table 2 read, the rest compared by program and identical)"
+ "reviewer": "Claude Opus 5.6 (session lead; author of the rewritten sections 4 and 5 of About the data, not of the corrected layer; a separate session counted every settled square again from the source files; every item that is new or changed since main read, the rest compared by program and identical)"
 }
