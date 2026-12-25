@@ -11,9 +11,10 @@
  * navigator.language = "es-ES", `Intl.NumberFormat(undefined)` resolved to en-US.
  *
  * Two decimals at most. These are square kilometres of an island, so a third decimal
- * is 1000 m² of precision nobody is reading. The one consequence worth knowing: a
- * change smaller than 0.005 km² would print as 0 beside pixels the map draws. Only the
- * change layer has figures that small, and `signedChange` says "under" for them.
+ * is 1000 m² of precision nobody is reading. The one consequence worth knowing: an area
+ * smaller than 0.005 km² would print as 0 beside pixels the map draws: a change, or a
+ * village in 1900. So whoever prints an area uses `signedChange` (change.js), which says
+ * "under 0.01" for it and keeps 0 for nothing at all.
  */
 
 /**

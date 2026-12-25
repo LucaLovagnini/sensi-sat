@@ -20,8 +20,8 @@ const areaOf = (subject) => ({where, datedShare, greenhouses, survey}) => clause
 
 // en 1703c668 4652fe48: (undated) => undated && `plus ${undated} km² built but undated`
 const undatedToo = (undated) => undated && `más ${undated} km² construidos, sin año`;
-// en 3b50f76b d4923934: 'undated ground is excluded, it cannot be placed in a period'
-const UNDATED_EXCLUDED = 'sin el terreno sin año (no se sabe su periodo)';
+// en 3b50f76b bbaf3f80: 'undated ground is excluded, it cannot be placed in a period'
+const UNDATED_EXCLUDED = 'no incluye lo que no tiene año';
 
 /** What the two settlement layers share: their year is when a satellite first saw it. */
 const SETTLEMENT = {
@@ -44,18 +44,18 @@ export default {
       // en 48dd43b9 78c07296: 'Buildings, dated (cadastre)'
       title: 'Edificios según su año (Catastro)',
       landShare: `${FACTS.land_share_buildings_pct}`,
-      // en 2f349f83 940fef58: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Do not use it to count houses: those that touch look like one block, and 1.0 % of all registered buildings are too small to be drawn. The same source and method are used for every year, from 1900 to ${FACTS.cadastre_last_year}. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`
-      note: `Los edificios que constan en el Catastro, en una capa derivada de sus datos, y el año en que cada uno se construyó o se rehabilitó integralmente: el Catastro da un año nuevo al edificio que se rehabilita integralmente. No la use para contar casas: las que se tocan parecen un solo bloque, y el 1,0 % de los edificios del Catastro son demasiado pequeños para dibujarlos. La fuente y el método son los mismos para todos los años, de 1900 a ${FACTS.cadastre_last_year}. Los años más recientes todavía se están completando, sobre todo ${FACTS.cadastre_unsettled_from}-${FACTS.cadastre_last_year}, porque el Catastro incorpora un edificio algún tiempo después de que se termine, y esta copia se consultó el ${FACTS.cadastre_read_date}: una caída en el último año o en los dos últimos puede deberse solo a un alta tardía.`,
+      // en 2f349f83 39b3dade: `The registered buildings, derived from the Spanish cadastre, and the year each was built or comprehensively rebuilt: the cadastre gives a fully renovated building a new year. Do not use it to count houses: those that touch look like one block, and 1.0 % of all registered buildings are too small to be drawn. The same source and method are used for every year, from 1900 to ${FACTS.cadastre_last_year}. The newest years are still filling in, ${FACTS.cadastre_unsettled_from}–${FACTS.cadastre_last_year} most of all, because the register records a building some time after it is finished, and this copy was read on ${FACTS.cadastre_read_date}: a drop in the last year or two may only be late registration.`
+      note: `Los edificios que constan en el Catastro, en una capa derivada de sus datos, y el año en que cada uno se construyó o se rehabilitó integralmente: el Catastro da otro año al edificio que se rehabilita integralmente. No la use para contar casas: las que se tocan parecen un solo bloque, y el 1,0 % de los edificios del Catastro son demasiado pequeños para dibujarlos. La fuente y el método son los mismos para todos los años, de 1900 a ${FACTS.cadastre_last_year}. Los años más recientes todavía se están completando, sobre todo ${FACTS.cadastre_unsettled_from}-${FACTS.cadastre_last_year}, porque el Catastro incorpora un edificio algún tiempo después de que se termine, y esta copia se consultó el ${FACTS.cadastre_read_date}: una caída en el último año o en los dos últimos puede deberse solo a un alta tardía.`,
       // en 5b0a1061 14f701ed: (year) => `Built or comprehensively rebuilt by ${year}`
       legendBy: (year) => `Construido o rehabilitado integralmente hasta ${year}`,
-      // en 66f4bbfa 24e17144: 'In the register without a year. Some may not be buildings'
-      legendUndated: 'Sin año. Algunos pueden no ser edificios',
+      // en 66f4bbfa d6b4fe25: 'In the register without a year. Some may not be buildings'
+      legendUndated: 'En el Catastro, sin año. Puede que algunos no sean edificios',
       // en 24a37f9f 660cd344: (year) => `Built or comprehensively rebuilt after ${year}`
       legendAfter: (year) => `Construido o rehabilitado integralmente después de ${year}`,
       // en 78566b16 7604030c: (year) => `Showing only what was built or comprehensively rebuilt after ${year}.`
       onlyAfter: (year) => `Solo se muestra lo que se construyó o se rehabilitó integralmente después de ${year}.`,
-      // en b59c9ab6 2970a25f: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).'
-      sinceNote: 'Una parte no es terreno nuevo: un edificio rehabilitado integralmente recibe un año nuevo (<a href="about-the-data.html#accuracy">Sobre los datos</a>).',
+      // en b59c9ab6 588671df: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).'
+      sinceNote: 'Una parte no es terreno nuevo: un edificio rehabilitado integralmente recibe otro año (<a href="about-the-data.html#accuracy">Sobre los datos</a>).',
       // en 37ab8746 58d9c2f7: ({year, where, undated}) => clauses( `buildings built or comprehensively rebuilt by ${year}, ${where}`, undated && `plus ${undated} km² of outlines without a year`)
       areaBy: ({year, where, undated}) => clauses(
         `edificios construidos o rehabilitados integralmente hasta ${year}, ${where}`,
@@ -75,8 +75,8 @@ export default {
       note: `Lugares construidos, a menudo con sus calles. Los lugares vienen de WSF Tracker, y los años, de WSF Evolution. El ${FACTS.undated_pct} % del terreno no tiene año y se dibuja en violeta. Los saltos de Fuerteventura y Lanzarote en 1994 y 2000 no son auges de la construcción: el Catastro no muestra ninguno.`,
       // en be9ce379 c4803a0e: 'The method changes in 2016. The years here come from WSF Evolution, an older dataset with larger squares (30 m), which misses some places: those are the violet ones. The 2016 layer starts from the same places, so do not add the two together.'
       seam: 'El método cambia en 2016. Aquí los años vienen de WSF Evolution, un conjunto de datos más antiguo, con cuadrados más grandes (30 m), que no detecta algunos lugares: los violetas. La capa de 2016 parte de los mismos lugares: no sume las dos.',
-      // en 35483151 42aad46d: `Two states side by side hide change: on this layer Gran Canaria's settlement extent grew ${FACTS.gc_growth_1995_2015_pct} % between 1995 and 2015, and the two maps look identical.`
-      sinceNote: `Ver dos estados por separado oculta el cambio: en esta capa, la extensión de las zonas construidas de Gran Canaria creció un ${FACTS.gc_growth_1995_2015_pct} % entre 1995 y 2015, y los dos mapas parecen idénticos.`,
+      // en 35483151 fb14e831: `Two states side by side hide change: on this layer Gran Canaria's settlement extent grew ${FACTS.gc_growth_1995_2015_pct} % between 1995 and 2015, and the two maps look identical.`
+      sinceNote: `Al comparar los mapas de dos años, uno junto a otro, el cambio no se ve: en esta capa, la extensión de las zonas construidas de Gran Canaria creció un ${FACTS.gc_growth_1995_2015_pct} % entre 1995 y 2015, y los dos mapas parecen idénticos.`,
       // en 7ca70f0d 60143843: ({year, where, undated}) => clauses( `settled land first detected by ${year}, ${where}`, undatedToo(undated))
       areaBy: ({year, where, undated}) => clauses(
         `terreno en zonas construidas detectado por primera vez en ${year} o antes, ${where}`, undatedToo(undated)),
@@ -116,21 +116,21 @@ export default {
     'density-current': {
       // en 4a2f1be7 35ee4a13: 'Sealed surface, 2024'
       title: 'Suelo sellado, 2024',
-      // en e66b6089 160dc1a0: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`
-      note: `Porcentaje de cada píxel que está sellado por algo impermeable: edificios, carreteras, aparcamientos o pavimento. Son unas ${FACTS.sealed_vs_built}× la superficie cubierta de GHSL, que cuenta solo los edificios.`,
+      // en e66b6089 01fe30d3: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`
+      note: `Porcentaje de cada píxel que está sellado por algo impermeable: edificios, carreteras, aparcamientos o pavimento. En total, el suelo sellado es unas ${FACTS.sealed_vs_built} veces la superficie cubierta por edificios según GHSL.`,
       // en 25cfb6b0 1ef08513: areaOf('sealed surface, 2024')
       area: areaOf('suelo sellado, 2024'),
     },
     'density-trend': {
-      // en ea087655 3b786be4: 'Built surface trend (GHSL)'
-      title: 'Superficie cubierta (GHSL)',
-      // en 9083f200 6f0f3d70: `Square metres of built surface per ~92 m cell. The only satellite layer that runs from 1975 to 2020 without a change of dataset. Do not use it to date recent growth: from ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} it grows by ${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`
-      note: `Metros cuadrados cubiertos por edificios en cada celda de ~92 m. Es la única capa de satélite que va de 1975 a 2020 sin cambiar de conjunto de datos. No la use para fechar el crecimiento reciente: de ${FACTS.ghsl_unreliable_from} a ${FACTS.ghsl_unreliable_to} crece ${FACTS.ghsl_recent_growth_km2} km², mientras que el Catastro registra ${FACTS.cadastre_recent_growth_km2} km² construidos o rehabilitados integralmente.`,
+      // en ea087655 4f5e6d44: 'Built surface trend (GHSL)'
+      title: 'Tendencia de los edificios (GHSL)',
+      // en 9083f200 26b5864d: `Square metres of built surface per ~92 m cell. The only satellite layer that runs from 1975 to 2020 without a change of dataset. Do not use it to date recent growth: from ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} it grows by ${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`
+      note: `Metros cuadrados cubiertos por edificios en cada celda de ~92 m. Es la única capa de satélite que va de 1975 a 2020 sin cambiar de conjunto de datos. No la use para fechar el crecimiento reciente: de ${FACTS.ghsl_unreliable_from} a ${FACTS.ghsl_unreliable_to} crece ${FACTS.ghsl_recent_growth_km2} km², mientras que el Catastro registra ${FACTS.cadastre_recent_growth_km2} km² de edificios construidos o rehabilitados integralmente.`,
       // en 06311c0d b12673c0: ({year, where, growth, since, observed}) => clauses( `built surface in ${year}, ${where}`, growth && `${growth} % since ${since}`, observed)
       areaBy: ({year, where, growth, since, observed}) => clauses(
         `superficie cubierta por edificios en ${year}, ${where}`, growth && `${growth} % desde ${since}`, observed),
-      // en c27361bd ca088eb9: areaOf('built surface trend (ghsl)')
-      area: areaOf('superficie cubierta (GHSL)'),
+      // en c27361bd bf88e124: areaOf('built surface trend (ghsl)')
+      area: areaOf('tendencia de los edificios (GHSL)'),
     },
     'loss-events': {
       // en 83a8ac0a af7868c6: 'Built-up gained and lost'
@@ -177,10 +177,10 @@ export default {
 
   /** Under the legend: what the picture on screen can make a reader believe. */
   caption: {
-    // en 4a24a2e7 d7c7c73d: (share) => `Zoomed out, the islands look much fuller than they are: each point on the screen stands for many squares, and is coloured if any of them is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`
-    zoomedOut: (share) => `Con el mapa alejado, las islas parecen mucho más llenas: cada punto de la pantalla representa muchos cuadrados, y se colorea si lo está alguno. En realidad, la capa entera, con todos los años, cubre el ${share} % del terreno. Acerque el mapa para verlo.`,
-    // en 27f6c969 5d08a878: 'Zoomed out, there seems to be much more change than there is: each point on the screen stands for many squares, and is coloured if any of them is. Zoom in to see it.'
-    zoomedOutChange: 'Con el mapa alejado, parece que hay mucho más cambio del que hay: cada punto de la pantalla representa muchos cuadrados, y se colorea si lo está alguno de ellos. Acerque el mapa para verlo.',
+    // en 4a24a2e7 15fb7703: (share) => `Zoomed out, the islands look much fuller than they are: each point on the screen stands for many squares, and is coloured if any of them is. Really, the whole layer, all years together, covers ${share} % of the land. Zoom in to see it.`
+    zoomedOut: (share) => `Con el mapa alejado, las islas parecen mucho más llenas: cada punto de la pantalla representa muchos cuadrados, y se colorea en cuanto lo está uno de ellos. En realidad, la capa entera, con todos los años, cubre el ${share} % del terreno. Acerque el mapa para verlo.`,
+    // en 27f6c969 ba4937aa: 'Zoomed out, there seems to be much more change than there is: each point on the screen stands for many squares, and is coloured if any of them is. Zoom in to see it.'
+    zoomedOutChange: 'Con el mapa alejado, parece que hay mucho más cambio del que hay: cada punto de la pantalla representa muchos cuadrados, y se colorea en cuanto lo está uno de ellos. Acerque el mapa para verlo.',
     // en 70676dd7 bf756164: 'We checked a sample of the places shown as new from 2015 to 2024. About a quarter (25.9 ± 9.6 %) already had a building in 2015. The sample stands for 75 % of these places, and the rest is unchecked.'
     recentBuildings: 'Se comprobó una muestra de los lugares que aparecen como nuevos de 2015 a 2024. Cerca de una cuarta parte (25,9 ± 9,6 %) ya tenía un edificio en 2015. La muestra representa el 75 % de estos lugares, y el resto está sin comprobar.',
   },
@@ -198,10 +198,10 @@ export default {
     most: ({share, year, rounded}) => `Del área de los edificios con año, el ${share} % se construyó o se rehabilitó integralmente ${rounded ? 'hacia' : 'en'} ${year} o antes.`,
     // en 02d2b171 5d24d26c: (year) => `Up to ${year}`
     upTo: (year) => `Hasta ${year}`,
-    // en 69d70cfb 12090adc: ({from, to}) => `${from}–${to},<br>unfinished`
-    unfinished: ({from, to}) => `${from}-${to},<br>sin terminar`,
-    // en 70ff12dc a4f0400a: (until) => `Up to ${until} the register rounded many years. So there the curve is a band and the bars are pale: read them as approximate.`
-    rounded: (until) => `Hasta ${until}, el Catastro redondeó muchos años. Por eso, en esa parte la curva es una banda y las barras son pálidas: léalas como aproximadas.`,
+    // en 69d70cfb 9b81ed47: ({from, to}) => `${from}–${to},<br>unfinished`
+    unfinished: ({from, to}) => `${from}-${to},<br>década incompleta`,
+    // en 70ff12dc 5fa0a818: (until) => `Up to ${until} the register rounded many years. So there the curve is a band and the bars are pale: read them as approximate.`
+    rounded: (until) => `El Catastro redondeó muchos de los años hasta ${until}. Por eso, en esa parte la curva es una banda y las barras se ven apagadas: son aproximadas.`,
     // en 88b290b5 0915c8d1: (km2) => `Not in the chart: ${km2} km² of outlines without a year.`
     undated: (km2) => `No están en el gráfico: ${km2} km² de contornos sin año.`,
   },
@@ -237,16 +237,16 @@ export default {
   },
 
   precision: {
-    // en dd1e0997 b4198786: (year) => `⚠ ${year} is one of the ten years the cadastre used for "old, date unknown". ` + 'Together they hold a third (33.8 %) of all dated buildings, so read this frame as ' + `"by about ${year}" rather than as ${year} exactly.`
-    roundYear: (year) => `⚠ ${year} es uno de los diez años que el Catastro usó para «antiguo, de fecha desconocida». `
-      + 'Juntos reúnen un tercio (33,8 %) de todos los edificios con año, así que lea esta imagen como '
+    // en 04a00e27 22239c54: (year) => `⚠ ${year} is one of the ten round years with too many buildings, probably because the exact year was not known. ` + 'Together they hold a third (33.8 %) of all dated buildings, so read this frame as ' + `"by about ${year}" rather than as ${year} exactly.`
+    roundYear: (year) => `⚠ ${year} es uno de los diez años redondos con demasiados edificios, probablemente porque no se sabía el año exacto. `
+      + 'Juntos reúnen un tercio (33,8 %) de todos los edificios con año, así que tome esta imagen como '
       + `«hacia ${year} o antes», y no como ${year} exactamente.`,
-    // en b64fc1b6 61fa3690: (until) => `Before ${until} the cadastre rounded many unknown dates onto ` + 'whole decades, so read this frame as approximate.'
-    decade: (until) => `Antes de ${until}, el Catastro redondeó muchas fechas desconocidas a `
-      + 'décadas enteras, así que lea esta imagen como aproximada.',
-    // en 4c9bb9a4 354932d0: `⚠ Do not read this as a building boom. From ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} this layer grows by ` + `${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`
+    // en b64fc1b6 bd92703c: (until) => `Before ${until} the cadastre rounded many unknown dates onto ` + 'whole decades, so read this frame as approximate.'
+    decade: (until) => `El Catastro redondeó a décadas enteras muchas fechas desconocidas anteriores a ${until}, `
+      + 'así que tome esta imagen como aproximada.',
+    // en 4c9bb9a4 bb5c9bda: `⚠ Do not read this as a building boom. From ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} this layer grows by ` + `${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`
     ghsl: `⚠ No lo interprete como un auge de la construcción. De ${FACTS.ghsl_unreliable_from} a ${FACTS.ghsl_unreliable_to} esta capa crece `
-      + `${FACTS.ghsl_recent_growth_km2} km², mientras que el Catastro registra ${FACTS.cadastre_recent_growth_km2} km² construidos o rehabilitados integralmente.`,
+      + `${FACTS.ghsl_recent_growth_km2} km², mientras que el Catastro registra ${FACTS.cadastre_recent_growth_km2} km² de edificios construidos o rehabilitados integralmente.`,
   },
 
   basemaps: {

@@ -181,6 +181,7 @@ def _figures(text: str, *, spanish: bool) -> list[str]:
     if spanish:
         text = as_english(text)
     else:
+        text = re.sub(r"(?<=\d)\s+times\b(?!\s+in\s+\d)", "×", text)     # "4.7 times", as "4,7 veces"
         months = "January February March April May June July August September October November December"
         for i, month in enumerate(months.split(), 1):
             text = re.sub(rf"\b(?:(\d{{1,2}}) )?{month} (\d{{4}})\b",

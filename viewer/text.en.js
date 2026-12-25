@@ -217,7 +217,7 @@ export default {
 
   /** How far to trust the chosen year: the cadastre's older ones, GHSL's newer ones. */
   precision: {
-    roundYear: (year) => `⚠ ${year} is one of the ten years the cadastre used for "old, date unknown". `
+    roundYear: (year) => `⚠ ${year} is one of the ten round years with too many buildings, probably because the exact year was not known. `
       + 'Together they hold a third (33.8 %) of all dated buildings, so read this frame as '
       + `"by about ${year}" rather than as ${year} exactly.`,
     decade: (until) => `Before ${until} the cadastre rounded many unknown dates onto `

@@ -989,7 +989,7 @@ def test_the_spanish_map_and_page_name_the_layers_alike():
     # In the text a name can lose what stands in brackets, and nothing else.
     short = {re.sub(r" \([^)]*\)$", "", t) for t in titles.values()}
     named = {" ".join(n.split()) for n in re.findall(r"<em>([A-ZÁÉ][^<]*)</em>", page)}
-    layers = {n for n in named if re.match(r"(Edificios|Zonas|Invernaderos|Suelo|Superficie)", n)}
+    layers = {n for n in named if re.match(r"(Edificios|Zonas|Invernaderos|Suelo|Tendencia)", n)}
     assert len(layers) >= 6 and layers <= short | set(titles.values()), layers
     # The words of the map's own buttons, where the page quotes them.
     menu = (VIEWER / "es/index.html").read_text()

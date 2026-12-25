@@ -710,6 +710,7 @@ def test_one_place_writes_numbers_the_spanish_way(english, spanish):
     ("32,6 ± 9,6 %", {"32.6 ± 9.6 %"}),
     ("aciertan 98 de cada 100", {"98 times in 100"}),
     ("98 de cada 100 veces", {"98 times in 100"}),
+    ("unas 4,7 veces, y 1,9-2,4 veces", {"4.7×", "1.9–2.4×"}),
     ('la <a href="#table-2">tabla 2</a> y la <a href="#figure-1">figura 1</a>', set()),
     ('la <a href="#table-2">tabla 3</a>', {"3"}),       # a link to another table is no citation
     ("un cuadrado de 30 metros, a 30 m", {"30 m"}),

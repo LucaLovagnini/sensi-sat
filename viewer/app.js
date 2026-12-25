@@ -947,9 +947,10 @@ function renderGrowth(entry) {
   el('growth-total').textContent = `${number(total)} km²`;
   const since = state.mode === 'since';
   el('growth-svg').innerHTML = curveSvg(growth, year, since);
-  const values = {from, first: number(at(from)), year, now: number(at(year)), to, total: number(total)};
+  const said = (km2) => signedChange('', km2, number, T.under);        // as the number itself
+  const values = {from, first: said(at(from)), year, now: said(at(year)), to, total: said(total)};
   el('growth-curve').setAttribute('aria-label', since
-    ? words.curveSince({...values, added: number(addedSince(entry.stats.extent_by_year, year))})
+    ? words.curveSince({...values, added: said(addedSince(entry.stats.extent_by_year, year))})
     : words.curve(values));
 
   if (decadesShown === entry) return;
@@ -982,8 +983,10 @@ function renderReadout(entry) {
   const def = LAYERS[state.layer], words = T.layers[state.layer];
   const s = entry?.stats || {};
   const where = entry?.label;
+  // A village in 1900 has less than would print. "0 km²" would say that there is nothing.
+  const printed = (km2) => signedChange('', km2, number, T.under);
   const show = (km2, caption) => {
-    el('readout').innerHTML = `<div class="big">${number(km2)} km²</div><div class="cap">${caption}</div>`;
+    el('readout').innerHTML = `<div class="big">${printed(km2)} km²</div><div class="cap">${caption}</div>`;
   };
 
   // The trend layer's number is per epoch, and the loss layer's is per period —
@@ -1052,7 +1055,7 @@ function renderReadout(entry) {
     }
     const e = toEpoch(state.year), removed = s.greenhouse_removed_km2;
     show(s.extent_by_epoch[e],
-         words.areaBy({year: epochLabel(e), where, greenhouses: removed ? number(removed) : null}));
+         words.areaBy({year: epochLabel(e), where, greenhouses: removed ? printed(removed) : null}));
     return;
   }
 
@@ -1060,7 +1063,7 @@ function renderReadout(entry) {
   if (km2 == null) { el('readout').innerHTML = ''; return; }
   const extra = {};
   if (s['pre-2016, undated'] != null) extra.datedShare = number(s['dated_share_pct']);
-  else if (s.greenhouse_removed_km2 != null) extra.greenhouses = number(s.greenhouse_removed_km2);
+  else if (s.greenhouse_removed_km2 != null) extra.greenhouses = printed(s.greenhouse_removed_km2);
   else if (s.survey_year) extra.survey = periodLabel(s.survey_year);
   show(km2, words.area({where, ...extra}));
 }

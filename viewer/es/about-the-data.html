@@ -209,8 +209,8 @@
       <!-- en c5ead4d5 edd48364 same: Copernicus Imperviousness. -->
       <p>Copernicus Imperviousness.</p><p>2024.</p></td></tr>
       <tr role="row">
-      <!-- en 96f4f30f 3da69902: Built surface trend (GHSL)<img src="pictures/density-trend.png" width="180" height="180" loading="lazy" alt="Large blurred squares, orange over the town and pale yellow around it."> -->
-      <td class="layer" role="cell">Superficie cubierta (GHSL)
+      <!-- en 96f4f30f f074a6c9: Built surface trend (GHSL)<img src="pictures/density-trend.png" width="180" height="180" loading="lazy" alt="Large blurred squares, orange over the town and pale yellow around it."> -->
+      <td class="layer" role="cell">Tendencia de los edificios (GHSL)
       <!-- en@alt 380e5d39 fea6427d: Large blurred squares, orange over the town and pale yellow around it. -->
       <img src="../pictures/density-trend.png" width="180" height="180" loading="lazy" alt="Grandes cuadrados borrosos, naranjas sobre la localidad y de un amarillo pálido a su alrededor."></td><td role="cell">
       <!-- en 2fff702c 365158eb: How much of the ground is covered by buildings, in much larger squares, about 92 m wide. -->
@@ -331,8 +331,8 @@
       <td role="cell">GHSL (satélite, Comisión Europea)</td>
       <!-- en f78b2d80 7a315626: m² of ground covered by buildings -->
       <td role="cell">m² de terreno cubiertos por edificios</td>
-      <!-- en 02b6cd40 49eb1660: <em>Built surface trend (GHSL)</em> -->
-      <td role="cell"><em>Superficie cubierta (GHSL)</em></td><td class="num" role="cell">152,9</td></tr>
+      <!-- en 02b6cd40 4bda67fb: <em>Built surface trend (GHSL)</em> -->
+      <td role="cell"><em>Tendencia de los edificios (GHSL)</em></td><td class="num" role="cell">152,9</td></tr>
       <tr role="row">
       <!-- en d3ee78c0 b6562485: Cadastre, as summarised by <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a> (Uhl et&nbsp;al. 2023) -->
       <td role="cell">Catastro, según el resumen de <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a> (Uhl et&nbsp;al. 2023)</td>
@@ -347,12 +347,11 @@
   <p>Todas las fuentes están en la <a href="#sources">sección 11</a>, y el <a href="#appendix-area">anexo A</a>
   explica cómo se midieron.</p>
 
-  <!-- en 7eaad010 560cb4df: <strong>They count different things.</strong> A road covers the ground, but it is not a building. A quarry is made by people, but it is neither covered ground nor a building. The datasets also look at different levels of detail and cover different years, and each one makes its own mistakes. We have not measured how much each of these adds to the 4.7× gap. -->
+  <!-- en 7eaad010 211070e2: <strong>They count different things.</strong> A road covers the ground, but it is not a building. A quarry is made by people, but it is neither covered ground nor a building. The datasets also look at different levels of detail and cover different years, and each one makes its own mistakes. We have not measured how much each of these adds to the 4.7× gap. -->
   <p><strong>Cuentan cosas distintas.</strong> Una carretera cubre el terreno, pero no es un
   edificio. Una cantera es obra humana, pero no es ni terreno cubierto ni un edificio.
   Además, los conjuntos de datos tienen distinto nivel de detalle y son de años distintos, y cada
-  uno comete sus propios errores. No se ha medido cuánto aporta cada una de estas causas a la
-  diferencia de 4,7×.</p>
+  uno comete sus propios errores. No se ha medido cuánto aporta cada una de estas causas a la diferencia de 4,7 veces.</p>
 
   <!-- en 596ee9e9 1118905d: So always say which layer a number comes from. This map shows {cog.out(km2(area("buildings-dated")))} km² of buildings and {cog.out(km2(area("density-current")))} km² of <em>sealed surface</em>: ground covered by anything water cannot pass through, such as buildings, roads and paving. Both are true: they measure different things, and the buildings run to 2026 while the sealed surface is for 2024. -->
   <p class="takeaway">Por eso, diga siempre de qué capa viene una cifra. Este mapa muestra
@@ -411,12 +410,12 @@
     detecta en él algo construido. Una segunda casa en el mismo píxel no cambia nada.
     Las dos capas de zonas construidas, la de
     invernaderos y <em>Suelo construido ganado y perdido</em> miden la extensión.</li>
-    <!-- en 1470e796 1cc487a1: <strong>Surface</strong>: how many square metres are actually covered. It keeps growing as the gaps between buildings fill in. <em>Buildings, dated</em>, <em>Sealed surface, 2024</em> and <em>Built surface trend</em> measure surface. The building layer is made of squares too, but it colours only those whose centre is covered, so together they come to nearly the area that is really covered. -->
+    <!-- en 1470e796 bde9fbc3: <strong>Surface</strong>: how many square metres are actually covered. It keeps growing as the gaps between buildings fill in. <em>Buildings, dated</em>, <em>Sealed surface, 2024</em> and <em>Built surface trend</em> measure surface. The building layer is made of squares too, but it colours only those whose centre is covered, so together they come to nearly the area that is really covered. -->
     <li><strong>Superficie cubierta</strong>: cuántos metros cuadrados están realmente cubiertos. No es la
     superficie construida, que suma todas las plantas. En el caso de los edificios, es parecida a lo que el
     planeamiento llama «ocupación». Sigue
     creciendo a medida que se llenan los huecos entre los edificios. <em>Edificios según su año</em>, <em>Suelo
-    sellado, 2024</em> y <em>Superficie cubierta (GHSL)</em> miden la superficie cubierta. La capa de
+    sellado, 2024</em> y <em>Tendencia de los edificios (GHSL)</em> miden la superficie cubierta. La capa de
     edificios también está hecha de cuadrados, pero solo colorea aquellos cuyo centro está cubierto, así que en
     conjunto suman casi los mismos metros cuadrados que están cubiertos de verdad.</li>
   </ul>
@@ -701,10 +700,10 @@
   <!-- en 6809eb79 892ae6b3: Two things help: -->
   <p>Hay dos cosas que ayudan:</p>
   <ul>
-    <!-- en c8b14903 2b7cc6cf: <strong>It improves after 1980.</strong> The 46 years from 1981 to 2026 hold 44.8 % of all dated buildings, and none of the ten round years. Some rounding remains: 1990 and 2000 hold about twice as many buildings as the years next to them (1.9–2.4×), and 1985 and 1995 stand out too. A year after 1980 can also be the year of a rebuild (<a href="#accuracy">Section 10</a>). -->
+    <!-- en c8b14903 73a862be: <strong>It improves after 1980.</strong> The 46 years from 1981 to 2026 hold 44.8 % of all dated buildings, and none of the ten round years. Some rounding remains: 1990 and 2000 hold about twice as many buildings as the years next to them (1.9–2.4×), and 1985 and 1995 stand out too. A year after 1980 can also be the year of a rebuild (<a href="#accuracy">Section 10</a>). -->
     <li><strong>Mejora después de 1980.</strong> Los 46 años que van de 1981 a 2026 reúnen el
     44,8&nbsp;% de todos los edificios con año, y entre ellos no está ninguno de los diez años redondos. Algo de redondeo
-    queda: 1990 y 2000 tienen cerca del doble de edificios que los años contiguos (1,9-2,4×), y también destacan
+    queda: 1990 y 2000 tienen cerca del doble de edificios que los años contiguos (1,9-2,4 veces), y también destacan
     1985 y 1995. Además, un año posterior a 1980 puede ser el de una rehabilitación integral
     (<a href="#accuracy">sección 10</a>).</li>
     <!-- en d8f15b41 e9ac9549: <strong>Not every older year is rounded.</strong> About a third (32 %) of the buildings dated before 1981 have a year that does not look rounded. (Some other years, such as 1955 and 1965, look rounded too, and we left them out.) We have not checked that those years are right. -->
@@ -1006,10 +1005,10 @@
     <!-- en 041ae116 a22cb798: <strong>A building stood unfinished for years</strong>, probably since the 2008 crash, and was completed later. The register gives it the year it was completed. -->
     <li><strong>Un edificio quedó sin terminar durante años</strong>, probablemente desde la crisis de
     2008, y se completó más tarde. El Catastro le da el año en que se completó.</li>
-    <!-- en 93a5963e 6ae222f7: <strong>An older building was replaced, or perhaps comprehensively renovated.</strong> The cadastre then gives it a new year (<a href="#appendix-years">Appendix D</a>). -->
+    <!-- en 93a5963e c6282fd0: <strong>An older building was replaced, or perhaps comprehensively renovated.</strong> The cadastre then gives it a new year (<a href="#appendix-years">Appendix D</a>). -->
     <li><strong>Un edificio más antiguo se sustituyó por otro, o quizá se rehabilitó
     integralmente.</strong> El
-    Catastro le da entonces un año nuevo (<a href="#appendix-years">anexo D</a>).</li>
+    Catastro le da entonces otro año (<a href="#appendix-years">anexo D</a>).</li>
   </ul>
 
   <!-- en bda639f3 ccd9a06f: These do not explain every square. Some of the buildings look unchanged since 2005, and we do not know why their year is recent. -->
@@ -1235,8 +1234,8 @@ De 0 a 100 = el porcentaje del píxel que está sellado, es decir, cubierto por 
 <!--[[[end]]]-->
       </td></tr>
       <tr>
-      <!-- en a9f67be4 083f1c7d: <a href="https://data.sensisat.org/density-trend/archipelago.tif">Built surface trend (GHSL)</a> -->
-      <td class="layer"><a href="https://data.sensisat.org/density-trend/archipelago.tif">Superficie cubierta (GHSL)</a></td>
+      <!-- en a9f67be4 512fc5a3: <a href="https://data.sensisat.org/density-trend/archipelago.tif">Built surface trend (GHSL)</a> -->
+      <td class="layer"><a href="https://data.sensisat.org/density-trend/archipelago.tif">Tendencia de los edificios (GHSL)</a></td>
       <!-- en 6ee4bdaf 9a5c77b3: {cog.outl(f.pixel_meaning("density-trend")) → Square metres of built surface in the cell. # bands, one per date: band # is #, then every # years to band #, #. Only #, # and # were observed; the other dates are interpolated, meaning estimated from images of other years, so never use this layer to date recent growth. Cell size: about # m.} -->
       <td>
 <!--[[[cog cog.outl(f.pixel_meaning("density-trend", language="es")) ]]]-->
@@ -1287,8 +1286,8 @@ Una banda por periodo: la banda 1 cubre 2018-2021 y la banda 2 cubre 2021-2024. 
       dos años. Después multiplique el recuento por el área del píxel nuevo. En la capa Suelo
       sellado, 2024, sume los porcentajes en lugar de contar píxeles, y divida entre
       cien.</li>
-      <!-- en 023de405 4f366ccb: <strong>Built surface trend (GHSL) is the exception.</strong> Its cells already hold square metres: add them up as downloaded, and do not convert it. It is also drawn slightly out of place (<a href="#appendix-ghsl">Appendix E</a>). -->
-      <li><strong>Superficie cubierta (GHSL) es la excepción.</strong> Sus celdas ya
+      <!-- en 023de405 824be7e5: <strong>Built surface trend (GHSL) is the exception.</strong> Its cells already hold square metres: add them up as downloaded, and do not convert it. It is also drawn slightly out of place (<a href="#appendix-ghsl">Appendix E</a>). -->
+      <li><strong>Tendencia de los edificios (GHSL) es la excepción.</strong> Sus celdas ya
       contienen metros cuadrados: súmelos tal como se descargan, y no convierta la capa. Además, está dibujada
       un poco fuera de su sitio (<a href="#appendix-ghsl">anexo E</a>).</li>
       <!-- en 29255302 534d1528: <strong>Empty pixels may be skipped.</strong> <span id="nodata-layers">Buildings, dated (cadastre); Settlement extent to 2015; Settlement extent 2016 →; Covered agriculture (greenhouses); Built-up gained and lost</span>: these files mark empty pixels as “no data”, and mapping programs leave those out, so the greenhouse share of an island comes out as all of it. Before a share or an average, set them to zero: in QGIS, run <em>Fill NoData cells</em> and change its fill value to zero. Then count only inside a coastline, because the sea is zero too. -->
@@ -1559,8 +1558,8 @@ Una banda por periodo: la banda 1 cubre 2018-2021 y la banda 2 cubre 2021-2024. 
   <!-- en 415b8dc6 e0602844: Appendix E. Why the GHSL layer cannot date recent growth -->
   <h2>Anexo E. Por qué la capa GHSL no sirve para fechar el crecimiento reciente</h2>
 
-  <!-- en a62c8d96 adcf87d1: The layer <em>Built surface trend (GHSL)</em> has a value every five years, from 1975 to 2020. That looks like ten measurements, but only 1975, 1990 and 2000 come directly from satellite images of those years. The other values are estimated from images of other years. For 2015 and 2020, the closest images are from 2014 and 2018. -->
-  <p>La capa <em>Superficie cubierta (GHSL)</em> tiene un valor cada cinco años, de 1975 a
+  <!-- en a62c8d96 416883e5: The layer <em>Built surface trend (GHSL)</em> has a value every five years, from 1975 to 2020. That looks like ten measurements, but only 1975, 1990 and 2000 come directly from satellite images of those years. The other values are estimated from images of other years. For 2015 and 2020, the closest images are from 2014 and 2018. -->
+  <p>La capa <em>Tendencia de los edificios (GHSL)</em> tiene un valor cada cinco años, de 1975 a
   2020. Parecen diez mediciones, pero solo las de 1975, 1990 y 2000 vienen directamente de
   imágenes de satélite de esos años. Los demás valores se estiman a partir de imágenes de otros
   años. Para 2015 y 2020, las imágenes más cercanas son de 2014 y 2018.</p>

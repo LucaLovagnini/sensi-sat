@@ -196,6 +196,7 @@ _WORDS_AROUND_NUMBERS = [(re.compile(rx), en) for rx, en in (
     (r"\b[Aa]nálisis(?=\s\d)", "analysis"),
     (r"(\d{1,3})\s+a\s+(\d{1,3})\s+de\s+cada\s+(?=\d)", r"\1 to \2 times in "),
     (r"(\d{1,3})\s+(?:veces\s+)?de\s+cada\s+(\d+)(?:\s+veces\b)?", r"\1 times in \2"),
+    (r"(?<=\d)\s+veces\b", "×"),                       # "2,1 veces", after "98 de cada 100 veces"
     (r"(?<=\d)[\s-]?metros?\b", " metres"),
     (r"(?<=\d)\s?años?\b", " years"),
     # "Desde 2005 ha fotografiado", the verb, against "12 ha", hectares: a year with any

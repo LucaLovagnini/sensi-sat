@@ -551,7 +551,7 @@ test('the sentences the map builds are right in Spanish', () => {
   const rows = chart(series)[3];
   assert.match(rows, /^Hasta 1900/);
   assert.match(rows, /1901-1910/);
-  assert.match(rows, /2021-2026,sin terminar/);
+  assert.match(rows, /2021-2026,década incompleta/);
   const since = on('buildings-dated', 'since', {extent_by_year: series}).chart[0];
   assert.match(since, /Añadido después de 2000: 11\u202f111,5 km²\.$/);
 
@@ -560,4 +560,26 @@ test('the sentences the map builds are right in Spanish', () => {
     ['las ocho islas', '5 islas', 'La Gomera y El Hierro', 'A, B y C', 'A']);
   assert.equal(es.basemapNotes.stretched({title: 'Mapa', deeper: ['Foto aérea']}),
     'El mapa de fondo «Mapa» no tiene más detalle a esta escala, y se está ampliando. Con más detalle: Foto aérea.');
+});
+
+test('an area too small to print is not said to be nothing, in any language, and nothing is 0', () => {
+  // La Graciosa in 1900: "0 km²" over a table that said 0.004.
+  const least = {en: 'under 0.01 km²', es: 'menos de 0,01 km²'};
+  for (const [language, texts] of Object.entries(LANGUAGES)) {
+    const say = (layer, mode, stats) => render({layer, mode, year: 1900, sinceYear: 2015, period: '2018-2021'},
+                                               {label: 'La Graciosa', stats}, texts, language);
+    const first = (...args) => say(...args).readout.split('\n')[0];
+    const village = {extent_by_year: {1900: 0.004, 2015: 0.2, 2020: 0.2003}};
+    for (const layer of ['buildings-dated', 'settlement-era-a']) {
+      assert.equal(first(layer, 'state', village), least[language], `${language}, ${layer}`);
+      assert.equal(first(layer, 'since', village), least[language], `${language}, ${layer}, since`);
+      assert.equal(first(layer, 'state', {extent_by_year: {1900: 0, 2020: 1}}), '0 km²');
+      assert.equal(first(layer, 'since', {extent_by_year: {1900: 0.004, 2015: 0.2}}), '0 km²');
+      assert.equal(first(layer, 'state', {extent_by_year: {1900: 0.005}}), language === 'es' ? '0,01 km²' : '0.01 km²');
+    }
+    assert.equal(first('covered-agriculture', 'state', {area_km2: 0.001}), least[language]);
+    assert.equal(first('covered-agriculture', 'state', {area_km2: 0}), '0 km²');
+    // A screen reader hears the same of the curve.
+    assert.ok(say('buildings-dated', 'state', village).chart[0].includes(least[language]), language);
+  }
 });

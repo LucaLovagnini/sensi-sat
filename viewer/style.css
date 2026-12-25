@@ -21,6 +21,8 @@ body {
   border-left: 1px solid var(--line); padding: 18px 18px 14px;
   overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
 }
+/* Spanish says the same in more words. Without these 20 px, the chart starts below the edge. */
+@media (min-width: 761px) and (min-height: 501px) { :lang(es) #panel { width: 360px; } }
 header h1 { margin: 0; font-size: 19px; letter-spacing: .3px; }
 header .sub { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
 
@@ -91,6 +93,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 
 #legend { display: flex; flex-direction: column; gap: 6px; }
 .key { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+/* Spanish needs more words: a little smaller, so that each colour keeps to its line. */
+:lang(es) .key { font-size: 12px; }
 .sw { width: 15px; height: 15px; border-radius: 3px; flex: none; border: 1px solid rgba(255,255,255,.18); }
 .ramp { height: 11px; border-radius: 3px; flex: 1; }
 
