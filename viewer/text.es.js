@@ -122,15 +122,15 @@ export default {
       area: areaOf('suelo sellado, 2024'),
     },
     'density-trend': {
-      // en ea087655 53aa5e98: 'Built surface trend (GHSL)'
-      title: 'Superficie cubierta por edificios (GHSL)',
+      // en ea087655 3b786be4: 'Built surface trend (GHSL)'
+      title: 'Superficie cubierta (GHSL)',
       // en 9083f200 6f0f3d70: `Square metres of built surface per ~92 m cell. The only satellite layer that runs from 1975 to 2020 without a change of dataset. Do not use it to date recent growth: from ${FACTS.ghsl_unreliable_from} to ${FACTS.ghsl_unreliable_to} it grows by ${FACTS.ghsl_recent_growth_km2} km², while the cadastre records ${FACTS.cadastre_recent_growth_km2} km² built or comprehensively rebuilt.`
       note: `Metros cuadrados cubiertos por edificios en cada celda de ~92 m. Es la única capa de satélite que va de 1975 a 2020 sin cambiar de conjunto de datos. No la use para fechar el crecimiento reciente: de ${FACTS.ghsl_unreliable_from} a ${FACTS.ghsl_unreliable_to} crece ${FACTS.ghsl_recent_growth_km2} km², mientras que el Catastro registra ${FACTS.cadastre_recent_growth_km2} km² construidos o rehabilitados integralmente.`,
       // en 06311c0d b12673c0: ({year, where, growth, since, observed}) => clauses( `built surface in ${year}, ${where}`, growth && `${growth} % since ${since}`, observed)
       areaBy: ({year, where, growth, since, observed}) => clauses(
         `superficie cubierta por edificios en ${year}, ${where}`, growth && `${growth} % desde ${since}`, observed),
-      // en c27361bd 95f120d8: areaOf('built surface trend (ghsl)')
-      area: areaOf('superficie cubierta por edificios (GHSL)'),
+      // en c27361bd ca088eb9: areaOf('built surface trend (ghsl)')
+      area: areaOf('superficie cubierta (GHSL)'),
     },
     'loss-events': {
       // en 83a8ac0a af7868c6: 'Built-up gained and lost'

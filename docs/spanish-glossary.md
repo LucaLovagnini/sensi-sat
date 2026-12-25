@@ -85,8 +85,13 @@ when this glossary was written, so the rest comes from the BOE, the IGN and the 
 | Settlement extent 2016 → | Zonas construidas, 2016 → |
 | Covered agriculture (greenhouses) | Invernaderos |
 | Sealed surface, 2024 | Suelo sellado, 2024 |
-| Built surface trend (GHSL) | Superficie cubierta por edificios (GHSL) |
+| Built surface trend (GHSL) | Superficie cubierta (GHSL) |
 | Built-up gained and lost | Suelo construido ganado y perdido |
+
+"Superficie cubierta (GHSL)" is short because the menu cuts a longer name on a phone, and what it
+cut was "(GHSL)". The layer's note, its legend and its number all say "por edificios". "Superficie
+con edificios" is as short and wrong: it reads as the land that has buildings on it, which is the
+extent.
 
 "Zonas construidas desde 2016" would be shorter and wrong: the layer starts with everything
 that was already standing in July 2016.

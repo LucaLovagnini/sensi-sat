@@ -835,6 +835,52 @@ def test_the_picture_was_drawn_from_the_current_reading_of_the_cadastre(name):
         "Redraw it: python scripts/social_image.py")
 
 
+def _colours_of_the_map() -> dict:
+    """The colours in the map's code, by what they mean, as (red, green, blue)."""
+    def rgb(text: str) -> tuple[int, ...]:
+        return tuple(int(n) for n in re.findall(r"\d+", text)[:3])
+
+    app, change = ((VIEWER / n).read_text() for n in ("app.js", "change.js"))
+    own = re.search(r"^const C = \{(.*?)^\};", app, re.M | re.S).group(1)
+    ramps = {kind: re.search(rf"def\.kind === '{kind}'\) \{{\s*return \['case'.*?band,(.*?)\]\];", app, re.S).group(1)
+             for kind in ("percent", "trend")}
+    return {"own": {name: rgb(c) for name, c in re.findall(r"(\w+):\s*\[([^\]]+)\]", own)},
+            "ramps": {kind: [(int(at), rgb(c)) for at, c in re.findall(r"(\d+), \[([^\]]+)", stops + "]")]
+                      for kind, stops in ramps.items()},
+            # As the legend shows them: `swatch`, where a class has one.
+            "change": {int(code): rgb(swatch or c) for code, c, swatch in re.findall(
+                r"code: (\d+), colour: \[([^\]]+)\](?:,\s*swatch: \[([^\]]+)\])?", change)}}
+
+
+def test_the_pictures_have_the_colours_of_the_map():
+    """The map's colours for new and lost ground were changed and the picture and the text
+    were not: the page said "green is new" of a layer that draws it light blue."""
+    import layer_pictures as drawn
+    colours = _colours_of_the_map()
+    assert colours["own"].items() >= {"built": drawn.BUILT, "undated": drawn.UNDATED, "green": drawn.GREENHOUSE}.items()
+    assert colours["ramps"] == {"percent": drawn.SEALED[1:], "trend": drawn.SURFACE[1:]}
+    assert colours["change"] == {1: drawn.GAINED, 2: drawn.LOST, 10: drawn.UNCHANGED, 11: drawn.DENSER, 12: drawn.THINNER}
+    # And what is painted, class by class: a constant with the right colour can be put on the wrong one.
+    import numpy as np
+    codes = sorted(colours["change"])
+    painted = drawn.paint("loss-events", np.array([codes]))[0]
+    assert {code: tuple(int(v) for v in rgb) for code, rgb in zip(codes, painted, strict=True)} == colours["change"]
+
+
+def test_the_page_calls_new_and_lost_ground_by_the_colours_of_the_map():
+    """Two colours are named in words. Their hue is checked, so that a new colour in change.js
+    asks for a new word here and on both pages."""
+    import colorsys
+    change = _colours_of_the_map()["change"]
+    hue = {code: 360 * colorsys.rgb_to_hsv(*(v / 255 for v in rgb))[0] for code, rgb in change.items()}
+    assert 180 < hue[1] < 220, "new cover is no longer light blue"
+    assert min(hue[2], 360 - hue[2]) < 15, "lost cover is no longer red"
+    for name, words in {"about-the-data.html": "Light blue is new, red is gone,",
+                        "es/about-the-data.html": "El azul claro es lo nuevo, el rojo es lo que ha desaparecido"}.items():
+        page = " ".join(re.sub(r"<!--.*?-->", "", (VIEWER / name).read_text(), flags=re.S).split())
+        assert words in page, name
+
+
 @pytest.mark.parametrize("layer", LAYERS)
 def test_the_picture_of_a_layer_was_drawn_from_the_published_one(layer, monkeypatch):
     """A rebuild changes the layers and not the pictures of them on the page. The check is
