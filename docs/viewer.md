@@ -641,13 +641,13 @@ who reviews the pull request.
 ## 9. On a phone, and the test in a real browser
 <!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25 -->
 
-On a phone the panel used to open on the basemap buttons, the layer menu and a long note.
-The slider, the number and the legend came after them, so nobody saw them without scrolling.
-On a small screen the order is now: layer, year, number, the warning about the year if there is
-one, legend, chart, the other notes and warnings, basemap, links. A small screen is one up to 760 px wide or 500 px high, so a phone on its side counts
-too. A larger screen keeps the old order, with one change: the warning about a zoomed-out
-picture comes after the number and the chart. It comes and goes with the zoom, and above them it
-moved them every time.
+On a phone the panel used to open on the basemap buttons, the layer menu and a long note. The
+slider, the number and the legend came after them, so nobody saw them without scrolling. On a
+small screen the order is now: layer, year, number, the warning about the year if there is one,
+legend, the warning about a zoomed-out picture, chart, the other notes, basemap, links. A small
+screen is one up to 760 px wide or 500 px high, so a phone on its side counts too. A larger
+screen keeps the old order, with one change: the warning about a zoomed-out picture comes after
+the number. It comes and goes with the zoom, and above the number it moved it every time.
 
 - **The map keeps 42 % of an upright screen** and the panel takes 58 %, or 360 px if that is
   more: a short phone needs that much to show the number. The panel never takes more than 75 %,
@@ -668,9 +668,10 @@ moved them every time.
 - **`order` in `style.css` moves the picture, not the Tab key or a screen reader.** So
   `arrangePanel` in `app.js` puts the blocks in the same order. It asks `style.css` whether
   the screen is small (`--small-screen`), so the sizes are written in one place.
-- **The chart (§10) comes after the legend**, so the number and the legend stay in sight. As the
-  map opens at 390 × 844 the curve is in sight too. With a warning about the year, or in "Added
-  since", part of it is below the edge.
+- **The chart (§10) comes after the legend and the warning about a zoomed-out picture.** What the
+  map can make a reader believe matters more than the chart: the browser test asks for the whole
+  warning in sight as the map opens. At 1280 × 800 the curve is in sight too. On a phone it is
+  one scroll away.
 
 On "About the data", Tables 1 and 2 become blocks, one per row, up to 640 px. Their tags carry
 `role` attributes that repeat what the tags already say: a table that is drawn as something else
@@ -751,13 +752,15 @@ an outline, and the text calls them approximate.
 **Every amount in the table has the same decimals**, so that the points line up: two, or three
 when the area in view holds less than 1 km². The number above has two at most, and keeps them.
 
-**"Half" is said only when it is true.** The year is the first one by which half of the area
+**"Half" is said only when it is true**, and only of the area with a year: in some places many
+outlines have none, and how much they cover is said beside the table. The year is the first one by which half of the area
 stood. If one year holds so much that less than 45 % came after it, the sentence gives the share
 built by that year instead.
 
-**Nothing moves when the map does.** The chart has a fixed height, and on this layer the number's
-caption keeps room for three lines, the most it needs. With no building in view there is no
-chart, and what stands above it stays where it is.
+**What moves when the map does.** The slider, the number and the legend never do. The chart moves
+only when the warning about a zoomed-out picture comes or goes above it. It has a fixed height,
+and on this layer the number's caption keeps room for the most lines it needs: three, or four in
+a narrow panel. With no building in view there is no chart.
 
 **For everyone.** The bars are in a real table, with every amount beside its bar, and the curve
 has a sentence that says its values. Pale and solid bars differ by their outline, not by colour

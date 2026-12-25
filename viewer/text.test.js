@@ -255,7 +255,7 @@ function render(state, scope, texts = T, language = 'en', resolution = 0) {
     addedSince, totalAt, growthOf, curveSvg, decimalsFor, decadesShown: null,
     numberFormat, LANGUAGE: language, CHANGE_CLASSES, periodLabel, C: {built: [], added: [], undated: [], green: []},
     toEpoch: (y) => y - 2015, epochLabel: (e) => `epoch ${e}`, sinceLabel: () => state.sinceYear,
-    sliderYear: () => state.year, CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010, zoomedOut: () => resolution > 0,
+    sliderYear: () => (state.mode === 'since' ? state.sinceYear : state.year), CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010, zoomedOut: () => resolution > 0,
     CADASTRE_MAJOR_BUCKETS: new Set([1900, 1960, 1980]), scope,
   };
   const notes = new Function(...Object.keys(deps), `${source}\nrenderReadout(scope); renderLegend();
@@ -349,17 +349,17 @@ test('the chart says what it shows, of the same area as the number, on the build
   const [curve, title, half, decades, rounded, undated] = on('buildings-dated');
   assert.equal(curve, 'Curve of the area of the buildings with a year: 4 km² up to 1900, 1,000 km² up to 1990, 2,500.5 km² up to 2026.');
   assert.equal(title, 'Growth, La Palma');
-  assert.equal(half, '80 % of what stands here was built or comprehensively rebuilt by 2005.');
-  const rows = decades.split(/\n(?=\d{4}–|Since)/).map((row) => row.replace('\n', ' | '));
+  assert.equal(half, 'Of the building area with a year, 80 % was built or comprehensively rebuilt by 2005.');
+  const rows = decades.split(/\n(?=\d{4}–)/).map((row) => row.replace('\n', ' | '));
   assert.deepEqual([rows[0], rows[1], rows[5]], ['Up to 19004.00', '1901–19100.00 | 4.00', '1941–19506.00 | 10.00']);
-  assert.deepEqual(rows.slice(-2), ['2011–2020500.50 | 2,500.50', 'Since 2021under 0.01 | 2,500.50']);
+  assert.deepEqual(rows.slice(-2), ['2011–2020500.50 | 2,500.50', '2021–2026,unfinishedunder 0.01 | 2,500.50']);
   assert.match(rounded, /^Up to 1980 the register rounded many years\./);
   assert.equal(undated, 'Not in the chart: 1.25 km² of outlines without a year.');
   assert.equal(on('buildings-dated', {undated_km2: 0.001})[5], '', 'an amount that would print as 0');
 
   // Every row of the table has the same decimals, and a small area has one more.
   const amounts = (extent_by_year) => on('buildings-dated', {extent_by_year})[3]
-    .replace(/^(Up to|Since) \d{4}|^\d{4}–\d{4}/gm, '').match(/[\d.,]+/g);
+    .replace(/^Up to \d{4}|^\d{4}–\d{4}(,unfinished)?/gm, '').match(/[\d.,]+/g);
   for (const [series, decimals] of [[{1900: 1, 1930: 1.8, 1960: 4.8, 2020: 103.114}, 2],
                                     [{1900: 0.01, 1930: 0.02, 1960: 0.0202, 2020: 0.3}, 3]]) {
     const all = amounts(series);
@@ -368,10 +368,24 @@ test('the chart says what it shows, of the same area as the number, on the build
   }
   assert.match(on('buildings-dated', {extent_by_year: {1900: 0.01, 1960: 0.0104, 2020: 0.3}})[3], /under 0\.001/);
 
+  // A total too small to print says so, like an amount: "0.00" beside "under 0.01" is a riddle.
+  const tiny = on('buildings-dated', {extent_by_year: {1900: 0, 1910: 0.002, 2020: 2}})[3];
+  assert.match(tiny, /^Up to 19000\.00\n1901–1910under 0\.01\nunder 0\.01\n/);
+
+  // Half of the area is said to have no year, and the sentence is only about the rest.
+  const [, , ofDated, , , left] = on('buildings-dated', {extent_by_year: {1900: 0, 1999: 0.027, 2020: 0.05}, undated_km2: 0.05});
+  assert.equal(ofDated, 'Of the building area with a year, half (46 %) was built or comprehensively rebuilt after 1999.');
+  assert.equal(left, 'Not in the chart: 0.05 km² of outlines without a year.');
+
+  // For a screen reader, "Added since" also says the number that the red part is.
+  const since = render({layer: 'buildings-dated', mode: 'since', year: 1990, sinceYear: 1990}, {label: 'La Palma', stats});
+  assert.match(since.chart[0], / 2,500\.5 km² up to 2026\. Added after 1990: 1,500\.5 km²\.$/);
+  assert.match(since.readout, /^1,500\.5 km²/);
+
   const halves = (extent_by_year) => on('buildings-dated', {extent_by_year})[2];
-  assert.equal(halves({1900: 1, 1987: 51, 2020: 100}), 'Half (49 %) of what stands here was built or comprehensively rebuilt after 1987.');
-  assert.equal(halves({1900: 1, 1975: 52, 2020: 100}), 'Half (48 %) of what stands here was built or comprehensively rebuilt after about 1975.');
-  assert.equal(halves({1900: 30, 1960: 70, 2020: 100}), '70 % of what stands here was built or comprehensively rebuilt by about 1960.');
+  assert.equal(halves({1900: 1, 1987: 51, 2020: 100}), 'Of the building area with a year, half (49 %) was built or comprehensively rebuilt after 1987.');
+  assert.equal(halves({1900: 1, 1975: 52, 2020: 100}), 'Of the building area with a year, half (48 %) was built or comprehensively rebuilt after about 1975.');
+  assert.equal(halves({1900: 30, 1960: 70, 2020: 100}), 'Of the building area with a year, 70 % was built or comprehensively rebuilt by about 1960.');
 
   assert.equal(on('buildings-dated', {extent_by_year: {1900: 0, 2026: 0}}), null, 'no building in view');
   for (const layer of Object.keys(LAYERS).filter((id) => id !== 'buildings-dated')) assert.equal(on(layer), null, layer);

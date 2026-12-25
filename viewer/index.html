@@ -87,7 +87,8 @@
 
   <div id="legend"></div>
   <div id="readout"></div>
-  <!-- app.js fills it, and shows it when the layer has a chart and there is something to draw. -->
+  <p id="caption" class="warn"></p>
+  <!-- The chart. app.js fills it, and shows it when the layer has a chart and there is something to draw. -->
   <section id="growth" aria-labelledby="growth-title" hidden>
     <h2 id="growth-title"></h2>
     <div id="growth-curve" role="img">
@@ -110,7 +111,6 @@
       </ul>
     </details>
   </section>
-  <p id="caption" class="warn"></p>
 
   <footer>
     <!-- Shown by style.css after a wait, and removed by app.js as soon as it runs: the

@@ -15,11 +15,11 @@
  *   - Links are relative, so each language reaches its own page.
  *   - Some texts are inserted as HTML, so a tag works there and a bare "<" or "&" does
  *     not: everything in `legend`, `changeClasses`, `where` and `observed`; `under`; in
- *     `growth`, all but `curve`; the names in `basemaps`; and in `layers`, all but `note`
+ *     `growth`, all but the two curves; the names in `basemaps`; and in `layers`, all but `note`
  *     and `seam`. The titles of the layers and the names of the basemaps are also shown as
  *     plain text, in the status line and the basemap note, so they can hold neither. All the
- *     rest is plain text: `note`, `seam`, `growth.curve`, `precision`, `basemapNotes`,
- *     `controls` and `status`.
+ *     rest is plain text: `note`, `seam`, `growth.curve`, `growth.curveSince`,
+ *     `precision`, `basemapNotes`, `controls` and `status`.
  */
 import { FACTS } from './facts.generated.js';
 
@@ -181,12 +181,14 @@ export default {
     title: (where) => `Growth, ${where}`,
     // What the curve shows, for a screen reader.
     curve: ({from, first, year, now, to, total}) => `Curve of the area of the buildings with a year: ${first} km² up to ${from}, ${now} km² up to ${year}, ${total} km² up to ${to}.`,
-    half: ({share, year, rounded}) => `Half (${share} %) of what stands here was built or comprehensively rebuilt after ${rounded ? 'about ' : ''}${year}.`,
+    curveSince: ({from, first, year, now, to, total, added}) => `Curve of the area of the buildings with a year: ${first} km² up to ${from}, ${now} km² up to ${year}, ${total} km² up to ${to}. Added after ${year}: ${added} km².`,
+    // Of the area WITH a year: in some places many outlines have none.
+    half: ({share, year, rounded}) => `Of the building area with a year, half (${share} %) was built or comprehensively rebuilt after ${rounded ? 'about ' : ''}${year}.`,
     // Instead of `half`, where so much carries one single year that no year splits it in two.
-    most: ({share, year, rounded}) => `${share} % of what stands here was built or comprehensively rebuilt by ${rounded ? 'about ' : ''}${year}.`,
+    most: ({share, year, rounded}) => `Of the building area with a year, ${share} % was built or comprehensively rebuilt by ${rounded ? 'about ' : ''}${year}.`,
     upTo: (year) => `Up to ${year}`,
     // The last row: a decade that is not over.
-    since: (year) => `Since ${year}`,
+    unfinished: ({from, to}) => `${from}–${to},<br>unfinished`,
     rounded: (until) => `Up to ${until} the register rounded many years. So there the curve is a band and the bars are pale: read them as approximate.`,
     undated: (km2) => `Not in the chart: ${km2} km² of outlines without a year.`,
   },

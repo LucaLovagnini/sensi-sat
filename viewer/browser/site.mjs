@@ -57,16 +57,20 @@ for (const [id, islands] of Object.entries(statistics)) {
   const one = islands['Gran Canaria'].properties;
   const bands = one.periods?.length ?? (id === 'density-trend' ? one.epochs.length : 1);
   // Fine enough for the "zoomed out" warning, which is long, to be on screen as it is on
-  // the site; coarser for the layers with many bands, which would be large files.
-  files.set(`/data/${id}.tif`, raster({pixel: bands > 1 ? 0.01 : 0.0015, bands, value: 1}));
+  // the site, for the first layer on a large screen too; coarser for the layers with many
+  // bands, which would be large files.
+  const pixel = bands > 1 ? 0.01 : id === 'buildings-dated' ? 0.0008 : 0.0015;
+  files.set(`/data/${id}.tif`, raster({pixel, bands, value: 1}));
   layers[id] = {
     title: id, asset: `${id}.tif`, stats: one,
     islands: Object.fromEntries(Object.entries(ISLANDS)
       .map(([name, bbox]) => [name, {bbox, stats: islands[name].properties}])),
   };
 }
+// The ground a pixel covers. Its size also sets how wide a view is still counted (budgetBlock
+// in count.js): with half a pixel of the site, a town is, and three islands together are not.
 files.set('/data/index.json', Buffer.from(JSON.stringify({
-  layers, ground_area: {lat0: 27.5, step: 2.1, pixel_deg: 360 / 4007501.6686, values: [88.5, 86.8]},
+  layers, ground_area: {lat0: 27.5, step: 2.1, pixel_deg: 180 / 4007501.6686, values: [22.1, 21.7]},
 })));
 
 /** The km² of one layer that the map must show: every island's last total up to `key`. */

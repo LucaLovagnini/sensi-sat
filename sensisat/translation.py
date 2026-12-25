@@ -469,7 +469,7 @@ def read_page(src: str, page: str, *, spanish: bool) -> Page:
 # ---------------------------------------------------------------------------
 
 #: The entries that text.en.js says are shown as plain text: there a tag is not a tag.
-PLAIN_ENTRIES = re.compile(r"^layers\..*\.(?:title|note|seam)$|^growth\.curve$|^(?:precision|basemaps|basemapNotes|controls|status)\.")
+PLAIN_ENTRIES = re.compile(r"^layers\..*\.(?:title|note|seam)$|^growth\.curve(?:Since)?$|^(?:precision|basemaps|basemapNotes|controls|status)\.")
 
 
 def _js_until(js: str, i: int, stops: str) -> int:
