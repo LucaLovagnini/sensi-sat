@@ -739,7 +739,8 @@ and menus, unless the visitor has changed that in the settings.
 
 The letters are the system's own, and those of Linux and of many phones are wider than a Mac's:
 more lines, less room. So the phone tests run a second time with wide letters (`wide` in
-`site.mjs`), and the warning about the picture must have a line to spare. Before that only CI saw
+`site.mjs`), and there must be room to spare: two lines under the
+warning about the picture on a phone, and one under the curve on a desktop. Before that only CI saw
 such letters.
 
 What the tests do not see: a real finger, a real screen reader, and the browser's own bars, which
@@ -797,7 +798,9 @@ ends where the slider does, until the page is loaded again.
 only when a warning comes or goes above it: the one about a zoomed-out picture, or, in "Added
 since", the one about recent buildings, from 2014 to 2023. The warnings matter more. It has a fixed height,
 and on this layer the number's caption keeps room for the most lines it needs: three, or four in
-a narrow panel. With no building in view there is no chart.
+a narrow panel. One case is left: in English, on a desktop with wide letters, "Added since" with the
+names of three islands takes a fourth line, and what follows moves by one. A line kept for it would
+put the years of the curve below the edge at 1440 x 900, on every computer, so it is not kept. With no building in view there is no chart.
 
 **For everyone.** The bars are in a real table, with every amount beside its bar, and the curve
 has a sentence that says its values. Pale and solid bars differ by their outline, not by colour

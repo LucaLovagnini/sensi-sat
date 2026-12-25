@@ -526,9 +526,11 @@ test('the wide letters are wide', () => openMap(PHONE, async (page) => {
   assert.ok(wide > 2000 && wide >= usual, `${wide} px, and the usual letters ${usual}`);
 }));
 
-for (const [name, screen] of Object.entries({'a very small phone': {width: 320, height: 568, touch: true},
-                                             'a very small phone on its side': {width: 568, height: 320, touch: true},
-                                             'a phone on its side with wide letters': {...ON_ITS_SIDE, wide: true}})) {
+// On a desktop with wide letters only the Spanish one has room: docs/viewer.md §10 says why.
+for (const [name, screen] of [...both({'a very small phone': {width: 320, height: 568, touch: true},
+                                      'a very small phone on its side': {width: 568, height: 320, touch: true},
+                                      'a phone on its side with wide letters': {...ON_ITS_SIDE, wide: true}}),
+                              ...Object.entries(inSpanish({'a desktop with wide letters': {...DESKTOP, wide: true}}))]) {
   test(`${name}: the longest caption has room, and the caption keeps its height`, () => openMap(screen, async (page) => {
     await page.click('#viewmodes [data-mode=since]');
     const measure = () => page.evaluate(() => {
@@ -542,9 +544,12 @@ for (const [name, screen] of Object.entries({'a very small phone': {width: 320, 
     await moveTo(page, TENERIFE, 0.05, 'near');
     const short = await measure();
     await moveTo(page, [-13.85, 29.0], 1.1, 'far');
-    assert.match(await page.locator('#readout').innerText(), /Fuerteventura, Lanzarote and La Graciosa|Fuerteventura, La Graciosa and Lanzarote/);
+    const said = await page.locator('#readout').innerText();
+    for (const island of ['Fuerteventura', 'Lanzarote', 'La Graciosa']) assert.ok(said.includes(island), said);
     const long = await measure();
-    assert.ok(long[0].text > short[0].text, 'the longer caption has no more lines, so this test sees nothing');
+    // The Spanish one can take as many lines with one name as with three.
+    if (!screen.language) assert.ok(long[0].text > short[0].text, 'the longer caption has no more lines, so this test sees nothing');
+    for (const {room, text} of [...short, ...long]) assert.ok(text <= room + 0.5, `${text} px of text in ${room}`);
     assert.deepEqual(long.map(({room}) => room), short.map(({room}) => room));
   }));
 }
