@@ -30,6 +30,7 @@ from sensisat.figures import (  # noqa: E402
     LIST_MARKER_AT_LINE_START,
     MANIFEST,
     PAGE,
+    PAGES,
     PROSE_SURFACES,
     README,
     SECTION_SURFACES,
@@ -329,7 +330,7 @@ def test_quantity_word_rule_fixtures(text: str, ok: bool) -> None:
     assert (quantity_words_without_digits(text, html=False) == []) is ok, text
 
 
-@pytest.mark.parametrize("name", ["index.html", "about-the-data.html",
+@pytest.mark.parametrize("name", ["index.html", *(p.removeprefix("viewer/") for p in PAGES),
                                   *(p.removeprefix("viewer/") for p in spanish_pages())])
 def test_the_link_preview_states_no_figure(name: str) -> None:
     """What a shared link shows is written in `<meta content="…">`. The gate removes
@@ -361,7 +362,8 @@ def test_the_preview_picture_draws_one_figure_the_access_date() -> None:
 def test_page_headings_are_numbered_by_css_not_by_hand() -> None:
     """A typed "3." in a heading is a digit the gate must either except or account
     for. Rendered by a CSS counter it is neither — it is not in the source at all."""
-    assert not re.search(r"<h2>\s*\d", PAGE.read_text()), "a page heading carries a typed number"
+    for rel in PAGES:
+        assert not re.search(r"<h2>\s*\d", read(rel)), f"{rel}: a heading carries a typed number"
     css = (ROOT / "viewer" / "about.css").read_text()
     assert "counter-increment: section" in css and "content: counter(section)" in css
 
@@ -626,7 +628,7 @@ def test_a_generated_figure_taken_elsewhere_first_is_found(old: str, new: str) -
 
 def test_no_exception_matches_a_token_carrying_a_unit() -> None:
     """If it has km² or % beside it, it is a measurement whatever its shape."""
-    for surface, text, html in (("page", PAGE.read_text(), True),
+    for surface, text, html in (*((rel, read(rel), True) for rel in PAGES),
                                 ("README", README.read_text(), False)):
         for m in TOKEN.finditer(_prose(text, html=html)):
             tok = m.group().strip()

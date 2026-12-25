@@ -169,4 +169,55 @@ HISTORICAL: dict[str, str] = {
     # were looked at, and so nobody later "corrects" them.
     "1 %": "lower end of the sealed-surface legend — the range of a percentage (viewer)",
     "100 %": "upper end of the same legend (viewer)",
+
+    # --- viewer/how-it-works.html ---------------------------------------------
+    # What decided each choice, as measured then. Where the page says what the layers or
+    # the published files hold today, the number is generated instead.
+    "37 %": "land with no known year in the settlement layer to 2015, as published on 2026-09-21, when "
+            "the site said 43 % (docs/design/figure-provenance.md §1). The page also states today's "
+            "share, which is generated",
+    "43 %": "the same share in the raw WSF Tracker map of July 2016 (M0, analysis 03), which the site "
+            "gave for our own layer until 2026-09-21",
+    "0.13 MiB": "what the browser read of settlement-era-b/archipelago.tif to draw all the islands: 2 range "
+                "requests, 128.6 KiB (Chrome's resource timings, local copy, 2026-12-25), the same at "
+                "1280x800 and at 390x844 with 3 device pixels per CSS pixel",
+    "22 %": "how much larger the layer files became when the islands were joined, 33.9 to 41.5 MiB on "
+            "2026-09-24 (docs/pipeline.md §7)",
+    "5 %": "bytes saved by a sparse file, 1.435 against 1.513 MiB: Gran Canaria's building layer at 10 m, "
+           "2026-09-20 (docs/viewer.md §3)",
+    "8×": "the zoomed-out copy with 8 times fewer pixels in each direction, a property of the file (analysis 25)",
+    "32×": "the one with 32 times fewer, the smallest in the file (analysis 25)",
+    "16×": "how many times more pixels a 12.6 km view holds than a 3.2 km one, at the same reading time "
+           "(docs/viewer.md §5, 2026-09-25)",
+    "280": "milliseconds to read either of those two views, about (docs/viewer.md §5, 2026-09-25)",
+    "1,400": "registry entries that a rule for every single number would have needed, estimated on "
+             "2026-09-21 (docs/design/figure-provenance.md §3)",
+    "1,000": "visitors a month that the hosting is designed for (decision 4)",
+    "10,000,000": "reads a month that Cloudflare R2 gives free (its price list, read 2026-12-25)",
+    "0.36": "dollars per million reads after those (the same price list)",
+    "50": "reads per visit assumed for the cost example, not a measurement. Opening the map takes 4, each "
+          "other layer 1 to 3, five steps of zoom 6 (Chrome, 2026-12-25)",
+    "200,000": "visits that the free reads cover: 10,000,000 / 50",
+    "50,000,000": "reads of a million such visits: 1,000,000 x 50",
+    "40,000,000": "of those, the ones to pay for: 50,000,000 - 10,000,000",
+    "14.40": "dollars for them: 40 x 0.36",
+    "100 MiB": "the most that publish.py agrees to publish (SIZE_BUDGET_MIB)",
+    "64": "JSON files that the map read before there was one index: a catalogue, 7 collections and 56 "
+          "items (docs/design/scaling.md §1)",
+    "248": "requests to a third party for the map's script before it was one file (docs/design/scaling.md §3)",
+    "4,000": "GB a month in the comparison of hosts: ten million visits of 400 KiB (docs/design/scaling.md §2)",
+    "255": "dollars for them on Amazon CloudFront, list price: the first 1,000 GB free, then 0.085 a GB "
+           "(read 2026-09-20, docs/design/scaling.md §2)",
+    "8.5 MiB": "the largest file that a Worker could cut in the 10 ms of CPU of the free plan, at 1.27 ms "
+               "per MiB (measured 2026-09-23, docs/design/scaling.md §6)",
+    "100 m²": "the area of a 10 m square, if it were one: the mistake that the sentence is about",
+    "500": "squares drawn for the first accuracy check, the one thrown away (M3, docs/validation.md §9)",
+    "64–87 %": "share of those squares that lay on the edge of a class, for the three classes with a "
+               "building: 87, 78 and 64 % (M3, docs/validation.md §9)",
+    "48×": "92.90 / 1.95 km²: what the published change map showed against its statistics, 47.8 before "
+           "rounding (issue #32, docs/viewer.md §3)",
+    "92.9 km²": "new built-up land 2018-2021 on that map (issue #32)",
+    "1.95 km²": "the same in the statistics, which were right (issue #32; Copernicus change layer, analysis 13)",
+    "217": "checks that one build of September 2026 called passed (CLAUDE.md #11)",
+    "49": "of those, the ones that had never run",
 }

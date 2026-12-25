@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sensisat.config import ROOT  # noqa: E402
 
 PAGE = ROOT / "viewer" / "about-the-data.html"
+HOW_IT_WORKS = ROOT / "viewer" / "how-it-works.html"
 results: list[tuple[str, bool, str]] = []
 
 
@@ -100,13 +101,15 @@ def main() -> int:
     found = [p for p in PLACEHOLDERS if re.search(rf"\b{re.escape(p)}\b", text)]
     report("no placeholders", not found, "none" if not found else f"found: {', '.join(found)}")
 
-    links = sorted({m.group(2) or m.group(3) for m in HREF.finditer(html)})
+    # The page on how SensiSat works makes no promise of M4b's, but its links must open too.
+    links = sorted({m.group(2) or m.group(3) for page in (html, HOW_IT_WORKS.read_text())
+                    for m in HREF.finditer(page)})
     for url in links:
         ok, status = resolves(url)
         note = status
         if not ok and "github.com/LucaLovagnini/sensi-sat" in url:
             note += "  (expected until the repository is public — checklist step 9)"
-        report("link " + re.sub(r"^https?://", "", url)[:20], ok, note)
+        report("link " + re.sub(r"^https?://", "", url)[:20], ok, f"{note}  {url}")
 
     failed = [n for n, ok, _ in results if not ok]
     print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")

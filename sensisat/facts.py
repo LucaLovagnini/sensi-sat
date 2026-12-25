@@ -380,6 +380,29 @@ def pixel_area_overstatement() -> tuple[float, float]:
     return (nominal / hi_area - 1) * 100, (nominal / lo_area - 1) * 100
 
 
+def square_size(layer: str) -> str:
+    """The nominal width of a layer's squares, as `layers.py` declares it: "10 m"."""
+    from .layers import LAYERS
+    return f"{LAYERS[layer].resolution_m} m"
+
+
+@cache
+def _zoomed_out_copies() -> dict[tuple[str, int], tuple[float, float]]:
+    import csv
+
+    from .config import FIGURES
+    with (FIGURES / "data" / "zoomed_out_copies.csv").open() as f:
+        return {(r["place"], int(r["times_smaller"])): (float(r["km2"]), float(r["times_the_real_area"]))
+                for r in csv.DictReader(f)}
+
+
+def zoomed_out(times_smaller: int, place: str = "all islands") -> tuple[float, float]:
+    """(km², times the real area) that the coloured squares of a zoomed-out copy of the
+    settlement layer from 2016 seem to cover. Measured by analysis 25; 1 is full detail,
+    and tests/test_facts.py compares that row with the published statistics."""
+    return _zoomed_out_copies()[place, times_smaller]
+
+
 # --- what a pixel's value means, for a reader who downloads the file ----------
 
 def pixel_meaning(layer: str) -> str:

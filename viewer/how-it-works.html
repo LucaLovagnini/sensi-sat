@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SensiSat — how it works</title>
+<meta name="description" content="How open satellite and property-register data becomes a map that runs without a server, and why SensiSat is built that way. For software engineers.">
+<link rel="canonical" href="https://sensisat.org/how-it-works">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- What a shared link shows: see about-the-data.html. No figure may be typed here: the
+     figure gate does not read attributes. This page is in English only, on purpose
+     (ENGLISH_ONLY in sensisat/translation.py). -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SensiSat">
+<meta property="og:title" content="SensiSat — how it works">
+<meta property="og:description" content="How open satellite and property-register data becomes a map that runs without a server, and why SensiSat is built that way. For software engineers.">
+<meta property="og:url" content="https://sensisat.org/how-it-works">
+<meta property="og:image" content="https://sensisat.org/social-preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Map of Las Palmas de Gran Canaria on a dark background, each building coloured by the year it was built or rebuilt, from dark red for the oldest to pale yellow for the newest.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="about.css">
+</head>
+<body>
+<article>
+
+<header>
+  <p class="eyebrow"><a href="index.html">← back to the map</a> · <a href="about-the-data.html">About the data</a></p>
+  <h1>How SensiSat works</h1>
+  <p class="lede">SensiSat is a map of how built-up land in the Canary Islands has grown
+  since 1900. This page is for software engineers who want to know how it is built: what we
+  do, why, and what we decided against. You do not need to know anything about maps. If you
+  want to know what the numbers on the map mean, read
+  <a href="about-the-data.html">About the data</a> instead.</p>
+  <nav class="toc" aria-labelledby="toc-title">
+    <p id="toc-title">On this page</p>
+    <ol>
+      <li><a href="#system">The whole system</a></li>
+      <li><a href="#layers">From raw data to map layers</a></li>
+      <li><a href="#static">A map without a server</a></li>
+      <li><a href="#counting">Counting what is on the screen</a></li>
+      <li><a href="#numbers">How every published number is traced</a></li>
+      <li><a href="#hosting">Hosting and cost</a></li>
+      <li><a href="#changes">How changes are made</a></li>
+      <li><a href="#mistakes">What went wrong</a></li>
+    </ol>
+  </nav>
+</header>
+
+<section id="system">
+  <h2>The whole system</h2>
+
+  <p>SensiSat has two parts. The first is a set of Python programs that we run on a laptop.
+  They turn public datasets into map files. The second is a web page that reads those files.
+  No program of ours runs on a server in between: the server only hands out files.
+  <a href="#figure-1">Figure 1</a> shows the way from the original datasets to your screen.</p>
+
+  <figure id="figure-1">
+    <div class="beside">
+    <svg class="system" viewBox="0 0 360 704" role="img" aria-labelledby="system-title">
+      <title id="system-title">Diagram of the whole system, from the public datasets at the top to the map in your browser at the bottom. The list next to it describes each step.</title>
+      <defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="tip" d="M0 0l8 4l-8 4z"></path></marker></defs>
+      <rect class="box" x="14" y="4" width="332" height="66" rx="6"></rect><circle class="mark" cx="30" cy="21" r="9.5"></circle><text class="letter" x="30" y="25.5">A</text><text class="name" x="46" y="26">Public datasets</text><text class="sub" x="26" y="46">property register, satellite maps,</text><text class="sub" x="26" y="62">a survey of crops</text>
+      <path class="arrow" d="M180 70v35" marker-end="url(#tip)"></path><text class="sub" x="190" y="91">downloaded once</text>
+      <rect class="group" x="2" y="108" width="356" height="246" rx="10"></rect><text class="where" x="14" y="127">Our laptop</text>
+      <rect class="box" x="14" y="136" width="332" height="50" rx="6"></rect><circle class="mark" cx="30" cy="153" r="9.5"></circle><text class="letter" x="30" y="157.5">B</text><text class="name" x="46" y="158">Build</text><text class="sub" x="26" y="178">one shared grid, seven map layers</text>
+      <path class="arrow" d="M180 186v15" marker-end="url(#tip)"></path>
+      <rect class="box" x="14" y="204" width="332" height="50" rx="6"></rect><circle class="mark" cx="30" cy="221" r="9.5"></circle><text class="letter" x="30" y="225.5">C</text><text class="name" x="46" y="226">Check the layers</text><text class="sub" x="26" y="246">a wrong layer ends the build with an error</text>
+      <path class="arrow" d="M180 254v15" marker-end="url(#tip)"></path>
+      <rect class="box" x="14" y="272" width="332" height="66" rx="6"></rect><circle class="mark" cx="30" cy="289" r="9.5"></circle><text class="letter" x="30" y="293.5">D</text><text class="name" x="46" y="294">Check the texts, and publish</text><text class="sub" x="26" y="314">a number that nobody can trace</text><text class="sub" x="26" y="330">stops it</text>
+      <path class="arrow" d="M160 338v52" marker-end="url(#tip)"></path>
+      <path class="arrow" d="M300 338v52" marker-end="url(#tip)"></path>
+      <rect class="group" x="2" y="366" width="356" height="104" rx="10"></rect><text class="where" x="14" y="385">Cloudflare, files only</text>
+      <rect class="box" x="14" y="393" width="158" height="66" rx="6"></rect><circle class="mark" cx="30" cy="410" r="9.5"></circle><text class="letter" x="30" y="414.5">E</text><text class="name" x="46" y="415">The page</text><text class="sub" x="26" y="435">text, styles and</text><text class="sub" x="26" y="451">one script</text>
+      <rect class="box" x="188" y="393" width="158" height="66" rx="6"></rect><circle class="mark" cx="204" cy="410" r="9.5"></circle><text class="letter" x="204" y="414.5">F</text><text class="name" x="220" y="415">The map files</text><text class="sub" x="200" y="435">one for each layer,</text><text class="sub" x="200" y="451">and an index</text>
+      <path class="arrow" d="M92 459v68" marker-end="url(#tip)"></path>
+      <path class="arrow" d="M204 459v68" marker-end="url(#tip)"></path><text class="sub" x="214" y="491">only the parts</text>
+      <text class="sub" x="214" y="507">on the screen</text><rect class="box yours" x="14" y="530" width="332" height="66" rx="6"></rect><circle class="mark" cx="30" cy="547" r="9.5"></circle><text class="letter" x="30" y="551.5">G</text><text class="name" x="46" y="552">The map in your browser</text><text class="sub" x="26" y="572">colours the layer for the year you choose</text><text class="sub" x="26" y="588">and measures the area on the screen</text>
+      <path class="arrow" d="M180 648v-46" marker-end="url(#tip)"></path>
+      <rect class="box" x="14" y="650" width="332" height="50" rx="6"></rect><circle class="mark" cx="30" cy="667" r="9.5"></circle><text class="letter" x="30" y="671.5">H</text><text class="name" x="46" y="672">Other map servers</text><text class="sub" x="26" y="692">the background map, the aerial photographs</text>
+    </svg>
+    <ol class="letters">
+      <li><strong>Public datasets.</strong> Other people make them: Spain’s property register,
+      satellite maps from the German Aerospace Center and the European Union, and a crop
+      survey. We download each one once and keep a copy.</li>
+      <li><strong>Build.</strong> One program, <code>build.py</code>, puts them on one grid
+      and makes the seven layers of the map (<a href="#layers">Section 2</a>).</li>
+      <li><strong>Check the layers.</strong> The same program measures each layer. If one looks
+      wrong, it ends with an error.</li>
+      <li><strong>Check the texts, and publish.</strong> A second program,
+      <code>publish.py</code>, checks the numbers in our texts
+      (<a href="#numbers">Section 5</a>) and puts the site together.</li>
+      <li><strong>The page.</strong> The text, the styles and one JavaScript file.</li>
+      <li><strong>The map files.</strong> One file for each layer, and an index that lists
+      them (<a href="#hosting">Section 6</a>).</li>
+      <li><strong>The map in your browser.</strong> It downloads only the parts on the screen
+      (<a href="#static">Section 3</a>) and measures the area that you are looking at
+      (<a href="#counting">Section 4</a>).</li>
+      <li><strong>Other map servers.</strong> The background map comes from Esri. The aerial
+      photographs come from Esri and from IGN, Spain’s national mapping agency.</li>
+    </ol>
+    </div>
+    <figcaption>Figure 1. The whole system, from the original datasets to your browser.</figcaption>
+  </figure>
+</section>
+
+<section id="layers">
+  <h2>From raw data to map layers</h2>
+
+  <p>Each layer of our map is a <strong>raster</strong>: a grid of small squares with a
+  number in each one. An image file is the same thing. In a photograph the numbers are
+  colours. In our layers they are years, percentages or square metres. <a href="#table-1">Table 1</a> shows
+  what we make each layer from.</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-1"><table class="options">
+    <caption id="table-1">Table 1. How each layer is made</caption>
+    <thead><tr><th>layer, and what it is made from</th><th>what the build does</th><th class="num">width of a square, size of the file</th></tr></thead>
+    <tbody>
+      <tr><td><p><strong>Buildings, dated (cadastre)</strong></p><p>Spain’s property register, called the cadastre</p></td><td>Draw the outline of each building on the grid. A square takes the building’s year if the building covers its centre.</td><td class="num"><!--[[[cog cog.out(f.square_size("buildings-dated") + "<br>" + km2(f.size_mib("buildings-dated"), 1) + " MiB") ]]]-->
+      10 m<br>7.5 MiB
+      <!--[[[end]]]--></td></tr>
+      <tr><td><p><strong>Settlement extent to 2015</strong></p><p>WSF Evolution and WSF Tracker, two satellite datasets</p></td><td>Take the places from WSF Tracker, and the year of each place from WSF Evolution. If it has none, the year stays unknown.</td><td class="num"><!--[[[cog cog.out(f.square_size("settlement-era-a") + "<br>" + km2(f.size_mib("settlement-era-a"), 1) + " MiB") ]]]-->
+      10 m<br>6.6 MiB
+      <!--[[[end]]]--></td></tr>
+      <tr><td><p><strong>Settlement extent 2016 →</strong></p><p>WSF Tracker</p></td><td>Keep the half-year in which each place first appears.</td><td class="num"><!--[[[cog cog.out(f.square_size("settlement-era-b") + "<br>" + km2(f.size_mib("settlement-era-b"), 1) + " MiB") ]]]-->
+      10 m<br>4.7 MiB
+      <!--[[[end]]]--></td></tr>
+      <tr><td><p><strong>Covered agriculture (greenhouses)</strong></p><p>Crop survey of the Government of the Canary Islands</p></td><td>Draw the parcels that are greenhouses, and take them out of the two layers above and the one below.</td><td class="num"><!--[[[cog cog.out(f.square_size("covered-agriculture") + "<br>" + km2(f.size_mib("covered-agriculture"), 1) + " MiB") ]]]-->
+      10 m<br>1.8 MiB
+      <!--[[[end]]]--></td></tr>
+      <tr><td><p><strong>Sealed surface, 2024</strong></p><p>Copernicus Imperviousness</p></td><td>Move the percentages to our grid.</td><td class="num"><!--[[[cog cog.out(f.square_size("density-current") + "<br>" + km2(f.size_mib("density-current"), 1) + " MiB") ]]]-->
+      10 m<br>12.5 MiB
+      <!--[[[end]]]--></td></tr>
+      <tr><td><p><strong>Built surface trend (GHSL)</strong></p><p>GHSL, of the European Commission</p></td><td>Cut out the islands. Keep the original squares.</td><td class="num"><!--[[[cog cog.out(f.square_size("density-trend") + "<br>" + km2(f.size_mib("density-trend"), 1) + " MiB") ]]]-->
+      92 m<br>6.1 MiB
+      <!--[[[end]]]--></td></tr>
+      <tr><td><p><strong>Built-up gained and lost</strong></p><p>Copernicus Impervious Built-Up Change</p></td><td>Move the classes (new, lost, unchanged) to squares that fit our grid.</td><td class="num"><!--[[[cog cog.out(f.square_size("loss-events") + "<br>" + km2(f.size_mib("loss-events"), 1) + " MiB") ]]]-->
+      20 m<br>1.9 MiB
+      <!--[[[end]]]--></td></tr>
+    </tbody>
+  </table></div>
+
+  <p><strong>One grid for all.</strong> The Earth is round and a map is flat, so every
+  dataset has to flatten it in some way. That way is called a <strong>projection</strong>.
+  Our sources use three different ones, and their squares do not line up. So we move the
+  layers to one grid, once, while we build them. After that, the same place is in the same
+  position in each layer, and we can compare them. We chose the grid of WSF Tracker, which
+  is plain longitude and latitude, so that this dataset does not have to be moved at all.
+  GHSL is the exception. Its squares are much larger and hold square metres, so moving them
+  would change every number.</p>
+
+  <p><strong>Moving squares without inventing years.</strong> A square of the new grid
+  often falls between several squares of the old one. For a percentage, we can take a mix of
+  them. For a year we cannot: the average of 1994 and 2006 is 2000, a year in which perhaps
+  nothing was built there. So for years and classes we copy the nearest square.</p>
+
+  <p><strong>The squares are not really square.</strong> Our grid is made of degrees, and a
+  degree of longitude is shorter the further you are from the equator. In the Canary
+  Islands, what we call a 10 m square measures
+  <!--[[[cog cog.out("{:.2f} by {:.2f} metres, or {:.0f} m².".format(*f.pixel_metres(28))) ]]]-->
+  9.98 by 8.83 metres, or 88 m².
+  <!--[[[end]]]-->
+  If we counted squares and gave each one 100 m², every area would be
+  <!--[[[cog cog.out("{:.0f}–{:.0f} %".format(*f.pixel_area_overstatement())) ]]]-->
+  13–15 %
+  <!--[[[end]]]-->
+  too large. So we calculate the real area of each row of squares from its latitude.</p>
+
+  <p><strong>Checks that find a bad layer.</strong> Every build measures its own result:</p>
+  <ul>
+    <li><strong>Size.</strong> We compare the total with CORINE, a European land map made in
+    another way. The two never match, but a total far outside the usual range is a bug.</li>
+    <li><strong>Empty places.</strong> There are nature reserves where nobody may build. We take
+    out the few roads and houses that we know. If a layer shows more than a trace of buildings
+    in the rest, it is wrong.</li>
+    <li><strong>Position.</strong> The squares of the detailed layers must line up
+    exactly.</li>
+    <li><strong>The file.</strong> We open each file again after writing it, and compare every
+    value with what we meant to write.</li>
+    <li><strong>The map against its numbers.</strong> The area in the map file must be the
+    area in the statistics that we publish.</li>
+  </ul>
+  <p>If a check fails, the build ends with an error and says which one. A check that could
+  not run is reported as skipped, never as passed. The last check runs again when we put the
+  site together, and stops it.</p>
+
+  <p>These checks find a broken layer. They cannot find a building with a wrong year. For
+  that, we compared the map with aerial photographs
+  (<a href="about-the-data.html#accuracy">About the data</a> has the results).</p>
+
+  <p><a href="#table-2">Table 2</a> lists what we decided against.</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-2"><table class="options">
+    <caption id="table-2">Table 2. Decisions about the layers</caption>
+    <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
+    <tbody>
+      <tr><td>Use Dynamic World, a global dataset by Google. Our first prototype did.</td><td>It marks 308 km² as built on Gran Canaria alone. That is more than double what CORINE finds on that island, quarries included.</td></tr>
+      <tr><td>Join the two settlement layers into one timeline</td><td>The method changes in 2016. On the five main islands, the newer dataset measures <!--[[[cog cog.out("{:.0f}–{:.0f} %".format(*f.seam_drop_range()[:2])) ]]]-->
+      26–52 %
+  <!--[[[end]]]--> less settled land than the older one, and nothing was demolished. In one timeline that would look like a real event.</td></tr>
+      <tr><td>Guess the year of a place when no dataset knows it</td><td>It would be a lot of guessing: <!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
+      37 %
+  <!--[[[end]]]--> of the settled land in the layer to 2015 has no known year. We show it in its own colour.</td></tr>
+      <tr><td>Leave the greenhouses in the settlement layer</td><td>Satellites often take them for buildings. They would add <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1) + " km²") ]]]-->
+      42.8 km²
+  <!--[[[end]]]--> to the total of the islands.</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>More detail, in our working notes: <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/pipeline.md">how the layers are built and checked</a>, <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/design/seam-harmonization.md">why there are two settlement layers</a> and <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/data-evaluation.md">every dataset that we tested</a>.</p>
+</section>
+
+<section id="static">
+  <h2>A map without a server</h2>
+
+  <p>When you open the map, the only program of ours that runs is the one in your browser.
+  The server sends files, as it would send pictures. So there is no program to keep running,
+  and no work to do for each visitor.</p>
+
+  <p><strong>One large file, read in pieces.</strong> Each layer is one file with all the
+  islands in it. The format is called <strong>Cloud-Optimized GeoTIFF</strong>. A GeoTIFF is
+  an image file that also says where on the Earth it belongs. The cloud-optimized kind puts
+  its contents in a fixed order: first an index, then smaller copies of the picture for when
+  you zoom out, then the picture in full detail, cut into blocks. A browser can ask a server
+  for only some of the bytes of a file (an HTTP range request). So the map reads the index,
+  works out which blocks are on the screen, and asks for those (<a href="#figure-2">Figure 2</a>).</p>
+
+  <figure id="figure-2">
+    <div class="panels two">
+    <div class="panel">
+      <p><strong>You see all the islands</strong></p>
+      <svg class="wide" viewBox="0 0 312 50" aria-hidden="true"><text x="0" y="14">index</text><text x="34" y="14">copies</text><text x="92" y="14">full detail, in blocks</text><path class="surface" d="M0 22h26v26h-26z"></path><path class="store" d="M34 22h8v26h-8z"></path><path class="surface" d="M44 22h14v26h-14z"></path><path class="store" d="M60 22h24v26h-24z"></path><path class="store" d="M92 22h13v26h-13z"></path><path class="store" d="M107 22h13v26h-13z"></path><path class="store" d="M122 22h13v26h-13z"></path><path class="store" d="M137 22h13v26h-13z"></path><path class="store" d="M152 22h13v26h-13z"></path><path class="store" d="M167 22h13v26h-13z"></path><path class="store" d="M182 22h13v26h-13z"></path><path class="store" d="M197 22h13v26h-13z"></path><path class="store" d="M212 22h13v26h-13z"></path><path class="store" d="M227 22h13v26h-13z"></path><path class="store" d="M242 22h13v26h-13z"></path><path class="store" d="M257 22h13v26h-13z"></path><path class="store" d="M272 22h13v26h-13z"></path><path class="store" d="M287 22h13v26h-13z"></path></svg>
+      <p>The browser reads the index and one of the smaller copies.</p>
+    </div>
+    <div class="panel">
+      <p><strong>You zoom in to a town</strong></p>
+      <svg class="wide" viewBox="0 0 312 50" aria-hidden="true"><text x="0" y="14">index</text><text x="34" y="14">copies</text><text x="92" y="14">full detail, in blocks</text><path class="store" d="M0 22h26v26h-26z"></path><path class="store" d="M34 22h8v26h-8z"></path><path class="store" d="M44 22h14v26h-14z"></path><path class="store" d="M60 22h24v26h-24z"></path><path class="store" d="M92 22h13v26h-13z"></path><path class="store" d="M107 22h13v26h-13z"></path><path class="store" d="M122 22h13v26h-13z"></path><path class="store" d="M137 22h13v26h-13z"></path><path class="store" d="M152 22h13v26h-13z"></path><path class="surface" d="M167 22h13v26h-13z"></path><path class="surface" d="M182 22h13v26h-13z"></path><path class="store" d="M197 22h13v26h-13z"></path><path class="store" d="M212 22h13v26h-13z"></path><path class="surface" d="M227 22h13v26h-13z"></path><path class="store" d="M242 22h13v26h-13z"></path><path class="store" d="M257 22h13v26h-13z"></path><path class="store" d="M272 22h13v26h-13z"></path><path class="store" d="M287 22h13v26h-13z"></path></svg>
+      <p>The browser reads a few blocks in full detail. It already has the index.</p>
+    </div>
+    </div>
+    <figcaption>Figure 2. What is inside a map file, and what the browser reads of it (bright).
+    A real file has many more blocks.</figcaption>
+  </figure>
+
+  <p>For example, the file of the layer <em>Settlement extent 2016 →</em> has
+  <!--[[[cog cog.out(km2(f.size_mib("settlement-era-b"), 1) + " MiB.") ]]]-->
+  4.7 MiB.
+  <!--[[[end]]]-->
+  To draw it for all the islands, the browser read 0.13 MiB of it, in two requests. We
+  measured that in December 2026, at the size of a laptop screen and of a phone.</p>
+
+  <p><strong>A time slider that downloads nothing.</strong> The obvious way to show 1985 and
+  1986 is to make two pictures. Instead, each square of the layer holds one number: the year
+  in which something was first built there. To show 1985, the map colours every square whose
+  year is 1985 or earlier. Your graphics card makes that comparison. When you move the
+  slider, the map only tells it another year (<a href="#figure-3">Figure 3</a>).</p>
+
+  <figure id="figure-3">
+    <div class="panels two">
+    <div class="panel">
+      <p><strong>The slider is at 1985</strong></p>
+      <svg class="wide years" viewBox="0 0 200 108" aria-hidden="true"><path class="empty" d="M0 0h50v36h-50z"></path><path class="surface" d="M50 0h50v36h-50z"></path><path class="surface" d="M100 0h50v36h-50z"></path><path class="empty" d="M150 0h50v36h-50z"></path><path class="surface" d="M0 36h50v36h-50z"></path><path class="surface" d="M50 36h50v36h-50z"></path><path class="surface" d="M100 36h50v36h-50z"></path><path class="empty" d="M150 36h50v36h-50z"></path><path class="empty" d="M0 72h50v36h-50z"></path><path class="empty" d="M50 72h50v36h-50z"></path><path class="empty" d="M100 72h50v36h-50z"></path><path class="empty" d="M150 72h50v36h-50z"></path><path class="lines" d="M50 0v108M100 0v108M150 0v108M0 36h200M0 72h200"></path><text class="on" x="75" y="23">1962</text><text class="on" x="125" y="23">1978</text><text class="off" x="175" y="23">1991</text><text class="on" x="25" y="59">1969</text><text class="on" x="75" y="59">1978</text><text class="on" x="125" y="59">1985</text><text class="off" x="175" y="59">2003</text><text class="off" x="75" y="95">1991</text><text class="off" x="125" y="95">2003</text><text class="off" x="175" y="95">2011</text></svg>
+      <p>Squares with 1985 or an earlier year are coloured.</p>
+    </div>
+    <div class="panel">
+      <p><strong>The slider is at 2005</strong></p>
+      <svg class="wide years" viewBox="0 0 200 108" aria-hidden="true"><path class="empty" d="M0 0h50v36h-50z"></path><path class="surface" d="M50 0h50v36h-50z"></path><path class="surface" d="M100 0h50v36h-50z"></path><path class="surface" d="M150 0h50v36h-50z"></path><path class="surface" d="M0 36h50v36h-50z"></path><path class="surface" d="M50 36h50v36h-50z"></path><path class="surface" d="M100 36h50v36h-50z"></path><path class="surface" d="M150 36h50v36h-50z"></path><path class="empty" d="M0 72h50v36h-50z"></path><path class="surface" d="M50 72h50v36h-50z"></path><path class="surface" d="M100 72h50v36h-50z"></path><path class="empty" d="M150 72h50v36h-50z"></path><path class="lines" d="M50 0v108M100 0v108M150 0v108M0 36h200M0 72h200"></path><text class="on" x="75" y="23">1962</text><text class="on" x="125" y="23">1978</text><text class="on" x="175" y="23">1991</text><text class="on" x="25" y="59">1969</text><text class="on" x="75" y="59">1978</text><text class="on" x="125" y="59">1985</text><text class="on" x="175" y="59">2003</text><text class="on" x="75" y="95">1991</text><text class="on" x="125" y="95">2003</text><text class="off" x="175" y="95">2011</text></svg>
+      <p>The numbers are the same. Only the comparison has changed.</p>
+    </div>
+    </div>
+    <figcaption>Figure 3. One set of numbers gives the map of every year (an invented example).
+    Squares without a year have nothing built on them.</figcaption>
+  </figure>
+
+  <p>We moved the slider through every year from 1900 to 2026 and watched the network: no
+  request. There are two exceptions. The GHSL layer holds square metres and not years, so
+  each of its dates is read from the file when you choose it. And if you choose the aerial
+  photograph that follows the slider, IGN sends a new photograph when the year changes.</p>
+
+  <p><strong>What we lose.</strong> A square has room for one year. So this kind of layer can
+  show a building appear, but never disappear. We accepted that because the datasets made to
+  record change show little loss, 0.017–0.052 % per year. What they did record has
+  <a href="about-the-data.html#loss">a layer of its own</a>.</p>
+
+  <p><a href="#table-3">Table 3</a> lists what we decided against.</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-3"><table class="options">
+    <caption id="table-3">Table 3. Decisions about the map</caption>
+    <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
+    <tbody>
+      <tr><td>Make a set of pictures for each year</td><td>It would take one set for every year from 1900 to 2026, and again for each layer, plus a server to cut them into pieces.</td></tr>
+      <tr><td>Use MapLibre, a popular map library</td><td>It cannot colour a square by the number in it, which is what the slider needs (<a href="https://github.com/maplibre/maplibre-gl-js/issues/4479">still open</a> in December 2026). OpenLayers can.</td></tr>
+      <tr><td>Keep one file for each island</td><td>We did, at first. You had to choose an island before you saw anything. Joining them made the files 22 % larger, because there is a lot of sea between the islands, but the browser reads the same amount.</td></tr>
+      <tr><td>Leave the empty sea out of the files</td><td>It made our test file only 5 % smaller, and the library that reads the files in the browser could not open it.</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>More detail, in our working notes: <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/viewer.md">how the map works</a> and <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/concepts.md">mapping terms, explained one by one</a>.</p>
+</section>
+
+<section id="counting">
+  <h2>Counting what is on the screen</h2>
+
+  <p>The panel beside the map says how many km² are built in the area that you see. Move the
+  map, and the number follows. The easy way to do this is to count the coloured pixels on the
+  screen. It gives a wrong answer, and the more you zoom out, the more wrong it is.</p>
+
+  <p><strong>Why we never count a zoomed-out map.</strong> When you zoom out, the browser
+  draws one of the smaller copies in the file. In a copy, one square stands for many. If we
+  coloured it only when most of them are built, villages would disappear from the map. So we
+  colour it when anything in it is built (<a href="#figure-4">Figure 4</a>). That is right for a picture and wrong
+  for a measurement (<a href="#table-4">Table 4</a>).</p>
+
+  <figure id="figure-4">
+    <div class="panels two">
+    <div class="panel">
+      <p><strong>Full detail</strong></p>
+      <svg class="few" viewBox="0 0 80 80" aria-hidden="true"><path class="empty" d="M0 0h80v80h-80z"></path><path class="surface" d="M10 10h10v10h-10zM20 10h10v10h-10zM60 20h10v10h-10zM50 50h10v10h-10zM60 50h10v10h-10zM60 60h10v10h-10z"></path><path class="lines" d="M10 0v80M0 10h80M20 0v80M0 20h80M30 0v80M0 30h80M40 0v80M0 40h80M50 0v80M0 50h80M60 0v80M0 60h80M70 0v80M0 70h80"></path></svg>
+      <p>Six small squares are built.</p>
+    </div>
+    <div class="panel">
+      <p><strong>Zoomed out</strong></p>
+      <svg class="few" viewBox="0 0 80 80" aria-hidden="true"><path class="empty" d="M0 0h80v80h-80z"></path><path class="surface" d="M0 0h40v40h-40zM40 0h40v40h-40zM40 40h40v40h-40z"></path><path class="lines" d="M40 0v80M0 40h80"></path></svg>
+      <p>The same land in four large squares. Three have something built in them, so all of
+      their land is coloured.</p>
+    </div>
+    </div>
+    <figcaption>Figure 4. The same place in full detail and zoomed out (an invented
+    example).</figcaption>
+  </figure>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-4"><table>
+    <caption id="table-4">Table 4. What you would measure by counting coloured squares: the layer
+    Settlement extent 2016 →, all the islands</caption>
+    <thead><tr><th>what you count</th><th class="num">km²</th><th class="num">times the real area</th></tr></thead>
+    <tbody>
+      <tr><td>The picture in full detail</td><td class="num"><!--[[[cog cog.out(km2(area("settlement-era-b"), 1)) ]]]-->
+      262.5
+  <!--[[[end]]]--></td><td class="num">—</td></tr>
+      <tr><td>A copy with 8× fewer squares in each direction</td><td class="num"><!--[[[cog cog.out(f"{f.zoomed_out(8)[0]:,.1f}") ]]]-->
+      1,415.4
+  <!--[[[end]]]--></td>
+      <td class="num"><!--[[[cog cog.out(f"{f.zoomed_out(8)[1]:.1f}×") ]]]-->
+      5.4×
+  <!--[[[end]]]--></td></tr>
+      <tr><td>A copy with 32× fewer</td><td class="num"><!--[[[cog cog.out(f"{f.zoomed_out(32)[0]:,.1f}") ]]]-->
+      4,022.6
+  <!--[[[end]]]--></td>
+      <td class="num"><!--[[[cog cog.out(f"{f.zoomed_out(32)[1]:.1f}×") ]]]-->
+      15.3×
+  <!--[[[end]]]--></td></tr>
+    </tbody>
+  </table></div>
+
+  <p>The last row is more than half of all the land in the islands. We cannot correct it with
+  a factor either, because the error depends on how close together the buildings are. In the
+  smallest of these copies it is
+  <!--[[[cog cog.out(f"{f.zoomed_out(32, "Gran Canaria")[1]:.0f}×") ]]]-->
+  12×
+  <!--[[[end]]]-->
+  on Gran Canaria and
+  <!--[[[cog cog.out(f"{f.zoomed_out(32, "El Hierro")[1]:.0f}×") ]]]-->
+  43×
+  <!--[[[end]]]-->
+  on El Hierro, where the houses are scattered.</p>
+
+  <p><strong>What the map does instead</strong> depends on how much you see:</p>
+  <ul>
+    <li><strong>Up to about the size of an island:</strong> the browser reads the squares in
+    full detail and adds up their areas. It does this once for all the years, so the slider
+    still downloads nothing. The area of a square at each latitude comes from our build, in a
+    small table. So the browser and the build cannot disagree about it.</li>
+    <li><strong>More than that:</strong> the browser adds up the totals that we published for
+    each island on the screen.</li>
+  </ul>
+  <p>The two numbers do not mean the same. The first is the area on the screen, and the
+  second is the area of whole islands. The text under the number says which one you are
+  reading: “in view”, or the names of the islands. The GHSL layer and <em>Built-up gained and
+  lost</em> always show whole islands.</p>
+
+  <p>We changed twice how the map chooses between the two (<a href="#table-5">Table 5</a>). It now looks at the size
+  of the view, measured in blocks of the file.</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-5"><table class="options">
+    <caption id="table-5">Table 5. Decisions about when to count</caption>
+    <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
+    <tbody>
+      <tr><td>Choose by the number of squares in the view</td><td>The browser cannot read less than a whole block. In our test, a view with 16× more squares than another took the same time, about a quarter of a second (280 ms).</td></tr>
+      <tr><td>Choose by the number of blocks that the view touches</td><td>That number changes when you move the map a little, even at the same zoom. The panel jumped between the area on the screen and the area of all Gran Canaria.</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>More detail, in our working notes: <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/viewer.md#5-the-readout-follows-the-map">how the number follows the map</a>.</p>
+</section>
+
+<section id="numbers">
+  <h2>How every published number is traced</h2>
+
+  <p>People quote the numbers of a map like this one, so a wrong number does harm. A number in
+  a text is a copy. When we build the layers again, the layers change and the text does not.
+  It happened to us: on 2026-09-21 the site said that the year was unknown for 43 % of the
+  land in a settlement layer. That was an early measurement of the original dataset. In the
+  layer that we had published, it was 37 %.</p>
+
+  <p>So now a program reads every number in this page, in
+  <a href="about-the-data.html">About the data</a>, in the texts of the map and in the
+  README. Each number must be one of these:</p>
+  <ul>
+    <li><strong>Generated.</strong> The text holds a line of Python, and a program writes the
+    result next to it. After a new build, it writes the new result.</li>
+    <li><strong>Declared.</strong> We measured it once, for example in the test that ruled out
+    a dataset. It is in a list that says what it is and where it comes from. We never update
+    it, because it is the reason for a decision.</li>
+    <li><strong>Not a measurement.</strong> A date, or the number of a section.</li>
+  </ul>
+
+  <p>This is a generated number in the source of <a href="about-the-data.html">About the
+  data</a>. The browser shows only the second line and the last one:</p>
+
+  <div class="table-wrap code" role="region" tabindex="0" aria-label="A generated number in the source of a page"><pre><code>&lt;!--&#91;[[cog cog.out(km2(area("buildings-dated"))) ]]&#93;--&gt;<!--[[[cog cog.out(km2(area("buildings-dated"))) ]]]-->
+  104.33
+<!--[[[end]]]-->&lt;!--&#91;[[end]]&#93;--&gt;
+km² of buildings</code></pre></div>
+
+  <p><strong>When a number is none of these</strong>, a test fails and gives the number and
+  the file. Then the change cannot be merged, and the program that puts the site together
+  stops. Two more tests close the easy ways around it. One looks for current numbers that
+  somebody typed by hand. The other asks for the digits next to words such as “a quarter”.</p>
+
+  <p><strong>What this cannot do.</strong> A program does not know if we generated the right
+  number, or if the sentence around it is true. So somebody has to read them. The site cannot
+  be put together until a named reviewer, a person or an AI agent, has recorded that they read
+  this exact set of numbers. The first time, the reader found a sentence that gave a share of
+  the built area as a share of the buildings.</p>
+
+  <p>We decided against listing every number in our working notes in the same way: there were
+  about 1,400 of them. There, each section says where its numbers come from.</p>
+
+  <p>More detail, in our working notes: <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/design/figure-provenance.md">how the numbers are traced, and the limits of it</a>.</p>
+</section>
+
+<section id="hosting">
+  <h2>Hosting and cost</h2>
+
+  <p>We designed SensiSat for about 1,000 visitors a month. At that size almost any host is
+  free, so we looked at what happens if many more people come. <a href="#table-6">Table 6</a> shows what runs
+  where.</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-6"><table>
+    <caption id="table-6">Table 6. What runs where, and what it costs (prices of December 2026)</caption>
+    <thead><tr><th>what</th><th>where</th><th>cost</th></tr></thead>
+    <tbody>
+      <tr><td>The pages, the styles and the script</td><td>Cloudflare Workers, as static files</td><td><a href="https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/">Free, without a limit</a></td></tr>
+      <tr><td>The map files</td><td>Cloudflare R2, a file store like Amazon S3</td><td><a href="https://developers.cloudflare.com/r2/pricing/">Downloads are free</a>, whatever their size. The first 10,000,000 reads a month are free too, and then $0.36 per million.</td></tr>
+      <tr><td>Building the layers</td><td>A laptop</td><td>Nothing</td></tr>
+      <tr><td>The tests of each change</td><td>GitHub</td><td>Free for a public repository</td></tr>
+    </tbody>
+  </table></div>
+
+  <p><strong>What a crowd would cost.</strong> When you open the map, the browser reads the
+  index once and the first layer in three requests. Say that a visitor who looks around makes
+  50 reads. Then 200,000 visits a month are free. A million visits would make 50,000,000 reads,
+  and we would pay for 40,000,000 of them, about $14.40 in total.</p>
+
+  <p><strong>Limits that we set ourselves:</strong></p>
+  <ul>
+    <li><strong>Size.</strong> The program that puts the site together refuses to publish more
+    than 100 MiB. Today the map files have
+    <!--[[[cog cog.out(km2(f.size_published(), 1) + " MiB.") ]]]-->
+    67.5 MiB.
+  <!--[[[end]]]--></li>
+    <li><strong>Few requests.</strong> The map used to read 64 small files to learn which
+    layers there are, and its script came in 248 pieces from somebody else’s server. Now
+    there is one index and one script, both ours.</li>
+    <li><strong>Known addresses only.</strong> The site tells your browser which servers it may
+    use (a Content Security Policy). The browser refuses any other.</li>
+    <li><strong>Photographs only if you ask.</strong> The map starts with a plain
+    background. It loads aerial photographs only when you choose them.</li>
+  </ul>
+
+  <p><strong>The weak point is other people’s servers.</strong> The background map and the
+  photographs come from Esri and IGN. If they stop answering, you still see our layers, but
+  with nothing behind them.</p>
+
+  <p><a href="#table-7">Table 7</a> lists what we decided against.</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-7"><table class="options">
+    <caption id="table-7">Table 7. Decisions about hosting</caption>
+    <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
+    <tbody>
+      <tr><td>Run a tile server: a program that cuts pictures of the map when a visitor asks for them</td><td>It adds work, cost and something that can fail to every request. Our largest layer has <!--[[[cog cog.out(km2(max(f.size_mib(x) for x in f.stats()), 1) + " MiB,") ]]]-->
+      12.5 MiB,
+  <!--[[[end]]]--> and the browser can read it in pieces by itself.</td></tr>
+      <tr><td>Use a host that charges for downloads</td><td>The bill would grow with the number of visitors. With 4,000 GB in a month, Amazon CloudFront would cost about $255 (list price of September 2026). Here it is nothing.</td></tr>
+      <tr><td>Put a small program of ours in front of the files, to cut them</td><td>We did that for four days (<a href="#mistakes">Section 8</a>). On the free plan, it could handle files of up to about 8.5 MiB.</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>More detail, in our working notes: <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/design/scaling.md">hosting, costs and limits</a>.</p>
+</section>
+
+<section id="changes">
+  <h2>How changes are made</h2>
+
+  <p>SensiSat is made by one person, Luca Lovagnini, a software engineer, with AI coding
+  agents. The agents (Claude, by Anthropic) write most of the code and most of the texts, this
+  page included. Luca decides what to build and what to publish, and judged the aerial
+  photographs. Nearly every commit names the agent as co-author.</p>
+
+  <p>Today, every change goes the same way:</p>
+  <ol>
+    <li>The work is described in <a href="https://github.com/LucaLovagnini/sensi-sat/issues">a public issue</a> on GitHub.</li>
+    <li>An agent makes the change on a branch and opens a pull request.</li>
+    <li>GitHub runs the tests, also the ones that check the numbers
+    (<a href="#numbers">Section 5</a>). If one fails, the change cannot be merged.</li>
+    <li>Reviewers read the change: separate Claude sessions that did not write it, and
+    <a href="https://www.coderabbit.ai/">CodeRabbit</a>, an AI review service.</li>
+    <li>We check each comment against the code and answer it. We fix the problem, or say why the
+    comment is wrong, or open an issue for later.</li>
+    <li>The change is merged. That does not publish it: publishing is a separate step.</li>
+  </ol>
+
+  <p><strong>What this does not give us.</strong> No second person reads the code. The
+  reviewers are AI models too, so they can miss the same things as the model that wrote the
+  change. CodeRabbit says that it uses models from OpenAI and Anthropic, so it may even be the
+  same family. And GitHub counts a review that was skipped as passed, so we have to look that
+  each one really took place. We also measure how much of the code the tests run, but we do
+  not demand a minimum yet.</p>
+
+  <p><a href="#table-8">Table 8</a> lists what we decided against.</p>
+
+  <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-8"><table class="options">
+    <caption id="table-8">Table 8. Decisions about how we work</caption>
+    <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
+    <tbody>
+      <tr><td>Let the AI reviewer block a change until it approves</td><td>It is sometimes wrong. If it could block at random, we would learn to click past it. So the review must take place and every comment must be answered, but we do not need its approval.</td></tr>
+      <tr><td>Rely on checks that run on our own computer</td><td>One option of git skips them. We keep them as a reminder, and GitHub runs the ones that count.</td></tr>
+    </tbody>
+  </table></div>
+
+  <p>More detail: <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/CONTRIBUTING.md">how to contribute</a> and
+  <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/decisions.md">the list of our decisions</a>.</p>
+</section>
+
+<section id="mistakes">
+  <h2>What went wrong</h2>
+
+  <p>These are the mistakes that taught us most.</p>
+
+  <p><strong>We threw away our first accuracy check.</strong> We compared 500 squares of the
+  building layer, each 10 m wide, with aerial photographs. But a typical building here covers
+  about 120 m², little more than one such square. So most of the squares that we had picked on
+  built land lay on the edge of a building (64–87 %, depending on the kind of square). And in a
+  photograph you see the roof, which can appear several metres away from the walls. We were
+  measuring that shift, not the map. We started again with 911 squares of 30 m.
+  <em>What we learned:</em> the thing you compare must be larger than the error of both
+  sources.</p>
+
+  <p><strong>One map showed 48× too much, and every check passed.</strong> We gave a
+  wrong setting to the library that writes our files, and it turned some zeros into ones. In the layer <em>Built-up gained and lost</em>,
+  a one means “new”. For 2018 to 2021, the map showed 92.9 km² of new built-up land, and the
+  right number was 1.95 km². Every check passed, because they all measured the data in memory,
+  before it was written. <em>What we learned:</em> check the file that people download.</p>
+
+  <p><strong>We put the map online and its layers did not appear.</strong> The whole site
+  depends on reading files in pieces, and our first host does not support that. When the
+  browser asked for the first kilobyte, it got the whole file, and the library refused it. The
+  page looked fine, but the map was empty. We wrote a small program that cut the files on the
+  server, and four days later we moved them to a store that does it by itself. <em>What we
+  learned:</em> before you build on a feature, test it on the real host.</p>
+
+  <p><strong>A year did not mean what we thought.</strong> We took the year in the property
+  register as the year in which a building went up. The register’s own documentation says that
+  a major renovation replaces it. We found out when we compared the map with photographs: about
+  a third (32.6 ± 9.6 %) of the squares that the map shows as new from 2015 to 2024 already had
+  a building in 2015. Renovation is only one of the reasons. No automatic check could have seen it,
+  because a building with a wrong year still counts in the right total. <em>What we
+  learned:</em> read how the source defines each field, and let a person look at the
+  result.</p>
+
+  <p><strong>We counted checks that never ran.</strong> A build once said that 217 of 217
+  checks had passed. 49 of them had not run at all. <em>What we learned:</em> there are three
+  results, not two: passed, failed and skipped.</p>
+
+  <p><strong>We lost our plan.</strong> It was a file on one computer, and the coding tool
+  deleted it when it cleaned up old sessions. Our code still pointed to its decisions by
+  number. We put together again what we could, and marked what was lost. <em>What we
+  learned:</em> plans now live in public issues, and decisions in the repository.</p>
+
+  <p>More detail, in our working notes: <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/validation.md">the two accuracy checks</a>, <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/viewer.md">problems that only a browser could show</a> and <a href="https://github.com/LucaLovagnini/sensi-sat/blob/main/docs/decisions.md">the decisions that we recovered</a>.</p>
+</section>
+
+<footer>
+  <p>SensiSat · built from open data · maintained by
+  <a href="https://github.com/LucaLovagnini/sensi-sat">Luca Lovagnini</a> · <a href="https://github.com/LucaLovagnini/sensi-sat/issues/new?template=report-an-error.yml">Found an error? Tell us</a> ·
+  <a href="https://github.com/LucaLovagnini/sensi-sat#readme">README</a> ·
+  <a href="about-the-data.html">About the data</a> ·
+  <a href="index.html">back to the map</a></p>
+</footer>
+
+</article>
+</body>
+</html>

@@ -252,3 +252,21 @@ def test_the_layers_named_as_marking_no_data_are_the_ones_that_do():
             if src.nodata == 0:
                 marked.append(title)
     assert sorted(named) == sorted(marked)
+
+
+@pytest.mark.parametrize("place", ["all islands", "Gran Canaria", "El Hierro"])
+def test_the_zoomed_out_copies_were_measured_on_the_published_layer(place):
+    """The page sets them beside the layer's area, which is generated. After a rebuild that
+    changes the layer, run scripts/analysis_25_zoomed_out_copies.py again."""
+    full, once = facts.zoomed_out(1, place)
+    assert once == 1.0
+    assert full == pytest.approx(facts.area("settlement-era-b", None if place == "all islands" else place), abs=0.06)
+    areas = [facts.zoomed_out(n, place)[0] for n in (1, 2, 4, 8, 16, 32)]
+    assert areas == sorted(areas) and areas[-1] > 10 * full
+
+
+@pytest.mark.needs_rasters
+def test_the_zoomed_out_copies_are_still_what_the_file_holds():
+    import pandas as pd
+    from analysis_25_zoomed_out_copies import OUT, measure
+    pd.testing.assert_frame_equal(measure(), pd.read_csv(OUT))

@@ -54,7 +54,7 @@ VIEWER = ROOT / "viewer"
 SIZE_BUDGET_MIB = 100.0
 
 # Files the viewer needs. Anything not listed does not reach the public host.
-VIEWER_FILES = ["index.html", "about-the-data.html", "style.css", "about.css",
+VIEWER_FILES = ["index.html", "about-the-data.html", "how-it-works.html", "style.css", "about.css",
                 "ol.css", "app.bundle.js",
                 # The tab icon (the .ico for browsers and pages that ask for
                 # /favicon.ico) and the picture a shared link shows, which other

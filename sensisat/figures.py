@@ -1,7 +1,7 @@
 """Where every published number comes from — the extractor behind the figure gate.
 
 Numbers reach readers through three kinds of surface, and every one is a copy of
-something the pipeline computed: prose (`viewer/about-the-data.html`, `README.md`,
+something the pipeline computed: prose (the pages in `PAGES`, `README.md`,
 `docs/*.md`, `CLAUDE.md`), the viewer's strings (`viewer/text.en.js`, and every other
 module of the map), and the STAC descriptions. A copy goes stale in silence, so every
 figure a reader can see must be one of three things:
@@ -495,7 +495,10 @@ def generated_regions(text: str) -> list[list[str]]:
 # The surfaces
 # ---------------------------------------------------------------------------
 
-PAGE = ROOT / "viewer" / "about-the-data.html"
+#: The public pages in English. The map's own page is not here: its words are in
+#: `text.en.js`, and `index.html` states no figure but years and one date.
+PAGES = ["viewer/about-the-data.html", "viewer/how-it-works.html"]
+PAGE = ROOT / PAGES[0]
 APP_JS = ROOT / "viewer" / "app.js"
 README = ROOT / "README.md"
 
@@ -543,7 +546,7 @@ def is_spanish(rel: str) -> bool:
 
 
 PROSE_SURFACES = [
-    "viewer/about-the-data.html", *spanish_pages(), "README.md", "CLAUDE.md",
+    *PAGES, *spanish_pages(), "README.md", "CLAUDE.md",
     *sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs").rglob("*.md")),
 ]
 SECTION_SURFACES = ["CLAUDE.md",
@@ -573,7 +576,7 @@ def _spanish_page_figures(text: str) -> set[str]:
 
 def token_level_figures() -> dict[str, set[str]]:
     out = {
-        "viewer/about-the-data.html": figures_in(PAGE.read_text(), html=True),
+        **{rel: figures_in(read(rel), html=True) for rel in PAGES},
         "README.md": figures_in(README.read_text(), html=False),
     }
     for rel in spanish_pages():
@@ -585,7 +588,7 @@ def token_level_figures() -> dict[str, set[str]]:
 
 def current_exemptions() -> dict[str, dict[str, int]]:
     out = {
-        "viewer/about-the-data.html": exemption_counts(PAGE.read_text(), html=True),
+        **{rel: exemption_counts(read(rel), html=True) for rel in PAGES},
         "README.md": exemption_counts(README.read_text(), html=False),
     }
     for rel in spanish_pages():
@@ -821,10 +824,9 @@ def figure_set(texts: dict[str, str] | None = None) -> dict:
     fact the map's texts use, by the entry that uses it.
     """
     from .provenance import HISTORICAL
-    page, readme = (read(r, texts) for r in ("viewer/about-the-data.html", "README.md"))
     tokens = {
-        "viewer/about-the-data.html": sorted(figures_in(page, html=True)),
-        "README.md": sorted(figures_in(readme, html=False)),
+        **{rel: sorted(figures_in(read(rel, texts), html=True)) for rel in PAGES},
+        "README.md": sorted(figures_in(read("README.md", texts), html=False)),
     }
     for rel in spanish_pages():
         tokens[rel] = sorted(_spanish_page_figures(read(rel, texts)))
@@ -844,7 +846,7 @@ def figure_set(texts: dict[str, str] | None = None) -> dict:
                                 if figures_in(b, html=False)}
         out["declarations"][rel] = [m.group("sources") + " @ " + m.group("date")
                                     for m in declarations(md)]
-    for rel in ["viewer/about-the-data.html", *spanish_pages(), "README.md", *SECTION_SURFACES]:
+    for rel in [*PAGES, *spanish_pages(), "README.md", *SECTION_SURFACES]:
         regions = generated_regions(read(rel, texts))
         if regions:
             out["generated"][rel] = regions

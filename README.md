@@ -13,6 +13,10 @@ public page: [sensisat.org/about-the-data.html](https://sensisat.org/about-the-d
 The numbers below are M0's measurements of the *source* products (2026-09-19), not
 the totals of the layers SensiSat publishes; the page states the difference.
 
+**How it is built, and why, is on a page for software engineers:
+[sensisat.org/how-it-works](https://sensisat.org/how-it-works).** It has the whole system in
+one diagram, what we decided against, and what went wrong.
+
 ## The finding that shapes everything else
 
 There is no single number for "how much of the Canaries is built". Measured across
@@ -82,7 +86,7 @@ Next is M5: a per-zone statistics panel, attribution, releases.
 ## Licence
 
 Code: MIT (`LICENSE`). Published layers, statistics, evidence tables, documentation
-and the public page: **CC BY 4.0** (`LICENSE-DATA.md`, which also lists every
+and the public pages: **CC BY 4.0** (`LICENSE-DATA.md`, which also lists every
 source's own terms and the attribution to give when reusing). Two things inside them
 are not ours to license: the island outlines every layer is clipped to are
 © OpenStreetMap contributors under the ODbL, and three documentation figures carry

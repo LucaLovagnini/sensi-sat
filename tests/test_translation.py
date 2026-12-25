@@ -183,7 +183,20 @@ def test_no_spanish_yet_is_said_and_is_not_a_failure(tmp_path, capsys):
 
 def test_the_pages_checked_are_the_pages_shipped():
     from publish import VIEWER_FILES
-    assert sorted(translation.PAGES) == sorted(n for n in VIEWER_FILES if n.endswith(".html"))
+    assert sorted([*translation.PAGES, *translation.ENGLISH_ONLY]) == sorted(
+        n for n in VIEWER_FILES if n.endswith(".html"))
+    assert all(translation.ENGLISH_ONLY.values()), "say why a page has no Spanish version"
+
+
+def test_an_english_only_page_has_no_spanish_and_is_linked_in_english(site):
+    """A Spanish page links to it one folder up, and a Spanish copy, which nothing would
+    compare, is refused."""
+    page = next(iter(translation.ENGLISH_ONLY))
+    link = translation._Element("a", 1, 0, 0, [("href", page, 0, 0)])
+    assert translation._in_spanish(link, "href", page, "about-the-data.html") == f"../{page}"
+    assert problems(site) == []
+    (site / "es" / page).write_text("<p>Hola</p>")
+    assert problems(site) == [f"viewer/es/{page}: the check does not know this file"]
 
 
 #: One break at a time: (file, old, new, and what the message must hold).
@@ -745,6 +758,7 @@ def repository(site, monkeypatch) -> Path:
     (site / "app.js").write_text("import { T } from './text.js';\n")
     (site / "text.js").write_text("import en from './text.en.js';\nimport es from './text.es.js';\n")
     (site.parent / "README.md").write_text("")
+    (site / "how-it-works.html").write_text("")            # in figures.PAGES, English only
     for name, path in (("ROOT", ""), ("APP_JS", "viewer/app.js"), ("PAGE", "viewer/about-the-data.html"),
                        ("README", "README.md")):
         monkeypatch.setattr(figures, name, (site.parent / path).resolve())

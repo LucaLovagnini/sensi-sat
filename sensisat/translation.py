@@ -66,8 +66,13 @@ from .figures import (
 )
 
 VIEWER = ROOT / "viewer"
-#: The pages the site serves. tests/test_translation.py compares this with publish.py.
+#: The pages the site serves in both languages. A page is here or in ENGLISH_ONLY:
+#: tests/test_translation.py compares the two with what publish.py ships, so a new page
+#: fails until someone decides.
 PAGES = ("index.html", "about-the-data.html")
+#: Pages with no Spanish version on purpose, and why. A Spanish file of one is refused, as
+#: any unknown file in `viewer/es/` is, and a Spanish page links to the English one.
+ENGLISH_ONLY = {"how-it-works.html": "its readers are software engineers (decided by the owner, issue #85)"}
 TEXTS_EN, TEXTS_ES = "text.en.js", "text.es.js"
 SITE = "https://sensisat.org/"
 
