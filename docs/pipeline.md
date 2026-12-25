@@ -314,6 +314,15 @@ last command above needs only those, asks no server for the data, and leaves the
 layers as they are, byte for byte. `build.py --all` builds the later layer first for the
 same reason. Until issue #58 is closed, never run it, nor any build without `--no-seam`.
 
+Since 2026-12-25 the island files of that layer say how they were drawn. In a checkout whose
+files are older than that mark, every build is refused, even of another layer, until that same
+command has run once. It marks the files and changes no published byte.
+
+**A build that stops halfway** can leave statistics that do not match the files, and a survey
+year from the build before. `publish.py` refuses a map whose areas are not those of its
+statistics, but it cannot see a wrong survey year. Run such a build again in full, without
+`--skip-existing`.
+
 The first run of anything cadastral downloads 88 municipality archives from the
 Spanish Catastro. That is the one slow step, it is cached, and only the building
 files are unpacked — the building-part files are three times the size and nothing

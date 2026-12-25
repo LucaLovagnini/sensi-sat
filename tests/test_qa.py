@@ -465,10 +465,12 @@ def test_an_island_file_drawn_the_old_way_is_not_joined(tmp_path, tiny_transform
 
     spec, years = LAYERS["settlement-era-a"], np.zeros((2, 32, 32), "uint8")
     old = _island_file(tmp_path / "old.tif", years, tiny_transform)
-    assert "not marked" in qa.fits_layer(old, spec)
+    assert "does not say how it was drawn" in qa.fits_layer(old, spec)
     assert "--layer settlement-era-a --no-seam" in qa.fits_layer(old, spec)
     new = _island_file(tmp_path / "new.tif", years, tiny_transform, **{DRAWING_TAG: spec.drawing})
     assert qa.fits_layer(new, spec) is None
+    other = _island_file(tmp_path / "other.tif", years, tiny_transform, **{DRAWING_TAG: "some other way"})
+    assert "drawn in another way (some other way)" in qa.fits_layer(other, spec)
     later = _island_file(tmp_path / "later.tif", years[:1], tiny_transform)
     assert qa.fits_layer(later, LAYERS["settlement-era-b"]) is None, "a layer that names no drawing needs no mark"
 

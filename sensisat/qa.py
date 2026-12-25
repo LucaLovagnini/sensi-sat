@@ -273,8 +273,9 @@ def fits_layer(path: Path, spec) -> str | None:
     if bands == spec.bands and abs(step / spec.pixel_deg - 1) < 1e-6:
         if drawing == spec.drawing:
             return None
-        return (f"{path.parent.name}/{path.name} was drawn in another way ({drawing or 'not marked'}), "
-                f"and the layer is now drawn with {spec.drawing or 'no mark'}: "
+        why = (f"was drawn in another way ({drawing}), and the layer is now drawn with {spec.drawing or 'no mark'}"
+               if drawing else "does not say how it was drawn, so its years may be the old ones")
+        return (f"{path.parent.name}/{path.name} {why}: "
                 f"rebuild it with python scripts/build.py --layer {spec.name} --no-seam")
     return (f"{path.parent.name}/{path.name} has {bands} band(s) and pixels of {step:.4g} degrees, "
             f"and the layer is now {spec.bands} band(s) and {spec.pixel_deg:.4g} ({spec.resolution_m} m): "
