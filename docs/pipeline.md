@@ -208,7 +208,7 @@ Evolution square, there is one right answer for each, and it can be read in the 
 file. Each tile was put on the grid a second time by GDAL's own reprojection, which our code
 does not use here. In the new file every settled square carries the value of the WSF
 Evolution square around it (100 %). In the old one 9.6 % did not, and they matched best
-one to three squares away, on every island.
+1 to 3 squares away, on every island.
 
 **What this does not repair.** WSF Evolution is itself out of line with what stands on the
 ground. In its true position it fits the places of WSF Tracker best when it is moved, and
@@ -216,12 +216,15 @@ the buildings of the cadastre agree on where:
 
 | where | WSF Evolution lies, against WSF Tracker | against the cadastre |
 |---|---|---|
-| Gran Canaria, south of 28.01° N | 14 m north | 12 m north |
-| Gran Canaria, north of it | 15 m north, 3 m east | 16 m north, 4 m east |
-| La Palma | 37 m north, 22 m east | 36 m north, 23 m east |
-| La Gomera | 16 m north, 19 m east | 23 m north, 17 m east |
-| Tenerife, north of 28.01° N | 8 m south, 12 m west | 8 m south, 13 m west |
-| Fuerteventura and Lanzarote | within 5 m | within 4 m |
+| Gran Canaria, south of 28.01° N | 14 m north | 13 m north, 1 m west |
+| Gran Canaria, north of it | 15 m north, 4 m east | 17 m north, 4 m east |
+| La Palma | 38 m north, 22 m east | 37 m north, 24 m east |
+| La Gomera | 17 m north, 19 m east | 24 m north, 17 m east |
+| Tenerife, north of 28.01° N | 8 m south, 12 m west | 7 m south, 13 m west |
+| Fuerteventura and Lanzarote | about 6 m at most | about 4 m at most |
+
+El Hierro, La Graciosa and the southern tip of Tenerife are not in the table: each part has
+less than 2 km² of settled land, too little for a clear best fit.
 
 So the two halves of Gran Canaria now agree, where before the southern one was about 30 m
 further north. But on La Palma, La Gomera and Tenerife the old mistake happened to push the
@@ -310,6 +313,18 @@ the island), and its years from the WSF Evolution tiles in `data/raw/wsf_evoluti
 last command above needs only those, asks no server for the data, and leaves the other six
 layers as they are, byte for byte. `build.py --all` builds the later layer first for the
 same reason. Until issue #58 is closed, never run it, nor any build without `--no-seam`.
+
+Since 2026-12-25 the island files of that layer say how they were drawn. In a checkout whose
+files are older than that mark, any build that would keep one of them is refused, even a build
+of another layer, until that same command has run once. `build.py --all` keeps none, so nothing
+stops it there: the warning above still holds. If the years in the files were already the
+corrected ones, the command marks the files and changes no published byte. If they were the
+old ones, it draws them again, and the map and its statistics change.
+
+**A build that stops halfway** can leave statistics that do not match the files, and a survey
+year from the build before. `publish.py` refuses a map whose areas are not those of its
+statistics, but it cannot see a wrong survey year. Repeat the same command for the layers it was
+building (`--layer`), without `--skip-existing`; not `--all`, while issue #58 is open.
 
 The first run of anything cadastral downloads 88 municipality archives from the
 Spanish Catastro. That is the one slow step, it is cached, and only the building

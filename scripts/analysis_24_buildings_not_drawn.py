@@ -28,6 +28,11 @@ from rasterio.features import rasterize
 from rasterio.windows import Window, from_bounds
 from rasterio.windows import transform as window_transform
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat.catalog import mosaic_path
 from sensisat.config import FIGURES, PROCESSED
 from sensisat.datasets import cadastre

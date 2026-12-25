@@ -16,6 +16,8 @@ published files: `archipelago.tif`, which stays on the server, and the one that 
    not made from: the places of WSF Tracker, and the buildings of the cadastre standing by
    2015. The overlap of the two maps is computed at every shift; where it is largest, they
    fit best. This offset belongs to WSF Evolution, and no placement of ours can remove it.
+   It is left empty where less than 2 km² is settled (La Graciosa, El Hierro and the southern
+   tip of Tenerife): so little land has no clear best fit.
 
 A shift is written in metres to the north and to the east of the true position.
 
@@ -41,6 +43,11 @@ from rasterio.enums import Resampling
 from rasterio.vrt import WarpedVRT
 from rasterio.windows import Window
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat import derive
 from sensisat import encoding as enc
 from sensisat.catalog import mosaic_path
@@ -53,6 +60,7 @@ OUT = FIGURES / "data"
 NEW = mosaic_path(PROCESSED, "settlement-era-a")
 OLD = NEW.with_name("archipelago.tif")
 REACH = 6                                       # 10 m squares, in each direction
+LEAST_SETTLED_KM2 = 2                           # below it, WSF Evolution's own offset is not given
 #: The edges of the tiles that cross an island, where the join changed from one to the next.
 NORTH_EDGE, WEST_EDGE, EAST_EDGE = 28.01018921107398, -17.98984154283436, -14.010215002656471
 
@@ -137,7 +145,7 @@ def island(name: str) -> tuple[dict, list[dict]]:
     positions = []
     for part, tile, where in part_of(name, lon, lat):
         truth = np.pad(tile_years(tile, transform, shape), REACH)
-        entry = {"island": name, "part": part, "tile": tile}
+        entry = {"island": name, "part": part, "tile": tile, "settled_km2": km2((new > 0) & where)}
         settled = np.nonzero((new > 0) & where)
         middle = math.cos(math.radians(lat[settled[0]].mean()))
         north, east = PIXEL_DEG * EARTH_MERIDIONAL_M_PER_DEG, PIXEL_DEG * EARTH_EQUATORIAL_M_PER_DEG * middle
@@ -155,14 +163,19 @@ def island(name: str) -> tuple[dict, list[dict]]:
             # The layer shows at a square what the tile has r rows further south: drawn too far north.
             entry |= {f"{label}_north_m": round(r) * north, f"{label}_east_m": -round(c) * east,
                       f"{label}_match_pct": 100 * at_zero, f"{label}_best_match_pct": 100 * best}
-        everything = int((truth[REACH:-REACH, REACH:-REACH] > 0)[where & land].sum())
+        # The same ground is asked at every shift, so both counts below are of one population.
+        ground = where & land
+        seen = {(dr, dc): int((truth[REACH + dr:REACH + dr + shape[0], REACH + dc:REACH + dc + shape[1]] > 0)[ground].sum())
+                for dr in range(-REACH, REACH + 1) for dc in range(-REACH, REACH + 1)}
         for label, other in (("tracker", later), ("buildings", buildings)):
             at = np.nonzero(other & where)
 
-            def overlap(dr, dc, at=at, everything=everything):
+            def overlap(dr, dc, at=at, seen=seen):
                 both = int((under(at, dr, dc) > 0).sum())
-                return both / (everything + at[0].size - both)
+                return both / (seen[dr, dc] + at[0].size - both)
             r, c, best, at_zero = best_shift(overlap)
+            if entry["settled_km2"] < LEAST_SETTLED_KM2:
+                r = c = math.nan
             # WSF Evolution fits best when read r rows further south: it lies that far south itself.
             entry |= {f"own_north_m_{label}": -r * north, f"own_east_m_{label}": c * east,
                       f"overlap_{label}": at_zero, f"best_overlap_{label}": best}
@@ -185,7 +198,7 @@ def main() -> None:
     moved["places_that_differ"] = moved["places_that_differ"].astype(int)
     moved = moved.round({c: 1 if "_pct" in c else 2 for c in moved.columns if c != "island"})
     position = pd.DataFrame([p for _, ps in results for p in ps])
-    position = position.round({c: 3 if "overlap" in c else 1 for c in position.columns[3:]})
+    position = position.round({c: 3 if "overlap" in c else 2 if "km2" in c else 1 for c in position.columns[3:]})
     pd.set_option("display.width", 250, "display.max_columns", 40)
     print(moved.to_string(index=False), "\n")
     print(position.to_string(index=False))

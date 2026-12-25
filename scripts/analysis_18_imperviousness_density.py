@@ -25,6 +25,11 @@ from rasterio.features import geometry_mask, rasterize
 from rasterio.merge import merge
 from rasterio.warp import Resampling, reproject
 warnings.filterwarnings("ignore")
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat import zones
 from sensisat.config import FIGURES, ISLAND_BBOX, RAW
 from sensisat.datasets import ghsl, wsf, wsf_tracker as wt

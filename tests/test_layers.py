@@ -311,7 +311,10 @@ def two_tiles(tmp_path, monkeypatch):
     monkeypatch.setattr(layers, "for_island", lambda island: (transform, shape))
     monkeypatch.setattr(wsf, "RAW", raw)
     monkeypatch.setattr(wsf, "head", lambda url: pytest.fail("the producer's server was asked"))
-    monkeypatch.setattr(crops, "survey_year", lambda island: 2024)
+    monkeypatch.setattr(crops, "fetch_island", lambda key, **kw: pytest.fail("the crop map was asked for"))
+    (processed / "statistics").mkdir()
+    (processed / "statistics" / "layers.json").write_text(json.dumps(
+        {"settlement-era-b": {"Gran Canaria": {"properties": {"greenhouse_survey_year": 2019}}}}))
 
     def true_years():
         out = np.zeros(shape, int)
@@ -340,6 +343,14 @@ def test_the_settlement_years_come_from_the_ground_they_belong_to(two_tiles):
     assert np.array_equal(enc.decode_year(years[places & (truth > 0)]), truth[places & (truth > 0)])
     assert (years[places & (truth == 0)] == enc.UNDATED).all()
     assert np.array_equal(known, np.select([~places, truth > 0], [enc.P_NOT_BUILT, enc.P_DATED], enc.P_UNDATED))
+
+
+def test_the_survey_year_is_the_one_of_the_places_it_reuses(two_tiles):
+    """It asked the crop maps again, which name the newest survey, and downloaded one if there
+    was none. The places come from the later layer's build, so its record says which it was."""
+    assert layers.build("settlement-era-a", "Gran Canaria").properties["greenhouse_survey_year"] == 2019
+    (layers.PROCESSED / "statistics" / "layers.json").write_text("{}")
+    assert "greenhouse_survey_year" not in layers.build("settlement-era-a", "Gran Canaria").properties
 
 
 def test_a_missing_tile_or_later_layer_stops_the_build(two_tiles, monkeypatch):

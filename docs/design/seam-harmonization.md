@@ -265,7 +265,7 @@ adapter pattern keeps era-a a plug-in so swapping it is one module, not a rewrit
   10 m ones, so both can be counted on the same squares. The answer depends on when a square
   counts. If one settled 10 m square in it is enough, the masked Tracker baseline covers more
   than WSF Evolution on six of the seven islands (+14 % on Fuerteventura, +24 % on Gran
-  Canaria, +59 % on Tenerife), and 10 % less on Lanzarote. If at least half of it must be
+  Canaria, +59 % on Tenerife), and 10 % less on Lanzarote. If at least half of it (5 of the 9) must be
   settled, it covers less on six (−23 to −58 %) and more only on La Gomera (+38 %). So Tracker
   finds settlement in more places, but fills few 30 m squares. Never read the 26–52 % as "sees
   less", and never say "more" without the rule. (An earlier version of this point had three

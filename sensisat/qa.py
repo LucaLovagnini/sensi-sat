@@ -261,11 +261,22 @@ def fits_layer(path: Path, spec) -> str | None:
     and two bands to 5 m and one, joining such files would have written the old map under
     the new file's name (`archipelago-5m.tif`), and every other check compares a mosaic
     with its island files, which agree with each other.
+
+    Nor do bands and pixels tell everything: the years of `settlement-era-a` moved and its
+    files kept their shape (issue #69). So a layer can also name its way of drawing
+    (`LayerSpec.drawing`), which each island file carries as a tag.
     """
+    from .mosaic import DRAWING_TAG
+
     with rasterio.open(path) as src:
-        step, bands = abs(src.transform.a), src.count
+        step, bands, drawing = abs(src.transform.a), src.count, src.tags().get(DRAWING_TAG)
     if bands == spec.bands and abs(step / spec.pixel_deg - 1) < 1e-6:
-        return None
+        if drawing == spec.drawing:
+            return None
+        why = (f"was drawn in another way ({drawing}), and the layer is now drawn with {spec.drawing or 'no mark'}"
+               if drawing else "does not say how it was drawn, so its years may be the old ones")
+        return (f"{path.parent.name}/{path.name} {why}: "
+                f"rebuild it with python scripts/build.py --layer {spec.name} --no-seam")
     return (f"{path.parent.name}/{path.name} has {bands} band(s) and pixels of {step:.4g} degrees, "
             f"and the layer is now {spec.bands} band(s) and {spec.pixel_deg:.4g} ({spec.resolution_m} m): "
             f"rebuild it with python scripts/build.py --layer {spec.name} --no-seam")

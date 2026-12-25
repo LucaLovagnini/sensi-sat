@@ -31,6 +31,11 @@ import pandas as pd
 
 warnings.filterwarnings("ignore")
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from sensisat import zones  # noqa: E402
 from sensisat.config import FIGURES, ISLAND_BBOX  # noqa: E402
 from sensisat.datasets import wsf_tracker as wt  # noqa: E402

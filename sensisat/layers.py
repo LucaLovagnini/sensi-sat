@@ -43,6 +43,7 @@ with the call can add it back exactly.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -153,6 +154,11 @@ class LayerSpec:
     mosaic_predictor: int = 2
     # Another layer whose island files this one is drawn from, so it must be built after it.
     drawn_from: str | None = None
+    # Which way of drawing made the island files, where an older one left files that look the
+    # same: same bands, same grid, other values. It is a tag in each island file, checked before
+    # they are joined (qa.fits_layer), and it is not copied into the published file, whose name
+    # already tells the two apart. Change it whenever the drawing changes and nothing else does.
+    drawing: str | None = None
     # Can this layer commit a false positive that a negative control would catch?
     # Only for layers a classifier produced. `covered-agriculture` is a
     # rasterised official crop survey, so there is no classifier to be wrong — and
@@ -335,10 +341,11 @@ def extent_by_epoch(epochs: np.ndarray, transform, n: int) -> dict[int, float]:
 # 2. settlement-era-a — the global fallback timeline, draped to 10 m
 # ---------------------------------------------------------------------------
 def _settlement_era_a(island: str) -> Built:
-    from .datasets import crops, wsf
+    from .datasets import wsf
 
     transform, shape = for_island(island)
     footprint = first_map(island)
+    year = first_map_survey_year(island)
     evo = wsf.evolution_on_grid(transform, shape)
     evo = np.where(evo > 2015, 0, evo)          # 2015 is Evolution's last year
 
@@ -351,12 +358,25 @@ def _settlement_era_a(island: str) -> Built:
         properties={
             "footprint_source": "WSF Tracker epoch 1 (built by 2016-07), greenhouse-masked",
             "date_source": "WSF Evolution 1985-2015 (30 m)",
-            "greenhouse_survey_year": crops.survey_year(island),
+            **({"greenhouse_survey_year": year} if year else {}),       # absent = unknown
             "footprint_km2": round(area_km2(years > 0, transform), 3),
             "extent_by_year": extent_by_year(years, transform),
             **derive.provenance_summary(provenance, transform),
         },
     )
+
+
+def first_map_survey_year(island: str) -> int | None:
+    """The year of the crop map that took the greenhouses out of `first_map`, or None.
+
+    From the record of the build that made those places, in layers.json. Asking the crop maps
+    again would name the newest survey on disk, which may not be the one that was used, and
+    would download it if there were none. `build.py` writes the record of a layer before it
+    draws another one from it.
+    """
+    path = PROCESSED / "statistics" / "layers.json"
+    record = json.loads(path.read_text()) if path.exists() else {}
+    return record.get("settlement-era-b", {}).get(island, {}).get("properties", {}).get("greenhouse_survey_year")
 
 
 def first_map(island: str) -> np.ndarray:
@@ -592,7 +612,7 @@ LAYERS: dict[str, LayerSpec] = {
         "year is kept as an explicit undated class rather than given an invented one.",
         start="1985-01-01", end="2016-07-01", bands=2, drawn_from="settlement-era-b",
         # `archipelago.tif` holds the same places with some years up to 30 m away (issue #69).
-        mosaic_name="archipelago-aligned",
+        mosaic_name="archipelago-aligned", drawing="each WSF Evolution tile in its own place",
     ),
     "settlement-era-b": LayerSpec(
         "settlement-era-b", "Settlement extent 2016 onward", "extent", "epoch first built", 10,
