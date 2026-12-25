@@ -28,6 +28,7 @@ from rasterio.features import rasterize
 from rasterio.windows import Window, from_bounds
 from rasterio.windows import transform as window_transform
 
+from sensisat.catalog import mosaic_path
 from sensisat.config import FIGURES, PROCESSED
 from sensisat.datasets import cadastre
 from sensisat.facts import stats
@@ -37,7 +38,7 @@ from sensisat.layers import LAYERS
 def count(code: str) -> tuple[pd.DataFrame, np.ndarray]:
     """(one row per building with an outline: its island, and whether it covers no pixel
     centre; every outline's m²)."""
-    with rasterio.open(PROCESSED / "buildings-dated" / "archipelago.tif") as src:
+    with rasterio.open(mosaic_path(PROCESSED, "buildings-dated")) as src:
         grid = src.transform
     outlines = cadastre.buildings(code).geometry
     m2 = outlines.to_crs("EPSG:3035").area.to_numpy()

@@ -50,7 +50,7 @@ from shapely.geometry import box, mapping
 
 from . import encoding as enc
 from .grid import NOMINAL_M
-from .layers import crash_pct, series_last_year, temporal_end
+from .layers import LAYERS, crash_pct, series_last_year, temporal_end
 
 PROCESSING_EXT = "https://stac-extensions.github.io/processing/v1.1.0/schema.json"
 
@@ -183,12 +183,14 @@ UNITS = {
 #: the asset gets the archipelago, and the item's bbox says which part is that
 #: island's. The viewer needs one file because OpenLayers cannot composite several
 #: GeoTIFF sources into one layer, and nothing is lost: a COG is read in slices
-#: whatever its extent.
-MOSAIC = "archipelago"
+#: whatever its extent. `LayerSpec.mosaic_name` says what the file is called.
+def mosaic_file(layer: str) -> str:
+    """The file name of a layer's published raster, `archipelago.tif` for most."""
+    return f"{LAYERS[layer].mosaic_name}.tif"
 
 
-def is_build_intermediate(name: str) -> bool:
-    """Is this file built but not published?
+def is_build_intermediate(name: str, layer: str) -> bool:
+    """Is this file, in the folder of this layer, built but not published?
 
     The per-island COGs are still produced, still gated and still what the
     statistics are computed from — but every STAC item names the archipelago mosaic
@@ -198,10 +200,11 @@ def is_build_intermediate(name: str) -> bool:
     One definition, because two would drift: `publish.py` uses it to decide what to
     copy and `published_sizes()` uses it to decide what to count, and a figure
     describing "what a host would serve" must be measured over exactly what is
-    served.
+    served. A raster left from before a layer's file was renamed is an intermediate
+    too: whatever is in the folder, one raster per layer ships.
     """
-    return (name.endswith(".tif") and name != f"{MOSAIC}.tif"
-            and not name.endswith(".confidence.tif"))
+    published = layer in LAYERS and name == mosaic_file(layer)
+    return name.endswith(".tif") and not published and not name.endswith(".confidence.tif")
 
 
 #: Names a machine leaves behind in a folder, which no build writes. A list rather than
@@ -266,12 +269,12 @@ def published_sizes(processed: Path, index_bytes: int) -> dict:
     def wanted(path: Path) -> bool:
         return not any(is_local_clutter(part) for part in path.relative_to(processed).parts)
 
-    mosaics = {p.parent.name: p.stat().st_size for p in sorted(processed.glob(f"*/{MOSAIC}.tif")) if wanted(p)}
+    mosaics = {name: p.stat().st_size for name in sorted(LAYERS) if (p := mosaic_path(processed, name)).exists()}
     confidence = sum(p.stat().st_size for p in (processed / "density-current").glob("*.confidence.tif")
                      if wanted(p))
     counted_apart = {processed / RUNTIME_INDEX, processed / "statistics" / SIZES}
     on_disk = sum(f.stat().st_size for f in processed.rglob("*")
-                  if f.is_file() and wanted(f) and f not in counted_apart and not is_build_intermediate(f.name))
+                  if f.is_file() and wanted(f) and f not in counted_apart and not is_build_intermediate(f.name, f.parent.name))
     return {"mosaic_bytes": mosaics, "confidence_bytes": confidence,
             "published_bytes": on_disk + index_bytes}
 
@@ -286,7 +289,7 @@ def mosaic_path(base_dir: Path, layer: str) -> Path:
     published one — which is what happened between 2026-09-24 and 2026-10-07, and
     survived only because the pre-migration objects were never deleted from R2.
     """
-    return Path(base_dir) / layer / f"{MOSAIC}.tif"
+    return Path(base_dir) / layer / mosaic_file(layer)
 
 
 def _slug(island: str) -> str:

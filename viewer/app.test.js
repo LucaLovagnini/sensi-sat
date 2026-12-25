@@ -84,7 +84,7 @@ test('the dead statistics/layers.json fetch is gone', () => {
 
 test('the readout counts full resolution, never an overview', () => {
   // getImage(0) is the full-resolution image; 1..n are the pre-made coarse copies.
-  // Counting an overview reads 104.3 km² as 3,310.3 (see count.js).
+  // Counting an overview reads 104.3 km² as 3,463.3 (see count.js).
   assert.ok(/getImage\(0\)/.test(CODE),
             'the counting path must open image 0, the full-resolution one');
 });

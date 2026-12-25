@@ -41,6 +41,7 @@ from rasterio.warp import Resampling, reproject
 from rasterio.windows import from_bounds
 
 from sensisat import zones
+from sensisat.catalog import mosaic_path
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW
 from sensisat.datasets import wsf
 from sensisat.download import fetch
@@ -95,7 +96,7 @@ def measure(name: str) -> tuple[dict, dict]:
     evo, transform, crs = wsf.load("wsf_evolution", ISLAND_BBOX[name])
     land = zone_masks(polygon, transform, evo.shape, crs)[name]
 
-    with rasterio.open(PROCESSED / "buildings-dated" / "archipelago.tif") as src:
+    with rasterio.open(mosaic_path(PROCESSED, "buildings-dated")) as src:
         bounds = rasterio.transform.array_bounds(*evo.shape, transform)
         window = from_bounds(*bounds, src.transform).round_offsets().round_lengths()
         codes = src.read(1, window=window, boundless=True, fill_value=0)

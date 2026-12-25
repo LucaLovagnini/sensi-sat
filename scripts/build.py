@@ -329,7 +329,6 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
     It happens after a partial rebuild that changed what a layer declares: the
     islands then disagree on nodata, and the fix is to rebuild every island.
     """
-    from sensisat.catalog import MOSAIC
     from sensisat.mosaic import mosaic
 
     names = sorted({r["layer"] for r in records}) if records else sorted(layers.LAYERS)
@@ -337,13 +336,14 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
     written, gates = [], []
     for name in names:
         folder = PROCESSED / name
-        paths = sorted(p for p in folder.glob("*.tif")
-                       if not p.name.endswith(".confidence.tif") and p.stem != MOSAIC)
+        # By island name, not "every other .tif": the folder can hold a mosaic from
+        # before the published file was renamed, and that is not an island.
+        paths = [p for island in sorted(ISLAND_BBOX) if (p := folder / f"{catalog._slug(island)}.tif").exists()]
         if not paths:
             continue
         t0 = time.time()
         try:
-            out = mosaic(paths, folder / f"{MOSAIC}.tif",
+            out = mosaic(paths, catalog.mosaic_path(PROCESSED, name),
                          blocksize=layers.LAYERS[name].mosaic_blocksize,
                          predictor=layers.LAYERS[name].mosaic_predictor)
         except Exception as exc:

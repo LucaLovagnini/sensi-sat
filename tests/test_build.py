@@ -339,7 +339,7 @@ def test_the_recorded_sizes_survive_a_run_without_every_raster(
 
 
 def test_missing_rasters_names_each_published_file_that_is_not_there(seam, tmp_path):
-    wanted = [f"{name}/archipelago.tif" for name in build.layers.LAYERS]
+    wanted = [f"{name}/{spec.mosaic_name}.tif" for name, spec in build.layers.LAYERS.items()]
     wanted += [f"density-current/{i.lower().replace(' ', '-')}.confidence.tif" for i in ISLANDS]
     assert sorted(build._missing_rasters()) == sorted(wanted)
     for name in wanted:

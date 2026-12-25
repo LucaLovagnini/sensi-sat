@@ -358,9 +358,9 @@ viewer interpolates between them. They are the areas of a 10 m pixel, and the ta
 so (`pixel_deg`). The size of a file's own pixels is read from the file, and
 `rowAreas()` scales one to the other: a 5 m pixel is a quarter of a 10 m one. Nothing in
 the viewer assumes a pixel size. The table's name in `index.json` changed when this did
-(`pixel_area_m2` is now `ground_area`), so that an older map still in a browser's cache
-does not find it and falls back to island totals, instead of reporting four times the
-buildings. Sampling every 0.1° is enough because the
+(`pixel_area_m2` is now `ground_area`), so that an older map reading the new index does not
+find it and falls back to island totals, instead of reporting four times the buildings.
+That is half of the protection; the other half is the raster's own name (§7). Sampling every 0.1° is enough because the
 quantity follows `cos(latitude)` and moves only about 2 % across the archipelago.
 `tests/test_viewer_count.py` runs the real JavaScript lookup over the real table
 and compares it against the Python function at eight latitudes, for both sizes of pixel,
@@ -402,17 +402,42 @@ execution.
 ---
 
 ## 7. Deployment
-<!-- figures: scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-09-24 -->
+<!-- figures: scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-25 -->
 
 Live, unannounced, at **`https://sensisat.org`** — deployed 2026-09-20, on that
 domain since 2026-09-24.
 
 ```bash
-python scripts/build.py --all     # produce the layers
+python scripts/build.py --all     # produce the layers (--layer X for one; see issue #58)
 python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
-python scripts/upload_r2.py       # dist/data/ -> R2   (only when the layers changed)
-npx wrangler deploy               # dist/site/ -> Workers Assets
+python scripts/upload_r2.py       # dist/data/ -> R2, index.json last (only when the layers changed)
+npx wrangler deploy               # dist/site/ -> Workers Assets, straight after
 ```
+
+`upload_r2.py` refuses to replace `index.json` without `--allow-index`, to be given when the
+viewer that reads the new one is deployed with it.
+
+**A raster that changes gets a new file name, and the old file stays.** The files are read
+by pages we no longer control: a map somebody opened before the release, and an `index.json`
+or the first bytes of a raster kept by a browser. Under one name those mix with the new
+file. Both failures were reproduced with the 5 m building layer (issue #86): an old viewer
+with an old index read the 5 m file as a 10 m one and reported four times the buildings
+(19.89 km² for 4.97), and a map left open while the file was replaced could not decode the
+blocks it had not read yet. So the layer is `buildings-dated/archipelago-5m.tif`
+(`LayerSpec.mosaic_name`), and `buildings-dated/archipelago.tif` stays on the server for
+the maps that ask for it: `KEPT` in `scripts/prune_r2.py` refuses to delete it.
+
+With both files there, the same view of Las Palmas in every mix, checked in a browser:
+
+| viewer | index.json | raster it reads | the number |
+|---|---|---|---|
+| old | old | 10 m, by its old name | counted in view, right |
+| old | new | 5 m | the whole island, right |
+| new | old | 10 m, by its old name | the whole island, right |
+| new | new | 5 m | counted in view, right |
+
+So no order of upload and deploy shows a wrong number. Data first and the site straight
+after keeps the time short in which the number is for the whole island.
 
 **Two trees, because they go to two hosts.** `dist/site/` is the shell — 7 files,
 0.88 MiB when measured on 2026-09-24 — on Workers Assets, where requests to static assets are free and

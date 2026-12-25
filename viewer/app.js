@@ -721,7 +721,7 @@ function caption() {
  * afterwards reuses it — so this map is what stops a pan from re-reading the header
  * each time. `getImage(0)` is deliberate: image 0 is the full-resolution image and
  * 1..n are the overviews, and the readout must never count an overview (see
- * count.js for the 104.3 -> 3,310.3 km2 this avoids).
+ * count.js for the 104.3 -> 3,463.3 km2 this avoids).
  */
 const images = new Map();
 const fullResImage = (url) => {

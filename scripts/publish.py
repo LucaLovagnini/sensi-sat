@@ -285,7 +285,7 @@ def runtime_index() -> dict:
     Deliberately small and flat. Everything richer — provenance, lineage, licences,
     band descriptions — stays in the STAC items, which ship alongside.
     """
-    from sensisat.catalog import MOSAIC
+    from sensisat.catalog import mosaic_file, mosaic_path
     from sensisat.config import ISLAND_BBOX
 
     stats_path = PROCESSED / "statistics" / "layers.json"
@@ -293,7 +293,7 @@ def runtime_index() -> dict:
 
     layers: dict[str, dict] = {}
     for name, spec in LAYERS.items():
-        asset = PROCESSED / name / f"{MOSAIC}.tif"
+        asset = mosaic_path(PROCESSED, name)
         if not asset.exists():
             continue
         islands = {}
@@ -332,7 +332,7 @@ def runtime_index() -> dict:
             # Relative to index.json itself, not to the site root: the viewer sits at
             # a different depth in the repo than in the deployed site, so a
             # root-relative path would resolve correctly in only one of them.
-            "asset": f"{name}/{MOSAIC}.tif",
+            "asset": f"{name}/{mosaic_file(name)}",
             "bytes": asset.stat().st_size,
             "stats": archipelago_stats(islands),
             "headline_km2": round(sum(headline), 4) if headline else None,
@@ -348,12 +348,14 @@ def runtime_index() -> dict:
             "shape": "archipelago",
             "stac": "catalog.json",
             # Renamed from `pixel_area_m2` when the building layer went to 5 m, on
-            # purpose. A viewer from before that takes every pixel for a 10 m one, and a
-            # browser can hold such a viewer in its cache next to these files: it would
-            # report four times the buildings. Not finding the table, it falls back to
-            # the published island totals, which are right. The other way round, a new
-            # viewer beside an old index.json, ends the same way. So the two can be
-            # deployed in either order without a wrong number on screen.
+            # purpose. A viewer from before that takes every pixel for a 10 m one. Reading
+            # this index it finds the 5 m file but no table it knows, and falls back to the
+            # published island totals, which are right. That alone is not enough: with an
+            # OLD index.json from its cache it has the old table, and would report four
+            # times the buildings if the 5 m raster had taken the old one's name. So the
+            # raster has a name of its own (`LayerSpec.mosaic_name`) and the old file stays
+            # on the server. With both, every mix of old and new viewer, index and raster
+            # shows a right number (docs/viewer.md §7).
             "ground_area": pixel_area_table(), "layers": layers}
 
 
@@ -379,7 +381,8 @@ def _not_published(directory: str, names: list[str]) -> set[str]:
     copied here and what the documents say is published cannot drift apart.
     """
     from sensisat.catalog import is_build_intermediate, is_local_clutter
-    return {n for n in names if is_build_intermediate(n) or is_local_clutter(n)}
+    layer = Path(directory).name
+    return {n for n in names if is_build_intermediate(n, layer) or is_local_clutter(n)}
 
 
 #: The licence notices of the JavaScript bundled into app.bundle.js, shipped beside the
@@ -532,7 +535,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if not (PROCESSED / "catalog.json").exists():
-        print("data/processed/ has no catalogue — run scripts/build.py --all first")
+        print("data/processed/ has no catalogue — build the layers first, see scripts/build.py")
         return 1
 
     # A stale figure only does harm once it is public, and this is the last moment
@@ -569,16 +572,18 @@ def main() -> int:
     # numbers with every check above green (issue #32: a loss map painting 92.9 km2
     # of new cover under a readout saying 1.95). Measured on the files dist/ copies.
     from sensisat import qa
-    from sensisat.catalog import MOSAIC
+    from sensisat.catalog import mosaic_path
     stats = json.loads((PROCESSED / "statistics" / "layers.json").read_text())
     print("Each map against its statistics:")
-    passed, measured, _ = qa.summarise([
-        qa.mosaic_statistics(PROCESSED / name / f"{MOSAIC}.tif", name, spec.encoding,
-                             stats.get(name, {}))
-        for name, spec in sorted(LAYERS.items())])
+    gates = [qa.mosaic_statistics(mosaic_path(PROCESSED, name), name, spec.encoding, stats.get(name, {}))
+             for name, spec in sorted(LAYERS.items())]
+    passed, measured, _ = qa.summarise(gates)
     if passed != measured:
+        # The layers by name, never --all: while a satellite source is offline (issue #58)
+        # building everything fails on layers that had nothing wrong.
+        wrong = " ".join(f"--layer {g.layer}" for g in gates if not g.passed)
         print("\n  refusing to assemble dist/ while a map disagrees with its statistics — "
-              "rebuild the layers first: python scripts/build.py --all")
+              f"rebuild it first: python scripts/build.py {wrong} --no-seam")
         return 3
 
     print(f"Assembling {DIST}")
@@ -608,10 +613,12 @@ def main() -> int:
         print(f"\n  FAIL: {total:.1f} MiB exceeds the {args.budget_mib:.0f} MiB budget (G6)")
         return 2
     print(f"\n  within the {args.budget_mib:.0f} MiB budget (G6)")
-    print("\nDeploy in two steps. They are independent, and the first is skipped unless")
+    print("\nDeploy in two steps, one straight after the other. The first is skipped unless")
     print("the layers themselves changed — the rasters are immutable and rarely move:")
-    print("  python scripts/upload_r2.py   # dist/data/  -> R2")
+    print("  python scripts/upload_r2.py   # dist/data/  -> R2, index.json last")
     print("  npx wrangler deploy           # dist/site/  -> Workers Assets")
+    print("Delete nothing from R2 for a release: pages already open, and copies of index.json")
+    print("in browsers, still ask for the old files (scripts/prune_r2.py, KEPT).")
     return 0
 
 

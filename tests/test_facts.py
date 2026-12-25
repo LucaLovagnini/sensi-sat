@@ -13,6 +13,7 @@ import sys
 import pytest
 
 from sensisat import facts
+from sensisat.catalog import mosaic_path
 from sensisat.config import PROCESSED, ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -202,7 +203,7 @@ def test_the_stated_codes_are_the_ones_in_the_files():
     for layer, expected in stated.items():
         # The change layer holds the same codes in each band, one band a period. A second
         # band elsewhere says something else, and is checked at the end.
-        with rasterio.open(PROCESSED / layer / "archipelago.tif", NUM_THREADS="ALL_CPUS") as src:
+        with rasterio.open(mosaic_path(PROCESSED, layer), NUM_THREADS="ALL_CPUS") as src:
             for band in src.indexes if layer == "loss-events" else (1,):
                 # A billion pixels a band: read in strips, so that memory stays small.
                 counts = np.zeros(256, dtype=np.int64)
@@ -217,7 +218,7 @@ def test_the_stated_codes_are_the_ones_in_the_files():
     # What the bands hold is written in each file, by the build.
     said = {}
     for layer in stated.keys() | {"density-trend"}:
-        with rasterio.open(PROCESSED / layer / "archipelago.tif") as src:
+        with rasterio.open(mosaic_path(PROCESSED, layer)) as src:
             said[layer] = src.descriptions
     assert said["density-trend"][0].startswith("built surface m2 per cell, 1975 ")
     assert [re.search(r"\d{4} \((.+)\)", d).group(1) == "observed" for d in said["density-trend"]] == [
@@ -249,7 +250,7 @@ def test_the_layers_named_as_marking_no_data_are_the_ones_that_do():
     named = [" ".join(n.split()) for n in named.split(";")]
     marked = []
     for layer, title in menu.items():
-        with rasterio.open(PROCESSED / layer / "archipelago.tif") as src:
+        with rasterio.open(mosaic_path(PROCESSED, layer)) as src:
             assert src.nodata in (None, 0), layer
             if src.nodata == 0:
                 marked.append(title)

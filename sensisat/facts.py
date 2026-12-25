@@ -53,7 +53,7 @@ SIX = ("buildings-dated", "settlement-era-a", "settlement-era-b",
 def stats() -> dict:
     if not STATS.exists():
         raise FileNotFoundError(
-            f"{STATS} missing — run `python scripts/build.py --all` before syncing docs")
+            f"{STATS} missing — it is in git: restore it, or build the layers (scripts/build.py)")
     return json.loads(STATS.read_text())
 
 

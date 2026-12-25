@@ -7,7 +7,7 @@ and viewer/favicon.ico, the browser-tab icon.
 Social networks and chat programs do not show a page, they show a card: a title, a
 sentence and one image, read from the `og:image` line in the page's head. This is
 that image, drawn from our own published layer so that it can be redrawn after any
-rebuild. It needs `data/processed/buildings-dated/archipelago.tif`, no network.
+rebuild. It needs the published building layer (`catalog.mosaic_path`), no network.
 
 What it shows, and the choices that keep it honest:
 
@@ -51,6 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensisat import encoding as enc  # noqa: E402
 from sensisat import facts  # noqa: E402
+from sensisat.catalog import mosaic_path  # noqa: E402
 from sensisat.config import (  # noqa: E402
     EARTH_MERIDIONAL_M_PER_DEG,
     PROCESSED,
@@ -179,7 +180,7 @@ def main() -> int:
 
     from PIL.PngImagePlugin import PngInfo
 
-    layer = PROCESSED / "buildings-dated" / "archipelago.tif"
+    layer = mosaic_path(PROCESSED, "buildings-dated")
     if not layer.exists():
         print(f"{layer} is missing — this picture is drawn from the published layer; "
               "run scripts/build.py first, or copy the file this release publishes, not an older one")

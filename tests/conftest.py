@@ -49,6 +49,7 @@ from rasterio.transform import from_origin
 
 from sensisat.config import PROCESSED
 from sensisat.grid import PIXEL_DEG
+from sensisat.layers import LAYERS
 
 # ---------------------------------------------------------------------------
 # Rule 2: tests that read the local build
@@ -57,7 +58,7 @@ from sensisat.grid import PIXEL_DEG
 #: One raster that only a local build writes: the cadastre layer's mosaic of all
 #: eight islands. If it is absent, nothing under data/processed/ except the tracked
 #: statistics can be expected to be there.
-BUILD_RASTER = PROCESSED / "buildings-dated" / "archipelago.tif"
+BUILD_RASTER = PROCESSED / "buildings-dated" / f"{LAYERS['buildings-dated'].mosaic_name}.tif"
 
 #: The viewer's runtime index. `scripts/publish.py` writes it and `scripts/build.py`
 #: deletes it as stale (CLAUDE.md #20), so a machine can hold a fresh build without it.

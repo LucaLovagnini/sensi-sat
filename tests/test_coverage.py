@@ -64,8 +64,8 @@ def test_counting_mode_overviews_would_inflate_the_answer(tmp_path):
         counted = float(((coarse > 0) * row_areas_m2(coarse.shape, src.transform)).sum())
     # The factor compounds with depth: at ONE level a coarse pixel has four children
     # and "built if any" can at most quadruple it, which is why the fixture is large
-    # enough to carry two. Measured on the real archipelago layer, 32x zoom-out turns
-    # 104.3 km2 into 3,310.3.
+    # enough to carry two. Measured on the real archipelago layer, 64x zoom-out turns
+    # 104.3 km2 into 3,463.3.
     assert counted > full * 5, (
         f"mode overviews no longer inflate ({counted / full:.1f}x over {len(levels)} "
         "levels) — if that is intentional, the map's zoom-out behaviour changed too")

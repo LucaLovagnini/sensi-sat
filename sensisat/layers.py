@@ -161,6 +161,13 @@ class LayerSpec:
     # decodes the whole tile, and density-trend's ten uint16 epochs would mean a
     # 20 MB decode to answer a question about one of them. See sensisat/mosaic.py.
     mosaic_blocksize: int = 1024
+    # The published file's name, without its folder or ending. A raster whose pixels or
+    # layout change gets a NEW name, and the old object stays on the server for a while.
+    # Browsers cache index.json and the start of a raster, so under one name an older map
+    # can read a newer file: reproduced with the 5 m building layer, it reported four
+    # times the buildings, and a map left open while the file was replaced lost them
+    # (issue #86). `KEPT` in scripts/prune_r2.py says which old names must stay.
+    mosaic_name: str = "archipelago"
     # The TIFF "predictor" of the mosaic: 2 stores each pixel as its difference from the
     # one before, which helps DEFLATE on smooth values and hurts it on scattered ones.
     # Measured on the building layer at 5 m, one band, 512 blocks: 14.3 MB without it
@@ -580,6 +587,7 @@ LAYERS: dict[str, LayerSpec] = {
         "comes out right, but a very small building may cover none, and neighbours merge, "
         "so do not count buildings.",
         start="1900-01-01", end=None, read="2026-09-19", mosaic_predictor=1,
+        mosaic_name="archipelago-5m",
     ),
     "settlement-era-a": LayerSpec(
         "settlement-era-a", "Settlement extent to 2015", "extent", "year first built", 10,

@@ -38,7 +38,7 @@ def built_layer(tmp_path):
     layer_dir.mkdir(exist_ok=True)
     path = write_cog(layer_dir / "gran-canaria.tif", data, transform, "EPSG:4326",
                      band_descriptions=built.band_descriptions)
-    write_cog(layer_dir / "archipelago.tif", data, transform, "EPSG:4326",
+    write_cog(layer_dir / "archipelago-5m.tif", data, transform, "EPSG:4326",
               band_descriptions=built.band_descriptions)
     return built, path, tmp_path
 
@@ -218,8 +218,8 @@ def test_the_data_asset_names_the_published_mosaic_not_the_intermediate(built_la
     written = pystac.Catalog.from_file(str(base / "catalog.json"))
     (only,) = [i for c in written.get_children() for i in c.get_items()]
     target = (Path(only.get_self_href()).parent / only.assets["data"].href).resolve()
-    assert target.name == "archipelago.tif", f"data asset names {target.name}"
-    assert not is_build_intermediate(target.name), (
+    assert target.name == "archipelago-5m.tif", f"data asset names {target.name}"
+    assert not is_build_intermediate(target.name, target.parent.name), (
         f"the published item links to {target.name}, which publish.py does not ship")
     # The item is still about one island: its bbox is the island's, not the mosaic's.
     assert only.properties["island"] == "Gran Canaria"
@@ -354,7 +354,8 @@ def test_published_sizes_count_what_publish_ships(tmp_path):
     _file(tmp_path / ".ipynb_checkpoints" / "points.json", 8000)          # Jupyter's checkpoints
     _file(tmp_path / "density-current" / "._tenerife.confidence.tif", 9000)  # a macOS companion
     _file(tmp_path / "trend.zarr" / ".zattrs", 13)                       # hidden, but data: counted
-    _file(tmp_path / "buildings-dated" / "archipelago.tif", 100)
+    _file(tmp_path / "buildings-dated" / "archipelago-5m.tif", 100)
+    _file(tmp_path / "buildings-dated" / "archipelago.tif", 3000)        # the name before 5 m: left over
     _file(tmp_path / "buildings-dated" / "gran-canaria.tif", 1000)       # intermediate, not shipped
     _file(tmp_path / "density-current" / "archipelago.tif", 50)
     _file(tmp_path / "density-current" / "tenerife.tif", 2000)           # intermediate, not shipped
@@ -390,7 +391,8 @@ def test_what_publish_copies_is_what_the_record_counts(tmp_path):
     import publish
 
     tree = tmp_path / "processed"
-    _file(tree / "buildings-dated" / "archipelago.tif", 100)
+    _file(tree / "buildings-dated" / "archipelago-5m.tif", 100)
+    _file(tree / "buildings-dated" / "archipelago.tif", 3000)
     _file(tree / "buildings-dated" / "tenerife.tif", 1000)
     _file(tree / "buildings-dated" / ".DS_Store", 6000)
     _file(tree / "density-current" / "tenerife.confidence.tif", 20)
@@ -404,7 +406,7 @@ def test_what_publish_copies_is_what_the_record_counts(tmp_path):
 
     shutil.copytree(tree, tmp_path / "dist", ignore=publish._not_published)
     shipped = sorted(str(f.relative_to(tmp_path / "dist")) for f in (tmp_path / "dist").rglob("*") if f.is_file())
-    assert shipped == ["buildings-dated/archipelago.tif", "density-current/tenerife.confidence.tif",
+    assert shipped == ["buildings-dated/archipelago-5m.tif", "density-current/tenerife.confidence.tif",
                        "statistics/layers.json", "trend.zarr/.zarray"]
     weight = sum((tmp_path / "dist" / f).stat().st_size for f in shipped)
     assert catalog.published_sizes(tree, index_bytes=0)["published_bytes"] == weight == 148
@@ -424,7 +426,7 @@ def test_the_build_writes_the_sizes_the_facts_read(tmp_path, monkeypatch):
     import build
 
     mib = 2**20
-    _file(tmp_path / "buildings-dated" / "archipelago.tif", 3 * mib)
+    _file(tmp_path / "buildings-dated" / "archipelago-5m.tif", 3 * mib)
     _file(tmp_path / "density-current" / "archipelago.tif", mib // 2)
     _file(tmp_path / "density-current" / "tenerife.confidence.tif", mib // 4)
     path = build.write_sizes(tmp_path, index_bytes=mib // 8)

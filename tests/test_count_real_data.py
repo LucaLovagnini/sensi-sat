@@ -49,6 +49,7 @@ import subprocess
 import pytest
 import rasterio
 
+from sensisat.catalog import mosaic_path
 from sensisat.config import PROCESSED, ROOT
 from sensisat.grid import PIXEL_DEG
 from sensisat.layers import LAYERS
@@ -109,7 +110,7 @@ def _near_path(layer_id: str, island: str, tmp_path, kind: str = "year") -> dict
     layer = index["layers"][layer_id]
     west, south, east, north = layer["islands"][island]["bbox"]
 
-    with rasterio.open(PROCESSED / layer_id / "archipelago.tif") as src:
+    with rasterio.open(mosaic_path(PROCESSED, layer_id)) as src:
         # CLAUDE.md #26: take the window in INTEGER pixels around src.index(). A
         # fractional window from rasterio.windows.from_bounds has a transform that
         # is offset from the array read() returns, which puts a sub-pixel error

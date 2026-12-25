@@ -65,3 +65,21 @@ def test_unchanged_tree_uploads_nothing(tree, monkeypatch):
     _, sent = tree
     assert run(monkeypatch) == 0
     assert sent == []
+
+
+def test_the_index_goes_up_last_and_only_when_the_rest_has_landed(tree, monkeypatch):
+    """index.json sends a map to the other files, so it must not name one that is not there."""
+    data, sent = tree
+    (data / "z.tif").write_bytes(b"new raster")
+    (data / "index.json").write_text('{"v": 2}')
+    assert run(monkeypatch, "--allow-index") == 0
+    assert sent == ["z.tif", "index.json"]
+
+    (data / "z.tif").write_bytes(b"newer raster")
+    (data / "index.json").write_text('{"v": 3}')
+    sent.clear()
+    monkeypatch.setattr(upload_r2, "put", lambda path, bucket, prefix="": (sent.append(path.name) or path, False, "no"))
+    assert run(monkeypatch, "--allow-index") == 2
+    assert sent == ["z.tif"]
+    recorded = json.loads(upload_r2.MANIFEST.read_text())
+    assert "index.json" not in recorded and "z.tif" not in recorded, "the next run must try both again"

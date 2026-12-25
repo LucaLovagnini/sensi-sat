@@ -123,15 +123,26 @@ def main() -> int:
         print("  nothing changed — the rasters are immutable, so this is the normal case.")
         return 0
 
-    failed = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for i, (path, ok, msg) in enumerate(pool.map(lambda f: put(f, args.bucket, args.prefix), todo), 1):
-            key = path.relative_to(DATA).as_posix()
-            print(f"  [{i:3d}/{len(todo)}] {'ok  ' if ok else 'FAIL'} {key}"
-                  + ("" if ok else f"  — {msg}"))
-            if not ok:
-                failed.append(key)
-                now.pop(key, None)          # never record an object that did not land
+    # index.json last, and only when everything it names has landed: it is what sends a
+    # map to the other files, and it used to go up beside them, four at a time.
+    index = [f for f in todo if f == DATA / "index.json"]
+    failed: list[str] = []
+    done = 0
+    for batch in ([f for f in todo if f not in index], index):
+        if batch == index and index and failed:
+            print("  index.json was NOT uploaded: files it can name are missing from the bucket")
+            failed.append("index.json")
+            now.pop("index.json", None)
+            break
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            for path, ok, msg in pool.map(lambda f: put(f, args.bucket, args.prefix), batch):
+                key = path.relative_to(DATA).as_posix()
+                done += 1
+                print(f"  [{done:3d}/{len(todo)}] {'ok  ' if ok else 'FAIL'} {key}"
+                      + ("" if ok else f"  — {msg}"))
+                if not ok:
+                    failed.append(key)
+                    now.pop(key, None)          # never record an object that did not land
 
     if not args.prefix:
         MANIFEST.write_text(json.dumps(now, indent=1, sort_keys=True))

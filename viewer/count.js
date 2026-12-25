@@ -20,12 +20,12 @@
  * one of those children is full. Measured on `buildings-dated`:
  *
  *     full resolution   104.3 km²   <- the published figure
- *     zoomed out  8x  1,026.7 km²
- *     zoomed out 32x  3,310.3 km²
+ *     zoomed out  8x    579.7 km²
+ *     zoomed out 64x  3,463.3 km²
  *
  * and no correction factor exists, because the error depends on how clustered the
- * buildings are: at 32x it is 23.9x on dense Gran Canaria against 101.7x on
- * scattered El Hierro. See `tests/test_coverage.py`, which pins both.
+ * buildings are: at 64x it is 24.6x on dense Gran Canaria against 114.9x on
+ * scattered El Hierro. See `tests/test_coverage.py`, which pins the principle.
  *
  * So:
  *
