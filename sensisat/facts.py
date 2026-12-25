@@ -351,6 +351,24 @@ def pixel_metres(lat: float) -> tuple[float, float, float]:
     return ns, ew, ns * ew
 
 
+def judged_squares(old: str, new: str, photographs: str | None = None) -> int:
+    """30 m squares of the accuracy check (first reading) that the 10 m map called `old` and
+    the 5 m map calls `new`; with `photographs`, only those judged so.
+
+    Counts this small are generated because, typed by hand, each would need a registry
+    entry such as "3", and that would excuse any other 3 on the page.
+    """
+    import csv
+
+    from .config import FIGURES
+    with (FIGURES / "data" / "m3_rescore_counts.csv").open() as fh:
+        rows = [r for r in csv.DictReader(fh) if r["reading"] == "first" and (r["old"], r["new"]) == (old, new)
+                and photographs in (None, r["photographs"])]
+    if not rows:
+        raise KeyError(f"no judged square went from {old} to {new} ({photographs or 'any answer'})")
+    return sum(int(r["squares"]) for r in rows)
+
+
 def resolution_m(layer: str) -> int:
     """The nominal width of a layer's pixels in metres, as the layer declares it."""
     from .layers import LAYERS

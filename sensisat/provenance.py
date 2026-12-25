@@ -105,9 +105,6 @@ HISTORICAL: dict[str, str] = {
     "838": "of those, judged with a clear answer (M3)",
     "815": "of the 838, those whose claim is the same on both maps: 554 + 104 + 81 + 76 (M3)",
     "23": "the rest of the 838, whose claim changed: 3 were empty, 11 new and 9 undated on the 10 m map (M3)",
-    "3": "of the 81, squares with no building at either date; and of the 6 gained ones judged, those with no "
-         "clear answer (M3)",
-    "6": "judged squares that were empty on the 10 m map and hold a building on the 5 m one (M3)",
     "81": "squares behind the 2015-2024 row, 57 new, 21 already standing, 3 with no building (M3)",
     "98 times in 100": "nothing built, 98.4 %, 545 of 554; and before 2015, 98.1 %, 102 of 104, in words (M3)",
     "1.1": "half-width of the 95 % interval on 'nothing is built here' (M3)",

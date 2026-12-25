@@ -255,3 +255,13 @@ def test_the_layers_named_as_marking_no_data_are_the_ones_that_do():
             if src.nodata == 0:
                 marked.append(title)
     assert sorted(named) == sorted(marked)
+
+
+def test_the_small_counts_of_the_accuracy_check_come_from_its_file():
+    """Table 5's row is 57 + 21 + 3 = 81 squares, and an unknown pair is an error, not 0."""
+    new = "new_2015_2024"
+    parts = [facts.judged_squares(new, new, answer) for answer in (new, "built_before_2015", "not_built")]
+    assert parts == [57, 21, 3] and sum(parts) == 81
+    assert facts.judged_squares("not_built", "built_before_2015") == 6
+    with pytest.raises(KeyError):
+        facts.judged_squares("not_built", "no_such_class")
