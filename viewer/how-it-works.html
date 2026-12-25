@@ -153,7 +153,7 @@
   Two layers have other squares that
   still fit. The building layer cuts each square of the grid into four, because its source
   has exact outlines. <em>Built-up gained and lost</em> joins four squares into one. GHSL is the
-  one layer that we do not move. Its squares are much
+  one layer that is not on this grid. Its squares are much
   larger and hold square metres, so moving them would change every number.</p>
 
   <p><strong>Moving squares without inventing years.</strong> A square of the new grid
@@ -379,8 +379,8 @@
   <ul>
     <li><strong>Up to a view about 20 km wide</strong> on a laptop: the browser reads the squares in
     full detail and adds up their areas. It does this once for all the years, so the slider
-    still downloads nothing. The area of a square at each latitude comes from our build, in a
-    small table, so both use the same areas.</li>
+    still downloads nothing. The area of a square at each latitude comes from a small table
+    that our Python code makes, so both use the same areas.</li>
     <li><strong>In a wider view:</strong> the browser adds up the totals that we published for
     each island on the screen.</li>
   </ul>
@@ -396,7 +396,7 @@
     <caption id="table-5">Table 5. Decisions about when to count</caption>
     <thead><tr><th>what we could have done</th><th>why we did not</th></tr></thead>
     <tbody>
-      <tr><td>Choose by the number of squares in the view</td><td>The browser cannot read less than a whole block. In our test of September 2026, on the building layer with squares of 10 m, a view with 16× more squares than another took just as long.</td></tr>
+      <tr><td>Choose by the number of squares in the view</td><td>The browser cannot read less than a whole block. So a view with few squares can make it read as much as a view with many.</td></tr>
       <tr><td>Choose by the number of blocks that the view touches</td><td>That number changes when you move the map a little, even at the same zoom. The panel jumped between the area on the screen and the area of all Gran Canaria.</td></tr>
     </tbody>
   </table></div>
@@ -499,8 +499,8 @@ km² of buildings</code></pre></div>
   <p><strong>Changing a file that people are using.</strong> A map that you opened before an
   update goes on asking for the files that it knows. In a test, an old copy of the map read
   our new building file as if its squares were still 10 m wide, and reported 4× the
-  buildings. So a map file that changes gets a new name, and the old file stays online for
-  those maps. When we update, we send the map files first and the list of layers last, so
+  buildings. So when the squares or the layout of a map file change, we give it a new
+  name, and the old file stays online for those maps. When we update, we send the map files first and the list of layers last, so
   that the list never names a file that is not there yet.</p>
 
   <p><strong>The weak point is other people’s servers.</strong> The background map and the
@@ -598,8 +598,9 @@ km² of buildings</code></pre></div>
   register as the year in which a building went up. The register’s own documentation says that
   a major renovation replaces it. We found out when we compared the map with photographs: about
   a third (32.6 ± 9.6 %) of the squares that our map showed as new from 2015 to 2024 already had
-  a building in 2015. That was the map with squares of 10 m. On the map of today, it is about a
-  quarter (25.9 ± 9.6 %) of the squares that we could check, which are not the same ones.
+  a building in 2015. That was the map with squares of 10 m. The map of today still shows most of those
+  squares as new, and about a quarter of them (25.9 ± 9.6 %) already had a building. They stand for 75 % of what it
+  shows as new, and we have not checked the rest, so this does not say that the new map is better.
   Renovation is only one of the reasons. No automatic check could have seen it,
   because a building with a wrong year still counts in the right total. <em>What we
   learned:</em> read how the source defines each field, and let a person look at the

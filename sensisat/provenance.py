@@ -194,7 +194,7 @@ HISTORICAL: dict[str, str] = {
 HOW_IT_WORKS: dict[str, str] = {
     # The same measurements as on the other pages.
     **{figure: HISTORICAL[figure] for figure in (
-        "308 km²", "0.017–0.052 %", "25.9 ± 9.6 %", "911", "120 m²", "5 m", "10 m", "30 m", "1.0 %")},
+        "308 km²", "0.017–0.052 %", "25.9 ± 9.6 %", "75 %", "911", "120 m²", "5 m", "10 m", "30 m", "1.0 %")},
     "32.6 ± 9.6 %": "squares that the 10 m map dated 2015-2024 whose building already stood in 2015, 30 of 92, "
                     "with its 95 % interval, first reading (M3, docs/validation.md §5). \"About the data\" gives "
                     "25.9 ± 9.6 %, for the squares that the 5 m map calls new as well",
@@ -216,8 +216,6 @@ HOW_IT_WORKS: dict[str, str] = {
            "2026-09-20 (docs/viewer.md §3)",
     "8×": "the zoomed-out copy with 8 times fewer pixels in each direction, a property of the file (analysis 26)",
     "32×": "the one with 32 times fewer, the smallest in the file (analysis 26)",
-    "16×": "how many times more pixels a 12.6 km view holds than a 3.2 km one, at the same reading time "
-           "(docs/viewer.md §5, 2026-09-25)",
     "1,400": "registry entries that a rule for every single number would have needed, estimated on "
              "2026-09-21 (docs/design/figure-provenance.md §3)",
     "1,000": "visitors a month that the hosting is designed for (decision 4)",

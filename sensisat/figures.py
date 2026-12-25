@@ -716,7 +716,8 @@ def live_values() -> list[tuple[str, float, str]]:
     for layer in f.stats():
         out += [(f"area({layer})", f.area(layer), "km2"), (f"size_mib({layer})", f.size_mib(layer), "mib")]
         out += [(f"area({layer}, {isl})", f.area(layer, isl), "km2") for isl in f.stats()[layer]]
-    out += [("size_six_layers()", f.size_six_layers(), "mib"), ("size_published()", f.size_published(), "mib"), ("dated_share()", f.dated_share(), "pct"),
+    out += [("size_six_layers()", f.size_six_layers(), "mib"), ("size_published()", f.size_published(), "mib"),
+            ("size_layers()", f.size_layers(), "mib"), ("dated_share()", f.dated_share(), "pct"),
             ("undated_share()", f.undated_share(), "pct"), ("sealed_vs_built_ratio()", f.sealed_vs_built_ratio(), "x"),
             ("crash_pct()", f.crash_pct(), "pct"),
             ("greenhouse_flagged_share()", f.greenhouse_flagged_share(), "pct"),

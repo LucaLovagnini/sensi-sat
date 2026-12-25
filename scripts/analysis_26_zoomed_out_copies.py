@@ -32,6 +32,19 @@ PLACES = {"all islands": None, "Gran Canaria": ISLAND_BBOX["Gran Canaria"],
           "El Hierro": ISLAND_BBOX["El Hierro"]}
 
 
+#: Rows read at a time. The whole layer in full detail would need more than 9 GB.
+STRIP = 512
+
+
+def coloured_km2(src: rasterio.DatasetReader, window: Window) -> float:
+    """Area of the pixels holding anything inside a window, added up strip by strip."""
+    total = 0.0
+    for top in range(0, window.height, STRIP):
+        strip = Window(window.col_off, window.row_off + top, window.width, min(STRIP, window.height - top))
+        total += area_km2(src.read(1, window=strip) > 0, window_transform(strip, src.transform))
+    return total
+
+
 def measure() -> pd.DataFrame:
     """One row per place and copy: how many times smaller the copy is (1 = full detail),
     and the km² its coloured pixels cover."""
@@ -47,9 +60,7 @@ def measure() -> pd.DataFrame:
                 else:
                     w = from_bounds(*bbox, src.transform)
                     window = Window(round(w.col_off), round(w.row_off), round(w.width), round(w.height))
-                built = src.read(1, window=window) > 0
-                km2 = area_km2(built, window_transform(window, src.transform))
-                rows.append({"place": place, "times_smaller": factor, "km2": km2})
+                rows.append({"place": place, "times_smaller": factor, "km2": coloured_km2(src, window)})
     table = pd.DataFrame(rows)
     full = table[table.times_smaller == 1].set_index("place").km2
     table["times_the_real_area"] = (table.km2 / table.place.map(full)).round(1)
