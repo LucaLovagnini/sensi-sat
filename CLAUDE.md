@@ -183,8 +183,8 @@ These each cost real time to find. Read before touching the data code.
    islands (analysis 22, on the 5 m layer). WSF Evolution's 1994 and 2000 jumps on Fuerteventura and
    Lanzarote are late detection, not building.
 4. **Every product means something different by "built".** Archipelago totals:
-   CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, Copernicus built-up
-   259.3, GHSL 152.9, cadastre 100.3 km². None is wrong. State the definition.
+   CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, WSF Tracker 305.2 (with
+   greenhouses), Copernicus built-up 259.3, GHSL 152.9, cadastre 100.3 km². None is wrong. State the definition.
 5. **Never resample a category.** Years, epochs and class codes move with
    nearest-neighbour only; averaging 1994 and 2006 gives a date nothing happened.
 6. **A COG is defined by its byte layout**, not by having overviews. Write through

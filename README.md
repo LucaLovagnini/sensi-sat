@@ -20,13 +20,14 @@ one diagram, and what we decided against.
 ## The finding that shapes everything else
 
 There is no single number for "how much of the Canaries is built". Measured across
-the archipelago by six independent, respected products:
+the archipelago by seven respected products:
 
 | source | what it counts | km² |
 |---|---|---|
 | CORINE 2018 | "artificial surfaces", incl. quarries and sports grounds | 469.5 |
 | WSF Evolution | 30 m pixels containing any settlement | 376.9 |
 | Copernicus Imperviousness | m² sealed by anything, incl. roads and paving | 341.5 |
+| WSF Tracker | 10 m pixels containing any settlement up to January 2026, many greenhouses included | 305.2 |
 | Copernicus Impervious Built-Up | 10 m pixels containing buildings | 259.3 |
 | GHSL | m² of built surface | 152.9 |
 | Spanish cadastre, as summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0) | building footprints | 100.3 |
@@ -35,7 +36,7 @@ None of these is wrong. Each is a stricter idea of what "built" means, and they
 sit in a consistent order. Choosing between them *is* the design of this project,
 so every layer SensiSat publishes states which definition it uses.
 
-A seventh product, Google Dynamic World, reported 308 km² for **Gran Canaria
+An eighth product, Google Dynamic World, reported 308 km² for **Gran Canaria
 alone** — more than double every artificial thing CORINE can find on that island.
 It was disqualified, along with five other global candidates, in `docs/data-evaluation.md`.
 
