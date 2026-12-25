@@ -664,6 +664,23 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a phone on its s
   });
 }
 
+for (const [name, screen] of both({...PHONES, 'a desktop': DESKTOP})) {
+  test(`${name}: a turned map can be put straight, and the language link is not in the way`, () => openMap(screen, async (page) => {
+    // As two fingers do. The button is there only while the map is turned.
+    await page.evaluate(() => window.sensisat.map.getView().setRotation(0.5));
+    const button = page.locator('.ol-rotate:not(.ol-hidden) button');
+    await button.waitFor({state: 'visible'});
+    const boxes = await Promise.all([button, page.locator('.language a')].map((e) => e.boundingBox()));
+    const apart = boxes[0].x >= boxes[1].x + boxes[1].width || boxes[1].x >= boxes[0].x + boxes[0].width
+      || boxes[0].y >= boxes[1].y + boxes[1].height || boxes[1].y >= boxes[0].y + boxes[0].height;
+    assert.ok(apart, `they lie over each other: ${JSON.stringify(boxes)}`);
+    const {x, y, width, height} = boxes[0], map = await page.locator('#map').boundingBox();
+    assert.ok(x >= map.x && x + width <= map.x + map.width && y >= map.y && y + height <= map.y + map.height, 'the button is outside the map');
+    await (screen.touch ? button.tap({timeout: 5000}) : button.click({timeout: 5000}));      // the real element, uncovered
+    await page.waitForFunction(() => window.sensisat.map.getView().getRotation() === 0);
+  }));
+}
+
 test('the Spanish map says nothing in English, and calls each layer what its page calls it', () =>
   openMap({...LARGE_DESKTOP, language: 'es'}, async (page) => {
     const {layers} = textsOf('es');

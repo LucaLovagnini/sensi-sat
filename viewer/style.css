@@ -242,6 +242,8 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
     display: flex; align-items: center; min-height: 44px; padding: 0 12px; margin: 0; border-radius: 7px;
     background: var(--panel); border: 1px solid var(--line);
   }
+  /* OpenLayers shows a button in this corner while the map is turned (two fingers): under it. */
+  #map .ol-rotate { top: 60px; }
   header .sub { margin: 0; font-size: 12px; }
 
   #time-controls { display: contents; }

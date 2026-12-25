@@ -181,7 +181,6 @@ def test_each_sentence_states_the_codes_its_source_defines():
     assert {int(c): name for c, name in codes} == copernicus.CHANGE_CLASSES
 
 
-@pytest.mark.needs_rasters
 def test_the_spanish_sentences_state_the_same_codes():
     """The Spanish page's sentences are written apart, so a code or a year could be right in
     one and wrong in the other. Every number must be the same, in the same order, and every
@@ -199,6 +198,7 @@ def test_the_spanish_sentences_state_the_same_codes():
     assert facts.data_version("es").split(" ")[:2] == facts.data_version().split(" ")[:2]
 
 
+@pytest.mark.needs_rasters
 def test_the_stated_codes_are_the_ones_in_the_files():
     """The sentences come from constants and statistics; this reads the files people
     download. Every value found must be one the page explains, and the ends of each
