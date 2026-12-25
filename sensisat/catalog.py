@@ -37,6 +37,7 @@ grid is the tile-offset table, which block size controls (sensisat/mosaic.py).
 from __future__ import annotations
 
 import fnmatch
+import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -547,12 +548,26 @@ def save(catalog: pystac.Catalog, dest: Path) -> Path:
 
     Self-contained and relative so the whole `data/processed/` tree can be copied
     to any static host and keep working — which is the M4 deployment, in advance.
+
+    A file that says what it already said keeps its bytes. The layer a run builds arrives
+    with its properties in the order the code lists them, and a layer read back from
+    layers.json has them in alphabetical order, so building one layer used to rewrite, and
+    upload again, the items of whichever layer had been built the time before.
     """
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
+    before = {path: path.read_bytes() for path in dest.rglob("*.json")}
     catalog.normalize_hrefs(str(dest))
     catalog.make_all_asset_hrefs_relative()
     catalog.save(catalog_type=pystac.CatalogType.SELF_CONTAINED)
+    for path, old in before.items():
+        new = path.read_bytes()
+        try:
+            same = new != old and json.loads(new) == json.loads(old)
+        except ValueError:                  # the old one was cut short: the new one stands
+            continue
+        if same:
+            path.write_bytes(old)
     return dest / "catalog.json"
 
 

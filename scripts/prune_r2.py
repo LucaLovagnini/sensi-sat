@@ -55,6 +55,8 @@ BUCKET = "sensisat-data"
 KEPT = {
     "buildings-dated/archipelago.tif":
         "the 10 m building layer: a map or an index.json from before the 5 m release reads it",
+    "settlement-era-a/archipelago.tif":
+        "the years up to 30 m out of place: a map or an index.json from before they were moved reads it",
 }
 
 

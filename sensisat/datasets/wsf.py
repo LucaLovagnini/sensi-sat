@@ -21,7 +21,7 @@ from pathlib import Path
 
 from ..config import CANARIES_BBOX, RAW
 from ..download import fetch, head
-from ..raster import read_window
+from ..raster import place_tiles, read_window
 
 BASE = "https://download.geoservice.dlr.de"
 
@@ -101,6 +101,29 @@ def load(product: str, bbox=CANARIES_BBOX, *, paths=None):
     if product in {"wsf2015", "wsf2019"}:
         arr = (arr == SETTLEMENT_VALUE).astype("uint8")
     return arr, transform, crs
+
+
+def evolution_on_grid(transform, shape):
+    """WSF Evolution's years on one of our grids (0 = never settled), every tile in its true place.
+
+    The layer `settlement-era-a` takes its years from here and not from `load`, which can
+    put a tile up to one of its 30 m pixels away (`raster.place_tiles`, issue #69). The
+    30 m pixels fit our 10 m grid exactly, three by three, so no rounding is involved:
+    each 10 m pixel lies inside one 30 m pixel.
+
+    The producer's server is asked only for a tile that is not on disk, and a tile that
+    cannot be had is an error, because skipped it would read as land without a year.
+    """
+    height, width = shape
+    bbox = (transform.c, transform.f + height * transform.e, transform.c + width * transform.a, transform.f)
+    paths = []
+    for lon, lat in tiles_for_bbox(bbox):
+        path = RAW / "wsf_evolution" / Path(tile_url("wsf_evolution", lon, lat)).name
+        if not path.exists() and not fetch_tiles("wsf_evolution", tiles=[(lon, lat)], quiet=True):
+            raise FileNotFoundError(f"WSF Evolution tile {lon},{lat} is not in {path.parent} and the "
+                                    "producer's server did not give it")
+        paths.append(path)
+    return place_tiles(paths, transform, shape)
 
 
 def built_mask(product: str, bbox=CANARIES_BBOX, year: int | None = None, *, paths=None):

@@ -116,6 +116,26 @@ def test_saved_catalogue_uses_relative_hrefs(built_layer, tmp_path):
     assert str(tmp_path) not in text, "absolute paths would break on another host"
 
 
+def test_a_catalogue_file_that_says_the_same_keeps_its_bytes(built_layer, tmp_path):
+    """Building one layer rewrote the items of the layer built the time before, with the
+    same content in another order, and all of them were uploaded again."""
+    built, path, base = built_layer
+    dest = tmp_path / "out"
+
+    def save(properties):
+        item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria", properties, path, base_dir=base)
+        catalog.save(catalog.build_catalog([catalog.collection_for(layers.LAYERS["buildings-dated"], [item])]), dest)
+        return next(dest.rglob("buildings-dated-gran-canaria.json"))
+    item = save(built.properties)
+    first = item.read_bytes()
+    reordered = dict(reversed(built.properties.items()))
+    assert list(reordered) != list(built.properties)
+    assert save(reordered).read_bytes() == first
+    assert b"0.15" in save({**built.properties, "footprint_km2": 0.15}).read_bytes()
+    item.write_bytes(first[:50])                            # cut short by a killed run
+    assert save(built.properties).read_bytes() == first
+
+
 def test_asset_hrefs_resolve_from_the_item_that_carries_them(built_layer, tmp_path):
     """A valid catalogue is not the same as a usable one.
 

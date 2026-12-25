@@ -52,8 +52,8 @@ from rasterio.warp import Resampling
 
 from . import derive
 from . import encoding as enc
-from .config import ISLAND_BBOX
-from .grid import NOMINAL_M, PIXEL_DEG, for_island, snap, split
+from .config import ISLAND_BBOX, PROCESSED
+from .grid import NOMINAL_M, PIXEL_DEG, for_island, same_grid, snap, split
 from .raster import area_km2, row_areas_m2, weighted_km2
 
 
@@ -139,8 +139,8 @@ class LayerSpec:
     # decodes the whole tile, and density-trend's ten uint16 epochs would mean a
     # 20 MB decode to answer a question about one of them. See sensisat/mosaic.py.
     mosaic_blocksize: int = 1024
-    # The published file's name, without its folder or ending. A raster whose pixels or
-    # layout change gets a NEW name, and the old object stays on the server for a while.
+    # The published file's name, without its folder or ending. A map file that
+    # changes in any way gets a NEW name, and the old one stays on the server for a while.
     # Browsers cache index.json and the start of a raster, so under one name an older map
     # can read a newer file: reproduced with the 5 m building layer, it reported four
     # times the buildings, and a map left open while the file was replaced lost them
@@ -151,6 +151,8 @@ class LayerSpec:
     # Measured on the building layer at 5 m, one band, 512 blocks: 14.3 MB without it
     # (1), 15.7 MB with it (2). The others keep 2, the value they were published with.
     mosaic_predictor: int = 2
+    # Another layer whose island files this one is drawn from, so it must be built after it.
+    drawn_from: str | None = None
     # Can this layer commit a false positive that a negative control would catch?
     # Only for layers a classifier produced. `covered-agriculture` is a
     # rasterised official crop survey, so there is no classifier to be wrong — and
@@ -334,20 +336,14 @@ def extent_by_epoch(epochs: np.ndarray, transform, n: int) -> dict[int, float]:
 # ---------------------------------------------------------------------------
 def _settlement_era_a(island: str) -> Built:
     from .datasets import crops, wsf
-    from .datasets import wsf_tracker as wt
 
-    bbox = ISLAND_BBOX[island]
     transform, shape = for_island(island)
-
-    evo, t_evo, c_evo = wsf.load("wsf_evolution", bbox)
+    footprint = first_map(island)
+    evo = wsf.evolution_on_grid(transform, shape)
     evo = np.where(evo > 2015, 0, evo)          # 2015 is Evolution's last year
 
-    trk, t_trk, _ = wt.load(bbox)               # native grid == our grid (verified)
-    gh, _, _ = crops.greenhouse_mask(island, transform=transform, shape=shape)
-    land = derive.island_mask(island, transform, shape, "EPSG:4326")
-    footprint = (trk == 1) & ~gh.astype(bool) & land
-
-    years, provenance = drape_onto(evo, t_evo, c_evo, footprint, transform, "EPSG:4326")
+    # Both are on the published grid, so the drape moves nothing: it only pairs them.
+    years, provenance = derive.drape(evo, transform, "EPSG:4326", footprint, transform, "EPSG:4326")
     return Built(
         data=np.stack([years, provenance]),
         transform=transform, crs="EPSG:4326",
@@ -363,9 +359,28 @@ def _settlement_era_a(island: str) -> Built:
     )
 
 
-def drape_onto(evo, t_evo, c_evo, footprint, transform, crs):
-    """Thin wrapper so the drape reads the same way at both call sites."""
-    return derive.drape(evo, t_evo, c_evo, footprint, transform, crs)
+def first_map(island: str) -> np.ndarray:
+    """The places of `settlement-era-a`: what WSF Tracker's first map (July 2016) calls built,
+    without the greenhouses and clipped to the island.
+
+    Read from the island's file of `settlement-era-b`, where they are code 1, and not from
+    WSF Tracker. The two layers must stand on the same places, and the producer deletes each
+    release of WSF Tracker when the next one comes out (issue #58): the release behind the
+    published layers is gone, and this keeps the years possible to draw again without it.
+    `qa.same_places` checks the two published files against each other.
+    """
+    import rasterio
+
+    from .catalog import _slug
+
+    path = PROCESSED / "settlement-era-b" / f"{_slug(island)}.tif"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is missing, and settlement-era-a takes its places from it: "
+                                "build settlement-era-b first")
+    with rasterio.open(path) as src:
+        if not same_grid((src.transform, src.shape), for_island(island)):
+            raise ValueError(f"{path} is not on the island's published grid")
+        return src.read(1) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -575,7 +590,9 @@ LAYERS: dict[str, LayerSpec] = {
         "Settlement clusters including roads and infrastructure, dated 1985-2015, draped "
         "from 30 m onto the 10 m footprint. The {undated_pct} % that cannot inherit a "
         "year is kept as an explicit undated class rather than given an invented one.",
-        start="1985-01-01", end="2016-07-01", bands=2,
+        start="1985-01-01", end="2016-07-01", bands=2, drawn_from="settlement-era-b",
+        # `archipelago.tif` holds the same places with some years up to 30 m away (issue #69).
+        mosaic_name="archipelago-aligned",
     ),
     "settlement-era-b": LayerSpec(
         "settlement-era-b", "Settlement extent 2016 onward", "extent", "epoch first built", 10,
@@ -624,6 +641,11 @@ LAYERS: dict[str, LayerSpec] = {
 }
 
 TEN_METRE_LAYERS = [n for n, spec in LAYERS.items() if spec.resolution_m == 10]
+
+
+def build_order(names) -> list[str]:
+    """The layers in name order, but one drawn from another layer comes after it."""
+    return sorted(names, key=lambda name: (LAYERS[name].drawn_from is not None, name))
 
 
 def build(layer: str, island: str) -> Built:
