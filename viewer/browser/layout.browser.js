@@ -295,6 +295,30 @@ test('a browser that does not know the unit dvh still shows the map and the numb
     assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), []);
   }));
 
+for (const [name, screen] of both({'a phone of 2020': PHONE})) {
+  test(`${name}: without Object.hasOwn and .at(), the map starts, and every layer and view works`, () =>
+    openMap({...screen, without: 'browser of 2020'}, async (page) => {
+      assert.deepEqual(await page.evaluate(() => [typeof Object.hasOwn, typeof [].at]), ['undefined', 'undefined']);
+      await page.click('#growth summary');
+      assert.equal(await page.locator('#growth-decades tr').count(), 14);
+      for (const id of LAYERS) {
+        await chooseLayer(page, id);
+        if (!UNTIMED.includes(id) && id !== 'density-trend') await page.click('#viewmodes [data-mode=since]');
+        assert.match(await page.locator('#readout').innerText(), /\d.* km²/, id);
+      }
+      assert.match(await page.locator('#periods .on').innerText(), /^2021.2024$/);
+      // Three islands, and a basemap that is stretched: the texts that end in "and" the last one.
+      await moveTo(page, [-14.2, 28.8], 1.2, 'far');
+      await moveTo(page, TENERIFE, 0.0005, 'far');
+      assert.ok(await page.locator('#basemap-note').innerText(), 'the stretched basemap is not said');
+    }));
+}
+
+test('a browser that does not know :focus-visible still starts the map', () =>
+  openMap({...PHONE, without: 'focus-visible'}, async (page) => {
+    assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), []);
+  }));
+
 for (const colours of ['none', 'active']) {
   test(`the slider and the basemap are drawn, with forced colours: ${colours}`, () => openMap(PHONE, async (page) => {
     await page.emulateMedia({forcedColors: colours});
@@ -525,11 +549,15 @@ for (const [name, control] of Object.entries({'a basemap button': '#basemaps [da
 
 test('turning a tablet after a tap on a basemap leaves the panel at its top', () => openMap(TABLET.across, async (page) => {
   await page.tap('#basemaps [data-base=satellite]');
-  await page.setViewportSize(TABLET.upright);
-  await page.waitForFunction(() => document.querySelector('#basemap-field').nextElementSibling?.tagName === 'FOOTER');
-  assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0);
-  // Safari gives no button the focus when it is tapped, so there is none to keep.
-  if (ENGINE !== 'webkit') assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'satellite');
+  // More than once: the focus given back by the script must not count as the keyboard's.
+  for (const screen of [TABLET.upright, TABLET.across, TABLET.upright]) {
+    await page.setViewportSize(screen);
+    await page.waitForFunction((small) => (document.querySelector('#basemap-field').nextElementSibling?.tagName === 'FOOTER') === small,
+                               screen === TABLET.upright);
+    assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0);
+    // Safari does not give the focus to a button that is tapped.
+    if (ENGINE !== 'webkit') assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'satellite');
+  }
 }));
 
 test('the slider changes the year in the note, and leaves the keyboard on its link', () => openMap(DESKTOP, async (page) => {

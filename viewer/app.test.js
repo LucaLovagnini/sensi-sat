@@ -244,7 +244,7 @@ test('the map is zoomed out when one screen pixel is as wide as four of the laye
 
 test('the size of a layer\'s pixels is read from its file, and nowhere assumed', () => {
   const show = functionSource('showLayer');
-  const read = show.indexOf('entry.pixelDeg = source.getTileGrid().getResolutions().at(-1);');
+  const read = show.indexOf('entry.pixelDeg = lastOf(source.getTileGrid().getResolutions());');
   assert.ok(read > show.indexOf('await source.getView()'), 'read before the file is open');
   assert.ok(show.indexOf("el('caption').textContent = caption();") > read, 'the warning is not written again');
   assert.ok(!/8\.983/.test(CODE.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), 'app.js holds a pixel size');
@@ -259,10 +259,10 @@ test('changing the layer changes its link, and leaves no warning of the one befo
   const LAYERS = {binary: {kind: 'binary', about: 'greenhouses'},
                   trend: {kind: 'trend', about: 'appendix-ghsl', epochs: [1975, 2020]}};
   const state = {layer: 'trend', year: 2020}, el = fakeElements();
-  const sync = new Function('LAYERS', 'T', 'state', 'el', 'renderLegend', 'modeNote', 'precisionNote', 'sliderYear',
+  const sync = new Function('LAYERS', 'T', 'state', 'el', 'renderLegend', 'modeNote', 'precisionNote', 'sliderYear', 'lastOf',
     `${functionSource('syncTimeControls')}; return syncTimeControls;`)(
     LAYERS, {layers: {binary: {note: 'a'}, trend: {note: 'b'}}}, state, el, () => {}, () => '',
-    () => (state.layer === 'trend' ? 'a warning' : ''), () => state.year);
+    () => (state.layer === 'trend' ? 'a warning' : ''), () => state.year, (list) => list[list.length - 1]);
   sync();
   assert.equal(el('layer-about').hash, 'appendix-ghsl');
   assert.equal(el('precision-note').textContent, 'a warning');

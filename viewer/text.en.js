@@ -211,7 +211,7 @@ export default {
     nowhere: 'no island in view',
     all: (total) => `all ${COUNT_WORDS[total] ?? total} islands`,
     these: (names) => (names.length > 1
-      ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]),
+      ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]),
     count: (count) => `${count} islands`,
   },
 
@@ -238,7 +238,7 @@ export default {
     // `deeper` names the basemaps with more detail, and can be empty.
     stretched: ({title, deeper}) => {
       const others = deeper.length > 1
-        ? `${deeper.slice(0, -1).join(', ')} and ${deeper.at(-1)}` : deeper[0];
+        ? `${deeper.slice(0, -1).join(', ')} and ${deeper[deeper.length - 1]}` : deeper[0];
       return `The ${title} basemap has no more detail at this zoom and is being stretched.`
         + (others ? ` ${others} go deeper.` : '');
     },

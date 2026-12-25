@@ -583,3 +583,15 @@ test('an area too small to print is not said to be nothing, in any language, and
     assert.ok(say('buildings-dated', 'state', village).chart[0].includes(least[language]), language);
   }
 });
+
+test('no file of the map uses a function that iPhones before iOS 15.4 do not have', () => {
+  // The browser test takes them away and starts the map. This reads the sentences it never says,
+  // such as those of an error.
+  const files = readdirSync(new URL('.', import.meta.url))
+    .filter((name) => /^(app|count|change|growth|number|text(\.\w+)?)\.js$/.test(name) && !name.includes('test'));
+  assert.ok(files.length >= 8, files.join());
+  for (const file of files) {
+    const code = readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    assert.deepEqual(code.match(/\.at\(|\bhasOwn\(|\.(findLast|toSorted|toReversed|replaceAll)\(|\bstructuredClone\(/g), null, file);
+  }
+});

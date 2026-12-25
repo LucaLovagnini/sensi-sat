@@ -133,7 +133,7 @@ test('the period control belongs to the change layer, and opens on the newest pe
   const build = body('buildPeriodControl');
   assert.ok(/kind === 'change' \? changePeriods\(\) : \[\]/.test(build),
             'another layer can get period buttons');
-  assert.ok(/state\.period = periods\.at\(-1\)/.test(build), 'it no longer opens on the newest');
+  assert.ok(/state\.period = lastOf\(periods\)/.test(build), 'it no longer opens on the newest');
   assert.ok(/hidden = periods\.length < 2/.test(build), 'it is not hidden where there is no choice');
   assert.ok(/buildPeriodControl\(\)/.test(body('setLayer')), 'a layer switch leaves it as it was');
   assert.ok(/aria-pressed/.test(body('markPeriod')), 'a screen reader cannot tell which one is on');

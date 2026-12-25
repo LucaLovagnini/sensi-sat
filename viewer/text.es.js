@@ -229,9 +229,9 @@ export default {
     nowhere: 'ninguna isla en pantalla',
     // en 892ef6d9 cbdc5406: (total) => `all ${COUNT_WORDS[total] ?? total} islands`
     all: (total) => `las ${COUNT_WORDS[total] ?? total} islas`,
-    // en 4e897e8c faeaf86e: (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])
+    // en 0d59b714 6f915b17: (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0])
     these: (names) => (names.length > 1
-      ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0]),
+      ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names[0]),
     // en 03aaba8f 2b8046ed: (count) => `${count} islands`
     count: (count) => `${count} islas`,
   },
@@ -268,10 +268,10 @@ export default {
     nearestPhotograph: ({year, flights}) => `Fotografía aérea de ${year}, el vuelo del PNOA más cercano. Canarias se `
       + `fotografía cada tres años, más o menos (${flights.join(', ')}), no todos los años.`,
     // The names of the basemaps differ in gender and number, so no verb follows them.
-    // en 38b2e5be 9d7ca9ea: ({title, deeper}) => { const others = deeper.length > 1 ? `${deeper.slice(0, -1).join(', ')} and ${deeper.at(-1)}` : deeper[0]; return `The ${title} basemap has no more detail at this zoom and is being stretched.` + (others ? ` ${others} go deeper.` : ''); }
+    // en fa0fd444 d40b224a: ({title, deeper}) => { const others = deeper.length > 1 ? `${deeper.slice(0, -1).join(', ')} and ${deeper[deeper.length - 1]}` : deeper[0]; return `The ${title} basemap has no more detail at this zoom and is being stretched.` + (others ? ` ${others} go deeper.` : ''); }
     stretched: ({title, deeper}) => {
       const others = deeper.length > 1
-        ? `${deeper.slice(0, -1).join(', ')} y ${deeper.at(-1)}` : deeper[0];
+        ? `${deeper.slice(0, -1).join(', ')} y ${deeper[deeper.length - 1]}` : deeper[0];
       return `El mapa de fondo «${title}» no tiene más detalle a esta escala, y se está ampliando.`
         + (others ? ` Con más detalle: ${others}.` : '');
     },

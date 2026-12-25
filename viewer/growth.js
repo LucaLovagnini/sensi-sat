@@ -64,7 +64,7 @@ export function growthOf(series, {from, to, roundYears}) {
   if (!(total >= VISIBLE_KM2)) return null;
 
   const round = [...roundYears].sort((a, b) => a - b);
-  const roundUntil = round.at(-1);
+  const roundUntil = round[round.length - 1];
   // Both edges end on the line, one year after the last round one.
   const end = Math.min(roundUntil + 1, to);
   const edge = (side) => round.slice(1).flatMap((next, i) => {

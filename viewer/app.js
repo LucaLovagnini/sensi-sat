@@ -139,6 +139,8 @@ const LAYERS = {
 };
 
 const el = (id) => document.getElementById(id);
+/** Not `.at(-1)`: iPhones before iOS 15.4 do not have it, and the map would never start. */
+const lastOf = (list) => list[list.length - 1];
 const status = (msg, bad) => { const s = el('status'); s.textContent = msg; s.classList.toggle('error', !!bad); };
 
 // `scope` is what the readout is currently describing — see updateScope(). It is
@@ -596,7 +598,7 @@ async function showLayer() {
     // map and writes the status line, and this one must not name the old layer.
     if (dataLayer !== layer) return;
     // The finest level of the file is its own pixel, in degrees (zoomedOut).
-    entry.pixelDeg = source.getTileGrid().getResolutions().at(-1);
+    entry.pixelDeg = lastOf(source.getTileGrid().getResolutions());
     map.getView().fit(entry.bbox ?? view.extent, {padding: [30, 30, 30, 30], duration: 350});
     layer.set('ready', true);
     el('caption').textContent = caption();      // it can say "zoomed out" from here on
@@ -1078,7 +1080,7 @@ function renderReadout(entry) {
 function buildPeriodControl() {
   const periods = LAYERS[state.layer].kind === 'change' ? changePeriods() : [];
   // Every layer opens on its own default, like the view mode: here the newest period.
-  state.period = periods.at(-1) ?? null;
+  state.period = lastOf(periods) ?? null;
   el('period-control').hidden = periods.length < 2;
   el('periods').innerHTML = periods.map((p) =>
     `<button type="button" data-period="${p}">${periodLabel(p)}</button>`).join('');
@@ -1135,7 +1137,7 @@ function syncTimeControls() {
     slider.min = 0; slider.max = def.epochs.length - 1; slider.step = 1;
     slider.value = def.epochs.indexOf(state.year);
     el('tick-min').textContent = def.epochs[0];
-    el('tick-max').textContent = def.epochs.at(-1);
+    el('tick-max').textContent = lastOf(def.epochs);
   } else if (def.kind === 'epoch') {
     // WSF Tracker runs twice a year, so a whole-year step reaches only half the
     // epochs — and rounding 2016.5 up put epoch 1, the July 2016 baseline this
@@ -1182,7 +1184,8 @@ function arrangePanel() {
   const footer = el('panel').querySelector('footer'), yearRow = document.querySelector('.year-row');
   const focused = document.activeElement;
   // A tap or a click leaves the focus on a button too. Only the keyboard needs it in sight.
-  const byKeyboard = focused?.matches(':focus-visible');
+  // An older browser does not know the selector, and `matches` would throw.
+  const byKeyboard = CSS.supports('selector(:focus-visible)') && Boolean(focused?.matches(':focus-visible'));
   if (arrangedForSmall) {
     footer.before(...blocks('readout', 'precision-note', 'legend', 'caption', 'growth', 'mode-note',
                             'seam-note', 'basemap-field'));
@@ -1193,7 +1196,7 @@ function arrangePanel() {
     footer.before(...blocks('legend', 'readout', 'caption', 'growth'));
   }
   if (document.activeElement !== focused && focused?.getClientRects().length) {
-    focused.focus({preventScroll: !byKeyboard});
+    focused.focus({preventScroll: !byKeyboard, focusVisible: byKeyboard});
   }
 }
 
