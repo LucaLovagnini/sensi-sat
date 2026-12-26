@@ -269,7 +269,7 @@ reads a copy of our own, `data/raw/wsf_tracker/World_WSF_2607/`, and checks its 
 checksums in `sensisat/datasets/wsf_tracker.py`. It never looks for a newer one. The files are
 not in git, and after the next deletion nobody else has this release: keep them.
 
-Each release revises the years before it. From the one behind the maps of 2026-12-01 (up to
+This release also revised the years before it. From the one behind the maps of 2026-12-01 (up to
 January 2026) to this one (up to July 2026), inside the islands and without greenhouses:
 
 | | km² |

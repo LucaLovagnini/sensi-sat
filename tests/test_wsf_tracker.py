@@ -110,3 +110,59 @@ def test_the_copy_on_disk_says_which_release_it_is():
         said = json.loads(source.read_text())
         assert said["release"] == wt.RELEASE and set(said["islands"]) == set(ISLAND_BBOX)
         assert {i["max_epoch"] for i in said["islands"].values()} == {wt.N_EPOCHS}
+
+
+@pytest.fixture
+def store(copy, tmp_path, monkeypatch):
+    """The producer's store of a newer release, with room for one block to be missing."""
+    import sys
+
+    from sensisat import download
+    from sensisat.config import ROOT
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import fetch_wsf_tracker as script
+
+    box, ours, *_ = copy
+    rows, cols, _ = wt.window_for(box)
+    theirs = np.where(ours == 0, 0, 22).astype("uint8")
+
+    class Array:
+        shape, dtype = wt.SHAPE, np.dtype("uint8")
+
+        def __getitem__(self, window):
+            assert window == (rows, cols)
+            return theirs.copy()
+    monkeypatch.setattr(wt, "open_store", lambda release: Array())
+    monkeypatch.setattr(script, "ISLAND_BBOX", {"La Graciosa": box})
+    monkeypatch.setattr(download, "MANIFEST", tmp_path / "manifest.json")
+    monkeypatch.setattr(download, "RAW", tmp_path / "a" / "b")       # its records are relative to two levels up
+    monkeypatch.setattr(download.Asset, "as_record", lambda self: {"url": self.url, "downloaded_at": self.downloaded_at})
+    monkeypatch.setattr(sys, "argv", ["fetch", "--release", "World_WSF_2701"])
+    return script, theirs, wt.island_path("La Graciosa", "World_WSF_2701")
+
+
+def test_a_complete_release_is_saved_beside_ours(store):
+    import rasterio
+    script, theirs, path = store
+    assert script.main() == 0
+    with rasterio.open(path) as src:
+        assert np.array_equal(src.read(1), theirs)
+    assert json.loads(path.with_name("SOURCE.json").read_text())["release"] == "World_WSF_2701"
+    assert not list(path.parent.glob("*.part"))
+
+
+@pytest.mark.parametrize("missing", ["a block", "the newest half-year"])
+def test_a_release_with_a_hole_is_not_saved(store, capsys, missing):
+    """The store gives zeros for a block it cannot find. Saved, they would mean "no settlement",
+    and after the next deletion nobody could tell."""
+    script, theirs, path = store
+    if missing == "a block":
+        theirs[:512, :] = 0
+        assert theirs.any() or theirs.shape[0] <= 512
+        theirs[-1, -1] = 22                           # the newest half-year is still there
+    else:
+        theirs[theirs == 22] = 21
+    assert script.main() == 1
+    out = capsys.readouterr().out
+    assert ("nothing is settled in rows 0-512" if missing == "a block" else "ends at 22") in out
+    assert not path.exists() and not list(path.parent.glob("*"))

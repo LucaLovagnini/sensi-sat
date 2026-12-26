@@ -60,6 +60,9 @@ def main() -> int:
     # our readers (analysis 28). M0's own numbers belong to a release that no longer exists.
     seam = pd.DataFrame(json.loads((PROCESSED / "statistics" / "seam.json").read_text())).set_index("island")
     again = pd.read_csv(FIGURES / "data" / "seam_2607.csv").set_index("island")
+    # seam_record rounds its areas to two decimals before it divides them. On La Graciosa, with 0.14
+    # km2, that alone moves a factor by 0.02, so the same is done here.
+    again = again.round(2)
     ratios = {"definition_factor_raw": again["trk_e1"] / again["wsf15"],
               "definition_factor_masked": again["trk_e1_nogh"] / again["wsf15"]}
     worst = {name: (seam[name] - want).abs().max() for name, want in ratios.items()}

@@ -984,6 +984,11 @@ def test_the_map_the_page_and_the_form_name_the_layers_alike():
         url = f"https://data.sensisat.org/{layer}/{mosaic_file(layer)}"
         assert f'<td class="layer"><a href="{url}">{title}</a></td>' in page, layer
         assert f'pixel_meaning("{layer}")' in page, layer
+    # The page says that the files share one name, so a person must rename them.
+    (name,) = {mosaic_file(layer) for layer in LAYERS}
+    for path in ("about-the-data.html", "es/about-the-data.html"):
+        text = re.sub(r"<!--.*?-->", "", (VIEWER / path).read_text(), flags=re.S)
+        assert set(re.findall(r"<code>(archipelago[^<]*)</code>", text)) == {name}, path
 
     import yaml
     options = next(b for b in yaml.safe_load(REPORT_FORM.read_text())["body"]

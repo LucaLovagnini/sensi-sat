@@ -466,13 +466,31 @@ def test_an_island_file_drawn_the_old_way_is_not_joined(tmp_path, tiny_transform
     spec, years = LAYERS["settlement-era-a"], np.zeros((2, 32, 32), "uint8")
     old = _island_file(tmp_path / "old.tif", years, tiny_transform)
     assert "does not say how it was drawn" in qa.fits_layer(old, spec)
-    assert "--layer settlement-era-a --no-seam" in qa.fits_layer(old, spec)
     new = _island_file(tmp_path / "new.tif", years, tiny_transform, **{DRAWING_TAG: spec.drawing})
     assert qa.fits_layer(new, spec) is None
     other = _island_file(tmp_path / "other.tif", years, tiny_transform, **{DRAWING_TAG: "some other way"})
     assert "drawn in another way (some other way)" in qa.fits_layer(other, spec)
     crops = _island_file(tmp_path / "crops.tif", years[:1], tiny_transform)
     assert qa.fits_layer(crops, LAYERS["covered-agriculture"]) is None, "a layer that names no drawing needs no mark"
+
+
+def test_every_layer_whose_squares_changed_in_december_2026_refuses_its_old_files(tmp_path, tiny_transform):
+    """The five layers of the data update kept their bands, their pixels or both, so only the mark
+    tells the files of the build before from the new ones (issues #58 and #69)."""
+    import numpy as np
+
+    from sensisat.layers import LAYERS
+    from sensisat.mosaic import DRAWING_TAG
+    marks = {"settlement-era-a": "each WSF Evolution tile in its own place"}       # what the old files say
+    for name in ("settlement-era-a", "settlement-era-b", "density-current", "density-trend", "loss-events"):
+        spec = LAYERS[name]
+        transform = tiny_transform * tiny_transform.scale(spec.pixel_deg / tiny_transform.a)
+        zeros = np.zeros((spec.bands, 32, 32), "uint8")
+        old = {DRAWING_TAG: marks[name]} if name in marks else {}
+        said = qa.fits_layer(_island_file(tmp_path / f"{name}-old.tif", zeros, transform, **old), spec)
+        assert said and "build.py --all" in said, name
+        new = _island_file(tmp_path / f"{name}.tif", zeros, transform, **{DRAWING_TAG: spec.drawing})
+        assert qa.fits_layer(new, spec) is None, name
 
 
 def test_the_mark_of_the_island_files_is_not_published(tmp_path, tiny_transform):

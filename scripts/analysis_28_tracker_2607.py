@@ -1,7 +1,7 @@
 """Analysis 28 — what WSF Tracker's release of July 2026 changes, and the 2015/2016 join on it.
 
 WSF Tracker records the half-year in which each 10 m square was first seen built. Its producer
-deletes each release when the next one comes out (issue #58), and each one revises the past.
+deletes each release when the next one comes out (issue #58), and this one also revised the past.
 
 1. **Old against new.** Our layer "Settlement extent 2016" as published on 2026-12-01, up to
    January 2026, against the one made of release 2607, up to July 2026, on the same squares.

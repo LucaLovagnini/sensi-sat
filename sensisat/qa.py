@@ -253,6 +253,11 @@ def grid_nesting(layer: str, island: str, fine: tuple[Affine, tuple[int, int]],
                 "" if ok else f"{fine[1]} at {fine[0][:6]} vs {coarse[1]} at {coarse[0][:6]}")
 
 
+#: Not `--layer X`: a build that keeps an old file of any other layer is refused, and a checkout
+#: with one old layer usually has several.
+REBUILD = "rebuild every layer with python scripts/build.py --all"
+
+
 def fits_layer(path: Path, spec) -> str | None:
     """What is wrong with this island file for the layer as it is defined now, or None.
 
@@ -275,11 +280,9 @@ def fits_layer(path: Path, spec) -> str | None:
             return None
         why = (f"was drawn in another way ({drawing}), and the layer is now drawn with {spec.drawing or 'no mark'}"
                if drawing else "does not say how it was drawn, so its values may be the old ones")
-        return (f"{path.parent.name}/{path.name} {why}: "
-                f"rebuild it with python scripts/build.py --layer {spec.name} --no-seam")
+        return f"{path.parent.name}/{path.name} {why}: {REBUILD}"
     return (f"{path.parent.name}/{path.name} has {bands} band(s) and pixels of {step:.4g} degrees, "
-            f"and the layer is now {spec.bands} band(s) and {spec.pixel_deg:.4g} ({spec.resolution_m} m): "
-            f"rebuild it with python scripts/build.py --layer {spec.name} --no-seam")
+            f"and the layer is now {spec.bands} band(s) and {spec.pixel_deg:.4g} ({spec.resolution_m} m): {REBUILD}")
 
 
 def cog_valid(path: Path, layer: str = "", island: str = "-") -> Gate:

@@ -793,7 +793,7 @@ def test_files_of_an_earlier_version_stop_the_run_before_it_writes(seam, monkeyp
     assert _run_main(monkeypatch, tmp_path, argv=arguments, layer_steps=forbidden) == 1
     out = capsys.readouterr().out
     assert "REFUSED: buildings-dated/" in out and "2 band(s)" in out
-    assert "python scripts/build.py --layer buildings-dated --no-seam" in out
+    assert "python scripts/build.py --all" in out
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
 
 
@@ -810,6 +810,24 @@ def test_the_mosaic_step_refuses_old_island_files_by_itself(seam, tmp_path):
     written, gates = build.write_mosaics([{"layer": "buildings-dated"}], {})
     assert written == [] and not (tmp_path / "buildings-dated" / build.catalog.mosaic_file("buildings-dated")).exists()
     assert len(gates) == 1 and not gates[0].passed and "la-palma.tif has 2 band(s)" in gates[0].detail
+
+
+def test_the_build_reads_the_labels_of_the_file_it_has_just_joined(seam, monkeypatch, tmp_path):
+    """The check existed for a mosaic made in its own test, and nothing proved that a build asks
+    it (issue #77). Here the island files name the measure the building layer had by mistake."""
+    import numpy as np
+
+    from sensisat.grid import for_island, split
+
+    spec, island = build.layers.LAYERS["buildings-dated"], "La Graciosa"
+    transform = split(*for_island(island), 2)[0]
+    path = tmp_path / "buildings-dated" / f"{build.catalog._slug(island)}.tif"     # one island: a small file
+    for measure, passes in ((spec.measure, True), ("extent", False)):
+        build.write_cog(path, np.ones((32, 32), "uint8"), transform, "EPSG:4326", tags=build.layers.file_labels(
+            "buildings-dated", island, {}) | {"sensisat_measure": measure})
+        _, gates = build.write_mosaics([{"layer": "buildings-dated"}], {})
+        (labels,) = [g for g in gates if g.gate == "labels"]
+        assert labels.passed is passes, labels.detail
 
 
 @pytest.mark.needs_rasters

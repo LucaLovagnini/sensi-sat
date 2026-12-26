@@ -10,8 +10,8 @@ into the download manifest, like every other source.
 
 A file that is there already is kept and only checked. A release that is not the one named in
 `wsf_tracker.py` is saved beside it, and no build looks at it: the script prints what would
-have to change. Do that only after comparing the two releases, because each one revises the
-past. The producer lists the current release at
+have to change. Do that only after comparing the two releases, because a release
+can revise the past. The producer lists the current release at
 https://github.com/mindearth/opendata/blob/main/collections/wsf/collection.json
 """
 
@@ -33,30 +33,50 @@ from sensisat.config import ISLAND_BBOX  # noqa: E402
 from sensisat.datasets import wsf_tracker as wt  # noqa: E402
 
 
-def save(island: str, release: str, store) -> np.ndarray:
-    """One island's values: from disk if we have them, from the producer if not."""
+def fetch(island: str, release: str, store) -> np.ndarray:
+    """One island's values: from disk if we have them, from the producer if not. New ones go to
+    a file ending in .part, which takes its name only after `trouble` found none."""
     import rasterio
 
     path = wt.island_path(island, release)
+    if path.exists():
+        with rasterio.open(path) as src:
+            return src.read(1)
     rows, cols, transform = wt.window_for(ISLAND_BBOX[island])
-    if not path.exists():
-        values = np.asarray(store()[rows, cols])
-        path.parent.mkdir(parents=True, exist_ok=True)
-        part = path.with_name(path.name + ".part")
-        with rasterio.open(part, "w", driver="GTiff", height=values.shape[0], width=values.shape[1], count=1,
-                           dtype=values.dtype.name, crs="EPSG:4326", transform=transform, compress="deflate",
-                           tiled=True, blockxsize=256, blockysize=256) as dst:
-            dst.write(values, 1)
-        part.replace(path)
-    with rasterio.open(path) as src:
-        return src.read(1)
+    values = np.asarray(store()[rows, cols])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(path.with_name(path.name + ".part"), "w", driver="GTiff", height=values.shape[0],
+                       width=values.shape[1], count=1, dtype=values.dtype.name, crs="EPSG:4326",
+                       transform=transform, compress="deflate", tiled=True, blockxsize=256, blockysize=256) as dst:
+        dst.write(values, 1)
+    return values
+
+
+def trouble(island: str, values: np.ndarray, epochs: int, known: np.ndarray | None) -> str | None:
+    """What is wrong with one island's values, or None.
+
+    A block that the store cannot give comes back as zeros, without an error: "no settlement",
+    and a hole in the map for ever once the producer has deleted the release. So the newest
+    half-year must be there on every island, and no block of 512 squares where the copy we
+    build from has more than a few may be empty (`known`, None if there is no such copy).
+    """
+    if values.max() != epochs:
+        return f"its newest half-year is number {values.max()}, and the release ends at {epochs}"
+    if known is None:
+        return None
+    for r in range(0, values.shape[0], 512):
+        for c in range(0, values.shape[1], 512):
+            here = (slice(r, r + 512), slice(c, c + 512))
+            if not values[here].any() and (n := np.count_nonzero(known[here])) > 50:
+                return f"nothing is settled in rows {r}-{r + 512}, columns {c}-{c + 512}, where our copy has {n} squares"
+    return None
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--release", default=wt.RELEASE)
     release = ap.parse_args().release
-    epochs, opened, known = wt.epochs_in(release), [], download._load_manifest()
+    epochs, opened, known_downloads = wt.epochs_in(release), [], download._load_manifest()
 
     def store():
         if not opened:
@@ -69,17 +89,30 @@ def main() -> int:
     source = wt.island_path("El Hierro", release).with_name("SOURCE.json")
     kept = json.loads(source.read_text()) if source.exists() else {}
     read_on = kept.get("read_on", time.strftime("%Y-%m-%d"))
-    islands, sums = {}, {}
+    islands, sums, wrong = {}, {}, []
     for island in ISLAND_BBOX:
-        values = save(island, release, store)
-        if values.max() > epochs:
-            raise SystemExit(f"{island}: value {values.max()} in a release of {epochs} half-years")
-        path = wt.island_path(island, release)
-        islands[island] = {"file": path.name, "bytes": path.stat().st_size, "sha256": download._sha256(path),
-                           "shape": list(values.shape), "max_epoch": int(values.max())}
+        values = fetch(island, release, store)
+        ours = wt.island_path(island)
+        known = wt._island(island) if release != wt.RELEASE and ours.exists() else None
+        if why := trouble(island, values, epochs, known):
+            wrong.append(f"  {island}: {why}")
         sums[island] = hashlib.sha256(values.tobytes()).hexdigest()
+        islands[island] = {"shape": list(values.shape), "max_epoch": int(values.max())}
+    if release == wt.RELEASE:
+        wrong += [f"  {i}: not the values this code was written for" for i in sums if sums[i] != wt.VALUES_SHA256[i]]
+    if wrong:
+        print(f"{release} is not complete, so nothing was kept:", *wrong, sep="\n")
+        for part in source.parent.glob("*.part"):
+            part.unlink()
+        return 1
+    for island in ISLAND_BBOX:
+        path = wt.island_path(island, release)
+        if (part := path.with_name(path.name + ".part")).exists():
+            part.replace(path)
+        islands[island] = {"file": path.name, "bytes": path.stat().st_size, "sha256": download._sha256(path),
+                           **islands[island]}
         url = f"{wt.store_url(release)}#{path.stem}"
-        when = known.get(url, {}).get("downloaded_at", read_on)
+        when = known_downloads.get(url, {}).get("downloaded_at", read_on)
         download._record(download.Asset(url, path, path.stat().st_size, islands[island]["sha256"], when))
         print(f"  {island:14s} {path.stat().st_size / 1024:7.0f} KiB  {sums[island][:16]}")
     source.write_text(json.dumps({"release": release, "url": wt.store_url(release),
@@ -90,9 +123,6 @@ def main() -> int:
         print(f"The build still reads {wt.RELEASE}. After comparing the two, move it by changing RELEASE and "
               "VALUES_SHA256 in sensisat/datasets/wsf_tracker.py to:")
         print(json.dumps(sums, indent=4))
-    elif wrong := [i for i in sums if sums[i] != wt.VALUES_SHA256[i]]:
-        print(f"NOT the values this code was written for: {', '.join(wrong)}")
-        return 1
     return 0
 
 
