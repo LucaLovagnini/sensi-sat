@@ -3,6 +3,12 @@
 Status: proposal, 2026-09-19. Grounded in published methods; the parts that are our own
 choices are marked as such. Plain-language definitions are in `docs/concepts.md`.
 
+> **Added 2026-12-26 (issue #58).** Everything measured below used the WSF Tracker release up
+> to January 2026, which its producer has deleted. The layers now stand on the one up to July
+> 2026. It has less settled land, so the range at the join moved a little; the design did not.
+> The page about the data gives today's range, `docs/figures/data/seam_2607.csv` a second
+> measurement of it, and `docs/pipeline.md` §3 what the release changed.
+
 ## 1. The problem in one paragraph
 <!-- figures: scripts/analysis_01_totals.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_totals.csv; docs/figures/data/m0_seam_factors.csv @ 2026-09-19 -->
 

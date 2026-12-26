@@ -20,7 +20,7 @@ renovation touches. Only the first is "or comprehensively rebuilt".
 
 **Why two settlement layers rather than one merged timeline.** The 2015/2016 join
 is a change of instrument, resolution and definition all at once: measured on the
-two SOURCE products, the masked 10 m Tracker baseline reads 26-52 % less than WSF
+two SOURCE products in September 2026, the masked 10 m Tracker baseline read 26-52 % less than WSF
 Evolution's 30 m map, although nothing was demolished. (On the published layers it
 does not show as a drop: era-a stands on the same Tracker footprint as era-b's
 baseline and takes only its years from Evolution, so the method change appears as
@@ -32,7 +32,7 @@ alongside. This is decision 13, and it follows the CEOS land-product validation
 practice of describing a discontinuity rather than blending across it.
 
 **Why greenhouses come out of three layers and get one of their own.** Radar reads
-plastic as structure, so WSF Tracker calls 72 % of Gran Canaria's greenhouse
+plastic as structure, so in M0 WSF Tracker called 72 % of Gran Canaria's greenhouse
 parcels built-up and Copernicus Imperviousness reports 43.7 % mean sealing inside
 them. Leaving that in would put 17 km2 of tomatoes in the urban total on one
 island alone. Taking it out without publishing it would lose real ground cover
