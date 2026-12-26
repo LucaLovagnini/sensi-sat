@@ -1518,10 +1518,16 @@ function setLayer(name, {year, since, period} = {}) {
     renderReadout(scope());
     renderLegend();
     status(readyText());
+  } else if (def.kind === 'trend' && state.year !== before) {
+    // Another year of the trend is another part of the file, as with its slider. The picture of the
+    // year before must not stay under this one's name. If something was wrong, from the start.
+    if (same && !good) reading.layer = null;
+    showLayer();
   } else {
-    // Another year of the trend is another part of the file, as with its slider. All the rest of
-    // the same layer is what "Try again" does: what is drawn stays until the new one is complete.
-    showLayer(same && !good);
+    // What "Try again" does: what is drawn stays until the new one is complete, and shows the year,
+    // or the period, of the link meanwhile.
+    if (same) for (const layer of [dataLayer, kept]) layer?.updateStyleVariables(variables());
+    showLayer(same);
   }
   // The map stays where it is, so no moveend asks for the number of this place. Not after the
   // file is open: it can be slow, and until then the number would be that of all the islands.

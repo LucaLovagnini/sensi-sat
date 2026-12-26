@@ -442,6 +442,45 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       }
     }));
 
+  test(`${name}: a link to another year, when nothing can be read, never leaves the year before under its name`, () =>
+    visit(screen, RASTER, 'pass', async (page, files, {problems}) => {
+      const lacks = async () => {
+        await page.evaluate(() => window.sensisat.layer.getSource().dispatchEvent({type: 'tileloaderror', tile: {getError: () => null}}));
+        await says(page, problems.part);
+      };
+      const open = (view) => page.evaluate((to) => { location.hash = to; }, `#layer=${view}`);
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      await lacks();
+      files.now = 'fail';
+      // Everything in the invented file is of 1900: after it, nothing is added.
+      await open('buildings-dated&since=1950');
+      await paintedAgain(page, false);
+      await says(page, problems.part);
+      assert.equal(await painted(page), 0);
+      await open('buildings-dated&year=1950');
+      await paintedAgain(page);
+
+      // Each year of the trend is a part of the file of its own.
+      files.now = 'pass';
+      await open('density-trend&year=1990');
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      await lacks();
+      files.now = 'fail';
+      await open('density-trend&year=1990');
+      await says(page, problems.part);
+      await paintedAgain(page);
+      await open('density-trend&year=2000');
+      await says(page, problems.layer);
+      await paintedAgain(page, false);
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'density-trend');
+      await says(page, null);
+      await paintedAgain(page);
+    }));
+
   test(`${name}: a browser that has WebGL and cannot draw with it says so, and trying again draws`, () =>
     visit({...screen, also: [/shader compilation failed/i, /^console: Error \(/]}, RASTER, 'pass', async (page, files, {problems}) => {
       await drawn(page, 'buildings-dated');
