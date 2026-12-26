@@ -439,6 +439,13 @@ def test_code_that_changes_while_the_build_runs_stops_it(earlier, monkeypatch, t
     assert "REFUSED: the code changed while the build ran" in capsys.readouterr().out
     assert _files(earlier.folder) == before
 
+    code.write_text("this branch")
+    copy = staging.shutil.copytree
+    with monkeypatch.context() as during:
+        during.setattr(staging.shutil, "copytree", lambda *folders: (copy(*folders), switch()))
+        assert earlier() == 1, "and while the copy is made"
+    assert _files(earlier.folder) == before
+
     late = ("import sys; sys.path.insert(0, 'scripts'); import build; from pathlib import Path; "
             "sys.argv = ['build.py', '--catalog-only']; build.refuse_old_files = lambda _: True; build.run(build.arguments()); "
             ""
@@ -457,11 +464,28 @@ def test_a_full_disk_is_said_in_one_sentence(earlier, monkeypatch, capsys):
     assert _files(earlier.folder) == before
 
 
+def test_a_disk_that_fails_during_the_move_does_not_cost_the_files_left(earlier, monkeypatch, capsys):
+    """The sentence of the full disk would have a person delete the copy, which holds the rest."""
+    move = staging.os.replace
+
+    def full(source, target):
+        if Path(target).name == "layers.json":
+            raise OSError(28, "No space left on device")
+        move(source, target)
+    with monkeypatch.context() as during:
+        during.setattr(staging.os, "replace", full)
+        assert earlier() == 1
+    out = capsys.readouterr().out
+    assert f"{staging.folder(earlier.folder)} holds the rest: do not delete it" in out and "the disk is full" not in out
+    assert "earlier" in _files(earlier.folder)["statistics/layers.json"]
+    assert staging.complete(earlier.folder) and _files(earlier.folder)["statistics/layers.json"] == "this build"
+
+
 def test_a_file_changed_after_an_interrupted_move_is_not_overwritten(earlier, monkeypatch, capsys):
     """A git pull, days later, before the next build."""
     import publish
     with monkeypatch.context() as during, pytest.raises(KeyboardInterrupt):
-        during.setattr(staging, "complete", lambda folder: staging._list(folder).exists() and _stops())
+        during.setattr(staging, "complete", lambda folder: staging.to_move(folder).exists() and _stops())
         earlier()
     (earlier.folder / "statistics" / "layers.json").write_text("from a pull")
     before = _files(earlier.folder)

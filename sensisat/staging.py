@@ -72,7 +72,7 @@ def land(processed: Path, before: dict[str, str]) -> None:
                      "Build again")
     # The statistics and the catalogue last: they describe the rest.
     moved.sort(key=lambda name: (name.startswith("statistics/") or name == "catalog.json", name))
-    swap = _list(processed)
+    swap = to_move(processed)
     part = swap.with_suffix(".part")
     part.write_text(json.dumps({"gone": sorted(set(before) - set(after)), "moved": {name: before.get(name) for name in moved}}))
     os.sync()                                       # the files themselves, before the list that trusts them
@@ -80,13 +80,14 @@ def land(processed: Path, before: dict[str, str]) -> None:
     complete(processed)
 
 
-def _list(processed: Path) -> Path:
+def to_move(processed: Path) -> Path:
+    """The list of moves. While it is there, the copy holds files that exist nowhere else."""
     return folder(processed) / "to-move.json"
 
 
 def complete(processed: Path) -> bool:
     """Do the moves on the list, or those that are left of them. False if there is no list."""
-    swap = _list(processed)
+    swap = to_move(processed)
     if not swap.exists():
         return False
     names = json.loads(swap.read_text())

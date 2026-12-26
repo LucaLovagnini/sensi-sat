@@ -511,9 +511,10 @@ def main() -> int:
         return run(args)
     try:
         with staging.alone(PROCESSED) as lock:
+            program = code_hash()                       # before the copy, which takes a moment
             if staging.complete(PROCESSED):
                 print(f"  the last build was interrupted while its files moved into {PROCESSED}: moved the rest")
-            before, program = staging.start(PROCESSED), code_hash()
+            before = staging.start(PROCESSED)
             code = work(lock)
             if not code and code_hash() != program:
                 print("  REFUSED: the code changed while the build ran (another branch, or an edit), so its "
@@ -532,6 +533,10 @@ def main() -> int:
         print(f"  REFUSED: {why}")
         return 1
     except OSError as why:
+        if staging.to_move(PROCESSED).exists():
+            print(f"  INCOMPLETE: {why}\n  Not every new file is in {PROCESSED}. {staging.folder(PROCESSED)} holds the "
+                  "rest: do not delete it. The next build or release moves them, once this is solved")
+            return 1
         if "No space left on device" not in str(why):
             raise
         print("  the disk is full: a build needs room for a copy of data/processed. Free some and build again")
