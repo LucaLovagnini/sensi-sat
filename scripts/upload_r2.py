@@ -37,10 +37,12 @@ import concurrent.futures
 import datetime
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -53,6 +55,8 @@ DATA = ROOT / "dist" / "data"
 RELEASES = ROOT / "releases"
 MANIFEST = ROOT / ".r2-manifest.json"
 BUCKET = "sensisat-data"
+#: A line of the record: the index.json that an upload was sending when it stopped, which may have arrived.
+SENDING = "index.json, being sent"
 
 #: Served content types. R2 does not guess, and a .tif sent as application/octet-stream
 #: still decodes, but the catalogue and index must be JSON or the viewer's fetch fails.
@@ -77,10 +81,15 @@ def online_md5(key: str) -> str | None:
     return None if answer is None else answer["ETag"].removeprefix("W/").strip('"')
 
 
-def online_text(key: str) -> str:
-    """An index.json, as the live server has it."""
+def online_text(key: str) -> str | None:
+    """A JSON file, as the live server has it. None if it is not there."""
     from prune_r2 import LIVE, _get
-    return _get(f"{LIVE}/{key}?asked={time.time_ns()}")
+    try:
+        return _get(f"{LIVE}/{key}?asked={time.time_ns()}")
+    except urllib.error.HTTPError as err:
+        if err.code == 404:
+            return None
+        raise
 
 
 def ask_about_unrecorded(files: dict[str, str], recorded: dict[str, str], assets: list[str]) -> None:
@@ -90,7 +99,7 @@ def ask_about_unrecorded(files: dict[str, str], recorded: dict[str, str], assets
     is not online is a new one, and the rest of its files are not asked about."""
     for key in sorted({*files, *assets}, key=lambda key: (not _is_version_record(key), key)):
         known = key in recorded and not recorded[key].startswith("md5 ")       # that one had no file here
-        kept = _is_version_record(key) or (_version_of(key) and _record_of(_version_of(key)) in recorded)
+        kept = _is_version_record(key) or _version_of(key) in closed_versions(recorded)
         if known or not (key.endswith(".tif") or kept):
             continue
         recorded.pop(key, None)
@@ -112,11 +121,30 @@ def _is_version_record(key: str) -> bool:
     return key.startswith("versions/") and key == _record_of(_version_of(key))
 
 
-def _numbers(index: dict) -> dict:
-    """What a reader can cite from an index.json: not its titles, which may be reworded."""
-    return {"ground_area": index.get("ground_area"), "layers": {
-        name: {key: layer.get(key) for key in ("asset", "stats", "headline_km2", "islands")}
-        for name, layer in index["layers"].items()}}
+def _numbers(text: str) -> dict:
+    """What a reader can cite from an index.json or a file of the catalogue, dates too: not its
+    words, which may change. A description holds numbers too."""
+    content = json.loads(text)
+    if "layers" in content:
+        return {"ground_area": content.get("ground_area"), "layers": {
+            name: {key: layer.get(key) for key in ("asset", "resolution_m", "start", "end", "stats", "headline_km2", "islands")}
+            for name, layer in content["layers"].items()}}
+    about = content.get("properties", {})
+    said = [content.get("description"), about.get("description"), about.get("processing:lineage")]
+    return {"statistics": about.get("sensisat:statistics"), "extent": content.get("extent"),
+            "dates": [about.get("start_datetime"), about.get("end_datetime")], "said": [re.findall(r"\d+(?:[.,]\d+)*", s or "") for s in said]}
+
+
+def _has_other_numbers(key: str) -> bool:
+    """Would the file say another number than the one that is online?"""
+    return "statistics" not in key.split("/") and _numbers(online_text(key)) != _numbers((DATA / key).read_text())
+
+
+def closed_versions(recorded: dict[str, str]) -> set[str]:
+    """The versions that are online whole, and so never change again: `version.json` is sent after all
+    the other files of its folder. Until it is there nobody could cite the version, and what an
+    interrupted upload left of it may be other data. Those files are replaced."""
+    return {_version_of(key) for key in recorded if _is_version_record(key)}
 
 
 def write_record(recorded: dict[str, str]) -> None:
@@ -133,10 +161,8 @@ def refusals(files: dict[str, str], recorded: dict[str, str], assets: list[str])
     why = [f"{key} is online with other contents, which open maps and papers go on reading. "
            "Give the new file a new name: LayerSpec.mosaic_name in sensisat/layers.py"
            for key in changed if key.endswith(".tif")]
-    for name in sorted({_version_of(key) for key in changed if key.startswith("versions/")}):
-        index = f"versions/{name}/index.json"
-        if _record_of(name) in changed or (
-                index in changed and _numbers(json.loads(online_text(index))) != _numbers(json.loads((DATA / index).read_text()))):
+    for name in sorted(closed_versions(recorded)):
+        if _record_of(name) in changed or any(_has_other_numbers(key) for key in changed if _version_of(key) == name):
             following = f"{name[:10]}-{int(name[11:] or 1) + 1}"
             why.append(f"the data version {name} is online with other data or other numbers. Give this one its own "
                        f"name, python scripts/build.py --catalog-only --data-version {following}, and publish again")
@@ -201,7 +227,6 @@ def main() -> int:
     recorded = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     # The record, the questions to the server and the kept copy are about the live bucket only.
     live = args.bucket == BUCKET and not args.prefix
-    known = recorded if live and not args.force else {}
     files = sorted(f for f in DATA.rglob("*") if f.is_file())
 
     # SHARED: index.json is the one object BOTH the deployed viewer and any preview
@@ -210,38 +235,49 @@ def main() -> int:
     # the deployed bundle does not understand takes the live map down while the page
     # still returns 200 and nothing errors server-side. That happened on 2026-09-24.
     # So it is refused unless asked for by name, or written under a prefix where the
-    # deployed viewer will not look.
-    if live and not args.allow_index:
-        shared = [f for f in files if f.name == "index.json" and f.parent == DATA]
-        for f in shared:
-            key = f.relative_to(DATA).as_posix()
-            if recorded.get(key) != digest(f):
-                print(f"REFUSING to overwrite {key}: the deployed viewer reads it, and a "
-                      f"shape it does not understand breaks the live map silently.\n"
-                      f"  --allow-index   if the viewer that reads it is being deployed too\n"
-                      f"  --prefix v2     to publish alongside it instead")
-                return 3
+    # deployed viewer will not look. Compared with the one that is ONLINE, not with the
+    # record: another copy of the repository can have made a release since.
+    if live and (online := online_text("index.json")) is not None:
+        there = hashlib.sha256(online.encode()).hexdigest()
+        version = json.loads(online).get("version", "without a name")
+        here = digest(DATA / "index.json")
+        # Ours is the one this copy sent last, or was sending when it was stopped, or this very one.
+        elsewhere = there not in (recorded.get("index.json"), recorded.get(SENDING), here)
+        if there != here and not args.allow_index:
+            print(f"REFUSING to overwrite index.json (data version online: {version}): the deployed viewer reads it, and "
+                  f"a shape it does not understand breaks the live map silently.\n"
+                  f"  --allow-index   if the viewer that reads it is being deployed too\n"
+                  f"  --prefix v2     to publish alongside it instead")
+        if elsewhere and not args.force:
+            print(f"REFUSING to upload: what is online (data version: {version}) is not what this copy of the "
+                  f"repository sent last. Another copy made that release. Only the main checkout should make any.\n"
+                  f"  --force         sends every file, and REPLACES the release that was made elsewhere")
+        if (there != here and not args.allow_index) or (elsewhere and not args.force):
+            print("Nothing was sent.")
+            return 3
+        if elsewhere:
+            recorded.clear()                            # it knows nothing of that release
+        recorded["index.json"] = there                  # as just read, whatever the record said
+        recorded.pop(SENDING, None)
     if args.prefix:
         print(f"uploading under prefix {args.prefix!r} — production keys untouched")
     now = {f.relative_to(DATA).as_posix(): digest(f) for f in files}
     if live:
-        # Two copies of the repository may both make releases, and each has a record of its own.
-        last = recorded.get("index.json")
-        if last and not args.force and hashlib.sha256(online_text("index.json").encode()).hexdigest() != last:
-            print("REFUSING to upload, nothing was sent: the index.json that is online is not the one this copy of "
-                  "the repository sent last, so its record is out of date. Run it again with --force, to send every file")
-            return 3
         index = json.loads((DATA / "index.json").read_text())
         assets = [layer["asset"] for layer in index["layers"].values()]
         ask_about_unrecorded(now, recorded, assets)
         if why := refusals(now, recorded, assets):
             print("REFUSING to upload, nothing was sent:\n  " + "\n  ".join(why))
             return 3
+        # Until a version is closed its folder is sent whole, whatever the record says of it.
+        closed = closed_versions(recorded)
+        recorded = {key: value for key, value in recorded.items() if _version_of(key) in (None, *closed)}
+    known = recorded if live and not args.force else {}
     todo = [f for f in files if known.get(key := f.relative_to(DATA).as_posix()) != now[key]]
     if live:
         # A version that is online stays as it was first sent, also in what may be worded otherwise
         # now: whoever cited it finds what they read.
-        kept = [f for f in todo if _version_of(key := f.relative_to(DATA).as_posix()) and key in recorded]
+        kept = [f for f in todo if _version_of(key := f.relative_to(DATA).as_posix()) in closed and key in recorded]
         todo = [f for f in todo if f not in kept]
         if kept:
             print(f"  {len(kept)} files of a version already online stay as they are there")
@@ -251,16 +287,20 @@ def main() -> int:
     if not todo:
         print("  nothing changed — the rasters are immutable, so this is the normal case.")
         if live:
-            keep_release()                      # the pages may have
+            write_record(recorded)              # of an upload that stopped after its last file
+            keep_release()                      # the pages may have changed
         return 0
 
-    # In the order things point at each other: the rasters, then the catalogue and the
-    # statistics, then index.json, which is what sends a map to the rest. When something
-    # fails, what comes after it waits, so nothing public names a file that is not there.
-    index = DATA / "index.json"
-    steps = [[f for f in todo if f.suffix == ".tif"],
-             [f for f in todo if f.suffix != ".tif" and f != index],
-             [f for f in todo if f == index]]
+    # In the order things point at each other: the rasters; the copy of the version, and the file
+    # that closes it (`closed_versions`); the catalogue and the statistics, which say its name; then
+    # index.json, which is what sends a map to the rest. When something fails, what comes after it
+    # waits, so nothing public names a file, or a version, that is not there.
+    def step_of(file: Path) -> int:
+        key = file.relative_to(DATA).as_posix()
+        if key == "index.json":
+            return 4
+        return 0 if file.suffix == ".tif" else 2 if _is_version_record(key) else 1 if _version_of(key) else 3
+    steps = [[f for f in todo if step_of(f) == n] for n in range(5)]
     failed: list[str] = []
     held: list[str] = []
     done = 0
@@ -271,8 +311,13 @@ def main() -> int:
         if live:
             # From here until each has landed nobody knows what the server has. An upload that is
             # interrupted must leave a record that says so, or the way back would skip them.
-            for f in step:
-                recorded.pop(f.relative_to(DATA).as_posix(), None)
+            # index.json goes alone, and the live one is read at every start: there the record
+            # says what was being sent, so that it is known as ours.
+            for key in (f.relative_to(DATA).as_posix() for f in step):
+                if key == "index.json":
+                    recorded[SENDING] = now[key]
+                else:
+                    recorded.pop(key, None)
             write_record(recorded)
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for path, ok, msg in pool.map(lambda f: put(f, args.bucket, args.prefix), step):
@@ -284,6 +329,8 @@ def main() -> int:
                     failed.append(key)
                 elif live:
                     recorded[key] = now[key]
+                    if key == "index.json":
+                        recorded.pop(SENDING, None)
                     write_record(recorded)
     if failed:
         waiting = f", and {len(held)} that point at them were not sent" if held else ""

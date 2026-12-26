@@ -7,6 +7,7 @@ the one function of `upload_r2.py` that uploads.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import itertools
 import json
@@ -90,7 +91,8 @@ def test_a_second_version_of_one_day_is_named_by_hand(processed):
             data_version.renew(processed, wrong)
 
 
-def test_the_checks_on_both_languages_accept_a_second_version_of_one_day(tmp_path):
+@pytest.mark.parametrize("nth", [2, 10])
+def test_the_checks_on_both_languages_accept_a_second_version_of_one_day(tmp_path, nth):
     """`upload_r2.py` proposes this name, so it must be a way out: `2000-01-02.2` was refused as a
     decimal point on the Spanish page, and a letter as another sentence."""
     from sensisat import translation
@@ -98,7 +100,7 @@ def test_the_checks_on_both_languages_accept_a_second_version_of_one_day(tmp_pat
     for page in ("about-the-data.html", "es/about-the-data.html"):
         text = (viewer / page).read_text()
         assert text.count(data_version.name()) >= 3
-        (viewer / page).write_text(text.replace(data_version.name(), f"{data_version.name()[:10]}-9"))
+        (viewer / page).write_text(text.replace(data_version.name(), f"{data_version.name()[:10]}-{nth}"))
     assert translation.check(viewer).problems == []
 
 
@@ -210,7 +212,10 @@ def server(tmp_path, monkeypatch):
 
     def put(path, bucket, prefix=""):
         key = path.relative_to(upload_r2.DATA).as_posix()
-        if key == server.interrupted:
+        if key == server.lands_then_stops:
+            online[key] = path.read_bytes()
+            raise KeyboardInterrupt
+        if key == server.interrupted or len(server.sent) >= server.killed_after:
             raise KeyboardInterrupt
         if key in server.broken:
             return path, False, "the connection was lost"
@@ -223,7 +228,7 @@ def server(tmp_path, monkeypatch):
         server.asked.append(key)
         return hashlib.md5(online[key]).hexdigest() if key in online else None
     monkeypatch.setattr(upload_r2, "online_md5", online_md5)
-    monkeypatch.setattr(upload_r2, "online_text", lambda key: online[key].decode())
+    monkeypatch.setattr(upload_r2, "online_text", lambda key: online[key].decode() if key in online else None)
 
     def release(version: str, *, raster: str, page: str = "page", data: str | None = None):
         """What publish.py leaves in dist/: one layer, its map called archipelago-<raster>.tif."""
@@ -253,7 +258,7 @@ def server(tmp_path, monkeypatch):
         return upload_r2.main()
 
     class server:
-        sent, asked, broken, interrupted = [], [], set(), None
+        sent, asked, broken, interrupted, lands_then_stops, killed_after = [], [], set(), None, None, 99
     server.online, server.release, server.upload, server.folder = online, release, upload, tmp_path
     return server
 
@@ -369,7 +374,7 @@ def _reworded(server, change) -> None:
         (data / path).write_text((data / path).read_text().replace("Built-up land", "Land with buildings"))
 
 
-@pytest.mark.parametrize("arguments, record", [([], True), (["--force"], True), ([], False)],
+@pytest.mark.parametrize("arguments, record", [([], True), (["--force"], True), (["--force"], False)],
                          ids=["", "force", "another clone"])
 def test_a_version_that_is_online_stays_as_it_was_cited(server, monkeypatch, arguments, record):
     """The words may change on the site. What a paper cited stays, to the byte."""
@@ -396,9 +401,13 @@ def test_other_numbers_under_a_name_that_is_online_are_refused(server, capsys):
     assert "--data-version 2000-01-01-2," in capsys.readouterr().out
     server.release("2000-01-01-2", raster="a")
     assert server.upload() == 0
-    server.release("2000-01-01-2", raster="a", data="others")
-    assert server.upload() == 3
-    assert "--data-version 2000-01-01-3," in capsys.readouterr().out
+    for name, following in (("2000-01-01-2", "2000-01-01-3"), ("2000-01-01-9", "2000-01-01-10")):
+        server.release(name, raster="a")
+        assert server.upload() == 0
+        server.release(name, raster="a", data="others")
+        assert server.upload() == 3
+        assert f"--data-version {following}," in capsys.readouterr().out
+        assert data_version.NAME.fullmatch(following)
 
 
 def test_an_index_that_names_a_map_nobody_has_is_not_sent(server, capsys):
@@ -418,23 +427,114 @@ def test_after_a_failure_the_same_command_sends_the_rest(server):
     assert server.sent == ["statistics/layers.json", "index.json"]
 
 
+@pytest.mark.parametrize("landed", [False, True], ids=["", "landed, not recorded"])
 @pytest.mark.parametrize("at", ["catalog.json", "statistics/layers.json", "index.json"])
-def test_the_way_back_works_after_an_upload_that_was_interrupted(server, at):
+def test_the_way_back_works_after_an_upload_that_was_interrupted(server, at, landed):
     """The record was written at the end only. Then the way back found nothing to send, and
     said that all was well, while the server had half of the new release."""
     server.release("2000-01-01", raster="a")
     assert server.upload() == 0
     before = {key: value for key, value in server.online.items() if not key.startswith("versions/")}
     server.release("2000-01-02", raster="b")
-    server.interrupted = at
+    setattr(server, "lands_then_stops" if landed else "interrupted", at)
     with pytest.raises(KeyboardInterrupt):
         server.upload()
-    server.interrupted = None
+    server.interrupted = server.lands_then_stops = None
     kept, = (server.folder / "releases").iterdir()
     shutil.rmtree(server.folder / "dist")
     shutil.copytree(kept, server.folder / "dist")
     assert server.upload() == 0
     assert {key: server.online[key] for key in before} == before
+
+
+def _folder_of(online: dict[str, bytes], version: str) -> dict[str, bytes]:
+    return {key: value for key, value in online.items() if key.startswith(f"versions/{version}/")}
+
+
+def _in_dist(server, version: str) -> dict[str, bytes]:
+    data = server.folder / "dist" / "data"
+    return _folder_of({f.relative_to(data).as_posix(): f.read_bytes() for f in data.rglob("*") if f.is_file()}, version)
+
+
+@pytest.mark.parametrize("record", [True, False], ids=["", "another clone"])
+@pytest.mark.parametrize("trouble", [*range(16), "one failed", "two failed"])
+def test_a_version_is_never_made_of_two_builds(server, trouble, record):
+    """Stopped anywhere, then built again the same day with other data: the folder of the version
+    is all of one build. It once kept the files that had landed, and nothing could replace them."""
+    server.release("2000-01-01", raster="a")
+    first = _in_dist(server, "2000-01-01")
+    if isinstance(trouble, str):
+        server.broken = {"versions/2000-01-01/index.json"}
+        if trouble == "two failed":
+            server.broken.add("versions/2000-01-01/statistics/version.json")
+        assert server.upload() == 2
+    else:
+        server.killed_after = trouble
+        with pytest.raises(KeyboardInterrupt):
+            server.upload()
+    server.broken, server.killed_after = set(), 99
+    whole = "versions/2000-01-01/statistics/version.json" in server.online
+    assert whole == (_folder_of(server.online, "2000-01-01") == first)
+    if not record:
+        upload_r2.MANIFEST.unlink(missing_ok=True)
+    server.release("2000-01-01", raster="b", data="others")
+    assert server.upload() == (3 if whole else 0)
+    assert _folder_of(server.online, "2000-01-01") == (first if whole else _in_dist(server, "2000-01-01"))
+
+
+@pytest.mark.parametrize("stopped_after", range(15))
+def test_what_is_online_is_right_wherever_an_upload_stops(server, stopped_after):
+    """The map reads index.json, and a person the catalogue. Each leads to files that are there, and
+    the new name is on nothing before the version it names is whole. The catalogue once came first."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    server.release("2000-01-02", raster="b")
+    server.killed_after = stopped_after
+    if stopped_after < 14:                      # it has 14 files: two of the 16 are as they were
+        with pytest.raises(KeyboardInterrupt):
+            server.upload()
+    else:
+        assert server.upload() == 0
+    index = json.loads(server.online["index.json"])
+    raster = {"2000-01-01": "a", "2000-01-02": "b"}[index["version"]]
+    assert index["layers"][LAYER]["asset"] == f"{LAYER}/archipelago-{raster}.tif"
+    assert _followed(server.online) <= {f"{LAYER}/archipelago-{r}.tif" for r in "ab"}
+    named = [key for key, text in server.online.items() if not key.startswith("versions/") and b"2000-01-02" in text]
+    if named:
+        assert _folder_of(server.online, "2000-01-02") == _in_dist(server, "2000-01-02")
+    assert _followed(server.online, "versions/2000-01-01") == {f"{LAYER}/archipelago-a.tif"}
+
+
+@pytest.mark.parametrize("file, day", [
+    ("index.json", "2020-01-01"), ("index.json", '"resolution_m": 10'), (f"{LAYER}/{LAYER}-tenerife/{LAYER}-tenerife.json", "2020-01-01"),
+    (f"{LAYER}/collection.json", layers.LAYERS[LAYER].end)], ids=["index", "resolution", "item", "collection"])
+def test_another_date_is_another_number(server, file, day):
+    """The cadastre's last day is written in the code, so no statistic changes with it."""
+    server.release("2000-01-01", raster="a")
+    path = server.folder / "dist" / "data" / "versions" / "2000-01-01" / file
+    if file == "index.json":
+        index = json.loads(path.read_text())
+        index["layers"][LAYER] |= {"end": "2020-01-01", "resolution_m": 10}
+        path.write_text(json.dumps(index))
+    assert server.upload() == 0
+    before = dict(server.online)
+    assert day in path.read_text()
+    path.write_text(path.read_text().replace(day, '"resolution_m": 5' if "resolution" in day else "2020-06-30"))
+    assert server.upload() == 3 and server.online == before
+
+
+def test_other_numbers_in_the_catalogue_are_refused_too(server, capsys):
+    """A description says percentages, which the code works out from the statistics."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    before = dict(server.online)
+    for said, code in (("Another sentence, still of 3.5 %.", 3), ("Another sentence.", 0)):
+        server.release("2000-01-01", raster="a")
+        for file in (server.folder / "dist" / "data").rglob("collection.json"):
+            file.write_text(json.dumps({**json.loads(file.read_text()), "description": said}))
+        assert server.upload() == code
+        assert _folder_of(server.online, "2000-01-01") == _folder_of(before, "2000-01-01")
+    assert "other numbers" in capsys.readouterr().out
 
 
 def test_a_copy_without_the_record_asks_the_server(server, capsys):
@@ -486,7 +586,8 @@ def test_another_bucket_gets_everything_and_is_no_release(server, monkeypatch, a
 
 
 def test_a_release_made_from_another_copy_is_seen(server, monkeypatch, capsys):
-    """Going back from here said "nothing changed", and left the other copy's release online."""
+    """Going back from here said "nothing changed", and left the other copy's release online. Then
+    --force alone replaced it without a word."""
     server.release("2000-01-01", raster="a")
     assert server.upload() == 0
     before, record = dict(server.online), upload_r2.MANIFEST.read_text()
@@ -494,11 +595,102 @@ def test_a_release_made_from_another_copy_is_seen(server, monkeypatch, capsys):
     assert server.upload() == 0                                  # as if from the other copy
     upload_r2.MANIFEST.write_text(record)
     server.release("2000-01-01", raster="a")
-    assert server.upload() == 3 and server.sent == []
-    assert "with --force" in capsys.readouterr().out
+    for arguments, code in (([], 3), (["--allow-index"], 3), (["--force"], 3), (["--force", "--allow-index"], 0)):
+        monkeypatch.setattr(sys, "argv", ["upload_r2.py", *arguments])
+        capsys.readouterr()
+        assert server.upload() == code, arguments
+        said = capsys.readouterr().out
+        assert ("2000-01-02" in said) == bool(code), "it says which version is online"
+        assert ("REPLACES the release that was made elsewhere" in said) == (code == 3 and "--force" not in arguments)
+        assert code == 0 or server.sent == []
+    assert {key: server.online[key] for key in before} == before
+
+
+@pytest.mark.parametrize("lost", ["everything", "index.json"])
+def test_a_release_made_elsewhere_is_seen_without_a_record(server, monkeypatch, lost):
+    """A new copy has no record. An upload that stopped at index.json once lost that line of it."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    record = json.loads(upload_r2.MANIFEST.read_text())
+    server.release("2000-01-02", raster="b")
+    assert server.upload() == 0                                  # as if from the other copy
+    del record["index.json"]
+    upload_r2.MANIFEST.write_text(json.dumps(record if lost == "index.json" else {}))
+    server.release("2000-01-03", raster="c")
+    before = dict(server.online)
+    assert server.upload() == 3 and server.online == before
     monkeypatch.setattr(sys, "argv", [*sys.argv, "--force"])
     assert server.upload() == 0
+
+
+@pytest.mark.parametrize("stopped_after", range(12))
+def test_a_forced_upload_that_stopped_is_ended_by_the_plain_command(server, monkeypatch, stopped_after):
+    """The old record must not come back as true once the index online is known."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    before, record = dict(server.online), upload_r2.MANIFEST.read_text()
+    server.release("2000-01-02", raster="b")
+    assert server.upload() == 0                                  # as if from the other copy
+    upload_r2.MANIFEST.write_text(record)
+    server.release("2000-01-01", raster="a")
+    server.killed_after = stopped_after
+    with monkeypatch.context() as forced, contextlib.suppress(KeyboardInterrupt):
+        forced.setattr(sys, "argv", [*sys.argv, "--force"])
+        server.upload()
+    server.killed_after = 99
+    assert server.upload() == 0
     assert {key: server.online[key] for key in before} == before
+
+
+@pytest.mark.parametrize("landed", [False, True])
+def test_an_upload_that_stopped_at_the_index_goes_on(server, monkeypatch, landed):
+    """Whether index.json had arrived or not, the same command ends it, and asks for no --force."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    server.release("2000-01-02", raster="b")
+    setattr(server, "lands_then_stops" if landed else "interrupted", "index.json")
+    with pytest.raises(KeyboardInterrupt):
+        server.upload()
+    server.interrupted = server.lands_then_stops = None
+    assert server.upload() == 0 and server.sent == ([] if landed else ["index.json"])
+    assert json.loads(server.online["index.json"])["version"] == "2000-01-02"
+    assert upload_r2.SENDING not in json.loads(upload_r2.MANIFEST.read_text())
+    assert len(list((server.folder / "releases").iterdir())) == 2
+
+
+def test_an_open_version_is_sent_whole_whatever_the_record_says(server):
+    """Another copy may have put other files in its folder since."""
+    server.release("2000-01-01", raster="a")
+    server.broken = {"versions/2000-01-01/statistics/version.json"}
+    assert server.upload() == 2
+    server.broken = set()
+    server.online["versions/2000-01-01/catalog.json"] = b"from another copy"
+    assert server.upload() == 0
+    assert _folder_of(server.online, "2000-01-01") == _in_dist(server, "2000-01-01")
+
+
+def test_the_first_upload_and_one_of_pages_alone_ask_for_nothing(server, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["upload_r2.py"])
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    server.release("2000-01-01", raster="a", page="another page")
+    assert server.upload() == 0 and server.sent == []
+
+
+def test_only_a_file_that_is_not_there_counts_as_absent(monkeypatch):
+    import urllib.error
+
+    import prune_r2
+
+    def answer(code):
+        def fail(url):
+            raise urllib.error.HTTPError(url, code, "", {}, None)
+        monkeypatch.setattr(prune_r2, "_get", fail)
+    answer(404)
+    assert upload_r2.online_text("index.json") is None
+    answer(403)
+    with pytest.raises(urllib.error.HTTPError):
+        upload_r2.online_text("index.json")
 
 
 def test_a_half_made_copy_is_not_a_release(server, monkeypatch):

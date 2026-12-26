@@ -58,9 +58,9 @@ for (const [id, islands] of Object.entries(statistics)) {
   const bands = one.periods?.length ?? (id === 'density-trend' ? one.epochs.length : 1);
   // Fine enough for the "zoomed out" warning, which is long, to be on screen as it is on
   // the site, for the first layer on a large screen too, and not on a phone that shows three
-  // islands; coarser for the layers with many
-  // bands, which would be large files.
-  const pixel = bands > 1 ? 0.01 : id === 'buildings-dated' ? 0.00078 : 0.0015;
+  // islands; coarser for the layers with many bands, which would be large files. Not under 256
+  // rows, though: such a file is read whole when it opens, and the real ones come in pieces.
+  const pixel = bands > 1 ? 0.008 : id === 'buildings-dated' ? 0.00078 : 0.0015;
   files.set(`/data/${id}.tif`, raster({pixel, bands, value: 1}));
   layers[id] = {
     title: id, asset: `${id}.tif`, stats: one,
@@ -303,3 +303,9 @@ export const drawn = (page, id) => page.waitForFunction((wanted) => {
   const said = await page.locator('#status').textContent({timeout: 1000}).catch(() => '(no status line)');
   throw new Error(`the map has not drawn ${id}, and its status line says "${said}"`, {cause: error});
 });
+
+// Each layer, and each step of the GHSL slider, draws on a new canvas and gives the one before back at
+// once. Safari's engine goes on counting those for a while, and says so in the console from the
+// sixteenth on.
+export const CANVASES = [/^console: There are too many active WebGL contexts on this page, the oldest context will be lost\. \([^)]*\)$/,
+                  /^console: WebGL: INVALID_OPERATION: loseContext: context already lost \([^)]*\)$/];

@@ -26,6 +26,7 @@ import XYZ from 'ol/source/XYZ.js';
 import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
 import { setLevel as setLogLevel } from 'ol/console.js';
+import { getUid } from 'ol/util.js';
 import { createEmpty, extend, getCenter, getForViewAndSize, isEmpty } from 'ol/extent.js';
 import { getContext as webglContext } from 'ol/webgl.js';
 // geotiff.js directly, for COUNTING rather than drawing. It is already here as
@@ -744,6 +745,11 @@ function readyText() {
  * browser opens only so many connections. With any of these, "Try again" did nothing.
  */
 let reading = null;
+/** How many files were opened so far. */
+let sources = 0;
+/** The pieces that the last frame of the map needed, by source: also those it could not ask for yet. */
+let wantedPieces = {};
+map.on('postrender', ({frameState}) => { if (frameState) wantedPieces = frameState.wantedTiles; });
 
 function beginReading() {
   reading?.watch.end();                // first, so that stopping it is not taken for a failure
@@ -779,7 +785,7 @@ async function showLayer(again = false) {
   // It can have been taken away for good, or be back.
   if (fresh || lost || picture() === 'lost') canDraw = hasWebGL();
   if (canDraw) couldDraw = true;
-  const drawn = again && !lost && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
+  const drawn = again && !lost && picture() !== 'lost' && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
   if (fresh || !canDraw) beginReading();
   if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);
   else if (fresh) tell(again ? 'again' : null, again && retryLayer);
@@ -816,6 +822,10 @@ async function showLayer(again = false) {
                loader: (url, headers) => fetch(url, {headers, signal})}],
     normalize: false, interpolate: false, convertToRGB: false,
   });
+  // OpenLayers knows a piece by the name of its source, and does not ask for one while another
+  // source is waiting for the same. So each has a name of its own: the years of the trend are bands
+  // of one file, and one can be left before it came and chosen again.
+  source.setKey(`${entry.asset}#${++sources}`);
   const layer = new WebGLTileLayer({
     source, style: {color: colourFor(state.layer), variables: variables()}, opacity: 0.92,
   });
@@ -824,13 +834,25 @@ async function showLayer(again = false) {
   map.addLayer(layer);
 
   try {
-    await watch.follow(source, {ifItFails: kept ? 'part' : 'layer', complete: forgetKept});
+    await watch.follow(source, {ifItFails: kept ? 'part' : 'layer', complete: forgetKept,
+                                wanted: () => Object.keys(wantedPieces[getUid(source)] ?? {})});
     // Another layer was chosen while this file was opening: its own call writes the
     // status line, and this one must not name the old layer.
     if (dataLayer !== layer) return;
     // The finest level of the file is its own pixel, in degrees (zoomedOut).
     entry.pixelDeg = lastOf(source.getTileGrid().getResolutions());
     layer.set('ready', true);
+    // A browser can also say that it has WebGL and then not draw with it: then the layer is in no
+    // frame, though its islands are in view. Not before a first frame, for a tab out of sight.
+    requestAnimationFrame(() => setTimeout(() => {
+      const inView = islandsInView(extentOnScreen(), entry.islands || {}).length > 0;
+      if (dataLayer !== layer || lost || !inView || getUid(source) in wantedPieces) return;
+      // OpenLayers fails in every frame that has this layer, before it says that the map has moved,
+      // and the number and the address would stay at the old place.
+      for (const canvas of canvases()) givenUp.add(canvas);
+      map.removeLayer(layer);
+      setLost(true);
+    }, GIVEN_BACK_WITHIN));
     el('caption').textContent = caption();      // it can say "zoomed out" from here on
     status(readyText());
   } catch (err) {
@@ -969,15 +991,23 @@ function caption() {
  * count.js for the 104.3 -> 3,463.3 km2 this avoids).
  */
 const images = new Map();
-/** Each request can be stopped, with the others of the layer it is for (beginReading). */
-const client = (url) => ({url, request: async ({headers}) => {
-  const response = await fetch(url, {headers, signal: reading.stop.signal});
+/**
+ * Each request can be stopped, with the others of the layer it is for (beginReading). `opened`
+ * holds the signal of the last count that wanted this file: geotiff.js asks a moment later, when
+ * another layer can be on the map already.
+ */
+const client = (url, opened) => ({url, request: async ({headers}) => {
+  const response = await fetch(url, {headers, signal: opened.signal});
   return {ok: response.ok, status: response.status, getHeader: (name) => response.headers.get(name),
           getData: () => response.arrayBuffer()};
 }});
-const fullResImage = (url) => {
-  if (!images.has(url)) images.set(url, fromCustomClient(client(url)).then((t) => t.getImage(0)));
-  return images.get(url);
+const fullResImage = (url, signal) => {
+  if (!images.has(url)) {
+    const opened = {signal};
+    opened.image = fromCustomClient(client(url, opened)).then((t) => t.getImage(0));
+    images.set(url, opened);
+  }
+  return Object.assign(images.get(url), {signal});
 };
 
 /**
@@ -1093,9 +1123,9 @@ async function updateScope() {
   // the PREVIOUS view's number sitting there — it is correct, merely coarser, and
   // its caption says which islands it covers. The counted answer then replaces it.
   const slow = setTimeout(() => settle(far()), 250);
-  const file = fullResImage(entry.asset);
+  const opened = fullResImage(entry.asset, reading.stop.signal);
   try {
-    const image = await file;
+    const image = await opened.image;
     if (token !== scopeToken) { clearTimeout(slow); return; }
     const win = windowFor(image, extent);
     if (!win) {
@@ -1130,7 +1160,7 @@ async function updateScope() {
     // the caption then names the islands rather than claiming to describe the screen.
     clearTimeout(slow);
     // Or this file would stay unread until a reload. Not the one of a later try, though.
-    if (images.get(entry.asset) === file) images.delete(entry.asset);
+    if (images.get(entry.asset) === opened) images.delete(entry.asset);
     if (token !== scopeToken) return;      // stopped with its layer, or no longer asked for
     console.error(err);
     settle(far());
@@ -1474,6 +1504,8 @@ function setPlaying(on) {
 
 /** Show a layer as it opens, or with what a link chose: a year, or the year of "Added since", or a period. */
 function setLayer(name, {year, since, period} = {}) {
+  // A link can ask for the layer that is on the map already.
+  const same = name === state.layer && Boolean(reading), before = state.year;
   state.layer = name;
   // It would go on under a layer without a slider, where the button to stop it is not shown.
   setPlaying(false);
@@ -1504,7 +1536,26 @@ function setLayer(name, {year, since, period} = {}) {
   buildPeriodControl(period);
   syncTimeControls();
   syncBasemapNote();      // the photograph that follows the year: this layer has another one
-  showLayer();
+  // Nothing at all is wrong with the picture that is there: it is open, it can load more, and the
+  // browser has not taken it away.
+  const good = same && dataLayer?.get('ready') && !kept && !reading.problem && !lost && picture() !== 'lost';
+  if (good && (def.kind !== 'trend' || state.year === before)) {
+    // Another year or place of it. Read again, it would be lost without a connection.
+    dataLayer.updateStyleVariables(variables());
+    renderReadout(scope());
+    renderLegend();
+    status(readyText());
+  } else if (def.kind === 'trend' && state.year !== before) {
+    // Another year of the trend is another part of the file, as with its slider. The picture of the
+    // year before must not stay under this one's name. If something was wrong, from the start.
+    if (same && !good) reading.layer = null;
+    showLayer();
+  } else {
+    // What "Try again" does: what is drawn stays until the new one is complete, and shows the year,
+    // or the period, of the link meanwhile.
+    if (same) for (const layer of [dataLayer, kept]) layer?.updateStyleVariables(variables());
+    showLayer(same);
+  }
   // The map stays where it is, so no moveend asks for the number of this place. Not after the
   // file is open: it can be slow, and until then the number would be that of all the islands.
   scheduleScope();
@@ -1635,7 +1686,7 @@ function init(catalog) {
   // The readout follows the map. `moveend` rather than `change:center` because a
   // pan fires hundreds of the latter, and the only view worth measuring is the one
   // the user stops on; the debounce then absorbs a flick of the wheel.
-  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); el('caption').textContent = caption(); noteView(); });
+  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); el('caption').textContent = caption(); noteView(); reading?.watch.look(); });
   // A window that changes its size, or a phone that is turned, goes on showing the whole
   // archipelago if it did, and otherwise stays where it is. `home` is another place on the new
   // size either way: kept, it would call a map that cuts islands off the whole archipelago.

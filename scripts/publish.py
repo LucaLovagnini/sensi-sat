@@ -1,8 +1,8 @@
 """Assemble the deployable site into dist/ — everything a static host needs, nothing else.
 
     python scripts/publish.py            # build dist/
-    python scripts/upload_r2.py --allow-index   # dist/data/ -> R2   (sends only what changed)
-    npx wrangler deploy                  # dist/site/ -> Workers Assets  (you run this)
+    # dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets (you run this)
+    python scripts/upload_r2.py --allow-index && npx wrangler deploy
 
 Three things happen here that do not happen in `build.py`, and each exists for a
 reason measured in `docs/design/scaling.md`:
@@ -766,11 +766,11 @@ def assemble(budget_mib: float) -> int:
         print(f"\n  FAIL: {total:.1f} MiB exceeds the {budget_mib:.0f} MiB budget (G6)")
         return 2
     print(f"\n  within the {budget_mib:.0f} MiB budget (G6)")
-    print("\nDeploy in two steps, one straight after the other. The first sends only the files that")
+    print("\nDeploy in two steps, the second only if the first went well. The first sends only the files that")
     print("changed. Do not skip it because no map did: the catalogue (collection.json, the items)")
     print("and the statistics are published there too.")
-    print("  python scripts/upload_r2.py --allow-index   # dist/data/  -> R2, index.json last")
-    print("  npx wrangler deploy                         # dist/site/  -> Workers Assets")
+    print("  python scripts/upload_r2.py --allow-index \\\n    && npx wrangler deploy")
+    print("(dist/data/ -> R2, index.json last; then dist/site/ -> Workers Assets)")
     print("Delete nothing from R2 for a release: pages already open, and copies of index.json")
     print("in browsers, still ask for the old files (scripts/prune_r2.py, KEPT).")
     return 0

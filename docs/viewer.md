@@ -424,8 +424,8 @@ domain since 2026-09-24.
 ```bash
 python scripts/build.py --all     # produce the layers (--layer X for one)
 python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
-python scripts/upload_r2.py --allow-index   # dist/data/ -> R2 (sends only what changed: maps, catalogue, statistics)
-npx wrangler deploy               # dist/site/ -> Workers Assets, straight after
+# dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets, only if all of it went up
+python scripts/upload_r2.py --allow-index && npx wrangler deploy
 python scripts/verify_m4b.py      # every link on the page leads somewhere
 ```
 
@@ -435,8 +435,8 @@ the first upload of a version that address answers 404.
 If something is wrong once it is online: "Going back to the release before", below.
 
 `upload_r2.py` refuses to replace `index.json` without `--allow-index`, to be given when the
-viewer that reads the new one is deployed with it. It sends the rasters first, then the
-catalogue and the statistics, then `index.json`. If a file fails, what comes after it waits,
+viewer that reads the new one is deployed with it. It sends the rasters first, then the copy of the
+version of the data (below), then the catalogue and the statistics, which say its name, then `index.json`. If a file fails, what comes after it waits,
 and the same command run again sends only what is missing.
 
 **A map file that changes in any way gets a new name, and the old file stays.** Even one
@@ -500,7 +500,7 @@ shows the one in `index.json`, so it is always the name of the numbers on screen
 | a map file changed, and the version did not | the same test and `publish.py`, where the map files are |
 | the catalogue says another version, because it is not in git | the same two |
 | other data under a name that is already online | `upload_r2.py`, which asks the server when its own record does not know |
-| other numbers in the index from the same statistics, because `publish.py` adds them up in another way | the same |
+| other numbers or dates in the index or the catalogue from the same statistics, because the code works them out in another way | the same |
 | another map under the name of one that is online | the same |
 
 To give a name by hand: `python scripts/build.py --catalog-only --data-version 2026-12-25-2`.
@@ -508,7 +508,9 @@ To give a name by hand: `python scripts/build.py --catalog-only --data-version 2
 **Old versions stay online.** The map files do by themselves, since a changed one has a new name. The
 index, the catalogue and the statistics are replaced by each release, so `publish.py` puts a copy of them
 in `versions/<name>/`, with links to the map files of that version. **Once a version is online, its folder
-never changes**, not even in the wording of the catalogue: `upload_r2.py` leaves it as it was first sent. It is 69 files and 0.43 MiB. A
+never changes**, not even in the wording of the catalogue: `upload_r2.py` leaves it as it was first sent. Its
+`version.json` is sent after the other files of the folder, and closes it. An upload that stopped before
+that has published no version, and the next one replaces what it left. The copy is 69 files and 0.43 MiB. A
 version in which all seven maps are new takes about 50 MB with them, and the 10 GB that R2 stores for free
 hold 200 of those (10,000 / 50). `prune_r2.py` refuses to delete any of it.
 
@@ -535,11 +537,13 @@ moment. The map files are not in it, because they are still on the server. To go
 
 ```bash
 ls releases                                 # the last one is online now; the one before it is wanted
-mv dist dist-withdrawn                      # it is not needed again: publish.py can make it
-cp -Rp releases/<the one before> dist
-python scripts/upload_r2.py --allow-index   # only small files, and index.json last
-npx wrangler deploy                         # straight after
+# only small files are sent, and index.json last; the pages only if all of them went up
+mv dist dist-withdrawn && cp -Rp releases/<the one before> dist \
+  && python scripts/upload_r2.py --allow-index && npx wrangler deploy
 ```
+
+If the upload fails, repeat only `python scripts/upload_r2.py --allow-index && npx wrangler deploy`: the
+whole command would stop at `mv`.
 
 If the upload of the release stopped halfway, these steps are right too: the record says which files are
 in doubt, and they are sent. That release is not in `releases/`, and the last folder is
@@ -548,8 +552,10 @@ the wanted one.
 - **Do not run `publish.py` in between.** It makes `dist/` again from the data that is being withdrawn.
 - **Do not put back an old `.r2-manifest.json`.** It is the record of what the server holds, and with an old one
   the upload finds nothing to send.
-- **Make releases from one copy of the repository.** Each has a record of its own. `upload_r2.py` stops if
-  `index.json` online is not the one it sent last, and `--force` then sends every file.
+- **Only the main checkout makes releases, and goes back.** Each copy of the repository, a worktree too, has its
+  own `releases/` and its own record, and cannot see what another has sent but for `index.json`. In another copy the upload is refused, and names the
+  data version that is online. If the right copy is gone, `releases/` here ends with the last release made
+  here: use that folder, if it is the wanted one, with `--allow-index --force`, which replaces what is online.
 - The withdrawn version stays under `versions/`, because someone may have cited it.
 - `npx wrangler rollback` brings back the pages alone, and not the data. It is enough when only a page is wrong.
 
@@ -881,19 +887,30 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
 - **Why 15 s.** A file opens with one request of 64 KiB. At 400 kbit/s, with 2 s before each
   answer, the first layer was open 3.3 s after `index.json` was read. The wait starts again each
   time something arrives. A step of the GHSL slider is a new source of the same layer, so the
-  message and the time go on: with Play they would start again at every step.
+  message and the time go on: with Play they would start again at every step. Only the pieces of the
+  year on screen count, so one of the year before that never comes says nothing. The list of the
+  layers (`index.json`) is different: there the message comes 15 s after the start, whatever has
+  arrived.
 - **What is not needed any more is stopped, not only forgotten** (`beginReading` in `viewer/app.js`).
   Chrome lets no second request for an address through while the first one is filling its cache: with
   a first request that was never answered, the second waited 20 s. Stopping the first frees the
   place at once (2 ms). OpenLayers, too, does not ask for a piece while an older source is waiting
   for the same one. With either, "Try again" did nothing. Some of the browser tests therefore run
   without interception (`cached` in `site.mjs`), because Playwright's switches the cache off.
+- **The years of the GHSL layer are not stopped when the slider goes on.** What they bring stays in the
+  browser's cache, so Play has something to draw the next time round. So each file that is opened has a
+  name of its own for OpenLayers: a year left before it came, and chosen again, is asked for again. And
+  OpenLayers has no more than 16 pieces on their way at a time. If those of the years before never come,
+  the year on the map asks for nothing. That is said as slow too, and trying again stops them all.
 - **Trying again does not move the map.** A view opened from a link (§11) is there before any file is,
   and is still there when the file comes at last. What was drawn stays until the new picture is
   complete, so trying without a connection takes nothing away.
 - **The message stands over the map on a large screen, and at the top of the panel on a small
   one**, where the map has no room beside its buttons and credits. It is a live region (an element
   whose changes a screen reader reads out), so it is in the page, empty, from the start.
+- **A browser can say that it has WebGL and not draw with it.** Then OpenLayers draws no frame with the
+  layer, and nobody would hear of it. If a layer is open, its islands are in view, and it is in no frame
+  after 3 s, the map says that the browser has stopped drawing.
 - **Only a canvas in use can be lost.** OpenLayers gives up the WebGL of a layer that is replaced,
   and in a tab out of sight its canvas stays in the page. Such canvases are marked. The message goes
   as soon as the map is drawn again. If WebGL is refused, the button stays, and each new layer asks
@@ -1014,16 +1031,19 @@ https://sensisat.org/#layer=buildings-dated&year=1990&lat=28.1235&lon=-15.4363&z
 | `basemap` | the background | `light`, `pnoa`, `pnoaYear`, `satellite` |
 
 **These names are a promise.** People keep links for years. A name or a value is never given another
-meaning, and never removed: if a layer changes its id, `viewer/link.js` goes on reading the old one. The
-list of kept links in `viewer/link.test.js` must open the same views for ever; new forms are added to it,
-and no line of it is changed. Names were chosen over one letter each because a citation is read by people
+meaning, and never refused. If a layer changes its id, `viewer/link.js` goes on reading the old one. If a
+background goes, its links open the closest one, without a warning: the number is the same on every
+background. The kept links in `viewer/link.test.js` must open for ever; new forms are added to the list,
+and no link in it is changed or taken out. Names were chosen over one letter each because a citation is read by people
 too, and ids over the words on the buttons because those change and are translated.
 
 **After a "#", not after a "?".** What follows a "#" stays in the browser. So the server sends one page
 for every view: nothing to keep in a cache per view, no redirect that could drop it, one copy in a web
 archive serves every link, and nobody's place on the map is in a log. For the same reason the canonical
 address and the `hreflang` links (which tell a search engine that the page exists in another language) are right as they are. The price is
-that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. And a
+that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. A
+link to another year or place of the layer on the map keeps its picture and reads the file only for ground
+that was not on screen before. If anything is wrong with that picture, the link does what "Try again" does. And a
 program that keeps the canonical address of a page, instead of the one in the bar, keeps the map without
 the view. The button gives the right one.
 
