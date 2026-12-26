@@ -177,10 +177,10 @@ function openTracker(entry) {
   const source = CODE.match(/const toEpoch = [^;]+;/)[0];
   const nothing = () => {}, node = {querySelectorAll: () => []};
   const run = new Function('LAYERS', 'state', 'el', 'scopeToken', 'moveTimer', 'buildPeriodControl', 'syncTimeControls',
-    'showLayer', 'setPlaying', `let lastEpoch = 1; ${source} ${functionSource('followTracker')}; ${functionSource('setLayer')};
+    'showLayer', 'setPlaying', 'syncBasemapNote', 'scheduleScope', `let lastEpoch = 1; ${source} ${functionSource('followTracker')}; ${functionSource('setLayer')};
     followTracker(state.catalog); setLayer('settlement-era-b');
     return {max: LAYERS['settlement-era-b'].max, opens: toEpoch(state.year), since: toEpoch(state.sinceYear)};`);
-  return run(LAYERS, state, () => node, 0, 0, nothing, nothing, nothing, nothing);
+  return run(LAYERS, state, () => node, 0, 0, ...Array(6).fill(nothing));
 }
 
 test('the settlement layer from 2016 opens on its newest map, whichever release is published', () => {
@@ -413,4 +413,13 @@ test('the island sum is taken from one layer, never across the two eras', () => 
             'the sum no longer draws its islands from a single catalogue entry');
   assert.ok(/const entry = state\.catalog\?\.\[state\.layer\]/.test(CODE),
             '`entry` is no longer one layer, so "one entry" no longer means one era');
+});
+
+test('no request goes around the browser\'s cache, and each for a layer can be stopped', () => {
+  // The trend's slider asks for the same file at every step, and the cache answers. A request
+  // that is never answered is stopped instead (beginReading), which frees its place there.
+  assert.ok(!/\bcache:\s*['"]/.test(CODE), 'a request has its own cache mode');
+  const requests = CODE.match(/\bfetch\([^)]*\)/g);
+  assert.equal(requests.length, 3);
+  for (const request of requests) assert.ok(/signal/.test(request), `${request} cannot be stopped`);
 });

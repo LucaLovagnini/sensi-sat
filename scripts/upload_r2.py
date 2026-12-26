@@ -13,7 +13,12 @@ two trees; this uploads one of them.
 **Only what changed, because most runs change nothing.** The rasters are immutable
 and a typical deploy touches only the shell. Every uploaded object's SHA-256 is
 recorded in `.r2-manifest.json` (gitignored, one per clone) and compared on the next
-run, so a no-op upload costs one hash of each file and no network at all.
+run, so a no-op upload costs one hash of each file and no network at all. The record keeps
+the files that a release no longer has, because they stay on the server: maps already open
+and papers go on asking for them, and going back to the release before needs them.
+
+**What went online is kept** in `releases/` (gitignored), without the map files. Going back
+is uploading that copy again: docs/viewer.md §7.
 
 **`--remote` is not optional.** `wrangler r2 object put` defaults to a LOCAL
 simulated bucket and prints "Upload complete" either way. Eight uploads went into a
@@ -29,17 +34,23 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import datetime
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from sensisat import data_version  # noqa: E402
 from sensisat.config import ROOT  # noqa: E402
+from sensisat.data_version import digest  # noqa: E402
 
 DATA = ROOT / "dist" / "data"
+RELEASES = ROOT / "releases"
 MANIFEST = ROOT / ".r2-manifest.json"
 BUCKET = "sensisat-data"
 
@@ -49,12 +60,111 @@ CONTENT_TYPES = {".tif": "image/tiff", ".json": "application/json",
                  ".csv": "text/csv", ".txt": "text/plain"}
 
 
-def digest(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+
+def caching(path: Path) -> str:
+    """How long a browser may keep the file without asking (guardrail G4, docs/design/scaling.md).
+
+    A map file never changes under its name, so for a year. Everything else keeps its name and
+    changes: `no-cache` means that the browser asks at every visit, and gets the file again only
+    if it is another one. Without a word from us each browser chose a time of its own."""
+    return "public, max-age=31536000, immutable" if path.suffix == ".tif" else "no-cache"
+
+
+def online_md5(key: str) -> str | None:
+    """The MD5 digest of a file on the live server, which R2 gives as its ETag. None if it is not there."""
+    from prune_r2 import head
+    answer = head(key)
+    return None if answer is None else answer["ETag"].removeprefix("W/").strip('"')
+
+
+def online_text(key: str) -> str:
+    """An index.json, as the live server has it."""
+    from prune_r2 import LIVE, _get
+    return _get(f"{LIVE}/{key}?asked={time.time_ns()}")
+
+
+def ask_about_unrecorded(files: dict[str, str], recorded: dict[str, str], assets: list[str]) -> None:
+    """Add to `recorded` what must never be replaced, or must be there, and the record does not
+    know: another clone has no record, and an interrupted upload takes keys out. One question at a
+    time, and in the usual case only about the files with a new name: a version whose own record
+    is not online is a new one, and the rest of its files are not asked about."""
+    for key in sorted({*files, *assets}, key=lambda key: (not _is_version_record(key), key)):
+        known = key in recorded and not recorded[key].startswith("md5 ")       # that one had no file here
+        kept = _is_version_record(key) or (_version_of(key) and _record_of(_version_of(key)) in recorded)
+        if known or not (key.endswith(".tif") or kept):
+            continue
+        recorded.pop(key, None)
+        if there := online_md5(key):
+            here = DATA / key
+            same = here.exists() and hashlib.md5(here.read_bytes()).hexdigest() == there
+            recorded[key] = files[key] if same else f"md5 {there}"
+
+
+def _version_of(key: str) -> str | None:
+    return key.split("/")[1] if key.startswith("versions/") else None
+
+
+def _record_of(version: str) -> str:
+    return f"versions/{version}/{data_version.RECORD}"
+
+
+def _is_version_record(key: str) -> bool:
+    return key.startswith("versions/") and key == _record_of(_version_of(key))
+
+
+def _numbers(index: dict) -> dict:
+    """What a reader can cite from an index.json: not its titles, which may be reworded."""
+    return {"ground_area": index.get("ground_area"), "layers": {
+        name: {key: layer.get(key) for key in ("asset", "stats", "headline_km2", "islands")}
+        for name, layer in index["layers"].items()}}
+
+
+def write_record(recorded: dict[str, str]) -> None:
+    """At once or not at all: an interruption must not leave half a record."""
+    part = MANIFEST.with_name(MANIFEST.name + ".part")
+    part.write_text(json.dumps(recorded, indent=1, sort_keys=True))
+    part.replace(MANIFEST)
+
+
+def refusals(files: dict[str, str], recorded: dict[str, str], assets: list[str]) -> list[str]:
+    """Why these files must not go online. `files` and `recorded` are {key: digest}: what would
+    be sent, and what the server holds. `assets` are the map files that index.json names."""
+    changed = [key for key in files if key in recorded and files[key] != recorded[key]]
+    why = [f"{key} is online with other contents, which open maps and papers go on reading. "
+           "Give the new file a new name: LayerSpec.mosaic_name in sensisat/layers.py"
+           for key in changed if key.endswith(".tif")]
+    for name in sorted({_version_of(key) for key in changed if key.startswith("versions/")}):
+        index = f"versions/{name}/index.json"
+        if _record_of(name) in changed or (
+                index in changed and _numbers(json.loads(online_text(index))) != _numbers(json.loads((DATA / index).read_text()))):
+            following = f"{name[:10]}-{int(name[11:] or 1) + 1}"
+            why.append(f"the data version {name} is online with other data or other numbers. Give this one its own "
+                       f"name, python scripts/build.py --catalog-only --data-version {following}, and publish again")
+    return why + [f"index.json names {key}, which is neither here nor online"
+                  for key in assets if key not in files and key not in recorded]
+
+
+def _moment() -> str:
+    return f"{datetime.datetime.now():%Y-%m-%d-%H%M%S}"
+
+
+def keep_release() -> None:
+    """Keep what has just gone online, for the way back. Without the map files: they stay on
+    the server under their own names."""
+    def contents(folder: Path) -> dict[str, str]:
+        return {f.relative_to(folder).as_posix(): digest(f)
+                for f in folder.rglob("*") if f.is_file() and f.suffix != ".tif"}
+
+    dist = DATA.parent
+    half = RELEASES / ".half-made"                   # `ls` does not show it
+    shutil.rmtree(half, ignore_errors=True)
+    earlier = sorted(p for p in RELEASES.iterdir() if p.is_dir()) if RELEASES.exists() else []
+    if earlier and contents(earlier[-1]) == contents(dist):
+        return
+    folder = RELEASES / _moment()
+    shutil.copytree(dist, half, ignore=shutil.ignore_patterns("*.tif"))
+    half.rename(folder)
+    print(f"  kept a copy of this release in {folder}")
 
 
 def put(path: Path, bucket: str, prefix: str = "") -> tuple[Path, bool, str]:
@@ -63,7 +173,8 @@ def put(path: Path, bucket: str, prefix: str = "") -> tuple[Path, bool, str]:
         key = f"{prefix.strip('/')}/{key}"
     ctype = CONTENT_TYPES.get(path.suffix, "application/octet-stream")
     cmd = ["npx", "wrangler", "r2", "object", "put", f"{bucket}/{key}",
-           f"--file={path}", f"--content-type={ctype}", "--remote"]
+           f"--file={path}", f"--content-type={ctype}",
+           f"--cache-control={caching(path)}", "--remote"]
     r = subprocess.run(cmd, capture_output=True, text=True)
     lines = (r.stderr or r.stdout).strip().splitlines()
     return path, r.returncode == 0, lines[-1] if lines else ""
@@ -88,7 +199,9 @@ def main() -> int:
     # "re-upload everything", not "forget what production is serving" -- the
     # index.json guard below must still compare against the real record.
     recorded = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
-    known = {} if args.force else recorded
+    # The record, the questions to the server and the kept copy are about the live bucket only.
+    live = args.bucket == BUCKET and not args.prefix
+    known = recorded if live and not args.force else {}
     files = sorted(f for f in DATA.rglob("*") if f.is_file())
 
     # SHARED: index.json is the one object BOTH the deployed viewer and any preview
@@ -98,7 +211,7 @@ def main() -> int:
     # still returns 200 and nothing errors server-side. That happened on 2026-09-24.
     # So it is refused unless asked for by name, or written under a prefix where the
     # deployed viewer will not look.
-    if not args.prefix and not args.allow_index:
+    if live and not args.allow_index:
         shared = [f for f in files if f.name == "index.json" and f.parent == DATA]
         for f in shared:
             key = f.relative_to(DATA).as_posix()
@@ -110,17 +223,35 @@ def main() -> int:
                 return 3
     if args.prefix:
         print(f"uploading under prefix {args.prefix!r} — production keys untouched")
-    todo, now = [], {}
-    for f in files:
-        key = f.relative_to(DATA).as_posix()
-        now[key] = digest(f)
-        if known.get(key) != now[key]:
-            todo.append(f)
+    now = {f.relative_to(DATA).as_posix(): digest(f) for f in files}
+    if live:
+        # Two copies of the repository may both make releases, and each has a record of its own.
+        last = recorded.get("index.json")
+        if last and not args.force and hashlib.sha256(online_text("index.json").encode()).hexdigest() != last:
+            print("REFUSING to upload, nothing was sent: the index.json that is online is not the one this copy of "
+                  "the repository sent last, so its record is out of date. Run it again with --force, to send every file")
+            return 3
+        index = json.loads((DATA / "index.json").read_text())
+        assets = [layer["asset"] for layer in index["layers"].values()]
+        ask_about_unrecorded(now, recorded, assets)
+        if why := refusals(now, recorded, assets):
+            print("REFUSING to upload, nothing was sent:\n  " + "\n  ".join(why))
+            return 3
+    todo = [f for f in files if known.get(key := f.relative_to(DATA).as_posix()) != now[key]]
+    if live:
+        # A version that is online stays as it was first sent, also in what may be worded otherwise
+        # now: whoever cited it finds what they read.
+        kept = [f for f in todo if _version_of(key := f.relative_to(DATA).as_posix()) and key in recorded]
+        todo = [f for f in todo if f not in kept]
+        if kept:
+            print(f"  {len(kept)} files of a version already online stay as they are there")
 
     mib = sum(f.stat().st_size for f in todo) / 1048576
     print(f"{len(files)} objects in {DATA}; {len(todo)} to upload ({mib:.1f} MiB)")
     if not todo:
         print("  nothing changed — the rasters are immutable, so this is the normal case.")
+        if live:
+            keep_release()                      # the pages may have
         return 0
 
     # In the order things point at each other: the rasters, then the catalogue and the
@@ -135,10 +266,14 @@ def main() -> int:
     done = 0
     for step in steps:
         if failed:
-            for f in step:
-                held.append(f.relative_to(DATA).as_posix())
-                now.pop(held[-1], None)
+            held += [f.relative_to(DATA).as_posix() for f in step]       # the server has them as recorded
             continue
+        if live:
+            # From here until each has landed nobody knows what the server has. An upload that is
+            # interrupted must leave a record that says so, or the way back would skip them.
+            for f in step:
+                recorded.pop(f.relative_to(DATA).as_posix(), None)
+            write_record(recorded)
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for path, ok, msg in pool.map(lambda f: put(f, args.bucket, args.prefix), step):
                 key = path.relative_to(DATA).as_posix()
@@ -147,16 +282,17 @@ def main() -> int:
                       + ("" if ok else f"  — {msg}"))
                 if not ok:
                     failed.append(key)
-                    now.pop(key, None)          # never record an object that did not land
-
-    if not args.prefix:
-        MANIFEST.write_text(json.dumps(now, indent=1, sort_keys=True))
+                elif live:
+                    recorded[key] = now[key]
+                    write_record(recorded)
     if failed:
         waiting = f", and {len(held)} that point at them were not sent" if held else ""
         print(f"\n  {len(failed)} failed{waiting}. Run the same command again, --allow-index "
               "included, to send only what is missing.")
         return 2
     print(f"\n  uploaded {len(todo)} objects to {args.bucket}.")
+    if live:
+        keep_release()
     print("  verify a range before trusting it:  "
           "curl -sI -H 'Range: bytes=0-1023' https://data.sensisat.org/index.json")
     return 0

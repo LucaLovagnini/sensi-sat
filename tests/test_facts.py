@@ -195,7 +195,7 @@ def test_the_spanish_sentences_state_the_same_codes():
     assert set(names) == set(copernicus.CHANGE_CLASSES.values()) and len(set(names.values())) == len(names)
     loss = facts.pixel_meaning("loss-events", language="es")
     assert all(f"{code} = {names[name]}" in loss for code, name in copernicus.CHANGE_CLASSES.items())
-    assert facts.data_version("es").split(" ")[:2] == facts.data_version().split(" ")[:2]
+    assert facts.data_version("es").split(" ")[-1] == facts.data_version().split(" ")[-1]
 
 
 @pytest.mark.needs_rasters

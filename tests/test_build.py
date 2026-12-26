@@ -168,6 +168,7 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(),
              "write_catalog": write_catalog}
     for name, step in steps.items():
         monkeypatch.setattr(build, name, layer_steps or step)
+    monkeypatch.setattr(build, "write_version", lambda name: 0)          # test_data_version.py
     monkeypatch.setattr(build, "write_sizes", write_sizes)
     monkeypatch.setattr(build, "_missing_rasters", lambda: list(missing))
     monkeypatch.setattr(build.qa, "stac_valid", gate)
@@ -697,9 +698,9 @@ def _files(folder: Path) -> dict[str, str]:
     return {str(p.relative_to(folder)): p.read_text() for p in folder.rglob("*") if p.is_file()}
 
 
-def test_seam_only_writes_the_seam_and_the_sizes_and_nothing_else(seam, monkeypatch, tmp_path):
-    """`index.json` stays too: it copies layers.json, which does not change here, and
-    holds nothing from the seam, so unlike after a layer build it is not stale."""
+def test_seam_only_writes_the_seam_and_the_sizes_and_builds_nothing(seam, monkeypatch, tmp_path):
+    """The naming step is replaced here. In a real run another seam is another version of the
+    data: it removes `index.json` and writes the catalogue again (test_data_version.py)."""
     others = {"index.json": "index", "catalog.json": "catalogue", "statistics/layers.json": "layers",
               "density-trend/tenerife.tif": "raster", "density-trend/archipelago.tif": "mosaic"}
     for name, text in others.items():

@@ -62,7 +62,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pandas as pd  # noqa: E402
 
 import sensisat  # noqa: E402
-from sensisat import catalog, derive, layers, qa, staging  # noqa: E402
+from sensisat import catalog, data_version, derive, layers, qa, staging  # noqa: E402
 from sensisat.config import ISLAND_BBOX, PROCESSED  # noqa: E402
 from sensisat.grid import for_island  # noqa: E402
 from sensisat.raster import area_km2, weighted_km2, write_cog  # noqa: E402
@@ -197,7 +197,7 @@ def write_statistics(records: list[dict]) -> dict:
 
 
 def remove_index() -> None:
-    """Delete the viewer's index, a copy of the statistics that have just changed."""
+    """Delete the viewer's index, a copy of the statistics and the name of the data."""
     index = PROCESSED / "index.json"
     if index.exists():
         index.unlink()
@@ -496,6 +496,18 @@ def write_sizes(processed: Path = PROCESSED, index_bytes: int | None = None) -> 
     return path
 
 
+def write_version(name: str | None = None) -> int:
+    """Name the data (`sensisat/data_version.py`), and say a new name in the catalogue too, which
+    is written from every island's file and checked as always. 0 if all is well."""
+    if not data_version.renew(PROCESSED, name):
+        return 0
+    remove_index()                                              # it says the name before
+    if refuse_old_files(set()) or refuse_missing_islands(list(layers.LAYERS), []):
+        return 1
+    path = write_catalog(json.loads((STATS_DIR / "layers.json").read_text()))
+    return report([qa.stac_valid(path), qa.assets_resolve(path)])
+
+
 def _missing_rasters() -> list[str]:
     """The published rasters that are not on disk: one per layer."""
     wanted = [catalog.mosaic_path(PROCESSED, name) for name in sorted(layers.LAYERS)]
@@ -583,7 +595,11 @@ def arguments() -> argparse.Namespace:
     ap.add_argument("--seam-only", action="store_true",
                     help="measure the 2015/2016 seam again, for every --island given or all of them, "
                          "then refresh the sizes and the documents; builds no layer and leaves the "
-                         "rasters, layers.json and the catalogue alone")
+                         "rasters and layers.json alone. Another seam is another version of the data, "
+                         "and the catalogue is written again to say its name")
+    ap.add_argument("--data-version", metavar="NAME",
+                    help="name the data NAME and not after today, for a second version of one day: 2026-12-25-2. "
+                         "With --catalog-only it names what is on disk")
     ap.add_argument("--accept-cadastre", nargs="*", metavar="CODE",
                     help="record the number of buildings in each municipality of the register on disk "
                          "as the accepted one, for every --island given or all of them; builds no layer. "
@@ -594,12 +610,15 @@ def arguments() -> argparse.Namespace:
     if args.seam_only or accepting:
         refused = [flag for flag, given in (
             ("--all", args.all), ("--layer", args.layer), ("--no-seam", args.no_seam),
-            ("--catalog-only", args.catalog_only), ("--accept-cadastre", args.seam_only and accepting)) if given]
+            ("--catalog-only", args.catalog_only), ("--data-version", accepting and args.data_version),
+            ("--accept-cadastre", args.seam_only and accepting)) if given]
         if refused:
             ap.error(f"{'--seam-only' if args.seam_only else '--accept-cadastre'} builds nothing, "
                      f"so it cannot be combined with {', '.join(refused)}")
     elif not (args.all or args.layer or args.catalog_only):
         ap.error("give --layer/--island or --all")
+    if args.data_version and not data_version.NAME.fullmatch(args.data_version):
+        ap.error(f"--data-version is a day like 2026-12-25, or 2026-12-25-2, not {args.data_version}")
     return args
 
 
@@ -607,11 +626,10 @@ def run(args: argparse.Namespace) -> int:
     """The build itself, on the copy. 0 only if all of it may go into data/processed."""
     load_everything()
     if args.seam_only:
-        # index.json stays. It is a copy of layers.json and the mosaics' sizes, neither
-        # of which changes here, and it holds nothing from seam.json
-        # (`publish.runtime_index`). So the seam cannot make it stale (CLAUDE.md #20).
-        print("Measuring the seam only: no layer is built, so no QA gate runs")
-        return finish(args.island or sorted(ISLAND_BBOX))
+        # index.json stays, unless the seam has changed: it holds nothing from seam.json but the
+        # name of the data, and `write_version` removes it when that is new (CLAUDE.md #20).
+        print("Measuring the seam only: no layer is built, so its QA gates do not run")
+        return finish(args.island or sorted(ISLAND_BBOX), args.data_version)
     if args.catalog_only:
         # The catalogue is assembled from disk anyway (CLAUDE.md #15); this is that
         # step alone, for changes to what the catalogue SAYS about unchanged files.
@@ -625,7 +643,7 @@ def run(args: argparse.Namespace) -> int:
         _, gates = write_mosaics([], stats)
         catalog_path = write_catalog(stats)
         gates += [qa.stac_valid(catalog_path), qa.assets_resolve(catalog_path)]
-        return report(gates) or finish([])
+        return report(gates) or finish([], args.data_version)
 
     chosen_layers = layers.build_order(layers.LAYERS if args.all else set(args.layer))
     chosen_islands = args.island or sorted(ISLAND_BBOX)
@@ -692,7 +710,7 @@ def run(args: argparse.Namespace) -> int:
     all_gates.append(qa.stac_valid(catalog_path))
     all_gates.append(qa.assets_resolve(catalog_path))
 
-    return report(all_gates) or finish(chosen_islands if not args.no_seam else [])
+    return report(all_gates) or finish(chosen_islands if not args.no_seam else [], args.data_version)
 
 
 def report(gates: list[qa.Gate]) -> int:
@@ -712,9 +730,9 @@ def report(gates: list[qa.Gate]) -> int:
     return 0 if passed == measured else 2
 
 
-def finish(islands: list[str]) -> int:
-    """The last of the published files: the seam of these islands, and then the sizes, which
-    measure all the others."""
+def finish(islands: list[str], version: str | None = None) -> int:
+    """The last of the published files: the seam of these islands, then the name of the data,
+    which stands for the maps and the statistics, and then the sizes, which measure all the others."""
     if islands and (problems := write_seam(islands)):
         for text in problems:
             print(f"  INCOMPLETE: {text}. Build again, or leave the seam out with --no-seam")
@@ -722,6 +740,8 @@ def finish(islands: list[str]) -> int:
     # sizes.json is tracked and the rasters are not. In a clone that holds only some of them,
     # measuring the folder would replace the release's sizes with the weight of those.
     if not _missing_rasters():
+        if code := write_version(version):
+            return code
         write_sizes()
     return 0
 

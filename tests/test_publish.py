@@ -1045,7 +1045,7 @@ def test_the_map_says_so_when_its_script_never_runs():
     message over a working map."""
     html, css, js = ((VIEWER / n).read_text() for n in ("index.html", "style.css", "app.js"))
     assert 'id="stalled"' in html and re.search(r"#stalled \{[^}]*animation: stalled", css)
-    assert js.index("el('stalled')?.remove()") < js.index("init(await loadCatalog())")
+    assert js.index("el('stalled')?.remove()") < js.index("\nstart();\n")
 
 
 def test_the_map_the_page_and_the_form_name_the_layers_alike():
@@ -1136,21 +1136,22 @@ def test_a_gate_that_cannot_start_says_why(monkeypatch, capsys):
     assert capsys.readouterr().out.count("ImportError while loading conftest") == 2
 
 
-def _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite) -> int:
+def _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite, unnamed=(), index=None) -> int:
     """publish.main() over an empty build in which every check before the tests passes."""
     import publish
     import sync_docs
     import translation
 
-    from sensisat import qa
+    from sensisat import data_version, qa
     (tmp_path / "statistics").mkdir()
     (tmp_path / "statistics" / "layers.json").write_text("{}")
     (tmp_path / "catalog.json").touch()
     monkeypatch.setattr(publish, "PROCESSED", tmp_path)
     monkeypatch.setattr(publish, "require_node", lambda: None)
-    monkeypatch.setattr(publish, "runtime_index", lambda: {"layers": {}})
+    monkeypatch.setattr(publish, "runtime_index", lambda: index or {"layers": {}})
     monkeypatch.setattr(qa, "mosaic_statistics", lambda *a: qa.Gate("m", "", "", True, 0, ""))
     monkeypatch.setattr(qa, "same_places", lambda *a: qa.Gate("m", "", "", True, 0, ""))
+    monkeypatch.setattr(data_version, "problems", lambda folder: list(unnamed))
     monkeypatch.setattr(sync_docs, "run", lambda check: 0)
     monkeypatch.setattr(translation, "check", lambda: 0)
     monkeypatch.setattr(sync_docs, "whole_suite", suite)

@@ -1,0 +1,882 @@
+/**
+ * What the map says when a file does not come, or when the browser cannot draw (issue #65).
+ *
+ * Each test blocks a file or holds its answer back, reads the message, and lets the file
+ * through. Fifteen seconds of waiting are a jump of the page's own clock.
+ */
+import test, {after, before} from 'node:test';
+import assert from 'node:assert/strict';
+import {drawn, open, publishedTotal, start, stop, wire} from './site.mjs';
+import {numberFormat} from '../number.js';
+import {textsOf} from '../text.js';
+
+const PHONE = {width: 390, height: 844, touch: true}, DESKTOP = {width: 1280, height: 800};
+const SCREENS = {
+  'a phone': PHONE, 'a phone with wide letters': {...PHONE, wide: true},
+  'a small phone': {width: 360, height: 640, touch: true},
+  'a small phone with wide letters': {width: 360, height: 640, touch: true, wide: true},
+  'a very small phone': {width: 320, height: 568, touch: true},
+  'a phone on its side': {width: 844, height: 390, touch: true},
+  'an enlarged page': {width: 195, height: 422, touch: true},
+  'an enlarged page on its side': {width: 422, height: 195, touch: true},
+  'an enlarged desktop': {width: 640, height: 400}, 'a narrow desktop': {width: 800, height: 700},
+  'a low laptop': {width: 1280, height: 720}, 'a desktop': DESKTOP, 'a desktop with wide letters': {...DESKTOP, wide: true},
+};
+const both = (screens) => Object.entries(screens).flatMap(([name, screen]) =>
+  [[name, {...screen, language: 'en'}], [`${name}, in Spanish`, {...screen, language: 'es'}]]);
+const TENERIFE = [-16.5, 28.3];
+const RASTER = /\/data\/[^/]+\.tif$/, INDEX = /\/index\.json$/, LIST = /\/(index|catalog)\.json$/;
+const only = (id) => new RegExp(`/data/${id}\\.tif$`);
+
+/** What a browser, OpenLayers and the page then write in the console: right, and no surprise. */
+const FAILED = [
+  /^console: Failed to load resource: [^]*\((http:\/\/127\.0\.0\.1:\d+\/data\/|https:\/\/data\.sensisat\.org\/)[^)]*\)$/,
+  /^console: [^]*(Request failed|no catalogue found in|no se encontró ningún catálogo)[^]*\(http:\/\/127\.0\.0\.1:\d+\/app\.bundle\.js\)$/,
+  /^a request to another machine: https:\/\/data\.sensisat\.org\/(index|catalog)\.json$/,
+  // Of an error Firefox prints no more than this, and the refusal as one of the other machine.
+  /^console: (Aggregate)?Error \(http:\/\/127\.0\.0\.1:\d+\/app\.bundle\.js\)$/,
+  /^console: \[JavaScript Error: "Cross-Origin Request Blocked: [^"]*(\/data\/|data\.sensisat\.org)[^]*$/,
+];
+
+before(start);
+after(stop);
+
+/**
+ * Open the map with the files that match `wanted` in the hands of the test. `files.now` is what
+ * happens to each request for one: 'fail', 'hold' until release(), or 'pass'. With `opens` the
+ * start of a file always passes: the map can open it, and not read the rest. `hash` is the link
+ * to a view that the address holds.
+ */
+function visit({language = 'en', opens = false, hash = '', also = [], ...screen}, wanted, now, use) {
+  const held = [];
+  const files = {now, opens, asked: 0, release: () => Promise.all(held.splice(0).map((route) => route.continue()))};
+  return open((language === 'en' ? '/' : `/${language}/`) + hash, {...screen, expected: [...FAILED, ...also], prepare: async (page) => {
+    await page.clock.install();
+    await page.route(wanted, (route) => {
+      if (files.opens && route.request().headers().range === 'bytes=0-65535') return route.continue();
+      files.asked += 1;
+      if (files.now === 'hold') { held.push(route); return undefined; }
+      return files.now === 'fail' ? route.abort() : route.continue();
+    });
+  }}, (page) => use(page, files, textsOf(language)));
+}
+const message = (page) => page.locator('#map-message');
+const retry = (page) => message(page).getByRole('button');
+const press = (page, {touch}) => (touch ? retry(page).tap() : retry(page).click());
+/** Wait until the message is this one, or with null until there is none. */
+const says = (page, words) => page.waitForFunction((wanted) => {
+  const box = document.querySelector('#map-message');
+  return box.querySelector('[role=status]').textContent === (wanted ?? '') && (box.getBoundingClientRect().height > 0) === Boolean(wanted);
+}, words).catch(async (error) => {
+  throw new Error(`the message is "${await message(page).textContent()}" and not "${words}"`, {cause: error});
+});
+const number = (page) => page.locator('#readout .big').innerText();
+const buildings = (language, year) => `${numberFormat(language)(publishedTotal('buildings-dated', 'extent_by_year', year))} km²`;
+const moveTo = (page, center, width) => page.evaluate(([to, degrees]) => {
+  const {map, state} = window.sensisat;
+  state.scope = null;
+  map.getView().setCenter(to);
+  map.getView().setResolution(degrees / map.getSize()[0]);
+}, [center, width]);
+const regime = (page, wanted) => page.waitForFunction((r) => window.sensisat.state.scope?.regime === r, wanted);
+
+/** That the message can be read whole and pressed, and lies over nothing that is pressed too. */
+async function readable(page, {width, height, touch}) {
+  const problems = await page.evaluate((screen) => {
+    const box = document.querySelector('#map-message'), out = [];
+    const inside = (r) => r.left >= 0 && r.right <= screen.width && r.top >= 0 && r.bottom <= screen.height;
+    // On the lowest screens the panel has less room than the message, and is scrolled to its button.
+    for (const e of box.children) {
+      if (!e.getClientRects().length) continue;
+      e.scrollIntoView({block: 'nearest'});
+      const r = e.getBoundingClientRect();
+      if (!inside(r)) out.push(`${e.textContent}: outside the screen`);
+      if (!box.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2))) out.push(`${e.textContent}: covered`);
+      if (e.scrollWidth > e.clientWidth + 1) out.push(`${e.textContent}: cut`);
+    }
+    const mine = box.getBoundingClientRect();
+    for (const other of document.querySelectorAll('.ol-zoom button, .language a, .ol-attribution, #layer, #basemaps button')) {
+      const r = other.getBoundingClientRect();
+      if (r.width && r.left < mine.right && mine.left < r.right && r.top < mine.bottom && mine.top < r.bottom) out.push(`it lies over ${other.className || other.id || other.textContent}`);
+    }
+    if (document.documentElement.scrollWidth > screen.width) out.push('the page scrolls sideways');
+    const panel = document.querySelector('#panel');
+    if (panel.scrollWidth > panel.clientWidth) out.push('the panel scrolls sideways');
+    return out;
+  }, {width, height});
+  assert.deepEqual(problems, []);
+  if (!touch || !await retry(page).count()) return;
+  const {height: tall} = await retry(page).boundingBox();
+  // Firefox measures 43.999999 of a button of 44.
+  assert.ok(Math.round(100 * tall) >= 4400, `the button is too low for a finger: ${tall} px`);
+}
+
+/**
+ * That the year and the number are still in sight, although on a phone the message comes first:
+ * under every message, because the longest is not the same in each language.
+ */
+async function numberInSight(page, {retry: button, ...messages}) {
+  const below = await page.evaluate((all) => {
+    const [region, press] = document.querySelector('#map-message').children, said = region.textContent;
+    const out = Object.entries(all).filter(([name, words]) => {
+      region.textContent = words;
+      press.hidden = name === 'noWebGL';
+      const [edge, last] = ['#panel', '#readout .big'].map((q) => document.querySelector(q).getBoundingClientRect().bottom);
+      return last > edge;
+    }).map(([name]) => name);
+    region.textContent = said;
+    press.hidden = false;
+    return out;
+  }, messages);
+  assert.deepEqual(below, [], 'under these messages the number is out of sight');
+}
+
+for (const [name, screen] of both(SCREENS)) {
+  test(`${name}: a layer that cannot be loaded says so, and trying again brings it back`, () =>
+    visit(screen, RASTER, 'fail', async (page, files, {problems, where}) => {
+      await says(page, problems.layer);
+      await readable(page, screen);
+      if (screen.width >= 320 && screen.height >= 390) await numberInSight(page, problems);
+      assert.equal(await page.locator('#status.error').count(), 1);
+      assert.match(await number(page), /^[\d., ]+ km²$/);
+      assert.equal(await page.locator('#caption').innerText(), '', 'a warning about a picture that is not there');
+
+      await press(page, screen);           // still blocked: it says so once more
+      await says(page, problems.layer);
+      await page.waitForFunction((all) => window.sensisat.state.scope?.label === all, where.all(8));
+      assert.equal(await number(page), buildings(screen.language, 2026));
+      files.now = 'pass';
+      // The count reads the same file on its own. The read that failed must not be kept.
+      await moveTo(page, TENERIFE, 0.05);
+      await regime(page, 'near');
+      const counted = await number(page);
+      await press(page, screen);
+      await drawn(page, 'buildings-dated');
+      await says(page, null);
+      assert.equal(await page.locator('#status.error').count(), 0);
+      // The visitor has gone to a town meanwhile, and stays there, with its number.
+      // While it is counted again, a slow machine shows the sum of the island for a moment.
+      await page.waitForTimeout(500);
+      await page.waitForFunction((wanted) => window.sensisat.state.scope?.regime === 'near'
+        && document.querySelector('#readout .big').innerText === wanted, counted);
+    }));
+
+  test(`${name}: without WebGL one sentence says so, and the numbers, the years and the links work`, () =>
+    open(screen.language === 'en' ? '/' : '/es/', {...screen, without: 'WebGL'}, async (page) => {
+      const {problems, layers, status, where} = textsOf(screen.language);
+      await says(page, problems.noWebGL);
+      await readable(page, screen);
+      assert.equal(await retry(page).count(), 0, 'there is nothing to try again');
+      await page.waitForFunction((all) => window.sensisat.state.scope?.label === all, where.all(8));
+      assert.equal(await number(page), buildings(screen.language, 2026));
+      const set = (value) => page.locator('#year').evaluate((slider, to) => {
+        slider.value = to; slider.dispatchEvent(new Event('input'));
+      }, value);
+      await set(1980);
+      assert.equal(await number(page), buildings(screen.language, 1980));
+      await moveTo(page, TENERIFE, 0.05);
+      await regime(page, 'near');
+      // Written once: a screen reader reads out every change, and this one never changes.
+      await page.evaluate(() => {
+        window.written = 0;
+        new MutationObserver(() => { window.written += 1; })
+          .observe(document.querySelector('#map-message [role=status]'), {childList: true, characterData: true, subtree: true});
+      });
+      await page.selectOption('#layer', 'density-trend');
+      await set(3);
+      await page.waitForTimeout(100);
+      assert.equal(await page.evaluate(() => window.written), 0);
+      for (const id of Object.keys(layers)) {
+        await page.selectOption('#layer', id);
+        await says(page, problems.noWebGL);
+        assert.match(await page.locator('#readout').innerText(), /\d.* km²/, id);
+      }
+      // The change layer is the last: another period, in the number and in the status line.
+      await page.locator('#periods button').first().click();
+      const {title} = layers['loss-events'], period = await page.locator('#periods .on').innerText();
+      assert.equal(await page.locator('#status').textContent(), status.ready({title, period}));
+      await page.locator('#layer-about, footer a').last().scrollIntoViewIfNeeded();
+      await page.locator('footer a[href="about-the-data.html"]').click();
+      await page.waitForURL('**/about-the-data.html');
+    }));
+}
+
+for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: a slow file is called slow, not broken, and the message goes when it arrives`, () =>
+    visit(screen, RASTER, 'hold', async (page, files, {problems}) => {
+      await page.waitForFunction(() => window.sensisat);
+      // Far from the limit: a busy machine adds seconds of its own. watch.test.js has the exact time.
+      await page.clock.fastForward(8000);
+      await says(page, null);
+      await page.clock.fastForward(8000);
+      await says(page, problems.slow);
+      await readable(page, screen);
+      assert.equal(await page.locator('#status.error').count(), 0);
+      files.now = 'pass';
+      await files.release();
+      await drawn(page, 'buildings-dated');
+      await says(page, null);
+      await page.clock.fastForward(60_000);
+      await says(page, null);
+    }));
+
+  test(`${name}: trying again does not wait for the answer that never comes, nor listen to it later`, () =>
+    visit(screen, RASTER, 'hold', async (page, files, {problems}) => {
+      await page.waitForFunction(() => window.sensisat);
+      // The count opens the file too, and waits as well: two requests, the picture's and its own. It
+      // can have asked before the map is moved.
+      await moveTo(page, TENERIFE, 0.05);
+      for (let k = 0; files.asked < 2 && k < 100; k++) await page.waitForTimeout(50);
+      assert.ok(files.asked >= 2, 'the count did not ask for the file, so this test sees nothing');
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      await press(page, screen);
+      await says(page, problems.again);
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'buildings-dated');
+      await says(page, null);
+      // The number of a town is counted, and not that of its whole island.
+      // Not the same place as before: back on it in the frame that ends the opening move, the map
+      // has not moved for OpenLayers, and nothing would be counted.
+      await moveTo(page, [-15.6, 28], 0.05);
+      await regime(page, 'near');
+      await files.release();
+      await page.waitForTimeout(300);
+      await says(page, null);
+      assert.match(await page.locator('#status').textContent(), /Canar/);
+    }));
+
+  test(`${name}: a piece that fails later says so, and trying again leaves the map where it is`, () =>
+    visit({...screen, opens: true}, RASTER, 'fail', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await says(page, problems.part);
+      await moveTo(page, TENERIFE, 0.05);
+      await readable(page, screen);
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'buildings-dated');
+      await says(page, null);
+      await page.waitForFunction(() => !window.sensisat.map.getLoadingOrNotReady());
+      const view = await page.evaluate(() => {
+        const {map} = window.sensisat;
+        return [...map.getView().getCenter(), map.getView().getResolution() * map.getSize()[0]];
+      });
+      for (const [i, wanted] of [...TENERIFE, 0.05].entries()) assert.ok(Math.abs(view[i] - wanted) < 1e-6, `the map moved: ${view}`);
+      await says(page, null);
+    }));
+
+  test(`${name}: a piece that stays away is called slow, and the message goes when it arrives`, () =>
+    visit({...screen, opens: true}, RASTER, 'hold', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      for (let i = 0; !files.asked && i < 100; i++) await page.waitForTimeout(50);
+      assert.ok(files.asked, 'the map asked for no piece, so this test holds nothing back');
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      files.now = 'pass';
+      await files.release();
+      await says(page, null);
+    }));
+
+  test(`${name}: the message belongs to one layer, and is not there on the next`, () =>
+    visit(screen, only('buildings-dated'), 'fail', async (page, files, {problems, layers}) => {
+      await says(page, problems.layer);
+      await page.selectOption('#layer', 'covered-agriculture');
+      await says(page, null);
+      await drawn(page, 'covered-agriculture');
+      assert.ok((await page.locator('#status').textContent()).startsWith(layers['covered-agriculture'].title));
+
+      // Left while it is still on its way: neither its time nor its failure is of this layer.
+      files.now = 'hold';
+      await page.selectOption('#layer', 'buildings-dated');
+      await page.clock.fastForward(8000);
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await page.clock.fastForward(12_000);
+      await says(page, null);
+      files.now = 'fail';
+      await page.selectOption('#layer', 'buildings-dated');
+      await says(page, problems.layer);
+    }));
+
+  test(`${name}: without the list of the data the map says so, and trying again starts it`, () =>
+    visit(screen, LIST, 'fail', async (page, files, {problems}) => {
+      await says(page, problems.data);
+      await readable(page, screen);
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'buildings-dated');
+      await says(page, null);
+      assert.equal(await page.locator('#status.error').count(), 0);
+    }));
+
+  test(`${name}: a link opens on its view, also when the files come only at the third try`, () => {
+    const hash = '#layer=settlement-era-b&since=2019-07&lat=28.3&lon=-16.5&zoom=13&basemap=satellite';
+    return visit({...screen, hash}, /\.json$|\.tif$/, 'fail', async (page, files, {problems}) => {
+      const view = () => page.evaluate(() => {
+        const {map, state} = window.sensisat, {layer, mode, sinceYear, basemap} = state;
+        return {layer, mode, sinceYear, basemap, place: [...map.getView().getCenter(), map.getView().getZoom()].map((v) => v.toFixed(3))};
+      });
+      const wanted = {layer: 'settlement-era-b', mode: 'since', sinceYear: 2019.5, basemap: 'satellite', place: ['-16.500', '28.300', '13.000']};
+      const address = async () => { await page.waitForTimeout(700); return new URL(page.url()).hash; };
+      await says(page, problems.data);
+      assert.equal(await address(), hash);
+      // The list comes, and the raster does not.
+      await page.unroute(/\.json$|\.tif$/);
+      await page.route(RASTER, (route) => (files.now === 'fail' ? route.abort() : route.continue()));
+      await press(page, screen);
+      await says(page, problems.layer);
+      assert.deepEqual(await view(), wanted, 'before the raster');
+      assert.equal(await address(), hash);
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'settlement-era-b');
+      await says(page, null);
+      assert.deepEqual(await view(), wanted, 'with the raster');
+      await regime(page, 'near');
+      assert.equal(await address(), hash);
+      assert.equal(await page.locator('#link-warning').innerText(), '');
+      // And where a visitor has gone since, a retry stays too.
+      files.now = 'fail';
+      await page.selectOption('#layer', 'buildings-dated');
+      await says(page, problems.layer);
+      await moveTo(page, [-15.6, 28], 0.05);
+      const gone = (await view()).place;
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'buildings-dated');
+      assert.deepEqual((await view()).place, gone);
+    });
+  });
+
+  test(`${name}: while another layer is on its way, the number is that of the place on screen`, () =>
+    visit(screen, only('covered-agriculture'), 'hold', async (page, files) => {
+      await drawn(page, 'buildings-dated');
+      await moveTo(page, TENERIFE, 0.05);
+      await regime(page, 'near');
+      await page.selectOption('#layer', 'covered-agriculture');
+      // It cannot be counted yet, so it is that of the island, and not of all the islands.
+      await page.waitForFunction(() => window.sensisat.state.scope?.label === 'Tenerife');
+      files.now = 'pass';
+      await files.release();
+      await drawn(page, 'covered-agriculture');
+      await regime(page, 'near');
+    }));
+
+  test(`${name}: a slow list is called slow, and starts the map once, whichever try arrives first`, () =>
+    visit(screen, INDEX, 'hold', async (page, files, {problems}) => {
+      await page.locator('#map-message').waitFor({state: 'attached'});
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'buildings-dated');
+      await says(page, null);
+      const first = await page.evaluateHandle(() => window.sensisat);
+      await files.release();
+      await page.waitForTimeout(500);
+      assert.ok(await page.evaluate((map) => window.sensisat === map, first), 'the map started twice');
+    }));
+}
+
+test('the message is a live region from the start, so a screen reader reads it out', () =>
+  visit(PHONE, RASTER, 'hold', async (page, files, {problems}) => {
+    const region = page.locator('#map-message [role=status]');
+    await region.waitFor({state: 'attached'});
+    // The same element, there before the message: a region added with its words is not read.
+    const empty = await region.elementHandle();
+    assert.equal(await empty.textContent(), '');
+    assert.equal(await empty.evaluate((e) => getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility), 'visible');
+    await page.waitForFunction(() => window.sensisat);
+    await page.clock.fastForward(16_000);
+    await says(page, problems.slow);
+    assert.equal(await empty.textContent(), problems.slow);
+    // By keyboard: the focus stays on the button while it tries again.
+    await retry(page).focus();
+    await page.keyboard.press('Enter');
+    await says(page, problems.again);
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), problems.retry);
+    files.now = 'pass';
+    await files.release();
+  }));
+
+/** How many points of the map have a layer on them. */
+const painted = (page) => page.evaluate(() => {
+  return [...document.querySelectorAll('#map canvas')].reduce((sum, canvas) => {
+    const gl = canvas.getContext('webgl');
+    if (!gl) return sum;                              // the basemap's
+    const pixels = new Uint8Array(4 * canvas.width * canvas.height);
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    return sum + pixels.filter((value, i) => i % 4 === 3 && value).length;
+  }, 0);
+});
+const paintedAgain = async (page, wanted = true) => {
+  for (let i = 0; i < 100; i++) {
+    if (Boolean(await painted(page)) === wanted) return;
+    await page.waitForTimeout(50);
+  }
+  assert.fail(wanted ? 'the map is empty' : 'the map is still drawn');
+};
+const setYear = (page, value) => page.locator('#year').evaluate((slider, to) => {
+  slider.value = to; slider.dispatchEvent(new Event('input'));
+}, value);
+/** From now on, every message the live region gets, an empty one too. */
+const listen = (page) => page.evaluate(() => {
+  const region = document.querySelector('#map-message [role=status]');
+  window.said = [];
+  new MutationObserver(() => window.said.push(region.textContent)).observe(region, {childList: true, characterData: true, subtree: true});
+});
+const heard = (page) => page.evaluate(() => window.said);
+
+/** The canvas in use. A layer can be open one frame before it has one. */
+const onCanvas = (page) => page.waitForFunction(() => {
+  window.gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find((c) => c && !c.isContextLost());
+  return Boolean(window.gl);
+});
+/** Take WebGL away from the map, as the browser can. */
+const lose = async (page) => {
+  await onCanvas(page);
+  await page.evaluate(() => {
+    window.taken = window.gl.getExtension('WEBGL_lose_context');
+    window.taken.loseContext();
+  });
+  await page.waitForTimeout(200);
+};
+/** In the page: a browser that gives no new WebGL while `refused` is true. */
+const refusable = (refused) => {
+  const {getContext} = HTMLCanvasElement.prototype, had = new WeakSet(document.querySelectorAll('canvas'));
+  window.refused = refused;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+    if (window.refused && /webgl|3d/.test(kind) && !had.has(this)) return null;
+    had.add(this);                      // a canvas keeps the one it has, lost or not
+    return getContext.call(this, kind, ...options);
+  };
+};
+/** What Safari's engine writes of the one frame between a loss and the return. */
+const WEBGL_FRAME = /^console: WebGL: INVALID_OPERATION: glDrawElements: Insufficient buffer size/;
+/** A tab out of sight gets no frames: they come when it is shown again. */
+const outOfSight = (page) => page.evaluate(() => {
+  const {requestAnimationFrame: frames} = window, waiting = [];
+  window.requestAnimationFrame = (draw) => waiting.push(draw);
+  window.show = () => { window.requestAnimationFrame = frames; for (const draw of waiting) frames(draw); };
+});
+const inSight = (page) => page.evaluate(() => window.show());
+
+/** With the browser's own cache, and a server that leaves requests without an answer. */
+function visitCached(use) {
+  Object.assign(wire, {asked: [], rule: () => 'pass'});
+  return open('/', {...DESKTOP, cached: true, expected: [/Content[- ]Security[- ]Policy|violates|Refused to/i],
+    prepare: (page) => page.clock.install()}, async (page) => {
+    try { await use(page); } finally { wire.rule = () => 'pass'; }
+  });
+}
+/** A piece of the picture. By where it starts: of the start of the file Chrome can ask for a part
+ *  of its own choice, the one missing in its cache. */
+const piece = ({range}) => Number(/^bytes=(\d+)/.exec(range)?.[1] ?? 0) >= 65536;
+const openRequests = () => wire.asked.filter(({open: still}) => still).length;
+
+test('pieces that are never answered: trying again draws the map, and leaves no request behind', () => visitCached(async (page) => {
+  const {problems} = textsOf('en');
+  wire.rule = (request) => (piece(request) ? 'hold' : 'pass');
+  await drawn(page, 'buildings-dated');
+  const asked = () => wire.asked.filter(piece).length;
+  let before = 0;
+  for (let i = 0; i < 4; i++) {
+    await says(page, null);                             // the file is open...
+    for (let k = 0; asked() === before && k < 100; k++) await page.waitForTimeout(50);
+    assert.ok(asked() > before, 'nothing is held back, so this test sees nothing');      // ...and a piece asked for
+    await page.clock.fastForward(16_000);
+    await says(page, problems.slow);
+    before = asked();
+    if (i < 3) await retry(page).click();
+  }
+  assert.ok(openRequests() <= 3, `${openRequests()} requests are open, and only the last try is of use`);
+  wire.rule = () => 'pass';
+  await retry(page).click();
+  await paintedAgain(page);
+  await says(page, null);
+  assert.equal(openRequests(), 0);
+}));
+
+test('an address that is never answered does not hold back the next try', () => visitCached(async (page) => {
+  const {problems} = textsOf('en');
+  await drawn(page, 'buildings-dated');
+  wire.rule = () => 'hold';
+  await page.selectOption('#layer', 'covered-agriculture');
+  await page.waitForTimeout(500);                       // the request is there, and fills the cache
+  await page.clock.fastForward(16_000);
+  await says(page, problems.slow);
+  wire.rule = () => 'pass';
+  await retry(page).click();
+  await drawn(page, 'covered-agriculture');             // within 10 s: Chrome's own limit is 20
+  await paintedAgain(page);
+}));
+
+test('a layer that opened before and now does not: no warning about a picture that is not there', () =>
+  visit(DESKTOP, only('buildings-dated'), 'pass', async (page, files, {problems, caption, layers}) => {
+    await drawn(page, 'buildings-dated');
+    const warning = (words) => page.waitForFunction((wanted) => document.querySelector('#caption').textContent === wanted, words);
+    await warning(caption.zoomedOut(layers['buildings-dated'].landShare));
+    await page.selectOption('#layer', 'covered-agriculture');
+    await drawn(page, 'covered-agriculture');
+    files.now = 'fail';
+    await page.selectOption('#layer', 'buildings-dated');
+    await says(page, problems.layer);
+    await warning('');
+  }));
+
+for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: Play on a layer that does not come says so once, and the panel stays still`, () =>
+    visit(screen, only('density-trend'), 'fail', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await page.selectOption('#layer', 'density-trend');
+      await says(page, problems.layer);
+      await listen(page);
+      const top = () => page.locator('#layer').evaluate((menu) => menu.getBoundingClientRect().top);
+      const first = await top();
+      for (const step of [0, 1, 2, 3, 4]) {
+        await setYear(page, step);
+        assert.equal(await top(), first);
+        await page.waitForTimeout(100);
+      }
+      assert.deepEqual(await heard(page), []);
+      // Nothing arrives, and a step every 5 s: the time goes on from one step to the next.
+      files.now = 'hold';
+      await page.selectOption('#layer', 'covered-agriculture');
+      await page.selectOption('#layer', 'density-trend');
+      await says(page, null);
+      for (const step of [1, 2, 3, 4]) {
+        await page.clock.fastForward(5000);
+        await setYear(page, step);
+      }
+      await says(page, problems.slow);
+      files.now = 'pass';
+      await setYear(page, 5);
+      await drawn(page, 'density-trend');
+      await says(page, null);
+    }));
+
+  test(`${name}: when the browser takes WebGL away the map says so, unless it comes back`, () =>
+    visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      await listen(page);
+      await lose(page);
+      await page.waitForTimeout(200);
+      await page.evaluate(() => window.taken.restoreContext());
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(10_000);
+      await paintedAgain(page);
+      assert.deepEqual(await heard(page), [], 'it was back at once');
+
+      // Taken away just before another layer is chosen: the message would be of the one before.
+      await lose(page);
+      await page.waitForTimeout(200);
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await page.clock.fastForward(4000);
+      await page.selectOption('#layer', 'buildings-dated');
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      assert.deepEqual(await heard(page), [], 'the new layer has a canvas of its own');
+      // Back on the same canvas: a page out of sight does not draw, so its canvas is not replaced.
+      await page.evaluate(() => [...document.querySelectorAll('#map canvas')].find((canvas) => canvas.getContext('webgl'))
+        .dispatchEvent(new Event('webglcontextlost')));
+      await page.clock.fastForward(4000);
+      assert.deepEqual(await heard(page), [], 'the canvas works');
+
+      await lose(page);
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await readable(page, screen);
+      await page.evaluate(() => window.taken.restoreContext());
+      await says(page, null);
+      await paintedAgain(page);
+
+      await lose(page);
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await press(page, screen);
+      await says(page, null);
+      await paintedAgain(page);
+      // A layer that is replaced loses its canvas too, and that is no news.
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await says(page, null);
+    }));
+
+  test(`${name}: a loss is over when the map is drawn again, and a layer that is replaced is none`, () =>
+    visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems, caption, layers}) => {
+      await drawn(page, 'buildings-dated');
+      await listen(page);
+      // Another layer, and then the tab out of sight: the old canvas stays in the page.
+      await outOfSight(page);
+      await page.selectOption('#layer', 'density-trend');
+      await page.waitForFunction(() => window.sensisat.layer.get('ready'));
+      await page.clock.fastForward(4000);
+      await inSight(page);
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      // Or a step of the slider, as Play does.
+      await outOfSight(page);
+      await setYear(page, 3);
+      await page.waitForFunction(() => window.sensisat.layer.get('ready'));
+      await page.clock.fastForward(4000);
+      await inSight(page);
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      assert.deepEqual(await heard(page), [], 'nothing was lost');
+
+      // A real loss, and then a step: it draws on a new canvas.
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await setYear(page, 5);
+      await drawn(page, 'density-trend');
+      await says(page, null);
+      await paintedAgain(page);
+
+      // While there is no picture there is no warning about it, and then there is again.
+      const warning = (words) => page.waitForFunction((wanted) => document.querySelector('#caption').textContent === wanted, words);
+      const full = caption.zoomedOut(layers['buildings-dated'].landShare);
+      await page.selectOption('#layer', 'buildings-dated');
+      await drawn(page, 'buildings-dated');
+      await warning(full);
+      await paintedAgain(page);
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await warning('');
+      await page.evaluate(() => window.taken.restoreContext());
+      await says(page, null);
+      await warning(full);
+
+      // While it tries again, the layer before is still drawn, and can be lost.
+      await page.evaluate(() => window.sensisat.layer.getSource()
+        .dispatchEvent({type: 'tileloaderror', tile: {getError: () => null}}));
+      await says(page, problems.part);
+      files.now = 'hold';
+      await press(page, screen);
+      await says(page, problems.again);
+      await paintedAgain(page);
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+    }));
+
+  test(`${name}: a loss is still one when the islands go out of view and come back`, () =>
+    visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      const layerCanvases = (some) => page.waitForFunction((wanted) =>
+        [...document.querySelectorAll('#map canvas')].some((canvas) => canvas.getContext('webgl')) === wanted, some);
+      const away = async () => { await moveTo(page, [-10, 20], 0.05); await layerCanvases(false); };
+      const back = async () => { await moveTo(page, TENERIFE, 1); await layerCanvases(true); };
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await listen(page);
+      await away();
+      await back();
+      await page.clock.fastForward(4000);
+      await page.waitForTimeout(200);
+      assert.deepEqual(await heard(page), [], 'the map is still empty');
+      await page.evaluate(() => window.taken.restoreContext());
+      await says(page, null);
+      await paintedAgain(page);
+
+      // Lost while it is out of view.
+      await page.evaluate(() => {
+        const gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find(Boolean);
+        window.taken = gl.getExtension('WEBGL_lose_context');
+      });
+      await away();
+      await page.evaluate(() => window.taken.loseContext());
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await back();
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await press(page, screen);
+      await says(page, null);
+      await paintedAgain(page);
+    }));
+
+  test(`${name}: WebGL refused when it is tried again: the button stays, and the map comes back with WebGL`, () =>
+    visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await onCanvas(page);
+      await page.evaluate(refusable, false);
+      const refuse = (now) => page.evaluate((value) => { window.refused = value; }, now);
+      const without = async () => {
+        await says(page, problems.lost);
+        assert.equal(await retry(page).count(), 1, 'the button is gone');
+        await paintedAgain(page, false);
+        assert.equal(await page.locator('#caption').textContent(), '', 'a warning about a picture that is not there');
+      };
+      await refuse(true);
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await without();
+      await press(page, screen);
+      await without();
+      await page.selectOption('#layer', 'density-trend');
+      await without();
+      const before = await number(page);
+      await setYear(page, 1);
+      await without();
+      assert.notEqual(await number(page), before, 'the number does not follow the slider');
+
+      await refuse(false);                    // by another layer...
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await says(page, null);
+      await paintedAgain(page);
+      await lose(page);
+      await refuse(true);
+      await page.clock.fastForward(4000);
+      await without();
+      await press(page, screen);
+      await without();
+      await refuse(false);                    // ...or by the button
+      await press(page, screen);
+      await drawn(page, 'covered-agriculture');
+      await says(page, null);
+      await paintedAgain(page);
+      // A step of the slider right after the loss, before anything was said of it.
+      await page.selectOption('#layer', 'density-trend');
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      await refuse(true);
+      await lose(page);
+      await setYear(page, 2);
+      await without();
+      // And after it was said: it stays.
+      await refuse(false);
+      await press(page, screen);
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      await refuse(true);
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await without();
+      await setYear(page, 3);
+      await page.waitForTimeout(300);
+      await without();
+    }));
+
+  test(`${name}: trying again without a connection keeps what is drawn, and it follows the slider`, () =>
+    visit(screen, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      // A piece of it is lost later, as after a move. The invented files are read whole at once.
+      await page.evaluate(() => {
+        const source = window.sensisat.layer.getSource();
+        source.dispatchEvent({type: 'tileloaderror', tile: {getError: () => null}});
+      });
+      await says(page, problems.part);
+      files.now = 'fail';
+      await press(page, screen);
+      await says(page, problems.part);
+      await paintedAgain(page);
+      assert.equal(await page.locator('#status.error').count(), 0);
+      // Everything in the invented file is of 1900: after it, nothing is added.
+      await page.click('#viewmodes [data-mode=since]');
+      await paintedAgain(page, false);
+      await page.click('#viewmodes [data-mode=state]');
+      await paintedAgain(page);
+      // While it tries again, too.
+      files.now = 'hold';
+      await press(page, screen);
+      await says(page, problems.again);
+      await paintedAgain(page);
+      await page.click('#viewmodes [data-mode=since]');
+      await paintedAgain(page, false);
+      await page.click('#viewmodes [data-mode=state]');
+      files.now = 'fail';
+      // The start of the file can be in the browser's cache: it opens, and no piece comes. Twice,
+      // because the second time the layer before it is one with nothing drawn.
+      files.opens = true;
+      for (let i = 0; i < 2; i++) {
+        const before = files.asked;
+        await press(page, screen);
+        await page.waitForFunction(() => window.sensisat.layer.get('ready'));
+        for (let k = 0; files.asked === before && k < 100; k++) await page.waitForTimeout(50);
+        await says(page, problems.part);
+        await paintedAgain(page);
+      }
+      files.now = 'pass';
+      await press(page, screen);
+      await says(page, null);
+      await page.waitForFunction(() => window.sensisat.map.getLayers().getLength() === 2);      // the basemap and one
+      await paintedAgain(page);
+    }));
+}
+
+test('WebGL that comes only later counts from then on: once it is lost, there is a button', () => {
+  const {problems} = textsOf('en');
+  return open('/', {...DESKTOP, expected: [WEBGL_FRAME], prepare: async (page) => {
+    await page.clock.install();
+    await page.addInitScript(refusable, true);
+  }}, async (page) => {
+    await says(page, problems.noWebGL);
+    assert.equal(await retry(page).count(), 0);
+    await page.evaluate(() => { window.refused = false; });
+    await page.selectOption('#layer', 'covered-agriculture');
+    await drawn(page, 'covered-agriculture');
+    await says(page, null);
+    await paintedAgain(page);
+    await page.evaluate(() => { window.refused = true; });
+    await lose(page);
+    await page.selectOption('#layer', 'density-trend');
+    await says(page, problems.lost);
+    assert.equal(await retry(page).count(), 1);
+  });
+});
+
+test('the year and the message are each said when they change, and never because of the other', () =>
+  visit(DESKTOP, only('density-trend'), 'fail', async (page, files, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    await page.selectOption('#layer', 'density-trend');
+    await says(page, problems.layer);
+    // What a screen reader would say: every change of a region that is not switched off.
+    await page.evaluate(() => {
+      window.voice = [];
+      const regions = {year: document.querySelector('#year-out'), message: document.querySelector('#map-message [role=status]')};
+      for (const [name, region] of Object.entries(regions)) {
+        new MutationObserver(() => { if (region.getAttribute('aria-live') !== 'off') window.voice.push(name); })
+          .observe(region, {childList: true, characterData: true, subtree: true});
+      }
+    });
+    const voice = () => page.evaluate(() => window.voice.splice(0));
+    await setYear(page, 3);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await voice(), ['year'], 'a step of the slider');
+    await page.click('#play');
+    await page.waitForTimeout(1000);
+    assert.deepEqual(await voice(), [], 'while the years play');
+    await page.click('#play');
+    await page.waitForTimeout(500);
+    assert.deepEqual(await voice(), ['year'], 'where they stopped');
+    await retry(page).click();
+    await says(page, problems.layer);
+    assert.deepEqual(new Set(await voice()), new Set(['message']), 'trying again');
+  }));
+
+test('by keyboard: when the button goes, the focus is on the menu of the layers', () =>
+  visit(DESKTOP, RASTER, 'fail', async (page, files, {problems}) => {
+    await says(page, problems.layer);
+    await retry(page).focus();
+    files.now = 'pass';
+    await page.keyboard.press('Enter');
+    await drawn(page, 'buildings-dated');
+    await says(page, null);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'layer');
+  }));

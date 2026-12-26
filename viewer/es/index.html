@@ -55,6 +55,9 @@
   <p class="note">Este mapa necesita JavaScript, que está desactivado o bloqueado en
     su navegador. La página sobre los datos, con enlace en este panel, funciona sin él.</p></noscript>
 
+  <!-- Said when the address asks for a view and a part of it is wrong. -->
+  <p id="link-warning" class="warn" role="alert"></p>
+
   <!-- On a small screen style.css puts these blocks in another order: the layer, the year
        and the number first, the basemap last. app.js moves the controls to match. -->
   <div class="field" id="basemap-field">
@@ -148,6 +151,15 @@
     </details>
   </section>
 
+  <!-- The button is shown by app.js, and the field only where the browser does not let it copy. -->
+  <div id="share">
+    <!-- en 709937ae 33f60ba2: Copy link to this view -->
+    <button type="button" id="copy-link" hidden>Copiar el enlace a esta vista</button>
+    <p id="copy-note" class="note" role="status"></p>
+    <!-- en@aria-label 5fb2ec76 228e02a7: Link to this view -->
+    <input id="copied-link" aria-label="Enlace a esta vista" readonly hidden>
+  </div>
+
   <footer>
     <!-- Shown by style.css after a wait, and removed by app.js as soon as it runs: the
          only sign a reader gets when that script is blocked or never arrives. -->
@@ -158,6 +170,10 @@
     <!-- en 2cc4de98 46aa1864: <a href="about-the-data.html">About the data &rarr;</a> &mdash; what these numbers mean, and what they cannot be used for. -->
     <p class="attrib"><a href="about-the-data.html">Sobre los datos &rarr;</a>
       &mdash; qué significan estas cifras y para qué no se pueden usar.</p>
+    <!-- app.js shows this line, with the name of the data the map has read. -->
+    <!-- en 29f20baf 86d651d1: Data version <span id="version"></span>. <a href="about-the-data.html#cite">How to cite &rarr;</a> -->
+    <p class="attrib" hidden>Versión de los datos: <span id="version"></span>.
+      <a href="about-the-data.html#cite">Cómo citar &rarr;</a></p>
     <!-- A new tab: the form asks which layer, place and year, and the map is what
          the reader copies them from. -->
     <!-- en 5790f11e 4b7c4ccc: <a href="https://github.com/LucaLovagnini/sensi-sat/issues/new?template=report-an-error.yml" target="_blank" rel="noopener">Found an error? Tell us &rarr;</a> -->

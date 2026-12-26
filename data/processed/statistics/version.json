@@ -1,0 +1,14 @@
+{
+  "version": "2026-12-25",
+  "files": {
+    "buildings-dated/archipelago-5m.tif": "ec0f18edf15618b0ff5066ef8470d105e7091b045183155b52de2d70f737b269",
+    "covered-agriculture/archipelago.tif": "2d9affc74e17b9d87af8dd922e0db1075575144fd2e4bdca558762cd313e8091",
+    "density-current/archipelago.tif": "a30f1f498eb33803a89fddd9c7796730c1debfe3961aa31b8a05b3decd6c2f7c",
+    "density-trend/archipelago.tif": "ab7689b0d455ef2d89e80a0a0a077e5527b5a77fdd264917917bddc25d8b0f66",
+    "loss-events/archipelago.tif": "2dd3b38e36fed49fb133e5a2cce1f0f4ce8c939f85d7f58346f5de43197e4471",
+    "settlement-era-a/archipelago-aligned.tif": "1cf7b6b89f961121953794f3898c18e377359ee110a510a16318b2b4424d92d7",
+    "settlement-era-b/archipelago.tif": "f4b0364cdc0835d43c15b06d4250a3b049e56a0c8478e6364b4b58dff7ecdc7e",
+    "statistics/layers.json": "df9b3b5c8bebf17579d256dd2f52f525c597e299e499d5f6634f1a04f350d0e9",
+    "statistics/seam.json": "3e8996bcb8837af5805a5d4c5c5beda137a977d2b6f7968bbb3dcf98d97889a2"
+  }
+}

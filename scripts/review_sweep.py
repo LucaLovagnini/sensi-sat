@@ -78,8 +78,7 @@ def clean_env(**extra: str) -> dict:
 
     A git hook exports GIT_DIR (and sometimes GIT_WORK_TREE or GIT_INDEX_FILE), and
     those win over the working directory. Run from inside a hook, `--delete --push` would otherwise
-    delete branches on *that* repository's origin. `sensisat.facts.data_version`
-    was bitten by the same inheritance.
+    delete branches on *that* repository's origin.
     """
     env = {k: v for k, v in os.environ.items() if k not in GIT_LOCATION_VARS}
     return {**env, **extra}
