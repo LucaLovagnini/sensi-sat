@@ -29,6 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -123,16 +124,32 @@ def resolves(url: str, timeout: float = 10) -> tuple[bool, str]:
 
 #: A DOI is the permanent address of a publication, and doi.org sends the reader on to it.
 DOI = re.compile(r"https?://(?:dx\.)?doi\.org/(10\..+)", re.I)
-#: The two registries that hold ours, and how each names the first author and the title.
-REGISTRIES = {
-    "Crossref": ("https://api.crossref.org/works/", lambda r: (r["message"]["author"][0]["family"], r["message"]["title"][0])),
-    "DataCite": ("https://api.datacite.org/dois/", lambda r: (r["data"]["attributes"]["creators"][0]["name"].split(",")[0],
-                                                              r["data"]["attributes"]["titles"][0]["title"])),
-}
+class Publication(NamedTuple):
+    author: str     # the family name of the first one
+    year: str
+    title: str
 
 
-def registered(doi: str, timeout: float = 20) -> tuple[tuple[str, str] | None, str]:
-    """((first author, title), registry) of a DOI, or (None, why not).
+def _from_crossref(record: dict) -> Publication:
+    work = record["message"]
+    return Publication(work["author"][0]["family"], str(work["issued"]["date-parts"][0][0]), work["title"][0])
+
+
+def _from_datacite(record: dict) -> Publication:
+    work = record["data"]["attributes"]
+    return Publication(work["creators"][0]["name"].split(",")[0], str(work["publicationYear"]), work["titles"][0]["title"])
+
+
+#: The two registries that hold ours.
+REGISTRIES = {"Crossref": ("https://api.crossref.org/works/", _from_crossref),
+              "DataCite": ("https://api.datacite.org/dois/", _from_datacite)}
+#: A row that names its publication neither by author and year nor by title: what the row says
+#: instead, and the title that the registry must then give.
+EXPECTED = {"10.5281/zenodo.20424536": ("WSF Tracker", "World Settlement Footprint")}
+
+
+def registered(doi: str, timeout: float = 20) -> tuple[Publication | None, str]:
+    """(the publication, its registry) of a DOI, or (None, why not).
 
     From the registry and not from doi.org, which answers every program with a puzzle for
     browsers (403, seen 2026-12-26): a good DOI and a mistyped one then look the same. A
@@ -151,24 +168,36 @@ def registered(doi: str, timeout: float = 20) -> tuple[tuple[str, str] | None, s
     return None, "in neither Crossref nor DataCite"
 
 
-def cites(html: str, url: str, author: str, title: str) -> bool:
-    """Is this the publication that the page means? A mistyped DOI can be somebody else's.
+def cites(html: str, url: str, found: Publication) -> bool:
+    """Is this the publication that the page means? A mistyped DOI can be somebody else's, or
+    another paper by the same author.
 
-    Yes if the first author is named in every row or reference that has the link, or if the
-    page has the whole title somewhere: the row of WSF Tracker names no author.
+    Asked of every row, reference or paragraph with the link, and of nothing else on the page.
+    One that gives a title (in <cite>) must give this one. The others must name the first
+    author and the year. What stays unseen is another paper of the same author and year, in a
+    row that gives no title.
     """
     html = re.sub(r"(?s)<!--.*?-->", " ", html)
-    around = [page_text(m.group()) for m in re.finditer(r"(?s)<(tr|li|p)\b.*?</\1>", html) if f'"{url}"' in m.group()]
-    named = bool(author and around) and all(author in text for text in around)
-    return named or bool(title) and title.lower() in page_text(html).lower()
+    around = [m.group() for m in re.finditer(r"(?s)<(tr|li|p)\b.*?</\1>", html) if f'"{url}"' in m.group()]
+
+    def meant(block: str) -> bool:
+        text = page_text(block).lower()
+        words, title = EXPECTED.get(DOI.fullmatch(url).group(1), (None, None))
+        if words:
+            return words.lower() in text and found.title == title
+        if "<cite" in block:
+            return found.title.lower() in text
+        return found.author.lower() in text and found.year in text
+    return bool(around) and all(map(meant, around))
 
 
 def check_doi(url: str, pages: list[str]) -> tuple[bool, str]:
     found, note = registered(DOI.fullmatch(url).group(1))
     if found is None:
         return False, note
-    wrong = [p for p in pages if url in p and not cites(p, url, *found)]
-    return not wrong, f"{note}: {found[0]}, {found[1][:60]}" + ("  (the page does not cite this)" if wrong else "")
+    wrong = [p for p in pages if url in p and not cites(p, url, found)]
+    return not wrong, (f"{note}: {found.author} {found.year}, {found.title[:60]}"
+                       + ("  (not what the page cites there)" if wrong else ""))
 
 
 def main() -> int:

@@ -12,8 +12,10 @@ from sensisat.config import ROOT
 sys.path.insert(0, str(ROOT / "scripts"))
 import verify_m4b  # noqa: E402
 
-CROSSREF = {"message": {"author": [{"family": "Brown"}, {"family": "Brumby"}], "title": ["Dynamic World, a map"]}}
-DATACITE = {"data": {"attributes": {"creators": [{"name": "Marconcini, Mattia"}], "titles": [{"title": "World Settlement Footprint"}]}}}
+CROSSREF = {"message": {"author": [{"family": "Brown"}, {"family": "Brumby"}], "title": ["Dynamic World, a map"],
+                        "issued": {"date-parts": [[2022, 6, 9]]}}}
+DATACITE = {"data": {"attributes": {"creators": [{"name": "Marconcini, Mattia"}], "publicationYear": 2026,
+                                    "titles": [{"title": "World Settlement Footprint"}]}}}
 URL = "https://doi.org/10.1/abc"
 
 
@@ -34,7 +36,7 @@ def _registries(monkeypatch, answers: dict) -> list[str]:
 
 @pytest.mark.parametrize("answers, asked, ok, note", [
     ({"crossref": CROSSREF}, ["crossref"], True, "Crossref: Brown"),
-    ({"crossref": 404, "datacite": DATACITE}, ["crossref", "datacite"], False, "does not cite this"),
+    ({"crossref": 404, "datacite": DATACITE}, ["crossref", "datacite"], False, "not what the page cites"),
     ({"crossref": 404, "datacite": 404}, ["crossref", "datacite"], False, "in neither"),
     # Out of order is not "not registered", and must not be taken for it.
     ({"crossref": 503}, ["crossref"], False, "Crossref: 503"),
@@ -47,13 +49,33 @@ def test_a_doi_is_judged_by_its_registry(monkeypatch, answers, asked, ok, note):
     assert (good, seen) == (ok, asked) and note in said
 
 
-def test_the_publication_must_be_the_one_the_page_means():
-    row = '<tr><td>{}</td><td><a href="URL">WSF Tracker</a></td></tr>'.replace("URL", URL)
-    assert verify_m4b.cites(row.format("Marconcini"), URL, "Marconcini", "A title")
-    # The author on another row, or in a comment, says nothing about this link.
-    assert not verify_m4b.cites("<tr><td>Marconcini</td></tr>" + row.format("DLR"), URL, "Marconcini", "A title")
-    assert not verify_m4b.cites("<!-- Marconcini -->" + row.format("DLR"), URL, "Marconcini", "A title")
-    assert verify_m4b.cites("<p>World Settlement Footprint</p>" + row.format("DLR"), URL, "Marconcini", "World Settlement Footprint")
+ROW = f'<tr><td>DLR; cite <a href="{URL}">Marconcini et&nbsp;al. (2021)</a></td></tr>'
+REFERENCE = f'<li>By the method of Olofsson (2014), <cite>Good\n practices</cite>, <a href="{URL}">doi:10.1/abc</a>.</li>'
+ELSEWHERE = "<p>Marconcini (2020), Olofsson (2014), Outlining where humans live, Other practices</p>"
+
+
+@pytest.mark.parametrize("block, found, meant", [
+    (ROW, ("Marconcini", "2021", "Current trends"), True),
+    (ROW, ("Marconcini", "2020", "Outlining where humans live"), False),       # another paper of the first author
+    (ROW, ("Brown", "2021", "Current trends"), False),
+    (REFERENCE, ("Olofsson", "2014", "Good practices"), True),
+    (REFERENCE, ("Olofsson", "2014", "Other practices"), False),               # the same author and year
+    (f"<!-- {ROW} -->", ("Marconcini", "2021", "Current trends"), False),
+])
+def test_the_publication_must_be_the_one_cited_beside_the_link(block, found, meant):
+    """What another row or a comment says does not count."""
+    assert verify_m4b.cites(block + ELSEWHERE, URL, verify_m4b.Publication(*found)) == meant
+
+
+def test_the_tracker_has_an_expectation_of_its_own():
+    """Its row says "WSF Tracker" and the registry "World Settlement Footprint"."""
+    (doi, (words, title)), = verify_m4b.EXPECTED.items()
+    url = f"https://doi.org/{doi}"
+    page = (ROOT / "viewer" / "about-the-data.html").read_text()
+    found = verify_m4b.Publication("Marconcini", "2026", title)
+    assert verify_m4b.cites(page, url, found)
+    assert not verify_m4b.cites(page, url, found._replace(title="World Settlement Footprint 2015"))
+    assert not verify_m4b.cites(page.replace(f'{words}</a>', "the dataset</a>").replace(f"<td>{words}</td>", "<td></td>"), url, found)
 
 
 @pytest.mark.parametrize("url, doi", [
