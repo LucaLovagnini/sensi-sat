@@ -1454,6 +1454,8 @@ function setPlaying(on) {
 
 /** Show a layer as it opens, or with what a link chose: a year, or the year of "Added since", or a period. */
 function setLayer(name, {year, since, period} = {}) {
+  // A link can ask for the layer that is on the map already.
+  const same = name === state.layer, before = state.year;
   state.layer = name;
   // It would go on under a layer without a slider, where the button to stop it is not shown.
   setPlaying(false);
@@ -1482,7 +1484,19 @@ function setLayer(name, {year, since, period} = {}) {
   buildPeriodControl(period);
   syncTimeControls();
   syncBasemapNote();      // the photograph that follows the year: this layer has another one
-  showLayer();
+  const drawn = same && (kept ?? (dataLayer?.get('ready') ? dataLayer : null));
+  if (drawn && (def.kind !== 'trend' || state.year === before)) {
+    // Another year or place of the picture that is there. Read again, it would be lost without a
+    // connection. The trend has a file part for each year, and does as with its slider.
+    for (const layer of [dataLayer, kept]) layer?.updateStyleVariables(variables());
+    renderReadout(scope());
+    renderLegend();
+    if (dataLayer?.get('ready')) status(readyText());
+  } else {
+    // Nothing drawn yet: the reading that failed, or is not answered, is stopped (showLayer).
+    if (same && !drawn && reading) reading.layer = null;
+    showLayer();
+  }
   // The map stays where it is, so no moveend asks for the number of this place. Not after the
   // file is open: it can be slow, and until then the number would be that of all the islands.
   scheduleScope();

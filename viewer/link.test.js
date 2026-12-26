@@ -18,8 +18,9 @@ const OPENING = {layer: 'buildings-dated', basemap: 'light', readable: true};
 const LAS_PALMAS = {lat: 28.1235, lon: -15.4363, zoom: 13.5};
 
 test('links that somebody has kept open the same view, for ever', () => {
-  // NEVER change a line here. These are in papers and in messages. To change the form of new
-  // links, add the new ones, and go on reading these.
+  // NEVER change or take out a link. These are in papers and in messages. To change the form of
+  // new links, add the new ones, and go on reading these. Only the background that one opens may
+  // change, to the closest one, when that background goes.
   const kept = {
     '#layer=buildings-dated&year=2026&basemap=light': {year: 2026},
     '#layer=buildings-dated&year=1990&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=pnoa':

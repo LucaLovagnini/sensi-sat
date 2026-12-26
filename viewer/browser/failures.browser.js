@@ -351,6 +351,51 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     });
   });
 
+  test(`${name}: a link to the layer on the map keeps the picture that is drawn, also without a connection`, () =>
+    visit(screen, RASTER, 'pass', async (page, files, {layers}) => {
+      const go = (link) => page.evaluate((to) => { location.hash = to; }, link);
+      const year = (wanted) => page.waitForFunction((text) => document.querySelector('#year-out').innerText === text, wanted);
+      await drawn(page, 'buildings-dated');
+      for (const [id, first, second, shows] of [
+        ['buildings-dated', 'year=2000', 'since=1987&basemap=pnoa', () => year('1987')],
+        ['loss-events', 'period=2021-2024', 'period=2018-2021', () => page.waitForFunction(() => /^2018/.test(document.querySelector('#periods .on').innerText))],
+        // A year of its slider is another part of the file, and another place is not.
+        ['density-trend', 'year=1990', 'year=1990&basemap=pnoa', () => page.waitForFunction(() => document.querySelector('#basemaps .on').dataset.base === 'pnoa')],
+      ]) {
+        files.now = 'pass';
+        await go(`#layer=${id}&${first}`);
+        await drawn(page, id);
+        await page.waitForFunction(() => !window.sensisat.map.getLoadingOrNotReady() && window.sensisat.state.scope);
+        await page.evaluate(() => { window.picture = window.sensisat.layer; });
+        files.now = 'fail';
+        const {asked} = files;
+        await go(`#layer=${id}&${second}`);
+        await shows();
+        await page.waitForTimeout(700);
+        assert.equal(files.asked, asked, `${id}: something was read again`);
+        assert.ok(await page.evaluate(() => window.sensisat.layer === window.picture), `${id}: the picture was thrown away`);
+        await says(page, null);
+        assert.equal(await page.locator('#status.error').count(), 0, id);
+        assert.ok((await page.locator('#status').textContent()).startsWith(layers[id].title), id);
+      }
+    }));
+
+  test(`${name}: a link to a layer that never came reads it from the start`, () =>
+    visit(screen, RASTER, 'hold', async (page, files, {problems}) => {
+      await page.waitForFunction(() => window.sensisat);
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      await page.evaluate(() => { location.hash = '#layer=buildings-dated&year=1950'; });
+      await says(page, null);
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      files.now = 'pass';
+      await page.evaluate(() => { location.hash = '#layer=buildings-dated&year=1960'; });
+      await drawn(page, 'buildings-dated');
+      await says(page, null);
+      assert.equal(await page.locator('#year-out').innerText(), '1960');
+    }));
+
   test(`${name}: while another layer is on its way, the number is that of the place on screen`, () =>
     visit(screen, only('covered-agriculture'), 'hold', async (page, files) => {
       await drawn(page, 'buildings-dated');
