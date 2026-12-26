@@ -248,13 +248,24 @@ def test_no_position_of_the_old_file_is_left_beside_the_new_one(register, monkey
 
 def test_a_file_replaced_after_it_was_counted_is_named_even_with_the_same_counts(register) -> None:
     cadastre.on_disk(["Gran Canaria"])
-    assert cadastre.replaced_since_counted() == []
+    assert cadastre.replaced_since_counted(["Gran Canaria"]) == []
     gml = cadastre._gml("35002")
     gml.write_text(gml.read_text().replace("1990", "1991"))
     cadastre._gml("35003").unlink()
-    assert cadastre.replaced_since_counted() == ["35002", "35003"]
+    assert cadastre.replaced_since_counted(["Gran Canaria"]) == ["35002", "35003"]
     cadastre.on_disk(["Gran Canaria"])                              # unpacks both again, and counts those
-    assert cadastre.replaced_since_counted() == []
+    assert cadastre.replaced_since_counted(["Gran Canaria"]) == []
+
+
+def test_a_municipality_that_leaves_the_index_or_comes_into_it_is_named(register) -> None:
+    """Its file is as it was counted, and the island would be drawn without it."""
+    index = cadastre.build_index()
+    cadastre.on_disk(["Gran Canaria"])
+    cadastre.INDEX.write_text(json.dumps({code: entry for code, entry in index.items() if code != "35002"}))
+    assert cadastre.replaced_since_counted(["Gran Canaria"]) == ["35002"]
+    cadastre.on_disk(["Gran Canaria"])
+    cadastre.INDEX.write_text(json.dumps(index))
+    assert cadastre.replaced_since_counted(["Gran Canaria"]) == ["35002"]
 
 
 def test_a_province_that_answers_without_municipalities_stops_the_index(register, monkeypatch) -> None:

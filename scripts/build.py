@@ -661,9 +661,9 @@ def run(args: argparse.Namespace) -> int:
         print(f"  INCOMPLETE: {len(failed_builds)} layer build(s) FAILED: {', '.join(failed_builds)}")
         return 1
 
-    if "buildings-dated" in chosen_layers and (replaced := cadastre.replaced_since_counted()):
+    if "buildings-dated" in chosen_layers and (replaced := cadastre.replaced_since_counted(chosen_islands)):
         # The check above counted one reading, and the layer read the files again.
-        print(f"  REFUSED: files of the building register were replaced while the build ran: {', '.join(replaced)}. "
+        print(f"  REFUSED: the building register changed while the build ran: {', '.join(replaced)}. "
               "Build again")
         return 1
 

@@ -472,10 +472,13 @@ def on_disk(islands: list[str]) -> dict[str, dict[str, dict[str, int]]]:
     return {island: {code: counts[code] for code in codes[island]} for island in islands}
 
 
-def replaced_since_counted() -> list[str]:
-    """The municipalities whose file is not the one `on_disk` counted last."""
-    return [code for code, checksum in _counted.items()
-            if not _gml(code).exists() or zlib.crc32(_gml(code).read_bytes()) != checksum]
+def replaced_since_counted(islands: list[str]) -> list[str]:
+    """The municipalities of these islands that are not as `on_disk` counted them last: another
+    file, or one that has left the index or come into it."""
+    listed = {code for island in islands for code in codes_for(island)}
+    return sorted(listed ^ _counted.keys() | {
+        code for code, checksum in _counted.items()
+        if not _gml(code).exists() or zlib.crc32(_gml(code).read_bytes()) != checksum})
 
 
 def changes(islands: list[str], now: dict | None = None) -> list[Change]:
