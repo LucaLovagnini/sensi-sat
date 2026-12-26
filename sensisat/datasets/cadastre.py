@@ -54,6 +54,7 @@ import re
 import shutil
 import warnings
 import zipfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -80,7 +81,8 @@ PROVINCES = ("35", "38")  # Las Palmas; Santa Cruz de Tenerife
 
 DEST = RAW / "catastro"
 INDEX = DEST / "municipality_index.json"
-#: What the last accepted reading of the register held: {island: {municipality: buildings}}.
+#: What the last accepted reading of the register held, as `_on_disk` gives it: how many
+#: buildings, and how many with a year, in each municipality of each island.
 #: In git, because the downloads are not: a new computer has nothing else to compare with.
 #: Not in data/processed/statistics/, because everything there is published.
 RECORD = Path(__file__).with_name("cadastre_buildings.json")
@@ -145,23 +147,35 @@ def _whole_gml(code: str) -> Path:
     return gml
 
 
-def fetch_municipality(code: str, url: str, *, quiet: bool = True) -> Path:
-    """Download one municipality and unzip the parts we use. Returns its directory.
+def _archive(code: str) -> Path:
+    return DEST / f"A.ES.SDGC.BU.{code}.zip"
 
-    Each file is unpacked under a temporary name and takes its own only when it is complete
-    (`zipfile` checks its checksum at the end), so a run stopped halfway leaves nothing
-    that the next one would trust. The buildings come last: where they are, the rest is.
+
+def fetch_municipality(code: str, url: str, *, quiet: bool = True) -> Path:
+    """Download one municipality and unzip the parts we use. Returns its directory."""
+    fetch(url, _archive(code), quiet=quiet)
+    return unpack(code)
+
+
+def unpack(code: str) -> Path:
+    """Unzip the parts we use, unless the buildings on disk are already those of the archive.
+
+    "Those of the archive" means the same length and checksum: a newer archive put in the
+    place of the old one is unpacked, and so is a file cut short. Each file is unpacked under
+    a temporary name and takes its own only when it is complete (`zipfile` checks the checksum
+    at the end). The buildings come last: where they are the archive's, the rest is.
     """
-    zip_path = fetch(url, DEST / f"A.ES.SDGC.BU.{code}.zip", quiet=quiet).path
-    gml = _gml(code)
-    if gml.exists() and _is_whole(gml):
-        return gml.parent
+    zip_path, gml = _archive(code), _gml(code)
     gml.parent.mkdir(parents=True, exist_ok=True)
     try:
         with zipfile.ZipFile(zip_path) as zf:
             wanted = [m for m in zf.namelist() if m.endswith(WANTED_SUFFIXES)]
             if gml.name not in wanted:
                 raise ValueError(f"{zip_path} holds no {gml.name}")
+            inside = zf.getinfo(gml.name)
+            if (gml.exists() and gml.stat().st_size == inside.file_size
+                    and zlib.crc32(gml.read_bytes()) == inside.CRC):
+                return gml.parent
             for member in sorted(wanted, key=lambda m: m == gml.name):
                 target = gml.parent / Path(member).name
                 part = target.with_name(target.name + ".part")
@@ -228,16 +242,13 @@ def buildings(code: str, *, columns=("beginning", "conditionOfConstruction", "en
     if gdf.empty:
         raise ValueError(f"{gml} holds no buildings, and every municipality has some")
 
-    year = (
-        gdf["beginning"].astype("string").str.slice(0, 4)
-        if "beginning" in gdf.columns else None
-    )
-    if year is None:
-        gdf["year"] = 0
-    else:
-        y = year.str.extract(r"^(\d{4})$", expand=False).astype("Float64")
-        y = y.where(y.notna(), 0).astype("int64")
-        gdf["year"] = np.where(y == 0, 0, np.clip(y, YEAR_MIN, YEAR_MAX))
+    # A register that lost its years, or renamed the field, would draw a map without one.
+    # GDAL can still list a field that is gone, from its notes on an earlier file (.gfs).
+    if "beginning" not in gdf.columns or not gdf["beginning"].astype("string").str.match(r"\d{4}").any():
+        raise ValueError(f"{gml} gives no year for any building")
+    y = gdf["beginning"].astype("string").str.extract(r"^(\d{4})", expand=False).astype("Float64")
+    y = y.where(y.notna(), 0).astype("int64")
+    gdf["year"] = np.where(y == 0, 0, np.clip(y, YEAR_MIN, YEAR_MAX))
     keep = [c for c in columns if c in gdf.columns]
     return gdf[[*keep, "year", "geometry"]]
 
@@ -306,8 +317,7 @@ def build_index(*, rebuild: bool = False) -> dict[str, dict]:
         print(f"\r  indexing {i:3d}/{len(entries)}  {code}", end="", flush=True)
         try:
             fetch_municipality(code, url)
-            if not count_buildings(code):
-                raise ValueError("it holds no buildings")
+            count_buildings(code)
             bounds = _bounds_of(code)
             if not all(math.isfinite(v) for v in bounds):
                 raise ValueError("it has no bounds")
@@ -348,49 +358,63 @@ def _overlaps(a, b) -> bool:
 # ---------------------------------------------------------------------------
 # Is everything there? The reading compared with the last accepted one
 # ---------------------------------------------------------------------------
-def count_buildings(code: str) -> int:
-    """How many buildings the file of one municipality holds.
+def count_buildings(code: str) -> dict[str, int]:
+    """How many buildings the file of one municipality holds, and how many of them have a year.
 
     Counted in the text, which takes a second for all of them. Reading the outlines takes
-    twenty and gives the same number for each of the 88 (checked on 2026-12-26).
+    twenty and gives the same two numbers for each of the 88 (checked on 2026-12-26).
     """
-    return _whole_gml(code).read_bytes().count(b"<bu-ext2d:Building ")
+    gml = _whole_gml(code)
+    text = gml.read_bytes()
+    if not (buildings := text.count(b"<bu-ext2d:Building ")):
+        raise ValueError(f"{gml} holds no buildings, and every municipality has some")
+    return {"buildings": buildings, "dated": len(re.findall(rb":beginning>\d{4}", text))}
 
 
-#: A municipality that lost more than this share of its buildings must be accepted by name.
+#: A municipality that lost more than this share of its buildings, or of those with a year,
+#: must be accepted by name.
 LARGEST_FALL = 0.05
 
 
 @dataclass(frozen=True)
 class Change:
-    """One municipality whose number of buildings is not the accepted one."""
+    """One municipality that is not as in the accepted reading. None: it is not there."""
 
     island: str
     code: str
-    was: int
-    now: int
+    was: dict[str, int] | None
+    now: dict[str, int] | None
 
     @property
     def serious(self) -> bool:
-        return self.now < self.was * (1 - LARGEST_FALL)
+        if self.was is None:
+            return False
+        return self.now is None or any(self.now[k] < self.was[k] * (1 - LARGEST_FALL) for k in self.was)
 
     def __str__(self) -> str:
-        if not self.now:
-            return f"{self.island}: {self.code} is GONE, with its {self.was:,d} buildings"
-        if not self.was:
-            return f"{self.island}: {self.code} is new, with {self.now:,d} buildings"
-        return (f"{self.island}: {self.code} had {self.was:,d} buildings and has {self.now:,d} "
-                f"({100 * (self.now / self.was - 1):+.1f} %)")
+        def told(count: dict[str, int]) -> str:
+            return f"{count['buildings']:,d} buildings, {count['dated']:,d} with a year"
+        what = (f"is GONE, with its {told(self.was)}" if self.now is None else
+                f"is new, with {told(self.now)}" if self.was is None else
+                f"had {told(self.was)}, and has {told(self.now)}")
+        return f"{self.island}: {self.code} {what}"
 
 
-def _recorded() -> dict[str, dict[str, int]]:
+def _recorded() -> dict[str, dict[str, dict[str, int]]]:
     return json.loads(RECORD.read_text()) if RECORD.exists() else {}
 
 
-def _on_disk(islands: list[str]) -> dict[str, dict[str, int]]:
-    """{island: {municipality: buildings}}. One that reaches two islands counts in full on both."""
+def _on_disk(islands: list[str]) -> dict[str, dict[str, dict[str, int]]]:
+    """{island: {municipality: its counts}}. One that reaches two islands counts in full on both.
+
+    Counts what the archives hold, unpacking them again where the files on disk are others.
+    """
     codes = {island: codes_for(island) for island in islands}
-    counts = {code: count_buildings(code) for code in sorted(set().union(*codes.values()))}
+    counts = {}
+    for code in sorted(set().union(*codes.values())):
+        if _archive(code).exists():
+            unpack(code)
+        counts[code] = count_buildings(code)
     return {island: {code: counts[code] for code in codes[island]} for island in islands}
 
 
@@ -404,8 +428,8 @@ def changes(islands: list[str]) -> list[Change]:
     before, now = _recorded(), _on_disk(islands)
     found = [Change(island, code, was, count) for island in islands
              for code in sorted({*before.get(island, {}), *now[island]})
-             if (was := before.get(island, {}).get(code, 0)) != (count := now[island].get(code, 0))]
-    return sorted(found, key=lambda c: (not c.serious, -abs(c.now - c.was)))
+             if (was := before.get(island, {}).get(code)) != (count := now[island].get(code))]
+    return sorted(found, key=lambda c: (not c.serious, -(c.was or c.now)["buildings"]))      # largest towns first
 
 
 def accept(islands: list[str], named: list[str]) -> list[Change]:

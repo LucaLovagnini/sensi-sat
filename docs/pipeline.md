@@ -257,7 +257,7 @@ number with a confidence interval. These catch the failures that are knowable
 | **agreement** | our footprint disagreeing with an unrelated producer's beyond what different definitions explain |
 | **same places** | one settlement layer rebuilt without the other: the layer to 2015 must stand exactly on the first map of the layer from 2016 |
 | **grid alignment** | two layers of one island silently half a pixel apart, and a 5 m layer that does not cut the shared pixels exactly in four |
-| **nothing missing** | a municipality absent from the building register, or with another number of buildings than last time. It runs before the build and stops it (section 6) |
+| **nothing missing** | a municipality absent from the building register, or with another number of buildings, or of buildings with a year, than last time. It runs before the build and stops it (section 6) |
 | **valid COG / valid STAC** | a file a browser or another person's tools cannot read |
 
 A **COG** (Cloud-Optimised GeoTIFF) is an ordinary GeoTIFF raster whose bytes are laid
@@ -300,7 +300,7 @@ implementation, that test fails.
 ```bash
 python scripts/build.py --all                              # everything
 python scripts/build.py --layer buildings-dated --island "Gran Canaria"
-python scripts/build.py --all --skip-existing               # resume
+python scripts/build.py --all --skip-existing               # finish a run of --all that was stopped
 python scripts/build.py --seam-only                         # measure only the seam again
 python scripts/build.py --accept-cadastre                   # accept a new reading of the register
 python scripts/build.py --layer settlement-era-a --no-seam  # draw only the years to 2015 again
@@ -329,11 +329,21 @@ statistics are written straight after, so an island whose build failed keeps the
 and the earlier statistics together. The archipelago file and the catalogue are still written
 in place, and checked afterwards.
 
-**A build that stops halfway** can be resumed with `--skip-existing`. A file already on disk is
-passed over only if the areas in it, year by year, are those its statistics state; otherwise it
-is built again. The archipelago files of the layers passed over are written again too. What
-this cannot see is a wrong survey year of the greenhouses, which is no area. If the run died in
-the middle of `settlement-era-b`, repeat that layer without `--skip-existing`.
+**A build that is stopped halfway** leaves islands of two builds side by side, and nothing in an
+old file says that it is old: it agrees with its own old statistics. So a run keeps a record while
+it works, `data/processed/run-in-progress.json~`: the command, the code and the input files it is
+made from, and the island files it has finished. The record goes when the run ends, whatever its
+exit code, and it is never published. While it is there:
+
+- the same command with `--skip-existing` finishes the run. It passes over only what that run had
+  finished, and then writes the archipelago files and the catalogue;
+- if the code or an input file has changed since, it refuses, and the same command without the flag
+  builds everything again;
+- `--catalog-only`, and any build that would not make all of that run's files again, are refused,
+  because they would join the islands of two builds into one map.
+
+Without a record, `--skip-existing` refuses: there is nothing to finish. A new input file that was
+not there before is not noticed, because the build itself downloads what it does not find.
 
 The first run of anything cadastral downloads 88 municipality archives from the
 Spanish Catastro. That is the one slow step, it is cached, and only the building
@@ -348,27 +358,32 @@ afterwards: without its largest municipality, 28.8 % of Gran Canaria's built are
 the island's total still passed (issue #70). So the build asks first, before it writes
 anything, and stops when:
 
-- a municipality cannot be downloaded or unpacked, its file does not reach its last line, or it
-  holds no buildings, has no position, or lies on none of the islands. No such failure is ever
-  stored in the index of municipalities, so the next run tries again;
-- a municipality is gone, is new, or has another number of buildings than in the last accepted
-  reading.
+- a municipality cannot be downloaded or unpacked, holds no buildings, has no position, or lies on
+  none of the islands. No such failure is ever stored in the index of municipalities, so the next
+  run tries again;
+- a municipality is gone, is new, or has another number of buildings, or of buildings with a year,
+  than in the last accepted reading.
 
-**Where the accepted reading lives:** `sensisat/datasets/cadastre_buildings.json`, the number of
-buildings in each municipality of each island. It is in git because the downloads are not, so a
-new computer compares with it too. It is not among the published statistics.
+A file that is not the one in its archive, by length and checksum, is unpacked again first. That
+covers one cut short and one left from an older archive.
+
+**Where the accepted reading lives:** `sensisat/datasets/cadastre_buildings.json`: how many
+buildings each municipality of each island has, and how many of them have a year. It is in git
+because the downloads are not, so a new computer compares with it too. It is not among the
+published statistics.
 
 **How to accept a change.** A new reading of the register moves nearly every number, and that is
-right. The build prints each difference, the largest falls first, and stops. Read them, then:
+right. The build prints each difference, the largest falls first, and stops. Read them, then run
+the command it prints:
 
 ```bash
-python scripts/build.py --accept-cadastre                # the ordinary changes
-python scripts/build.py --accept-cadastre 35016          # and this municipality's large fall
+python scripts/build.py --accept-cadastre --island Tenerife          # the ordinary changes
+python scripts/build.py --accept-cadastre 38038 --island Tenerife    # and this town's large fall
 ```
 
-The first form is refused while any municipality is gone or has lost more than 5 % of its
-buildings: each of those has to be named, so that accepting a new reading cannot accept a
-missing town with it. Commit the changed file with the reason, and build.
+The first form is refused while any municipality is gone, or has lost more than 5 % of its
+buildings or of those with a year: each of those has to be named, so that accepting a new
+reading cannot accept a missing town with it. Commit the changed file with the reason, and build.
 
 ---
 

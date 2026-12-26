@@ -101,11 +101,12 @@ def register(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 def test_a_complete_register_is_indexed_counted_and_read(register) -> None:
     index = cadastre.build_index()
     assert {code: entry["island"] for code, entry in index.items()} == dict.fromkeys(register, "Gran Canaria")
-    assert cadastre.count_buildings("35001") == len(cadastre.buildings("35001")) == 2
+    assert cadastre.count_buildings("35001") == {"buildings": 2, "dated": 2}
+    assert cadastre.buildings("35001")["year"].tolist() == [1990, 1990]
     assert [p.name for p in cadastre.DEST.rglob("*") if p.suffix == ".part" or "buildingpart" in p.name] == []
 
 
-@pytest.mark.parametrize("content, why", [(None, "the connection was lost"), (_gml(), "it holds no buildings"),
+@pytest.mark.parametrize("content, why", [(None, "the connection was lost"), (_gml(), ".*holds no buildings"),
                                           (_gml(*MADEIRA), "it is on none of the islands")],
                          ids=["no download", "no buildings", "elsewhere"])
 def test_a_municipality_that_cannot_be_used_stops_the_index_and_is_not_stored(register, content, why) -> None:
@@ -135,7 +136,31 @@ def test_a_file_cut_short_is_an_error_and_is_unpacked_again(register) -> None:
         with pytest.raises(FileNotFoundError, match="cut short: run cadastre.build_index"):
             read("35001")
     assert cadastre.build_index(rebuild=True) == index
-    assert cadastre.count_buildings("35001") == 2
+    assert cadastre.count_buildings("35001")["buildings"] == 2
+
+
+def test_a_newer_archive_is_unpacked_again(register, monkeypatch) -> None:
+    """The old file is whole, so nothing in it says that it is old. The build looks at the
+    archives each time, without making the index again."""
+    monkeypatch.setattr(cadastre, "RECORD", cadastre.DEST / "accepted.json")
+    cadastre.build_index()
+    assert cadastre.accept(["Gran Canaria"], []) == [] and cadastre.changes(["Gran Canaria"]) == []
+    # Same length, other content: one of the two buildings has lost its year.
+    newer = register["35001"].replace("1990-01-01", "--01-01---", 1)
+    assert len(newer) == len(register["35001"])
+    with zipfile.ZipFile(cadastre._archive("35001"), "w") as zf:
+        zf.writestr("A.ES.SDGC.BU.35001.building.gml", newer)
+    [change] = cadastre.changes(["Gran Canaria"])
+    assert (change.code, change.now) == ("35001", {"buildings": 2, "dated": 1})
+    assert cadastre._gml("35001").read_text() == newer
+
+
+def test_a_register_without_the_field_of_the_year_is_an_error(register) -> None:
+    cadastre.build_index()
+    gml = cadastre._gml("35001")
+    gml.write_text(gml.read_text().replace("beginning", "begin"))
+    with pytest.raises(ValueError, match="no year for any building"):
+        cadastre.buildings("35001")
 
 
 def test_unpacking_that_stops_halfway_leaves_no_file_to_trust(register, monkeypatch) -> None:
@@ -163,4 +188,4 @@ def test_the_accepted_reading_covers_every_island() -> None:
     assert set(accepted) == set(ISLAND_BBOX)
     assert {i: len(codes) for i, codes in accepted.items()} == {
         i: entry["properties"]["municipalities"] for i, entry in published.items()}
-    assert all(count > 0 for codes in accepted.values() for count in codes.values())
+    assert all(0 < n["dated"] <= n["buildings"] for codes in accepted.values() for n in codes.values())
