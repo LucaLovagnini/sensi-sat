@@ -1,6 +1,7 @@
 """Build the published layers, check them, and catalogue them. M2's entry point.
 
-    python scripts/build.py --layer buildings-dated --island "Gran Canaria"
+    python scripts/build.py --layer buildings-dated
+    python scripts/build.py --layer buildings-dated --island "Gran Canaria"   # the others must be on disk
     python scripts/build.py --all
     python scripts/build.py --seam-only                  # measure only the 2015/2016 seam again
     python scripts/build.py --layer settlement-era-a --no-seam   # only the years to 2015: their
@@ -366,6 +367,22 @@ def refuse_old_files(rebuilding: set[tuple[str, str]]) -> bool:
     return bool(old)
 
 
+def refuse_missing_islands(chosen_layers: list[str], islands: list[str]) -> bool:
+    """True if a layer has statistics for islands with no file here and not being built. The
+    statistics are in git and the files are not, so in a new clone the map of one island could
+    never agree with them."""
+    path = STATS_DIR / "layers.json"
+    stats = json.loads(path.read_text()) if path.exists() else {}
+    refused = False
+    for layer in chosen_layers:
+        if absent := [i for i in stats.get(layer, {}) if i not in islands
+                      and not (PROCESSED / layer / f"{catalog._slug(i)}.tif").exists()]:
+            print(f"  REFUSED: {layer} is one map of all its islands, and these have no file here: "
+                  f"{', '.join(absent)}. Build the whole layer: python scripts/build.py --layer {layer} --no-seam")
+            refused = True
+    return refused
+
+
 def refuse_changed_register(islands: list[str]) -> bool:
     """Say what is missing or different in the building register. True if anything is.
 
@@ -413,7 +430,11 @@ def accept_register(islands: list[str], named: list[str]) -> int:
               f"or of those with a year. Nothing was accepted.\n"
               f"  If that is right, name them: {_accept_command(codes | set(named), set(islands))}")
         return 1
-    print(f"wrote {cadastre.RECORD}: commit it with the reason. No layer was built")
+    print(f"wrote {cadastre.RECORD}. No layer was built. Next:\n"
+          "  1. in sensisat/layers.py, buildings-dated: set `read` to the day of this reading, and give\n"
+          "     `mosaic_name` a new name, because browsers keep the old file under the old one\n"
+          "  2. python scripts/build.py --layer buildings-dated --no-seam\n"
+          "  3. commit all of it with the reason")
     return 0
 
 
@@ -490,16 +511,17 @@ def main() -> int:
                 print(f"  the last build was interrupted while its files moved into {PROCESSED}: moved the rest")
             before = staging.start(PROCESSED)
             code = work(lock)
-            if not code and (edited := staging.land(PROCESSED, before)):
-                print(f"  REFUSED: {', '.join(edited)} changed there while the build ran. Build again")
-                code = 1
             if not code:
+                staging.land(PROCESSED, before)
                 return update_documents()
             print(f"  {PROCESSED} is as it was. The files of this build are in "
                   f"{staging.folder(PROCESSED)}, until the next one")
             return code
     except BlockingIOError:
         print("  REFUSED: another build is running, or a release is being prepared")
+        return 1
+    except staging.Edited as why:
+        print(f"  REFUSED: {why}")
         return 1
 
 
@@ -575,6 +597,8 @@ def run(args: argparse.Namespace) -> int:
     chosen_layers = layers.build_order(layers.LAYERS if args.all else set(args.layer))
     chosen_islands = args.island or sorted(ISLAND_BBOX)
     if refuse_old_files({(a, b) for a in chosen_layers for b in chosen_islands}):
+        return 1
+    if refuse_missing_islands(chosen_layers, chosen_islands):
         return 1
     if "buildings-dated" in chosen_layers and refuse_changed_register(chosen_islands):
         return 1

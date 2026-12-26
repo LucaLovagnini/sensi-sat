@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import zipfile
+import zlib
 from pathlib import Path
 
 import geopandas as gpd
@@ -83,16 +84,20 @@ def register(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     online = {code: _gml(*GRAN_CANARIA) for code in ("35001", "35002", "35003")}
     monkeypatch.setattr(cadastre, "DEST", tmp_path)
     monkeypatch.setattr(cadastre, "INDEX", tmp_path / "index.json")
-    monkeypatch.setattr(cadastre, "all_municipalities", lambda: [(code, f"https://x/{code}.zip") for code in online])
+    addresses = {code: f"https://x/{code}-A TOWN/A.ES.SDGC.BU.{code}.zip" for code in online}
+    monkeypatch.setattr(cadastre, "all_municipalities", lambda: list(addresses.items()))
+    manifest: dict[str, dict] = {}
+    monkeypatch.setattr(cadastre, "_load_manifest", lambda: manifest)
 
     def fetch(url, dest, quiet=True):
-        content = online[Path(url).stem]
+        content = online[Path(url).stem[-5:]]
         if content is None:
             raise OSError("the connection was lost")
         if not dest.exists():
             with zipfile.ZipFile(dest, "w") as zf:
                 zf.writestr(f"{dest.stem}.building.gml", content)
                 zf.writestr(f"{dest.stem}.buildingpart.gml", "never unpacked")
+        manifest[url] = {"sha256": cadastre._sha256(dest)}
         return type("Asset", (), {"path": dest})
     monkeypatch.setattr(cadastre, "fetch", fetch)
     return online
@@ -140,40 +145,38 @@ def test_a_file_cut_short_is_an_error_and_is_unpacked_again(register) -> None:
 
 
 def test_a_newer_archive_is_unpacked_again(register, monkeypatch) -> None:
-    """The old file is whole, so nothing in it says that it is old. The build looks at the
-    archives each time, without making the index again."""
+    """The old file is whole, so nothing in it says that it is old. A missing archive is
+    downloaded, and only for the island asked for."""
     monkeypatch.setattr(cadastre, "RECORD", cadastre.DEST / "accepted.json")
     cadastre.build_index()
     assert cadastre.accept(["Gran Canaria"], []) == [] and cadastre.changes(["Gran Canaria"]) == []
     # Same length, other content: one of the two buildings has lost its year.
-    newer = register["35001"].replace("1990-01-01", "--01-01---", 1)
-    assert len(newer) == len(register["35001"])
-    with zipfile.ZipFile(cadastre._archive("35001"), "w") as zf:
-        zf.writestr("A.ES.SDGC.BU.35001.building.gml", newer)
+    register["35001"] = newer = register["35001"].replace("1990-01-01", "--01-01---", 1)
+    assert len(newer) == len(register["35002"])
+    cadastre._archive("35001").unlink()
+    assert cadastre.changes(["Tenerife"]) == [] and not cadastre._archive("35001").exists()
     [change] = cadastre.changes(["Gran Canaria"])
     assert (change.code, change.now) == ("35001", {"buildings": 2, "dated": 1})
     assert cadastre._gml("35001").read_text() == newer
 
 
-def test_an_archive_that_is_missing_is_downloaded_again(register, monkeypatch, capsys) -> None:
-    """Or, if it cannot be, the whole file unpacked from it before is used, and that is said.
-    Only for the island asked for."""
-    monkeypatch.setattr(cadastre, "RECORD", cadastre.DEST / "accepted.json")
+@pytest.mark.parametrize("trouble, said", [
+    ("no connection", "is missing and could not be downloaded .*build again when"),
+    ("copied in by hand", "is not the file in data/raw/manifest.json: delete it"),
+    ("never downloaded", "was never downloaded: run cadastre.build_index")])
+def test_only_the_archive_that_was_downloaded_is_built(register, trouble, said) -> None:
+    """Whole files unpacked before are there each time, and are not used instead."""
     cadastre.build_index()
-    cadastre.accept(["Gran Canaria"], [])
-    for code in register:
-        cadastre._archive(code).unlink()
-    assert cadastre.changes(["Tenerife"]) == []
-    assert not any(cadastre._archive(code).exists() for code in register)
-
-    register["35001"] = _gml(*GRAN_CANARIA, (452_000.0, 3_092_000.0))
-    register["35002"] = None                                                          # no connection
-    [change] = cadastre.changes(["Gran Canaria"])
-    assert (change.code, change.now["buildings"]) == ("35001", 3)
-    assert "WARNING: A.ES.SDGC.BU.35002.zip is missing and could not be downloaded" in capsys.readouterr().out
-
-    cadastre._gml("35002").write_text("cut short")
-    with pytest.raises(FileNotFoundError, match="cut short"):
+    if trouble == "copied in by hand":
+        cadastre._archive("35002").write_bytes(cadastre._archive("35002").read_bytes() + b"x")
+    else:
+        cadastre._archive("35002").unlink()
+        register["35002"] = None
+    if trouble == "never downloaded":
+        cadastre._load_manifest().clear()
+        cadastre._load_manifest()["https://x/A.ES.SDGC.BU.35001.zip"] = {"sha256": cadastre._sha256(cadastre._archive("35001"))}
+    name = "35002" if trouble == "never downloaded" else "35002-A TOWN"
+    with pytest.raises((ConnectionError, ValueError, FileNotFoundError), match=f"^{name}: .*{said}"):
         cadastre.changes(["Gran Canaria"])
 
 
@@ -198,7 +201,17 @@ def test_unpacking_that_stops_halfway_leaves_no_file_to_trust(register, monkeypa
 
 def test_a_damaged_archive_is_named(register) -> None:
     (cadastre.DEST / "A.ES.SDGC.BU.35003.zip").write_bytes(b"PK cut short")
-    with pytest.raises(RuntimeError, match="35003.zip is damaged"):
+    with pytest.raises(RuntimeError, match="35003-A TOWN: .*35003.zip is damaged .*delete it"):
+        cadastre.build_index()
+
+
+@pytest.mark.parametrize("error", [zlib.error("invalid block type"), EOFError()], ids=["bad data", "too short"])
+def test_an_archive_damaged_inside_is_named_too(register, monkeypatch, error) -> None:
+    """Its list of files can be read, and the error comes while a file is unpacked."""
+    def broken(src, dst):
+        raise error
+    monkeypatch.setattr(cadastre.shutil, "copyfileobj", broken)
+    with pytest.raises(RuntimeError, match="35001-A TOWN: .*35001.zip is damaged .*delete it"):
         cadastre.build_index()
 
 

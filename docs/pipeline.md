@@ -299,7 +299,8 @@ implementation, that test fails.
 
 ```bash
 python scripts/build.py --all                              # everything
-python scripts/build.py --layer buildings-dated --island "Gran Canaria"
+python scripts/build.py --layer buildings-dated             # one layer
+python scripts/build.py --layer buildings-dated --island "Gran Canaria"   # the other islands must be on disk
 python scripts/build.py --seam-only                         # measure only the seam again
 python scripts/build.py --accept-cadastre                   # accept a new reading of the register
 python scripts/build.py --layer settlement-era-a --no-seam  # draw only the years to 2015 again
@@ -331,7 +332,7 @@ stays until then, to look at. The documents are updated after the move.
 The move takes a moment. If it is interrupted, the next `build.py` or `publish.py` says so and
 moves the rest. Two builds, or a build and `publish.py`, do not run at the same time: the second
 one refuses. If a file the build made was meanwhile changed in `data/processed/` too, by a git
-merge for example, nothing is moved.
+merge for example, nothing is moved, and the message names the file.
 
 One consequence: the two settlement layers must stand on the same places, so when the places
 change they have to be built in one run:
@@ -357,8 +358,9 @@ anything, and stops when:
   than in the last accepted reading.
 
 A file that is not the one in its archive, by length and checksum, is unpacked again first. That
-covers one cut short and one left from an older archive. An archive that is missing is downloaded
-again; if that fails, a whole file unpacked from it before is used, and the build says so.
+covers one cut short and one left from an older archive. The archive itself must be the one that
+`data/raw/manifest.json` says was downloaded: a missing one is downloaded again, and the build
+stops if that fails or if the file is another one.
 
 **Where the accepted reading lives:** `sensisat/datasets/cadastre_buildings.json`: how many
 buildings each municipality of each island has, and how many of them have a year. It is in git
@@ -376,7 +378,8 @@ python scripts/build.py --accept-cadastre 38023 --island Tenerife    # and this 
 
 The first form is refused while any municipality is gone, or has lost more than 5 % of its
 buildings or of those with a year: each of those has to be named, so that accepting a new
-reading cannot accept a missing town with it. Commit the changed file with the reason, and build.
+reading cannot accept a missing town with it. Then set the new reading date and a new file name for the layer in
+`sensisat/layers.py` (the command says which fields), build, and commit all of it with the reason.
 
 ---
 

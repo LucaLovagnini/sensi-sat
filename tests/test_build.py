@@ -280,6 +280,8 @@ def earlier(seam, tmp_path, monkeypatch):
         (folder / name).parent.mkdir(exist_ok=True)
         (folder / name).write_text(f"earlier {name}")
     (folder / "statistics" / "seam.json").write_text(TRACKED)
+    (folder / "statistics" / "layers.json").write_text('{"earlier": {}}')
+    monkeypatch.setattr(build, "refuse_old_files", lambda rebuilding: False)          # these are lines of text
     monkeypatch.setattr(build, "PROCESSED", folder)
     monkeypatch.setattr(build, "STATS_DIR", folder / "statistics")
     monkeypatch.setattr(build, "SEAM_PATH", folder / "statistics" / "seam.json")
@@ -356,12 +358,9 @@ def test_a_build_that_is_not_whole_changes_nothing(earlier, monkeypatch, capsys,
     assert "left.tif" not in _files(earlier.folder)
 
 
-def test_a_catalogue_that_fails_a_check_changes_nothing(earlier, monkeypatch):
-    monkeypatch.setattr(build, "refuse_old_files", lambda rebuilding: False)              # they are lines of text
+def test_a_catalogue_that_fails_a_check_changes_nothing(earlier):
     before = _files(earlier.folder)
     bad = qa.Gate("statistics", "loss-events", "archipelago", False, 1.0, "mosaic areas == summed statistics")
-    (earlier.folder / "statistics" / "layers.json").write_text("{}")
-    before["statistics/layers.json"] = "{}"
     assert earlier(argv=["--catalog-only"], write_mosaics=lambda *a: ([], [bad])) == 2
     assert _files(earlier.folder) == before
     assert earlier(argv=["--catalog-only"]) == 0
@@ -416,8 +415,37 @@ def test_a_file_changed_by_someone_else_meanwhile_is_not_overwritten(earlier, ca
         return [], []
     before = _files(earlier.folder)
     assert earlier(write_mosaics=merge) == 1
-    assert "REFUSED: statistics/layers.json changed there while the build ran" in capsys.readouterr().out
+    assert f"REFUSED: statistics/layers.json changed in {earlier.folder} while the build ran" in capsys.readouterr().out
     assert _files(earlier.folder) == {**before, "statistics/layers.json": "from a merge"}
+
+
+def test_a_file_changed_after_an_interrupted_move_is_not_overwritten(earlier, monkeypatch, capsys):
+    """A git pull, days later, before the next build."""
+    import publish
+    with monkeypatch.context() as during, pytest.raises(KeyboardInterrupt):
+        during.setattr(staging, "complete", lambda folder: staging._list(folder).exists() and _stops())
+        earlier()
+    (earlier.folder / "statistics" / "layers.json").write_text("from a pull")
+    before = _files(earlier.folder)
+    monkeypatch.setattr(publish, "PROCESSED", earlier.folder)
+    monkeypatch.setattr(publish, "assemble", _forbidden)
+    assert earlier() == 1
+    monkeypatch.setattr(sys, "argv", ["publish.py"])
+    assert publish.main() == 3
+    said = f"statistics/layers.json changed there since. Delete {staging.folder(earlier.folder)} and build"
+    assert capsys.readouterr().out.count(said) == 2
+    assert _files(earlier.folder) == before
+
+
+def test_one_island_is_not_built_where_the_others_have_no_file(earlier, capsys):
+    """In a new clone: the statistics of all islands are in git, and no raster is."""
+    (earlier.folder / "statistics" / "layers.json").write_text(json.dumps({"density-trend": dict.fromkeys(ISLANDS, {})}))
+    assert earlier(argv=["--layer", "density-trend", "--island", "La Palma"], build_one=_forbidden) == 1
+    out = capsys.readouterr().out
+    assert "REFUSED: density-trend is one map of all its islands" in out and "El Hierro, Fuerteventura" in out
+    assert "Tenerife" not in out.split("no file here: ")[1].split(".")[0], "its file is there"
+    assert "Build the whole layer: python scripts/build.py --layer density-trend --no-seam" in out
+    assert earlier() == 0
 
 
 def test_a_build_and_a_release_do_not_run_at_the_same_time(earlier, monkeypatch, capsys):
@@ -474,7 +502,7 @@ def _register(monkeypatch, now: dict, accepted: dict, tmp_path) -> Path:
     record = tmp_path / "cadastre_buildings.json"
     record.write_text(json.dumps({"Tenerife": accepted, "La Palma": {"38037": _count(10)}}))
     monkeypatch.setattr(cadastre, "RECORD", record)
-    monkeypatch.setattr(cadastre, "_archive", lambda code: tmp_path)                    # it is there
+    monkeypatch.setattr(cadastre, "_check_archive", lambda code: None)
     monkeypatch.setattr(cadastre, "unpack", lambda code: None)
     monkeypatch.setattr(cadastre, "codes_for", lambda island: sorted(now))
     monkeypatch.setattr(cadastre, "count_buildings", now.__getitem__)
@@ -552,6 +580,8 @@ def test_a_new_reading_is_accepted_on_purpose(seam, monkeypatch, tmp_path, capsy
     assert "--accept-cadastre 38001 38038 --island Tenerife\n" in capsys.readouterr().out
 
     assert _accept(monkeypatch, tmp_path, "38001", "38038") == 0
+    out = capsys.readouterr().out
+    assert "`read`" in out and "`mosaic_name`" in out and "build.py --layer buildings-dated" in out
     assert json.loads(record.read_text()) == {"Tenerife": {code: _count(n) for code, n in now.items()},
                                               "La Palma": {"38037": _count(10)}}
     assert build.refuse_changed_register(["Tenerife"]) is False

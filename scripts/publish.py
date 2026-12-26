@@ -543,6 +543,9 @@ def main() -> int:
     except BlockingIOError:
         print("  a build is running: prepare the release when it has ended")
         return 1
+    except staging.Edited as why:
+        print(f"  refusing to assemble dist/: {why}")
+        return 3
 
 
 def assemble(budget_mib: float) -> int:
