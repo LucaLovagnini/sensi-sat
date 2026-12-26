@@ -632,7 +632,7 @@ test('turning a tablet, or resizing a window, puts the blocks in order both ways
   assert.deepEqual(await all(), opened);
 }));
 
-for (const [name, control] of Object.entries({'a basemap button': '#basemaps [data-base=satellite]',
+for (const [name, control] of Object.entries({'a basemap button': '#basemaps [data-base=pnoa]',
                                              'the link in a note': '#mode-note a', 'the decades': '#growth summary'})) {
   test(`turning a tablet, or resizing a window, leaves the keyboard on ${name}, in sight`, () => openMap(TABLET.across, async (page) => {
     await page.click('#viewmodes [data-mode=since]');
@@ -652,7 +652,7 @@ for (const [name, control] of Object.entries({'a basemap button': '#basemaps [da
 }
 
 test('turning a tablet after a tap on a basemap leaves the panel at its top', () => openMap(TABLET.across, async (page) => {
-  await page.tap('#basemaps [data-base=satellite]');
+  await page.tap('#basemaps [data-base=pnoa]');
   // More than once: the focus given back by the script must not count as the keyboard's.
   for (const screen of [TABLET.upright, TABLET.across, TABLET.upright]) {
     await page.setViewportSize(screen);
@@ -660,7 +660,7 @@ test('turning a tablet after a tap on a basemap leaves the panel at its top', ()
                                screen === TABLET.upright);
     assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0);
     // Safari does not give the focus to a button that is tapped.
-    if (ENGINE !== 'webkit') assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'satellite');
+    if (ENGINE !== 'webkit') assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'pnoa');
   }
 }));
 

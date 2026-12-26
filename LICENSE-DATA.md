@@ -102,7 +102,8 @@ accuracy assessment and two of the map's basemaps. The default basemap is the gr
 of IGN's *Mapa Base de España* (layer `IGNBase-gris` of its service `ign-base`), also
 "CC BY 4.0 scne.es", with no conditions on its use ("No se aplican condiciones"). The
 map draws it over white, so it looks paler than IGN publishes it: that is the only
-change. Esri's World Imagery is the fourth basemap. None of these is part of the published
+change. Behind the photographs, the sea and other countries are a picture by NASA, which
+IGN's service adds. None of these is part of the published
 data; the map credits each one, in its provider's own words, while it is on screen.
 IGN's [licence](https://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf)
 asks for the credit to be legible and beside the map (all read on 2026-12-26).

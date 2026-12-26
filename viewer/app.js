@@ -398,8 +398,8 @@ function variables() {
  * are comparing what we say was built by 2010 against what the aeroplane saw in
  * 2010. Outside that range it clamps to the nearest available year and says so.
  *
- * Esri's global mosaic stays as the fallback that works outside Spain, which
- * matters the day this is pointed at anywhere else.
+ * All of them are IGN's. A satellite mosaic of Esri's was the fourth, under Esri's own licence;
+ * in Las Palmas and in Tejeda, where the two were compared, it was the same photograph (issue #68).
  */
 /**
  * The cadastre bucketed unknown construction dates onto round years until 1980.
@@ -458,9 +458,8 @@ const IGN_DEGREES = new TileGrid({
 /*
  * The names on the buttons are in text.en.js.
  *
- * Each basemap's credit is the provider's OWN string, not our paraphrase: Esri's
- * from the service's `copyrightText` (MapServer?f=json), IGN's from the
- * capabilities' <AccessConstraints>, which is what its licence asks for a service. Read
+ * Each basemap's credit is the provider's OWN string, not our paraphrase: the
+ * <AccessConstraints> of its capabilities, which is what IGN's licence asks for a service. Read
  * 2026-12-01, and the grey map's 2026-12-26. Plain text, no links: a URL inside an
  * attribution would also swallow the "CC" of the licence next to it for the figure
  * gate's reader, which only exempts "CC BY 4.0" written whole.
@@ -480,19 +479,15 @@ const BASEMAPS = {
   pnoa: {
     kind: 'wms',
     url: 'https://www.ign.es/wms-inspire/pnoa-ma',
-    layers: 'OI.OrthoimageCoverage',
-    attributions: 'PNOA © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
+    // `fondo`, "background", is a world picture by NASA: the sea and Africa, where there is no
+    // photograph. Without it they are black.
+    layers: 'fondo,OI.OrthoimageCoverage',
+    attributions: 'PNOA © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es · NASA',
   },
   pnoaYear: {
     kind: 'wms-year',
     url: 'https://www.ign.es/wms/pnoa-historico',
     attributions: 'PNOA histórico © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
-  },
-  satellite: {
-    kind: 'xyz',
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attributions: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
-    maxZoom: 19,     // verified: real imagery at z19 over Las Palmas, 14.8 KiB
   },
 };
 
@@ -517,7 +512,7 @@ function basemapSource(key) {
   const useCurrent = b.kind === 'wms-year' && wantYear >= PNOA_LAST_YEAR;
   const url = useCurrent ? 'https://www.ign.es/wms-inspire/pnoa-ma' : b.url;
   const layers = !b.kind.startsWith('wms-year') ? b.layers
-    : useCurrent ? 'OI.OrthoimageCoverage' : `PNOA${wantYear}`;
+    : useCurrent ? BASEMAPS.pnoa.layers : `PNOA${wantYear}`;
   // No `serverType`. It makes OpenLayers send GeoServer vendor parameters and ask
   // for hi-dpi tiles, and IGN does not run GeoServer — every tile request then
   // fails, with nothing in the console to say so.

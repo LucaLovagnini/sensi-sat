@@ -256,8 +256,6 @@ export default {
     pnoa: 'Foto aérea', 
     // en ef4cc91d 95bc299a: 'Aerial by year'
     pnoaYear: 'Aérea por año', 
-    // en e4c4fad4 3582b5ab: 'Satellite'
-    satellite: 'Satélite',
   },
   basemapNotes: {
     // en a7b4f52a c6b5c4e0: (year) => `Aerial photograph from ${year}.`

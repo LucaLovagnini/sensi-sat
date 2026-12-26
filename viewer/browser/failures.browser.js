@@ -843,7 +843,7 @@ test('what is asked of IGN, and how it is drawn', () => visitWithout(DESKTOP, ()
   // The test's squares are (200, 200, 205). The map is at 65 % over white, a photograph is as it is.
   near(await cornerOf(page), [219, 219, 222]);
   await chooseBackground(page, 'pnoa');
-  await asks((url) => url.pathname === '/wms-inspire/pnoa-ma' && url.searchParams.get('LAYERS') === 'OI.OrthoimageCoverage');
+  await asks((url) => url.pathname === '/wms-inspire/pnoa-ma' && url.searchParams.get('LAYERS') === 'fondo,OI.OrthoimageCoverage');
   await page.waitForTimeout(500);
   near(await cornerOf(page), [200, 200, 205]);
   await chooseBackground(page, 'light');

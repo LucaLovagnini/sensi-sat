@@ -75,9 +75,9 @@ things that actually break are **other people's servers**:
   national mapping agency. They have no contract with us and no reason to absorb a
   traffic spike. Hammering them is a courtesy and terms-of-use problem, and the
   realistic outcome is being blocked — which breaks the feature for everyone.
-- **Esri's tile service.** Same shape, commercial terms. Since December 2026 only the satellite
-  photographs use it; the grey map is IGN's, already cut into squares and kept by its cache for
-  a year (`docs/viewer.md` §11).
+- ~~**Esri's tile service.** Same shape, commercial terms.~~ Not used since December 2026. The grey
+  map is IGN's too, already cut into squares and kept by its cache for a year
+  (`docs/viewer.md` §11). So every background now depends on one provider.
 - **esm.sh.** The viewer imports OpenLayers as ES modules, which costs **248
   module requests** on a cold load `[measured]`. That is a third party on the
   critical path of every page load, and a performance problem before it is

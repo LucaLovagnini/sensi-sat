@@ -4,8 +4,8 @@
 #
 # What each line does, in plain words:
 #   Content-Security-Policy  the browser may run scripts only from this site, load
-#                            images/tiles only from this site and the two basemap and
-#                            orthophoto providers, and never embed this site in a frame.
+#                            images/tiles only from this site and IGN, whose maps and
+#                            photographs are the backgrounds, and never embed this site in a frame.
 #                            'unsafe-inline' for styles is needed because the legend
 #                            colours its swatches with inline style attributes.
 #                            blob: for workers/images covers OpenLayers' WebGL helpers.
@@ -24,7 +24,7 @@
 #   Referrer-Policy          other sites learn only our origin when a visitor follows a link out.
 #   Permissions-Policy       this site never asks for location, camera or microphone.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://www.ign.es; connect-src 'self' data: https://server.arcgisonline.com https://www.ign.es https://data.sensisat.org; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.ign.es; connect-src 'self' data: https://www.ign.es https://data.sensisat.org; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), camera=(), microphone=()

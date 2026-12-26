@@ -734,7 +734,7 @@ npm run test:browser
 It checks what no test of the source can: that the slider and the number are in sight on every
 layer, that nothing runs off the side, that another year or layer changes the number to the
 published one, and that everything is large enough for a finger. On every page it also fails for
-an error in the console, and for a request to another machine: the two basemap providers are
+an error in the console, and for a request to another machine: IGN's requests are
 answered with a grey picture, and the browser cannot look up any other name. The pages come with
 the same Content Security Policy as on the site. The rasters are invented (`site.mjs`), and the
 statistics are the published ones.
@@ -922,6 +922,10 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
   view.
 - **The first view loads less**: 40 squares and 92 KiB on a laptop, where Esri's took 55 and
   145 KiB; on a phone 17 and 47 KiB, against 21 and 59.
+- **"Satellite" is gone.** It was Esri's World Imagery, under Esri's licence. Close up, in Las Palmas
+  and in Tejeda, it was the same photograph as "Aerial", which is IGN's. Zoomed out, "Aerial" is made of
+  Sentinel-2 satellite pictures, and its service adds a world picture by NASA for the sea and
+  Africa.
 - **When squares do not come**, the background is white, so the layer is still readable, and the
   map says so in the place of its other messages (§9), where a phone shows it too. A message about
   the layer comes first. OpenLayers does not ask again for a square that failed, so the message is

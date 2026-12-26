@@ -228,7 +228,7 @@ export default {
 
   /** The basemap buttons, by their name in BASEMAPS (app.js). */
   basemaps: {
-    light: 'Map', pnoa: 'Aerial', pnoaYear: 'Aerial by year', satellite: 'Satellite',
+    light: 'Map', pnoa: 'Aerial', pnoaYear: 'Aerial by year',
   },
   basemapNotes: {
     photograph: (year) => `Aerial photograph from ${year}.`,

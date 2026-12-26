@@ -6,7 +6,7 @@
  * are the published ones, which are (data/processed/statistics/layers.json), so the
  * numbers on screen are as long as the real ones. The rasters are small invented files.
  *
- * Nothing leaves the machine. A request to one of the two basemap providers is answered
+ * Nothing leaves the machine. A request to IGN, whose maps are the background, is answered
  * here with a plain grey picture; any other request to another machine is refused, and
  * written down in `problems`, which every test must find empty.
  */
@@ -133,7 +133,7 @@ const server = http.createServer((request, response) => {
 
 /* ------------------------------------------------------------------- the browser */
 
-const BASEMAPS = ['server.arcgisonline.com', 'www.ign.es'];
+const BASEMAPS = ['www.ign.es'];
 const GREY = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4ceIsAAS5Al5VkNNHAAAAAElFTkSuQmCC', 'base64');
 
 /** CI runs Chromium. The others, for a check by hand: `SENSISAT_BROWSER=webkit npm run test:browser`. */
