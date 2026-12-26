@@ -907,7 +907,13 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   }));
 }
 
-test('another layer is shown where the map is, and a link without a place shows all the islands', () => openMap(DESKTOP, async (page) => {
+// Each layer, and each step of the GHSL slider, draws on a new canvas and gives the one before back at
+// once. Safari's engine goes on counting those for a while, and says so in the console from the
+// sixteenth on.
+const CANVASES = [/^console: There are too many active WebGL contexts on this page, the oldest context will be lost\. \([^)]*\)$/,
+                  /^console: WebGL: INVALID_OPERATION: loseContext: context already lost \([^)]*\)$/];
+
+test('another layer is shown where the map is, and a link without a place shows all the islands', () => openMap({...DESKTOP, expected: CANVASES}, async (page) => {
   const opened = await viewOf(page);
   await chooseLayer(page, 'density-current');
   assert.equal(await addressOf(page), '#layer=density-current&basemap=light');
@@ -977,11 +983,6 @@ test('the photograph that follows the year is that of the layer and of the view'
   await page.click('#viewmodes [data-mode=since]');           // and this on 2000
   assert.equal(await flight(), 'PNOA2005');
 }));
-
-// Each step of the GHSL slider draws on a new canvas and gives the one before back at once. Safari's
-// engine goes on counting those for a while, and says so in the console from the sixteenth on.
-const CANVASES = [/^console: There are too many active WebGL contexts on this page, the oldest context will be lost\. \([^)]*\)$/,
-                  /^console: WebGL: INVALID_OPERATION: loseContext: context already lost \([^)]*\)$/];
 
 test('the slider and Play leave the map where it is, on every layer that has them', () => openMap({...DESKTOP, expected: CANVASES}, async (page) => {
   await moveTo(page, TENERIFE, 0.05, 'near');

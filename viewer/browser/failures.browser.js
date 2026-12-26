@@ -405,12 +405,20 @@ const listen = (page) => page.evaluate(() => {
 });
 const heard = (page) => page.evaluate(() => window.said);
 
+/** The canvas in use. A layer can be open one frame before it has one. */
+const onCanvas = (page) => page.waitForFunction(() => {
+  window.gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find((c) => c && !c.isContextLost());
+  return Boolean(window.gl);
+});
 /** Take WebGL away from the map, as the browser can. */
-const lose = (page) => page.evaluate(() => {
-  const gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find(Boolean);
-  window.taken = gl.getExtension('WEBGL_lose_context');
-  window.taken.loseContext();
-}).then(() => page.waitForTimeout(200));
+const lose = async (page) => {
+  await onCanvas(page);
+  await page.evaluate(() => {
+    window.taken = window.gl.getExtension('WEBGL_lose_context');
+    window.taken.loseContext();
+  });
+  await page.waitForTimeout(200);
+};
 /** What Safari's engine writes of the one frame between a loss and the return. */
 const WEBGL_FRAME = /^console: WebGL: INVALID_OPERATION: glDrawElements: Insufficient buffer size/;
 /** A tab out of sight gets no frames: they come when it is shown again. */
@@ -630,6 +638,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: WebGL refused when it is tried again: the button stays, and the map comes back with WebGL`, () =>
     visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
       await drawn(page, 'buildings-dated');
+      await onCanvas(page);
       await page.evaluate(() => {
         const {getContext} = HTMLCanvasElement.prototype, had = new WeakSet(document.querySelectorAll('canvas'));
         window.refused = false;
