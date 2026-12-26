@@ -114,8 +114,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   #readout .big + .cap { min-height: 4lh; }
   #growth-half { min-height: 3lh; }
 }
-/* On a phone on its side the legend needs that room more, except over the chart. */
-@media (max-height: 500px) { #readout:not(.steady) .cap { min-height: 0; } }
+/* On such a screen the legend needs that room more, except over the chart. */
+@media (max-width: 350px), (max-height: 500px) { #readout:not(.steady) .cap { min-height: 0; } }
 
 /* The chart of the area on screen. The numbers and years are HTML, so that they keep their
    shape in a picture that is stretched to the width of the panel. */

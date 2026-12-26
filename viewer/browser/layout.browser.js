@@ -222,19 +222,21 @@ for (const [name, screen] of both({'a laptop': LAPTOP, 'a tablet on its side': T
 }
 
 // The second one with the bars of its browser on show.
-for (const [name, screen] of both({'a phone on its side': ON_ITS_SIDE, 'a low phone on its side': {...ON_ITS_SIDE, height: 340}})) {
+for (const [name, screen] of both({'a phone on its side': ON_ITS_SIDE, 'a low phone on its side': {...ON_ITS_SIDE, height: 340},
+                                    'a very small phone': {width: 320, height: 568, touch: true}})) {
   test(`${name}: the caption of the number leaves room for the colours of the legend`, () => openMap(screen, async (page) => {
-    const whole = screen.height === ON_ITS_SIDE.height;
+    // The whole legend where there is room for it, and its first colour everywhere.
+    const whole = (mode) => screen.height === ON_ITS_SIDE.height || (screen.width === 320 && mode === 'state');
     for (const id of ['settlement-era-a', 'settlement-era-b']) {
       await chooseLayer(page, id);
       for (const mode of ['state', 'since']) {
         await page.click(`#viewmodes [data-mode=${mode}]`);
-        assert.deepEqual(await hidden(page, ['#year', '#readout', whole ? '#legend' : '#legend .key']), [], `${id}, ${mode}`);
+        assert.deepEqual(await hidden(page, ['#year', '#readout', whole(mode) ? '#legend' : '#legend .key']), [], `${id}, ${mode}`);
       }
     }
-    // The first colour only: on the lowest screen its longer Spanish caption leaves no room for one.
+    // Its caption is longer: no room on the lowest screen, nor in Spanish with wide letters on the smallest.
     await chooseLayer(page, 'density-trend');
-    if (whole) assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend .key']), [], 'density-trend');
+    if (screen.height === ON_ITS_SIDE.height || (screen.width === 320 && !screen.language)) assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend .key']), [], 'density-trend');
   }));
 }
 
