@@ -1402,6 +1402,47 @@ test('a photograph that never comes does not leave that of another year in its p
     await turns(page, NEAR_BLACK);
   }));
 
+/** From now on, count the frames, and those in which no background is drawn in the map's corner. */
+const countFrames = (page) => page.evaluate(() => {
+  window.frames = {all: 0, dark: 0};
+  window.sensisat.map.on('postrender', () => {
+    const drawnThere = [...document.querySelectorAll('#map canvas')].some((canvas) =>
+      canvas.getContext('2d')?.getImageData(5, 5, 1, 1).data[3] === 255);
+    window.frames.all += 1;
+    if (!drawnThere) window.frames.dark += 1;
+  });
+});
+
+test('another year while the map is dragged: the photograph before stays until all the new one is there', () =>
+  visitWithout(DESKTOP, () => false, async (page) => {
+    let quick = 2;                                       // OpenLayers asks for two at a time in a drag
+    await page.route(/^https:\/\/www\.ign\.es\/wms\/pnoa-historico/, async (route) => {
+      if (photographOf(new URL(route.request().url())) === 'PNOA2015' && (quick -= 1) < 0) {
+        await new Promise((done) => setTimeout(done, 150));
+      }
+      return route.fallback();
+    });
+    await drawn(page, 'buildings-dated');
+    await setYear(page, 2012);
+    await chooseBackground(page, 'pnoaYear');
+    await turns(page, PHOTOGRAPH);
+    // Up and to the left, so that what comes into view is not in the corner that is looked at.
+    await page.mouse.move(700, 600);
+    await page.mouse.down();
+    await page.mouse.move(690, 590, {steps: 3});
+    await countFrames(page);
+    await setYear(page, 2015);
+    for (let i = 1; i <= 30; i++) {
+      await page.mouse.move(690 - 3 * i, 590 - 3 * i);
+      await page.waitForTimeout(20);
+    }
+    await page.mouse.up();
+    await turns(page, PHOTOGRAPH);
+    const frames = await page.evaluate(() => window.frames);
+    assert.ok(quick < -2, 'the photograph did not change, so this test sees nothing');
+    assert.ok(frames.all > 15 && frames.dark === 0, `${frames.dark} dark frames of ${frames.all}`);
+  }));
+
 test('while the years go by, one photograph takes the place of another without a dark moment', () =>
   visitWithout(DESKTOP, () => false, async (page, ign) => {
     await page.route(/^https:\/\/www\.ign\.es\/wms/, async (route) => {
@@ -1412,15 +1453,7 @@ test('while the years go by, one photograph takes the place of another without a
     await setYear(page, 2004);
     await chooseBackground(page, 'pnoaYear');
     await turns(page, PHOTOGRAPH);
-    await page.evaluate(() => {
-      window.frames = {all: 0, dark: 0};
-      window.sensisat.map.on('postrender', () => {
-        const drawnThere = [...document.querySelectorAll('#map canvas')].some((canvas) =>
-          canvas.getContext('2d')?.getImageData(5, 5, 1, 1).data[3] === 255);
-        window.frames.all += 1;
-        if (!drawnThere) window.frames.dark += 1;
-      });
-    });
+    await countFrames(page);
     for (let year = 2005; year <= 2026; year++) {
       await setYear(page, year);
       await page.waitForTimeout(130);

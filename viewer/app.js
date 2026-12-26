@@ -551,23 +551,23 @@ function basemapSource(key) {
 }
 
 /**
- * Of each background's source: the squares that did not come (where they are, and their level), how
- * many are on their way, and whether there was ever an answer for all that were asked for.
+ * Of each background's source: the squares that did not come (where they are, and their level), the
+ * names of those that came or failed, and whether that was ever all that the map needed. Not all
+ * that it had asked for: while the map is dragged, OpenLayers asks for two at a time.
  */
 const squares = new WeakMap();
 /** The photographs name no projection: they are asked for in that of the view. */
 const projectionOf = (source) => source.getProjection() ?? get(VIEW);
 
 function watched(source) {
-  const its = {missing: new Map(), coming: 0, answered: false};
+  const its = {missing: new Map(), over: new Set(), answered: false};
   squares.set(source, its);
-  source.on('tileloadstart', () => { its.coming += 1; });
-  source.on(['tileloadend', 'tileloaderror'], ({type, tile: {tileCoord}}) => {
-    const failed = type === 'tileloaderror', grid = source.getTileGridForProjection(projectionOf(source));
+  source.on(['tileloadend', 'tileloaderror'], ({type, tile}) => {
+    const {tileCoord} = tile, failed = type === 'tileloaderror', grid = source.getTileGridForProjection(projectionOf(source));
     if (failed) its.missing.set(String(tileCoord), {level: tileCoord[0], grid, extent: grid.getTileCoordExtent(tileCoord)});
     else its.missing.delete(String(tileCoord));
-    its.coming -= 1;
-    if (!its.coming) its.answered = true;
+    its.over.add(tile.getKey());
+    if (Object.keys(wantedPieces[getUid(source)] ?? {}).every((name) => its.over.has(name))) its.answered = true;
     if (source !== base.getSource()) return;
     if (failed || its.answered) forgetPhotograph();
     syncBackground();
