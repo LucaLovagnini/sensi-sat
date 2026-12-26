@@ -232,6 +232,7 @@ def test_the_building_layer_built_alone_is_still_held_to_the_shared_grid(
         return {"layer": name, "island": island, "gates": [], "built": built}
 
     _measure(monkeypatch)
+    monkeypatch.setattr(build, "refuse_changed_register", lambda islands: False)     # the downloads are not in git
     assert _run_main(monkeypatch, tmp_path, argv=["--layer", "buildings-dated"], build_one=build_one) == code
     out = capsys.readouterr().out
     assert out.count("grid-alignment     buildings-dated") >= 8
