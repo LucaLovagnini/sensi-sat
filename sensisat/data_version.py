@@ -27,7 +27,7 @@ RECORD = "statistics/version.json"
 STATISTICS = ("statistics/layers.json", "statistics/seam.json")
 #: A day, and `-2` after it for a second version of the same day. The checks on the Spanish page
 #: read it as a date; with `.2` they see a decimal point, and with a letter another sentence.
-NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-[2-9])?")
+NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-([2-9]|[1-9]\d))?")
 
 
 def contents() -> list[str]:

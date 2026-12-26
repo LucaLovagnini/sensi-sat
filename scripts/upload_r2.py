@@ -37,6 +37,7 @@ import concurrent.futures
 import datetime
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -78,7 +79,7 @@ def online_md5(key: str) -> str | None:
 
 
 def online_text(key: str) -> str:
-    """An index.json, as the live server has it."""
+    """A JSON file, as the live server has it."""
     from prune_r2 import LIVE, _get
     return _get(f"{LIVE}/{key}?asked={time.time_ns()}")
 
@@ -90,7 +91,7 @@ def ask_about_unrecorded(files: dict[str, str], recorded: dict[str, str], assets
     is not online is a new one, and the rest of its files are not asked about."""
     for key in sorted({*files, *assets}, key=lambda key: (not _is_version_record(key), key)):
         known = key in recorded and not recorded[key].startswith("md5 ")       # that one had no file here
-        kept = _is_version_record(key) or (_version_of(key) and _record_of(_version_of(key)) in recorded)
+        kept = _is_version_record(key) or _version_of(key) in closed_versions(recorded)
         if known or not (key.endswith(".tif") or kept):
             continue
         recorded.pop(key, None)
@@ -112,11 +113,29 @@ def _is_version_record(key: str) -> bool:
     return key.startswith("versions/") and key == _record_of(_version_of(key))
 
 
-def _numbers(index: dict) -> dict:
-    """What a reader can cite from an index.json: not its titles, which may be reworded."""
-    return {"ground_area": index.get("ground_area"), "layers": {
-        name: {key: layer.get(key) for key in ("asset", "stats", "headline_km2", "islands")}
-        for name, layer in index["layers"].items()}}
+def _numbers(text: str) -> dict:
+    """What a reader can cite from an index.json or a file of the catalogue: not its words, which
+    may change. A description holds numbers too."""
+    content = json.loads(text)
+    if "layers" in content:
+        return {"ground_area": content.get("ground_area"), "layers": {
+            name: {key: layer.get(key) for key in ("asset", "stats", "headline_km2", "islands")}
+            for name, layer in content["layers"].items()}}
+    about = content.get("properties", {})
+    said = [content.get("description"), about.get("description"), about.get("processing:lineage")]
+    return {"statistics": about.get("sensisat:statistics"), "said": [re.findall(r"\d+(?:[.,]\d+)*", s or "") for s in said]}
+
+
+def _has_other_numbers(key: str) -> bool:
+    """Would the file say another number than the one that is online?"""
+    return "statistics" not in key.split("/") and _numbers(online_text(key)) != _numbers((DATA / key).read_text())
+
+
+def closed_versions(recorded: dict[str, str]) -> set[str]:
+    """The versions that are online whole, and so never change again: `version.json` is sent after all
+    the other files of its folder. Until it is there nobody could cite the version, and what an
+    interrupted upload left of it may be other data. Those files are replaced."""
+    return {_version_of(key) for key in recorded if _is_version_record(key)}
 
 
 def write_record(recorded: dict[str, str]) -> None:
@@ -133,10 +152,8 @@ def refusals(files: dict[str, str], recorded: dict[str, str], assets: list[str])
     why = [f"{key} is online with other contents, which open maps and papers go on reading. "
            "Give the new file a new name: LayerSpec.mosaic_name in sensisat/layers.py"
            for key in changed if key.endswith(".tif")]
-    for name in sorted({_version_of(key) for key in changed if key.startswith("versions/")}):
-        index = f"versions/{name}/index.json"
-        if _record_of(name) in changed or (
-                index in changed and _numbers(json.loads(online_text(index))) != _numbers(json.loads((DATA / index).read_text()))):
+    for name in sorted(closed_versions(recorded)):
+        if _record_of(name) in changed or any(_has_other_numbers(key) for key in changed if _version_of(key) == name):
             following = f"{name[:10]}-{int(name[11:] or 1) + 1}"
             why.append(f"the data version {name} is online with other data or other numbers. Give this one its own "
                        f"name, python scripts/build.py --catalog-only --data-version {following}, and publish again")
@@ -241,7 +258,8 @@ def main() -> int:
     if live:
         # A version that is online stays as it was first sent, also in what may be worded otherwise
         # now: whoever cited it finds what they read.
-        kept = [f for f in todo if _version_of(key := f.relative_to(DATA).as_posix()) and key in recorded]
+        closed = closed_versions(recorded)
+        kept = [f for f in todo if _version_of(key := f.relative_to(DATA).as_posix()) in closed and key in recorded]
         todo = [f for f in todo if f not in kept]
         if kept:
             print(f"  {len(kept)} files of a version already online stay as they are there")
@@ -255,12 +273,14 @@ def main() -> int:
         return 0
 
     # In the order things point at each other: the rasters, then the catalogue and the
-    # statistics, then index.json, which is what sends a map to the rest. When something
+    # statistics, then the file that closes the copy of a version (`closed_versions`), then
+    # index.json, which is what sends a map to the rest. When something
     # fails, what comes after it waits, so nothing public names a file that is not there.
     index = DATA / "index.json"
+    closing = [f for f in todo if _is_version_record(f.relative_to(DATA).as_posix())]
     steps = [[f for f in todo if f.suffix == ".tif"],
-             [f for f in todo if f.suffix != ".tif" and f != index],
-             [f for f in todo if f == index]]
+             [f for f in todo if f.suffix != ".tif" and f not in (index, *closing)],
+             closing, [f for f in todo if f == index]]
     failed: list[str] = []
     held: list[str] = []
     done = 0

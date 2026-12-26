@@ -494,7 +494,7 @@ shows the one in `index.json`, so it is always the name of the numbers on screen
 | a map file changed, and the version did not | the same test and `publish.py`, where the map files are |
 | the catalogue says another version, because it is not in git | the same two |
 | other data under a name that is already online | `upload_r2.py`, which asks the server when its own record does not know |
-| other numbers in the index from the same statistics, because `publish.py` adds them up in another way | the same |
+| other numbers in the index or the catalogue from the same statistics, because the code works them out in another way | the same |
 | another map under the name of one that is online | the same |
 
 To give a name by hand: `python scripts/build.py --catalog-only --data-version 2026-12-25-2`.
@@ -502,7 +502,9 @@ To give a name by hand: `python scripts/build.py --catalog-only --data-version 2
 **Old versions stay online.** The map files do by themselves, since a changed one has a new name. The
 index, the catalogue and the statistics are replaced by each release, so `publish.py` puts a copy of them
 in `versions/<name>/`, with links to the map files of that version. **Once a version is online, its folder
-never changes**, not even in the wording of the catalogue: `upload_r2.py` leaves it as it was first sent. It is 69 files and 0.43 MiB. A
+never changes**, not even in the wording of the catalogue: `upload_r2.py` leaves it as it was first sent. Its
+`version.json` is sent after the other files of the folder, and closes it. An upload that stopped before
+that has published no version, and the next one replaces what it left. The copy is 69 files and 0.43 MiB. A
 version in which all seven maps are new takes about 50 MB with them, and the 10 GB that R2 stores for free
 hold 200 of those (10,000 / 50). `prune_r2.py` refuses to delete any of it.
 

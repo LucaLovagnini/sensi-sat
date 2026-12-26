@@ -90,7 +90,8 @@ def test_a_second_version_of_one_day_is_named_by_hand(processed):
             data_version.renew(processed, wrong)
 
 
-def test_the_checks_on_both_languages_accept_a_second_version_of_one_day(tmp_path):
+@pytest.mark.parametrize("nth", [2, 10])
+def test_the_checks_on_both_languages_accept_a_second_version_of_one_day(tmp_path, nth):
     """`upload_r2.py` proposes this name, so it must be a way out: `2000-01-02.2` was refused as a
     decimal point on the Spanish page, and a letter as another sentence."""
     from sensisat import translation
@@ -98,7 +99,7 @@ def test_the_checks_on_both_languages_accept_a_second_version_of_one_day(tmp_pat
     for page in ("about-the-data.html", "es/about-the-data.html"):
         text = (viewer / page).read_text()
         assert text.count(data_version.name()) >= 3
-        (viewer / page).write_text(text.replace(data_version.name(), f"{data_version.name()[:10]}-9"))
+        (viewer / page).write_text(text.replace(data_version.name(), f"{data_version.name()[:10]}-{nth}"))
     assert translation.check(viewer).problems == []
 
 
@@ -210,7 +211,7 @@ def server(tmp_path, monkeypatch):
 
     def put(path, bucket, prefix=""):
         key = path.relative_to(upload_r2.DATA).as_posix()
-        if key == server.interrupted:
+        if key == server.interrupted or len(server.sent) >= server.killed_after:
             raise KeyboardInterrupt
         if key in server.broken:
             return path, False, "the connection was lost"
@@ -253,7 +254,7 @@ def server(tmp_path, monkeypatch):
         return upload_r2.main()
 
     class server:
-        sent, asked, broken, interrupted = [], [], set(), None
+        sent, asked, broken, interrupted, killed_after = [], [], set(), None, 99
     server.online, server.release, server.upload, server.folder = online, release, upload, tmp_path
     return server
 
@@ -396,9 +397,13 @@ def test_other_numbers_under_a_name_that_is_online_are_refused(server, capsys):
     assert "--data-version 2000-01-01-2," in capsys.readouterr().out
     server.release("2000-01-01-2", raster="a")
     assert server.upload() == 0
-    server.release("2000-01-01-2", raster="a", data="others")
-    assert server.upload() == 3
-    assert "--data-version 2000-01-01-3," in capsys.readouterr().out
+    for name, following in (("2000-01-01-2", "2000-01-01-3"), ("2000-01-01-9", "2000-01-01-10")):
+        server.release(name, raster="a")
+        assert server.upload() == 0
+        server.release(name, raster="a", data="others")
+        assert server.upload() == 3
+        assert f"--data-version {following}," in capsys.readouterr().out
+        assert data_version.NAME.fullmatch(following)
 
 
 def test_an_index_that_names_a_map_nobody_has_is_not_sent(server, capsys):
@@ -415,7 +420,7 @@ def test_after_a_failure_the_same_command_sends_the_rest(server):
     assert "index.json" not in server.online and not (server.folder / "releases").exists()
     server.broken = set()
     assert server.upload() == 0
-    assert server.sent == ["statistics/layers.json", "index.json"]
+    assert server.sent == ["statistics/layers.json", "versions/2000-01-01/statistics/version.json", "index.json"]
 
 
 @pytest.mark.parametrize("at", ["catalog.json", "statistics/layers.json", "index.json"])
@@ -435,6 +440,53 @@ def test_the_way_back_works_after_an_upload_that_was_interrupted(server, at):
     shutil.copytree(kept, server.folder / "dist")
     assert server.upload() == 0
     assert {key: server.online[key] for key in before} == before
+
+
+def _folder_of(online: dict[str, bytes], version: str) -> dict[str, bytes]:
+    return {key: value for key, value in online.items() if key.startswith(f"versions/{version}/")}
+
+
+def _in_dist(server, version: str) -> dict[str, bytes]:
+    data = server.folder / "dist" / "data"
+    return _folder_of({f.relative_to(data).as_posix(): f.read_bytes() for f in data.rglob("*") if f.is_file()}, version)
+
+
+@pytest.mark.parametrize("record", [True, False], ids=["", "another clone"])
+@pytest.mark.parametrize("trouble", [*range(16), "failed"])
+def test_a_version_is_never_made_of_two_builds(server, trouble, record):
+    """Stopped anywhere, then built again the same day with other data: the folder of the version
+    is all of one build. It once kept the files that had landed, and nothing could replace them."""
+    server.release("2000-01-01", raster="a")
+    first = _in_dist(server, "2000-01-01")
+    if trouble == "failed":
+        server.broken = {"versions/2000-01-01/index.json", "versions/2000-01-01/statistics/version.json"}
+        assert server.upload() == 2
+    else:
+        server.killed_after = trouble
+        with pytest.raises(KeyboardInterrupt):
+            server.upload()
+    server.broken, server.killed_after = set(), 99
+    whole = "versions/2000-01-01/statistics/version.json" in server.online
+    assert whole == (_folder_of(server.online, "2000-01-01") == first)
+    if not record:
+        upload_r2.MANIFEST.unlink(missing_ok=True)
+    server.release("2000-01-01", raster="b", data="others")
+    assert server.upload() == (3 if whole else 0)
+    assert _folder_of(server.online, "2000-01-01") == (first if whole else _in_dist(server, "2000-01-01"))
+
+
+def test_other_numbers_in_the_catalogue_are_refused_too(server, capsys):
+    """A description says percentages, which the code works out from the statistics."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    before = dict(server.online)
+    for said, code in (("Another sentence, still of 3.5 %.", 3), ("Another sentence.", 0)):
+        server.release("2000-01-01", raster="a")
+        for file in (server.folder / "dist" / "data").rglob("collection.json"):
+            file.write_text(json.dumps({**json.loads(file.read_text()), "description": said}))
+        assert server.upload() == code
+        assert _folder_of(server.online, "2000-01-01") == _folder_of(before, "2000-01-01")
+    assert "other numbers" in capsys.readouterr().out
 
 
 def test_a_copy_without_the_record_asks_the_server(server, capsys):
