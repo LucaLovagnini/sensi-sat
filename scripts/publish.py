@@ -1,7 +1,7 @@
 """Assemble the deployable site into dist/ — everything a static host needs, nothing else.
 
     python scripts/publish.py            # build dist/
-    python scripts/upload_r2.py          # dist/data/ -> R2   (sends only what changed)
+    python scripts/upload_r2.py --allow-index   # dist/data/ -> R2   (sends only what changed)
     npx wrangler deploy                  # dist/site/ -> Workers Assets  (you run this)
 
 Three things happen here that do not happen in `build.py`, and each exists for a
