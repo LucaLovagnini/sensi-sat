@@ -458,7 +458,8 @@ _read: dict[Path, int | None] = {}
 
 def _last_change(path: Path) -> int | None:
     """The time the system gives a file at every write (ctime). No program can set it, so a file
-    that was replaced and put back has another one. Reading or copying it does not count."""
+    that was replaced and put back has another one. Reading or copying it does not count, but a
+    new link, permission or attribute does: the build then stops for nothing, and runs again."""
     return path.stat().st_ctime_ns if path.exists() else None
 
 

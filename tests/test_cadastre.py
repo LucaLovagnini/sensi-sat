@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 import zipfile
 import zlib
@@ -262,6 +263,12 @@ def test_a_file_that_changes_after_it_was_read_is_named(register) -> None:
         return cadastre.changed_since_read()
 
     assert after(lambda: gml.write_text(whole.replace("1990", "1991"))) == [name]
+
+    def edited_with_the_old_date() -> None:
+        old = gml.stat()
+        gml.write_text(whole.replace("1990", "1992"))
+        os.utime(gml, ns=(old.st_atime_ns, old.st_mtime_ns))
+    assert after(edited_with_the_old_date) == [name]
     assert after(gml.unlink) == [name]
     assert after(lambda: (gml.write_text("other buildings"), gml.write_text(whole))) == [name], "put back"
     assert after(lambda: cadastre.INDEX.write_text(index.replace("35002", "35009"))) == ["index.json"]

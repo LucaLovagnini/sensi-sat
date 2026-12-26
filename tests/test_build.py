@@ -524,11 +524,17 @@ def test_a_file_changed_after_it_was_moved_stops_the_rest_of_the_move(earlier, m
 def test_a_list_of_an_older_version_says_what_to_do(earlier, capsys):
     """It held one content of each file where there are two now, and ended in a traceback."""
     staging.start(earlier.folder)
-    staging.to_move(earlier.folder).write_text(json.dumps({"gone": [], "moved": {"catalog.json": "0a1b"}}))
+    staging.to_move(earlier.folder).write_text(json.dumps({"gone": [], "moved": {
+        "density-trend/tenerife.tif": "0a1b", "settlement-era-b/tenerife.tif": None, "statistics/layers.json": "2c3d",
+        "catalog.json": "4e5f"}}))
     before = _files(earlier.folder)
     assert earlier() == 1
-    assert "Delete it and build the same layers again" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "its files moved: density-trend, settlement-era-b. Move that folder somewhere else" in out
+    assert "Keep it until that has worked" in out
+    staging.folder(earlier.folder).rename(earlier.folder.with_name("kept"))
     assert _files(earlier.folder) == before
+    assert earlier() == 0, "what it says has to work"
 
 
 def test_one_island_is_not_built_where_the_others_have_no_file(earlier, capsys):

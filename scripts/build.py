@@ -664,7 +664,7 @@ def run(args: argparse.Namespace) -> int:
     if "buildings-dated" in chosen_layers and (changed := cadastre.changed_since_read()):
         # The check above counted one reading, and the layer read the files again.
         print(f"  REFUSED: the building register changed while the build ran: {', '.join(changed)}. "
-              "Build again")
+              "Build again: that is enough, and it checks the register from the start")
         return 1
 
     # Outputs first, then the gates — two of them (the COG check aside) can only be

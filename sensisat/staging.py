@@ -92,8 +92,10 @@ def complete(processed: Path) -> bool:
         return False
     names = json.loads(swap.read_text())
     if not all(isinstance(contents, list) for contents in names["moved"].values()):
-        raise Edited(f"{folder(processed)} is from a build of an older version, interrupted while its files moved. "
-                     "Delete it and build the same layers again")
+        layers = sorted({name.split("/")[0] for name in names["moved"] if "/" in name} - {"statistics"})
+        raise Edited(f"{folder(processed)} is from a build of an older version, interrupted while its files moved: "
+                     f"{', '.join(layers) or 'the statistics'}. Move that folder somewhere else and build the same "
+                     "again. Keep it until that has worked: a layer whose source is gone cannot be built")
     # A file that is no longer in the copy was moved before the interruption. Those have their
     # new content in the real folder, and those that are left the old one, or someone changed them.
     left = [name for name in names["moved"] if (folder(processed) / name).exists()]
