@@ -42,6 +42,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -78,10 +79,15 @@ def online_md5(key: str) -> str | None:
     return None if answer is None else answer["ETag"].removeprefix("W/").strip('"')
 
 
-def online_text(key: str) -> str:
-    """A JSON file, as the live server has it."""
+def online_text(key: str) -> str | None:
+    """A JSON file, as the live server has it. None if it is not there."""
     from prune_r2 import LIVE, _get
-    return _get(f"{LIVE}/{key}?asked={time.time_ns()}")
+    try:
+        return _get(f"{LIVE}/{key}?asked={time.time_ns()}")
+    except urllib.error.HTTPError as err:
+        if err.code == 404:
+            return None
+        raise
 
 
 def ask_about_unrecorded(files: dict[str, str], recorded: dict[str, str], assets: list[str]) -> None:
@@ -227,27 +233,28 @@ def main() -> int:
     # the deployed bundle does not understand takes the live map down while the page
     # still returns 200 and nothing errors server-side. That happened on 2026-09-24.
     # So it is refused unless asked for by name, or written under a prefix where the
-    # deployed viewer will not look.
-    if live and not args.allow_index:
-        shared = [f for f in files if f.name == "index.json" and f.parent == DATA]
-        for f in shared:
-            key = f.relative_to(DATA).as_posix()
-            if recorded.get(key) != digest(f):
-                print(f"REFUSING to overwrite {key}: the deployed viewer reads it, and a "
-                      f"shape it does not understand breaks the live map silently.\n"
-                      f"  --allow-index   if the viewer that reads it is being deployed too\n"
-                      f"  --prefix v2     to publish alongside it instead")
-                return 3
+    # deployed viewer will not look. Compared with the one that is ONLINE, not with the
+    # record: another copy of the repository can have made a release since.
+    if live and (online := online_text("index.json")) is not None:
+        there = hashlib.sha256(online.encode()).hexdigest()
+        version = json.loads(online).get("version", "without a name")
+        elsewhere = "index.json" in recorded and recorded["index.json"] != there
+        if there != digest(DATA / "index.json") and not args.allow_index:
+            print(f"REFUSING to overwrite index.json (data version online: {version}): the deployed viewer reads it, and "
+                  f"a shape it does not understand breaks the live map silently.\n"
+                  f"  --allow-index   if the viewer that reads it is being deployed too\n"
+                  f"  --prefix v2     to publish alongside it instead")
+        if elsewhere and not args.force:
+            print(f"REFUSING to upload: what is online (data version: {version}) was not sent from this copy of the "
+                  f"repository. Another copy has made a release since, and the record here is out of date.\n"
+                  f"  --force         sends every file, and REPLACES the release that was made elsewhere")
+        if (there != digest(DATA / "index.json") and not args.allow_index) or (elsewhere and not args.force):
+            print("Nothing was sent.")
+            return 3
     if args.prefix:
         print(f"uploading under prefix {args.prefix!r} — production keys untouched")
     now = {f.relative_to(DATA).as_posix(): digest(f) for f in files}
     if live:
-        # Two copies of the repository may both make releases, and each has a record of its own.
-        last = recorded.get("index.json")
-        if last and not args.force and hashlib.sha256(online_text("index.json").encode()).hexdigest() != last:
-            print("REFUSING to upload, nothing was sent: the index.json that is online is not the one this copy of "
-                  "the repository sent last, so its record is out of date. Run it again with --force, to send every file")
-            return 3
         index = json.loads((DATA / "index.json").read_text())
         assets = [layer["asset"] for layer in index["layers"].values()]
         ask_about_unrecorded(now, recorded, assets)

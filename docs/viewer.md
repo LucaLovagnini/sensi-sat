@@ -424,8 +424,8 @@ domain since 2026-09-24.
 ```bash
 python scripts/build.py --all     # produce the layers (--layer X for one; see issue #58)
 python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
-python scripts/upload_r2.py --allow-index   # dist/data/ -> R2 (sends only what changed: maps, catalogue, statistics)
-npx wrangler deploy               # dist/site/ -> Workers Assets, straight after
+# dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets, only if all of it went up
+python scripts/upload_r2.py --allow-index && npx wrangler deploy
 python scripts/verify_m4b.py      # every link on the page leads somewhere
 ```
 
@@ -531,10 +531,9 @@ moment. The map files are not in it, because they are still on the server. To go
 
 ```bash
 ls releases                                 # the last one is online now; the one before it is wanted
-mv dist dist-withdrawn                      # it is not needed again: publish.py can make it
-cp -Rp releases/<the one before> dist
-python scripts/upload_r2.py --allow-index   # only small files, and index.json last
-npx wrangler deploy                         # straight after
+# only small files are sent, and index.json last; the pages only if all of them went up
+mv dist dist-withdrawn && cp -Rp releases/<the one before> dist \
+  && python scripts/upload_r2.py --allow-index && npx wrangler deploy
 ```
 
 If the upload of the release stopped halfway, these steps are right too: the record says which files are
@@ -544,8 +543,10 @@ the wanted one.
 - **Do not run `publish.py` in between.** It makes `dist/` again from the data that is being withdrawn.
 - **Do not put back an old `.r2-manifest.json`.** It is the record of what the server holds, and with an old one
   the upload finds nothing to send.
-- **Make releases from one copy of the repository.** Each has a record of its own. `upload_r2.py` stops if
-  `index.json` online is not the one it sent last, and `--force` then sends every file.
+- **Go back in the copy of the repository that made the release.** Each copy has its own `releases/` and its own
+  record, so make every release from the same one. In another copy the upload is refused, and names the
+  data version that is online. If the right copy is gone, `releases/` here ends with the last release made
+  here: use that folder, if it is the wanted one, with `--allow-index --force`, which replaces what is online.
 - The withdrawn version stays under `versions/`, because someone may have cited it.
 - `npx wrangler rollback` brings back the pages alone, and not the data. It is enough when only a page is wrong.
 

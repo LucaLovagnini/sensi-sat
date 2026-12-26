@@ -224,7 +224,7 @@ def server(tmp_path, monkeypatch):
         server.asked.append(key)
         return hashlib.md5(online[key]).hexdigest() if key in online else None
     monkeypatch.setattr(upload_r2, "online_md5", online_md5)
-    monkeypatch.setattr(upload_r2, "online_text", lambda key: online[key].decode())
+    monkeypatch.setattr(upload_r2, "online_text", lambda key: online[key].decode() if key in online else None)
 
     def release(version: str, *, raster: str, page: str = "page", data: str | None = None):
         """What publish.py leaves in dist/: one layer, its map called archipelago-<raster>.tif."""
@@ -538,7 +538,8 @@ def test_another_bucket_gets_everything_and_is_no_release(server, monkeypatch, a
 
 
 def test_a_release_made_from_another_copy_is_seen(server, monkeypatch, capsys):
-    """Going back from here said "nothing changed", and left the other copy's release online."""
+    """Going back from here said "nothing changed", and left the other copy's release online. Then
+    --force alone replaced it without a word."""
     server.release("2000-01-01", raster="a")
     assert server.upload() == 0
     before, record = dict(server.online), upload_r2.MANIFEST.read_text()
@@ -546,11 +547,39 @@ def test_a_release_made_from_another_copy_is_seen(server, monkeypatch, capsys):
     assert server.upload() == 0                                  # as if from the other copy
     upload_r2.MANIFEST.write_text(record)
     server.release("2000-01-01", raster="a")
-    assert server.upload() == 3 and server.sent == []
-    assert "with --force" in capsys.readouterr().out
-    monkeypatch.setattr(sys, "argv", [*sys.argv, "--force"])
-    assert server.upload() == 0
+    for arguments, code in (([], 3), (["--allow-index"], 3), (["--force"], 3), (["--force", "--allow-index"], 0)):
+        monkeypatch.setattr(sys, "argv", ["upload_r2.py", *arguments])
+        capsys.readouterr()
+        assert server.upload() == code, arguments
+        said = capsys.readouterr().out
+        assert ("2000-01-02" in said) == bool(code), "it says which version is online"
+        assert ("REPLACES the release that was made elsewhere" in said) == (code == 3 and "--force" not in arguments)
+        assert code == 0 or server.sent == []
     assert {key: server.online[key] for key in before} == before
+
+
+def test_the_first_upload_and_one_of_pages_alone_ask_for_nothing(server, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["upload_r2.py"])
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    server.release("2000-01-01", raster="a", page="another page")
+    assert server.upload() == 0 and server.sent == []
+
+
+def test_only_a_file_that_is_not_there_counts_as_absent(monkeypatch):
+    import urllib.error
+
+    import prune_r2
+
+    def answer(code):
+        def fail(url):
+            raise urllib.error.HTTPError(url, code, "", {}, None)
+        monkeypatch.setattr(prune_r2, "_get", fail)
+    answer(404)
+    assert upload_r2.online_text("index.json") is None
+    answer(403)
+    with pytest.raises(urllib.error.HTTPError):
+        upload_r2.online_text("index.json")
 
 
 def test_a_half_made_copy_is_not_a_release(server, monkeypatch):
