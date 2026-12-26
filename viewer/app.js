@@ -189,7 +189,7 @@ const PATIENCE = 15000;
 // `period` is the change layer's chosen period, as the index names it ("2021-2024").
 // Everything that describes that layer reads it from here at the moment it draws.
 const state = { catalog: null, areaTable: null, scope: null, layer: 'buildings-dated',
-                mode: 'state', year: 2020, period: null, basemap: 'light', playing: null };
+                mode: 'state', year: 2020, period: null, basemap: 'light', playing: false };
 
 /* ---------------------------------------------------------------- catalogue */
 async function json(url, signal) {
@@ -862,6 +862,19 @@ function precisionNote() {
     ? T.precision.roundYear(y) : T.precision.decade(CADASTRE_BUCKETED_UNTIL);
 }
 
+/**
+ * Write that warning. On the oldest years of the buildings it always takes the room of its longest
+ * text (style.css draws `data-room`, unseen), or the legend and the chart under it would jump at
+ * every round year. While the years play it has that room on every year.
+ */
+function showPrecision() {
+  const note = el('precision-note');
+  note.textContent = precisionNote();
+  const keeps = state.layer === 'buildings-dated' && (state.playing || sliderYear() <= CADASTRE_BUCKETED_UNTIL);
+  if (keeps) note.dataset.room = T.precision.roundYear(CADASTRE_BUCKETED_UNTIL);
+  else delete note.dataset.room;
+}
+
 /** The year or epoch "Added since" counts from, as the reader should see it named. */
 function sinceLabel() {
   const def = LAYERS[state.layer];
@@ -1358,7 +1371,7 @@ function syncTimeControls() {
   // Before the early return, so a layer without a slider does not keep the previous
   // layer's "Added since" note, or its warning, in the (hidden) controls.
   el('mode-note').innerHTML = modeNote();
-  el('precision-note').textContent = precisionNote();
+  showPrecision();
   if (!timed) { renderLegend(); return; }
 
   const slider = el('year');
@@ -1442,14 +1455,44 @@ const playName = el('play').title;
  * change in one step. The focus stays on it, so a screen reader says the new name.
  */
 function setPlaying(on) {
-  clearTimeout(state.playing);
-  state.playing = null;
+  clearTimeout(playTimer);
+  state.playing = on;
+  el('panel').classList.remove('waiting');
   const button = el('play');
   button.classList.toggle('on', on);
   button.innerHTML = `<span aria-hidden="true">${on ? '&#10073;&#10073;' : '&#9658;'}</span>`;
   button.title = on ? T.controls.stop : playName;
   // A screen reader says the year when it changes. Not eight times a second.
   el('year-out').setAttribute('aria-live', on ? 'off' : 'polite');
+  showPrecision();
+}
+
+let playTimer = null;
+
+/**
+ * Wait for the next year, from the one on screen: after every step, and after every year that the
+ * visitor chooses while the years play.
+ *
+ * A year the register uses for "date unknown" looks like a building boom when it goes by in a
+ * flash, so Play stops on it long enough to read the warning. The year and the warning light up
+ * meanwhile (`waiting` in style.css), so that the wait does not look like a fault.
+ */
+function playOn() {
+  clearTimeout(playTimer);
+  const slider = el('year');
+  const waits = state.layer === 'buildings-dated' && CADASTRE_MAJOR_BUCKETS.has(+slider.value);
+  el('panel').classList.toggle('waiting', waits);
+  playTimer = setTimeout(() => {
+    // One step, not one year: the WSF Tracker slider moves by half-years.
+    const next = +slider.value + (+slider.step || 1);
+    slideTo(next > +slider.max ? +slider.min : next);
+  }, waits ? 1500 : 130);
+}
+
+/** Choose a year. Play does it with the slider, so there is one way to change it. */
+function slideTo(value) {
+  el('year').value = value;
+  el('year').dispatchEvent(new Event('input'));
 }
 
 /** Show a layer as it opens, or with what a link chose: a year, or the year of "Added since", or a period. */
@@ -1660,9 +1703,10 @@ function init(catalog) {
     // from its link at every step of Play.
     const sentence = el('mode-note').querySelector('span');
     if (sentence) sentence.innerHTML = T.layers[state.layer].onlyAfter(sinceLabel());
-    el('precision-note').textContent = precisionNote();
+    showPrecision();
     syncBasemapYear();
     restyle(); renderLegend(); noteView();
+    if (state.playing) playOn();
   };
 
   el('play').onclick = () => {
@@ -1673,18 +1717,9 @@ function init(catalog) {
       return;
     }
     setPlaying(true);
-    const slider = el('year');
-    // A year the register uses for "date unknown" looks like a building boom when it goes
-    // by in a flash, so Play stops on it long enough to read the warning beside it.
-    const pause = () => (state.layer === 'buildings-dated' && CADASTRE_MAJOR_BUCKETS.has(+slider.value) ? 1500 : 130);
-    const step = () => {
-      // One step, not one year: the WSF Tracker slider moves by half-years.
-      let v = +slider.value + (+slider.step || 1);
-      if (v > +slider.max) v = +slider.min;
-      slider.value = v; slider.dispatchEvent(new Event('input'));
-      state.playing = setTimeout(step, pause());
-    };
-    state.playing = setTimeout(step, pause());
+    playOn();
+    // On a low screen the warning is below the edge, and it is what the years wait for.
+    if (state.layer === 'buildings-dated') el('precision-note').scrollIntoView({block: 'nearest'});
   };
 
   openView(location.hash);

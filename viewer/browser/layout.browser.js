@@ -1232,3 +1232,131 @@ for (const [name, screen] of both({'a desktop': DESKTOP, 'a low laptop': {width:
     }
   }));
 }
+
+/* ------------------------------------------------------------ Play waits, and shows it */
+/**
+ * Look at every frame while the years play: the year, whether it is lit, where the blocks are, and
+ * the contrast of the letters on what is behind them.
+ */
+const watchPlay = (page) => page.evaluate(() => {
+  const all = (q) => document.querySelector(q);
+  const parts = (colour) => { const [r, g, b, a = 1] = colour.match(/[\d.]+/g).map(Number); return {rgb: [r, g, b], a}; };
+  const light = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const panel = parts(getComputedStyle(document.documentElement).getPropertyValue('--panel').trim()
+    .replace(/^#(..)(..)(..)$/, (_, ...hex) => hex.map((h) => parseInt(h, 16)).join(' '))).rgb;
+  window.frames_ = [];
+  const look = () => {
+    const lit = ['#year-out', '#precision-note'].map((q) => {
+      const style = getComputedStyle(all(q)), {rgb, a} = parts(style.backgroundColor);
+      const [low, high] = [light(parts(style.color).rgb), light(rgb.map((v, i) => a * v + (1 - a) * panel[i]))].sort((x, y) => x - y);
+      return {frame: style.outlineStyle === 'solid' ? parts(style.outlineColor).a : 0, contrast: (high + 0.05) / (low + 0.05)};
+    });
+    window.frames_.push({year: Number(all('#year-out').textContent), waiting: all('#panel').classList.contains('waiting'), lit,
+      tops: ['.year-row', '#readout', '#precision-note', '#legend', '#growth'].map((q) => Math.round(all(q).getBoundingClientRect().top)).join()});
+    requestAnimationFrame(look);
+  };
+  look();
+});
+const playsTo = (page, low, high) => page.waitForFunction(([from, to]) => {
+  const year = Number(document.querySelector('#year-out').textContent);
+  return year >= from && year <= to;
+}, [low, high]);
+const waiting = (page) => page.locator('#panel.waiting').count();
+
+for (const [name, screen] of both({'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE, 'a small phone': SMALL_PHONE,
+                                    'a small phone with wide letters': WIDE_SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE,
+                                    'a very small phone with wide letters': {width: 320, height: 568, touch: true, wide: true},
+                                    'a desktop': DESKTOP, 'a low laptop': LOW_LAPTOP, 'a low laptop with wide letters': {...LOW_LAPTOP, wide: true}})) {
+  test(`${name}: Play lights up the year and its warning at the round years only, in sight, and nothing jumps`, () => openMap(screen, async (page) => {
+    const words = textsOf(screen.language ?? 'en').precision;
+    await slideTo(page, 1948);
+    await page.click('#play');
+    await watchPlay(page);
+    await playsTo(page, 1950, 1950);
+    assert.equal(await waiting(page), 1);
+    assert.equal(await page.locator('#precision-note').innerText(), words.roundYear(1950));
+    assert.deepEqual(await hidden(page, ['#year-out', '#play', '#readout .big', '#precision-note']), []);
+    assert.deepEqual(await tooWide(page), []);
+    await playsTo(page, 1951, 1953);
+    assert.deepEqual(await hidden(page, ['#precision-note']), []);
+    // Over the end of the years with a warning, and round again to the first one.
+    await slideTo(page, 1979);
+    await playsTo(page, 1981, 1985);
+    await slideTo(page, 2025);
+    await playsTo(page, 1900, 1900);
+    await playsTo(page, 1901, 1905);
+    await page.click('#play');
+    const frames = await page.evaluate(() => window.frames_);
+    const lit = [...new Set(frames.filter((f) => f.waiting).map((f) => f.year))];
+    assert.deepEqual(lit, [1950, 1980, 1900]);
+    assert.ok(new Set(frames.filter((f) => !f.waiting).map((f) => f.year)).size >= 5, 'too few years were seen');
+    for (const frame of frames.filter((f) => !f.waiting)) assert.deepEqual(frame.lit.map((l) => l.frame), [0, 0], `${frame.year} is lit`);
+    for (const i of [0, 1]) assert.ok(Math.max(...frames.map((f) => f.lit[i].frame)) > 0.9, 'the frame is never seen');
+    assert.ok(Math.min(...frames.flatMap((f) => f.lit.map((l) => l.contrast))) >= 7, 'the letters are hard to read for a moment');
+    // The last frames are after the stop, when the warning may give its room back.
+    const playing = frames.filter((f, i) => i < frames.findLastIndex((g) => g.waiting));
+    assert.deepEqual([...new Set(playing.map((f) => f.tops))].length, 1, `${[...new Set(playing.map((f) => `${f.year}: ${f.tops}`))].slice(0, 9).join('; ')}`);
+  }));
+}
+
+for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: the light ends when Play is stopped, and when the visitor moves on`, () => openMap(screen, async (page) => {
+    const start = async (mode) => {
+      await page.click(`#viewmodes [data-mode=${mode}]`);
+      await slideTo(page, 1949);
+      assert.equal(await waiting(page), 0);
+      await page.click('#play');
+      await page.waitForSelector('#panel.waiting');
+      assert.equal(await page.locator('#year-out').innerText(), '1950');
+    };
+    for (const mode of ['state', 'since']) {
+      await start(mode);
+      await page.click('#play');
+      assert.equal(await waiting(page), 0, 'after the stop');
+      assert.equal(await page.locator('#year-out').innerText(), '1950');
+      await slideTo(page, 1960);
+      assert.equal(await waiting(page), 0, 'a round year is lit while nothing plays');
+      await start(mode);
+      await slideTo(page, 1987);
+      assert.equal(await waiting(page), 0, 'after another year');
+      await playsTo(page, 1988, 1999);
+      await page.click('#play');
+    }
+    // Chosen while the years play, a round year is given the whole wait too.
+    await slideTo(page, 1985);
+    await page.click('#play');
+    await slideTo(page, 1970);
+    assert.equal(await waiting(page), 1);
+    await page.waitForTimeout(900);
+    assert.equal(await page.locator('#year-out').innerText(), '1970');
+    await chooseLayer(page, 'settlement-era-a');
+    assert.equal(await waiting(page), 0, 'after another layer');
+    // Nothing of it is said by a screen reader: no part of it is in a place whose changes are read out.
+    assert.equal(await page.evaluate(() => document.querySelector('#precision-note').closest('[aria-live], [role=status], [role=alert]')), null);
+    // And the years of another layer that has them play without a wait.
+    await slideTo(page, 1989);
+    await page.click('#play');
+    await playsTo(page, 1992, 2015);
+    assert.equal(await waiting(page), 0);
+    await page.click('#play');
+  }));
+}
+
+for (const [name, media, animation] of [['usually', {reducedMotion: 'no-preference'}, 'light-up'],
+                                        ['for a visitor who wants less movement', {reducedMotion: 'reduce'}, 'none'],
+                                        ['with forced colours', {reducedMotion: 'no-preference', forcedColors: 'active'}, 'light-up']]) {
+  test(`the light has a frame, not only a colour, ${name}`, () => openMap(DESKTOP, async (page) => {
+    await page.emulateMedia(media);
+    await slideTo(page, 1950);
+    const look = () => page.evaluate(() => ['#year-out', '#precision-note'].map((q) => {
+      const {animationName, outlineStyle, outlineColor, color} = getComputedStyle(document.querySelector(q));
+      return {animationName, outlineStyle, seen: !/^rgba\(.*, 0\)$/.test(outlineColor), color};
+    }));
+    const before = await look();
+    assert.ok(before.every(({outlineStyle}) => outlineStyle === 'none'));
+    await page.click('#play');
+    await page.waitForTimeout(600);
+    for (const [i, now] of (await look()).entries()) assert.deepEqual(now, {animationName: animation, outlineStyle: 'solid', seen: true, color: before[i].color});
+  }));
+}

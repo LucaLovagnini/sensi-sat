@@ -122,6 +122,7 @@ the real host must provide, and every static host we would use (Cloudflare's R2 
 storage, S3 + CloudFront, GitHub Pages) provides it.
 
 ## 4. What the viewer shows
+<!-- figures: viewer/app.js @ 2026-12-26 -->
 
 All seven layers over the whole archipelago, each drawn from its single mosaic, and
 nothing hard-coded: the layer picker is populated by what the catalogue actually
@@ -151,6 +152,22 @@ is called "Stop", and its picture and its name change in one step (`setPlaying` 
 Moving the slider does not stop it: the years play on from there. Another layer does, because it
 opens on a year of its own, and some layers have no button to stop it with. A screen reader is
 not given the years that go by (`aria-live`), only the one where it stops.
+
+**Play waits at ten round years on purpose, and shows it** (issue #108). The years the register rounded
+to (`docs/data-evaluation.md` §10) add many buildings at once, which looks like a building boom that never
+was. So Play stays 1.5 s on each of them, time to read the warning under the number, and 0.13 s on any
+other year. While it waits, the year and the warning light up: a frame and a pale tint come and go in
+that time. The frame is there so that it is not said by colour alone, and it is what high contrast
+leaves. The letters keep their colour, so they are as easy to read at every moment. A visitor who has asked for less movement gets
+the frame and the tint at once, without the animation. It ends when Play is stopped, when the wait is
+over, or when another year or layer is chosen. A screen reader is told nothing, as of the years that go by.
+
+**Nothing moves when it lights up.** The warning of a round year has more lines than that of the
+years between, and from 1981 there is none, so the legend and the chart used to jump at each of them.
+Now the warning keeps the room of its longest text on every year up to 1980, and on every year while
+the years play. `style.css` draws that text unseen behind the one on show, so the room is right in every
+language, width and font. Pressing Play scrolls the panel as far as the warning needs: on a low
+phone it is below the edge.
 
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented
@@ -700,7 +717,7 @@ screen keeps the old order, with three changes:
   the panel, and now it is in sight, in "Added since" too, down to 1366 × 650. From 1080 px of
   height up the note is open and there is no button, except where the screen is up to 760 px wide.
 - **What can still need a scroll on a low laptop**, with the usual letters: at 1366 × 650 the end
-  of the legend, on the round years of "Buildings, dated" up to 1980, and the note about "Added
+  of the legend, on "Buildings, dated" up to 1980 and while the years play (§4), and the note about "Added
   since". At 1536 × 730 and on a tablet of 1133 × 744 the legend is in sight at every year, and
   that note can be below the edge.
 - **The button is hidden until `app.js` can answer it.** Without the script, the note and the
