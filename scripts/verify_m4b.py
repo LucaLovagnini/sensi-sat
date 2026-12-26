@@ -100,6 +100,14 @@ HREF = re.compile(r"""(?<![\w-])href\s*=\s*(?:(["'])(https?://.+?)\1|(https?://[
 
 
 def resolves(url: str, timeout: float = 10) -> tuple[bool, str]:
+    """Does the page open, with its certificate checked? No site is excepted.
+
+    A certificate that a browser accepts and this refuses is usually a chain with a piece
+    missing. land.copernicus.eu was refused in December 2026 (issue #39) and passes now. Its
+    certificate comes from a root newer than Python's list of roots, so Python accepts it
+    only because the server also sends a certificate that ties the new root to an old one.
+    `openssl s_client -connect <host>:443 -showcerts` shows what a server sends.
+    """
     req = urllib.request.Request(url, method="GET", headers={"User-Agent": "sensisat-verify-m4b/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
