@@ -6,7 +6,7 @@
  */
 import test, {after, before} from 'node:test';
 import assert from 'node:assert/strict';
-import {drawn, open, publishedTotal, start, stop, wire} from './site.mjs';
+import {CANVASES, ENGINE, drawn, open, publishedTotal, start, stop, wire} from './site.mjs';
 import {numberFormat} from '../number.js';
 import {textsOf} from '../text.js';
 
@@ -383,7 +383,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     }));
 
   test(`${name}: a link to the layer on the map reads it again if anything is wrong with it`, () =>
-    visit({...screen, opens: true, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
+    visit({...screen, opens: true, also: [WEBGL_FRAME, /shader compilation failed/i]}, RASTER, 'pass', async (page, files, {problems}) => {
       const TOWN = 'lat=28.3&lon=-16.5', ANOTHER = 'lat=28&lon=-15.6';
       const complete = async () => {
         await drawn(page, 'buildings-dated');
@@ -391,11 +391,11 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
         await paintedAgain(page);
       };
       /** Open a link to a place, and find there a picture that was read again. */
-      const go = async (place) => {
+      const go = async (place, found = complete) => {
         await page.evaluate((to) => { window.picture = window.sensisat.layer; location.hash = to; },
                             `#layer=buildings-dated&year=1987&${place}&zoom=13`);
         await page.waitForFunction(() => window.sensisat.layer !== window.picture).catch(() => assert.fail(`${place}: it was not read again`));
-        await complete();
+        await found();
       };
       // The invented file is one piece, so that a piece of another town is missing has to be said for it.
       const lacks = () => page.evaluate(() => window.sensisat.layer.getSource()
@@ -416,25 +416,102 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       files.opens = true; files.now = 'pass';
       await go(ANOTHER);
 
-      // The browser takes WebGL away: said already, and in the seconds before that.
-      for (const [place, wait] of [[TOWN, 4000], [ANOTHER, 0]]) {
-        await lose(page);
-        if (wait) { await page.clock.fastForward(wait); await says(page, problems.lost); }
-        await go(place);
-        await page.clock.fastForward(4000);
-        await page.waitForTimeout(200);
-        await complete();
-      }
-
       // The picture hangs.
       files.now = 'hold';
       await page.selectOption('#layer', 'covered-agriculture');
       await page.selectOption('#layer', 'buildings-dated');
       await page.waitForFunction(() => window.sensisat.layer?.get('ready'));
+      await page.waitForTimeout(500);         // a frame, in which the map asks for its pieces
       await page.clock.fastForward(16_000);
       await says(page, problems.slow);
       files.now = 'pass';
       await go(TOWN);
+
+      // The browser takes WebGL away: said already, and in the seconds before that. One time in ten
+      // Safari's engine, as Playwright has it, gives no working one again. Then the map says that.
+      for (const [place, wait] of [[ANOTHER, 4000], [TOWN, 0]]) {
+        await lose(page);
+        if (wait) { await page.clock.fastForward(wait); await says(page, problems.lost); }
+        await go(place, async () => {
+          await page.waitForTimeout(1000);
+          await page.clock.fastForward(4000);
+          if (ENGINE === 'webkit' && !await painted(page)) { await says(page, problems.lost); return true; }
+          return complete();
+        });
+        if (!await painted(page)) return;
+      }
+    }));
+
+  test(`${name}: a link to another year, when nothing can be read, never leaves the year before under its name`, () =>
+    visit(screen, RASTER, 'pass', async (page, files, {problems}) => {
+      const lacks = async () => {
+        await page.evaluate(() => window.sensisat.layer.getSource().dispatchEvent({type: 'tileloaderror', tile: {getError: () => null}}));
+        await says(page, problems.part);
+      };
+      const open = (view) => page.evaluate((to) => { location.hash = to; }, `#layer=${view}`);
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      await lacks();
+      files.now = 'fail';
+      // Everything in the invented file is of 1900: after it, nothing is added.
+      await open('buildings-dated&since=1950');
+      await paintedAgain(page, false);
+      await says(page, problems.part);
+      assert.equal(await painted(page), 0);
+      await open('buildings-dated&year=1950');
+      await paintedAgain(page);
+
+      // Each year of the trend is a part of the file of its own.
+      files.now = 'pass';
+      await open('density-trend&year=1990');
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      await lacks();
+      files.now = 'fail';
+      await open('density-trend&year=1990');
+      await says(page, problems.part);
+      await paintedAgain(page);
+      await open('density-trend&year=2000');
+      await says(page, problems.layer);
+      await paintedAgain(page, false);
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'density-trend');
+      await says(page, null);
+      await paintedAgain(page);
+    }));
+
+  test(`${name}: a browser that has WebGL and cannot draw with it says so, and trying again draws`, () =>
+    visit({...screen, also: [/shader compilation failed/i, /^console: Error \(/]}, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      await page.evaluate(() => {
+        const {getShaderParameter} = WebGLRenderingContext.prototype;
+        window.broken = true;
+        WebGLRenderingContext.prototype.getShaderParameter = function (...asked) {
+          return window.broken ? false : getShaderParameter.apply(this, asked);
+        };
+      });
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await page.waitForTimeout(300);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      assert.equal(await painted(page), 0);
+      // It says that the numbers are still right: they, and the address, follow the map.
+      const [figure, address] = [await number(page), page.url()];
+      await moveTo(page, [-15.6, 28], 0.2);
+      await page.waitForFunction((old) => document.querySelector('#readout .big').innerText !== old, figure);
+      await page.clock.fastForward(1000);
+      await page.waitForFunction((old) => location.href !== old, address);
+      await says(page, problems.lost);
+      await page.evaluate(() => { window.broken = false; });
+      await press(page, screen);
+      await drawn(page, 'covered-agriculture');
+      await says(page, null);
+      await paintedAgain(page);
+      await page.clock.fastForward(16_000);
+      await says(page, null);
     }));
 
   test(`${name}: a year left before it came, and chosen again, is not an empty map without a word`, () =>
@@ -465,7 +542,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     }));
 
   test(`${name}: pieces that never come and leave no place for others are said, and stopped by trying again`, () =>
-    visit({...screen, opens: true}, only('density-trend'), 'hold', async (page, files, {problems}) => {
+    visit({...screen, opens: true, also: CANVASES}, only('density-trend'), 'hold', async (page, files, {problems}) => {
       await drawn(page, 'buildings-dated');
       await page.selectOption('#layer', 'density-trend');
       // OpenLayers asks for no more than 16 pieces at a time.

@@ -902,6 +902,9 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
 - **The message stands over the map on a large screen, and at the top of the panel on a small
   one**, where the map has no room beside its buttons and credits. It is a live region (an element
   whose changes a screen reader reads out), so it is in the page, empty, from the start.
+- **A browser can say that it has WebGL and not draw with it.** Then OpenLayers draws no frame with the
+  layer, and nobody would hear of it. If a layer is open, its islands are in view, and it is in no frame
+  after 3 s, the map says that the browser has stopped drawing.
 - **Only a canvas in use can be lost.** OpenLayers gives up the WebGL of a layer that is replaced,
   and in a tab out of sight its canvas stays in the page. Such canvases are marked. The message goes
   as soon as the map is drawn again. If WebGL is refused, the button stays, and each new layer asks

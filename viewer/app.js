@@ -824,6 +824,17 @@ async function showLayer(again = false) {
     // The finest level of the file is its own pixel, in degrees (zoomedOut).
     entry.pixelDeg = lastOf(source.getTileGrid().getResolutions());
     layer.set('ready', true);
+    // A browser can also say that it has WebGL and then not draw with it: then the layer is in no
+    // frame, though its islands are in view. Not before a first frame, for a tab out of sight.
+    requestAnimationFrame(() => setTimeout(() => {
+      const inView = islandsInView(extentOnScreen(), entry.islands || {}).length > 0;
+      if (dataLayer !== layer || lost || !inView || getUid(source) in wantedPieces) return;
+      // OpenLayers fails in every frame that has this layer, before it says that the map has moved,
+      // and the number and the address would stay at the old place.
+      for (const canvas of canvases()) givenUp.add(canvas);
+      map.removeLayer(layer);
+      setLost(true);
+    }, GIVEN_BACK_WITHIN));
     el('caption').textContent = caption();      // it can say "zoomed out" from here on
     status(readyText());
   } catch (err) {
@@ -1514,10 +1525,16 @@ function setLayer(name, {year, since, period} = {}) {
     renderReadout(scope());
     renderLegend();
     status(readyText());
+  } else if (def.kind === 'trend' && state.year !== before) {
+    // Another year of the trend is another part of the file, as with its slider. The picture of the
+    // year before must not stay under this one's name. If something was wrong, from the start.
+    if (same && !good) reading.layer = null;
+    showLayer();
   } else {
-    // Another year of the trend is another part of the file, as with its slider. All the rest of
-    // the same layer is what "Try again" does: what is drawn stays until the new one is complete.
-    showLayer(same && !good);
+    // What "Try again" does: what is drawn stays until the new one is complete, and shows the year,
+    // or the period, of the link meanwhile.
+    if (same) for (const layer of [dataLayer, kept]) layer?.updateStyleVariables(variables());
+    showLayer(same);
   }
   // The map stays where it is, so no moveend asks for the number of this place. Not after the
   // file is open: it can be slow, and until then the number would be that of all the islands.

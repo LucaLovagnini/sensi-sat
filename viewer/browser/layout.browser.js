@@ -9,7 +9,7 @@
 import test, {after, before} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ENGINE, drawn, open, openMap, publishedTotal, start, stop} from './site.mjs';
+import {CANVASES, ENGINE, drawn, open, openMap, publishedTotal, start, stop} from './site.mjs';
 import {numberFormat} from '../number.js';
 import {textsOf} from '../text.js';
 
@@ -1040,12 +1040,6 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     assert.doesNotMatch(await page.locator('#panel').innerHTML(), /onerror/);
   }));
 }
-
-// Each layer, and each step of the GHSL slider, draws on a new canvas and gives the one before back at
-// once. Safari's engine goes on counting those for a while, and says so in the console from the
-// sixteenth on.
-const CANVASES = [/^console: There are too many active WebGL contexts on this page, the oldest context will be lost\. \([^)]*\)$/,
-                  /^console: WebGL: INVALID_OPERATION: loseContext: context already lost \([^)]*\)$/];
 
 test('another layer is shown where the map is, and a link without a place shows all the islands', () => openMap({...DESKTOP, expected: CANVASES}, async (page) => {
   const opened = await viewOf(page);
