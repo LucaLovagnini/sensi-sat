@@ -222,7 +222,7 @@ function functionSource(name) {
 /** Elements that remember what was set on them, made when they are asked for. */
 function fakeElements() {
   const made = {};
-  return (id) => (made[id] ??= {style: {}, classList: {toggle() {}}, parentElement: {style: {}},
+  return (id) => (made[id] ??= {style: {}, setAttribute(name, value) { this[name] = value; }, classList: {toggle() {}}, parentElement: {style: {}},
                                 dispatchEvent() { this.oninput?.({target: this}); }});
 }
 
@@ -284,15 +284,18 @@ test('Play goes on to the end and round again, and rests on the years the regist
   slider.oninput = () => seen.push(+slider.value);
   el('play').onclick();
   assert.equal(el('play').title, T.controls.stop, 'while it plays, the button is not called Stop');
+  assert.equal(el('year-out')['aria-live'], 'off', 'a screen reader is given every year that goes by');
   for (let i = 0; i < 6; i++) timers.at(-1).run();
   assert.deepEqual(seen, [1949, 1950, 1951, 1948, 1949, 1950]);
   const waits = timers.map(({wait}) => wait);
   assert.deepEqual([waits[2], waits[6]].map((w) => w >= 1000), [true, true], 'it does not rest on 1950');
   assert.ok([waits[0], waits[1], waits[3], waits[4], waits[5]].every((w) => w < 300), 'it rests on another year');
+  const next = timers.length - 1;
   el('play').onclick();
+  assert.equal(el('year-out')['aria-live'], 'polite');
   assert.equal(state.playing, null, 'a second click stops it');
   assert.equal(el('play').title, 'Play', 'after it stops, the button is still called Stop');
-  timers.at(-1).run();
+  timers[next].run();
   assert.equal(seen.length, 6, 'it went on after it was stopped');
 });
 

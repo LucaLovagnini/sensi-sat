@@ -146,6 +146,10 @@ for (const [name, screen] of both(SCREENS)) {
         if (UNTIMED.includes(id) || id === 'density-trend') continue;
         await page.click('#viewmodes [data-mode=since]');
         assert.deepEqual(await hidden(page, screen.height === PHONE.height ? [...wanted, '#legend'] : wanted), [], `${id}, Added since`);
+        // The longest warning about the number.
+        if (id !== 'buildings-dated' || screen.touch) continue;
+        await page.locator('#year').evaluate((slider) => { slider.value = 1950; slider.dispatchEvent(new Event('input')); });
+        assert.deepEqual(await hidden(page, [...wanted, '#precision-note']), [], `${id}, Added since 1950`);
       }
     }));
 
@@ -814,9 +818,20 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     await page.locator('#year').evaluate((slider) => { slider.value = slider.max; slider.dispatchEvent(new Event('input')); });
     await page.waitForFunction(() => Number(document.querySelector('#year').value) < 1950);
     await is(stopIt, '❙❙');
+    // A screen reader is not given every year that goes by, and is given the last one, once.
+    const live = () => page.locator('#year-out').getAttribute('aria-live');
+    assert.equal(await live(), 'off');
+    await page.evaluate(() => {
+      const out = document.querySelector('#year-out');
+      window.said = [];
+      new MutationObserver(() => { if (out.getAttribute('aria-live') === 'polite') window.said.push(out.textContent); })
+        .observe(out, {childList: true, characterData: true, subtree: true});
+    });
     await page.keyboard.press('Enter');
     await is(play, '►');
+    assert.equal(await live(), 'polite');
     await rests();
+    assert.deepEqual(await page.evaluate(() => window.said), [await year()]);
 
     // Another layer opens on its own year, at rest, also when there was no button in between.
     for (const id of ['settlement-era-a', 'covered-agriculture']) {

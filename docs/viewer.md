@@ -149,7 +149,8 @@ layer opens in "State at year".
 **The round button plays the years**, and goes round again after the last one. While they play it
 is called "Stop", and its picture and its name change in one step (`setPlaying` in `app.js`).
 Moving the slider does not stop it: the years play on from there. Another layer does, because it
-opens on a year of its own, and some layers have no button to stop it with.
+opens on a year of its own, and some layers have no button to stop it with. A screen reader is
+not given the years that go by (`aria-live`), only the one where it stops.
 
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented
@@ -672,16 +673,23 @@ does not read Spanish: that a sentence says what the English says is judged by t
 who reviews the pull request.
 
 ## 9. On a phone, and the test in a real browser
-<!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84); measured:the panel in Chromium at 1366 × 650, 1536 × 730, 1133 × 744 and 1280 × 800, in both languages and at every year of the slider, 2026-12-26 @ 2026-12-26 -->
+<!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84); measured:the panel in Chromium at 1366 × 650, 1536 × 730, 1133 × 744 and 1280 × 800, in both languages and at every year of the slider, with the usual letters, 2026-12-26 @ 2026-12-26 -->
 
 On a phone the panel used to open on the basemap buttons, the layer menu and a long note. The
 slider, the number and the legend came after them, so nobody saw them without scrolling. On a
 small screen the order is now: layer, year, number, the warning about the year if there is one,
 legend, the warning about a zoomed-out picture, chart, the other notes, basemap, links. A small
 screen is one up to 760 px wide or 500 px high, so a phone on its side counts too. A larger
-screen keeps the old order, with one change: the number comes directly under the slider, before
-every warning and the legend, as on a phone. Above it, the warnings pushed it below the edge of a
-laptop's panel in "Added since", and moved it each time one of them came or went.
+screen keeps the old order, with three changes:
+
+- the number comes directly under the slider, before every warning and the legend, as on a phone.
+  Above it, the warnings pushed it below the edge of a laptop's panel in "Added since", and moved
+  it each time one of them came or went;
+- the note about the change of method comes after the legend. It has five lines, and before the
+  legend it pushed it below the edge at 1536 × 730;
+- on a screen lower than 800 px, the note about "Added since" comes after both. Above the slider,
+  it pushed the warning about rounded years, which is about the number, below the edge at
+  1366 × 650.
 
 - **The map keeps 40 % of an upright screen** and the panel takes 60 %, or 360 px if that is
   more: a short phone needs that much to show the number. The panel never takes more than 75 %,
@@ -690,17 +698,10 @@ laptop's panel in "Added since", and moved it each time one of them came or went
   screen lower than 1080 px. On a laptop, 1280 × 800, the number was 144 px below the edge of
   the panel, and now it is in sight, in "Added since" too, down to 1366 × 650. From 1080 px of
   height up the note is open and there is no button, except where the screen is up to 760 px wide.
-- **On a low screen the end of the legend can still need a scroll**, mostly because the warning
-  about rounded years comes before it on "Buildings, dated":
-
-  | screen | when |
-  |---|---|
-  | 1536 × 730 | "Added since" on "Buildings, dated", on the round years up to 1980 |
-  | 1133 × 744, a tablet | the same, on every year up to 1980 |
-  | 1366 × 650 | the same (in Spanish on every year); "State at year" on "Buildings, dated", on the round years up to 1980; "Added since" on "Settlement extent to 2015" |
-
-- **The note about the change of method comes after the legend**, on every screen. It has five
-  lines, and before the legend it pushed it below the edge at 1536 × 730.
+- **What can still need a scroll on a low laptop**, with the usual letters: at 1366 × 650 the end
+  of the legend, on the round years of "Buildings, dated" up to 1980, and the note about "Added
+  since". At 1536 × 730 and on a tablet of 1133 × 744 the legend is in sight at every year, and
+  that note can be below the edge.
 - **The button is hidden until `app.js` can answer it.** Without the script, the note and the
   link in it are simply there.
 - **Warnings that depend on the year or the zoom are never folded.** When there is more below,
@@ -711,7 +712,7 @@ laptop's panel in "Added since", and moved it each time one of them came or went
   be touched. A laptop with a mouse too has them only from 800 px of height up.
 - **`order` in `style.css` moves the picture, not the Tab key or a screen reader.** So
   `arrangePanel` in `app.js` puts the blocks in the same order. It asks `style.css` whether
-  the screen is small (`--small-screen`), so the sizes are written in one place.
+  the screen is small or low (`--small-screen`, `--low-screen`), so the sizes are written in one place.
 - **The chart (§10) comes after the legend and the warning about a zoomed-out picture.** What the
   map can make a reader believe matters more than the chart: the browser test asks for the whole
   warning in sight as the map opens. At 1280 × 800 the curve is in sight too. On a phone it is

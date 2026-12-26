@@ -1160,26 +1160,30 @@ function syncTimeControls() {
 }
 
 /* ------------------------------------------------------------- small screens */
-/** Whether style.css draws the panel in its order for small screens. Only it knows the sizes. */
-const smallScreen = () => getComputedStyle(el('panel')).getPropertyValue('--small-screen').trim() === 'yes';
-let arrangedForSmall = false;
+/** Which order the panel has: 'small', 'low' or neither, ''. Only style.css knows the sizes. */
+const screenKind = () => {
+  const style = getComputedStyle(el('panel'));
+  return ['small', 'low'].find((kind) => style.getPropertyValue(`--${kind}-screen`).trim() === 'yes') ?? '';
+};
+let arrangedFor = '';
 
 /**
  * Put the blocks of the panel in the order they are seen in, for the keyboard and for screen
  * readers.
  *
- * style.css alone decides where each block is drawn. But `order` moves only the picture: the
- * Tab key would still go to the basemap first, which a small screen shows last, and a screen
- * reader would reach the number after the warnings about it. The notes that leave
- * #time-controls are empty on a layer without a slider, so they need not be hidden with it.
+ * On a small screen style.css decides where each block is drawn. But `order` moves only the
+ * picture: the Tab key would still go to the basemap first, which a small screen shows last, and
+ * a screen reader would reach the note about "Added since" before the year and the number. On a
+ * low laptop that note comes after the legend, so that the number and its warning are in sight.
+ * It is empty on a layer without a slider, so it need not be hidden with #time-controls.
  * Not on every resize, because a control that moves loses the keyboard focus. When it does
  * move, it gets the focus back, and the panel scrolls to it if it is out of sight.
  */
 function arrangePanel() {
   // For a moment after a release, a visitor can have the new script and the page before it,
   // where the blocks have no names. They stay where they are.
-  if (!el('basemap-field') || smallScreen() === arrangedForSmall) return;
-  arrangedForSmall = !arrangedForSmall;
+  if (!el('basemap-field') || screenKind() === arrangedFor) return;
+  arrangedFor = screenKind();
   // An older page can lack one of them, such as the chart.
   const blocks = (...ids) => ids.map(el).filter(Boolean);
   const footer = el('panel').querySelector('footer'), yearRow = document.querySelector('.year-row');
@@ -1187,13 +1191,14 @@ function arrangePanel() {
   // A tap or a click leaves the focus on a button too. Only the keyboard needs it in sight.
   // An older browser does not know the selector, and `matches` would throw.
   const byKeyboard = CSS.supports('selector(:focus-visible)') && Boolean(focused?.matches(':focus-visible'));
-  if (arrangedForSmall) {
+  if (arrangedFor === 'small') {
     footer.before(...blocks('readout', 'precision-note', 'legend', 'caption', 'growth', 'mode-note',
                             'seam-note', 'basemap-field'));
   } else {
     el('layer-field').before(el('basemap-field'));
     yearRow.before(el('mode-note'));
-    footer.before(...blocks('readout', 'precision-note', 'legend', 'seam-note', 'caption', 'growth'));
+    footer.before(...blocks('readout', 'precision-note', 'legend', 'seam-note',
+                            ...(arrangedFor === 'low' ? ['mode-note'] : []), 'caption', 'growth'));
   }
   if (document.activeElement !== focused && focused?.getClientRects().length) {
     focused.focus({preventScroll: !byKeyboard, focusVisible: byKeyboard});
@@ -1215,6 +1220,8 @@ function setPlaying(on) {
   button.classList.toggle('on', on);
   button.innerHTML = `<span aria-hidden="true">${on ? '&#10073;&#10073;' : '&#9658;'}</span>`;
   button.title = on ? T.controls.stop : playName;
+  // A screen reader says the year when it changes. Not eight times a second.
+  el('year-out').setAttribute('aria-live', on ? 'off' : 'polite');
 }
 
 function setLayer(name) {
@@ -1315,7 +1322,12 @@ function init(catalog) {
   };
 
   el('play').onclick = () => {
-    if (state.playing) { setPlaying(false); return; }
+    if (state.playing) {
+      setPlaying(false);
+      // Written again, a moment after it may be said again: where it stopped is said once.
+      setTimeout(() => { el('year-out').textContent = el('year-out').textContent; }, 100);
+      return;
+    }
     setPlaying(true);
     const slider = el('year');
     // A year the register uses for "date unknown" looks like a building boom when it goes

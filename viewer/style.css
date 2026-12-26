@@ -218,14 +218,19 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #growth summary { padding: 13px 0; }
   .attrib { font-size: 12px; }
   .attrib a { display: inline-block; padding: 13px 0; font-size: 13px; }
-  /* Inside a sentence: more room to touch, without moving the lines apart. */
-  .note a { padding: 15px 6px; margin: 0 -6px; }
+  /* Inside a sentence: more room to touch, without moving the lines apart. Safari scrolls to the
+     words alone, unless told of that room. */
+  .note a { padding: 15px 6px; margin: 0 -6px; scroll-margin: 15px 0; }
 }
+
+/* A low laptop, or a tablet on its side: app.js puts the note about "Added since" after the
+   legend. */
+@media (max-height: 799px) { #panel { --low-screen: yes; } }
 
 /* A small screen: a phone, upright or on its side. --small-screen tells app.js.
    First what a visitor came for, in this order: the layer, the year, the number, the
-   legend. #time-controls gives up its box so that the number can stand between the slider
-   and the warnings. */
+   legend. #time-controls gives up its box so that the note about "Added since", which is in
+   it, can come after them. */
 @media (max-width: 760px), (max-height: 500px) {
   #panel {
     --small-screen: yes;
