@@ -7,6 +7,7 @@ the one function of `upload_r2.py` that uploads.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import itertools
 import json
@@ -211,6 +212,9 @@ def server(tmp_path, monkeypatch):
 
     def put(path, bucket, prefix=""):
         key = path.relative_to(upload_r2.DATA).as_posix()
+        if key == server.lands_then_stops:
+            online[key] = path.read_bytes()
+            raise KeyboardInterrupt
         if key == server.interrupted or len(server.sent) >= server.killed_after:
             raise KeyboardInterrupt
         if key in server.broken:
@@ -254,7 +258,7 @@ def server(tmp_path, monkeypatch):
         return upload_r2.main()
 
     class server:
-        sent, asked, broken, interrupted, killed_after = [], [], set(), None, 99
+        sent, asked, broken, interrupted, lands_then_stops, killed_after = [], [], set(), None, None, 99
     server.online, server.release, server.upload, server.folder = online, release, upload, tmp_path
     return server
 
@@ -423,18 +427,19 @@ def test_after_a_failure_the_same_command_sends_the_rest(server):
     assert server.sent == ["statistics/layers.json", "index.json"]
 
 
+@pytest.mark.parametrize("landed", [False, True], ids=["", "landed, not recorded"])
 @pytest.mark.parametrize("at", ["catalog.json", "statistics/layers.json", "index.json"])
-def test_the_way_back_works_after_an_upload_that_was_interrupted(server, at):
+def test_the_way_back_works_after_an_upload_that_was_interrupted(server, at, landed):
     """The record was written at the end only. Then the way back found nothing to send, and
     said that all was well, while the server had half of the new release."""
     server.release("2000-01-01", raster="a")
     assert server.upload() == 0
     before = {key: value for key, value in server.online.items() if not key.startswith("versions/")}
     server.release("2000-01-02", raster="b")
-    server.interrupted = at
+    setattr(server, "lands_then_stops" if landed else "interrupted", at)
     with pytest.raises(KeyboardInterrupt):
         server.upload()
-    server.interrupted = None
+    server.interrupted = server.lands_then_stops = None
     kept, = (server.folder / "releases").iterdir()
     shutil.rmtree(server.folder / "dist")
     shutil.copytree(kept, server.folder / "dist")
@@ -618,19 +623,38 @@ def test_a_release_made_elsewhere_is_seen_without_a_record(server, monkeypatch, 
     assert server.upload() == 0
 
 
+@pytest.mark.parametrize("stopped_after", range(1, 15))
+def test_a_forced_upload_that_stopped_is_ended_by_the_plain_command(server, monkeypatch, stopped_after):
+    """The old record must not come back as true once the index online is known."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    before, record = dict(server.online), upload_r2.MANIFEST.read_text()
+    server.release("2000-01-02", raster="b")
+    assert server.upload() == 0                                  # as if from the other copy
+    upload_r2.MANIFEST.write_text(record)
+    server.release("2000-01-01", raster="a")
+    server.killed_after = stopped_after
+    with monkeypatch.context() as forced, contextlib.suppress(KeyboardInterrupt):
+        forced.setattr(sys, "argv", [*sys.argv, "--force"])
+        server.upload()
+    server.killed_after = 99
+    assert server.upload() == 0
+    assert {key: server.online[key] for key in before} == before
+
+
 @pytest.mark.parametrize("landed", [False, True])
 def test_an_upload_that_stopped_at_the_index_goes_on(server, monkeypatch, landed):
     """Whether index.json had arrived or not, the same command ends it, and asks for no --force."""
     server.release("2000-01-01", raster="a")
     assert server.upload() == 0
     server.release("2000-01-02", raster="b")
-    server.interrupted = "index.json"
+    setattr(server, "lands_then_stops" if landed else "interrupted", "index.json")
     with pytest.raises(KeyboardInterrupt):
         server.upload()
-    if landed:
-        server.online["index.json"] = (server.folder / "dist" / "data" / "index.json").read_bytes()
-    server.interrupted = None
-    assert server.upload() == 0 and server.sent == ["index.json"]
+    server.interrupted = server.lands_then_stops = None
+    assert server.upload() == 0 and server.sent == ([] if landed else ["index.json"])
+    assert json.loads(server.online["index.json"])["version"] == "2000-01-02"
+    assert upload_r2.SENDING not in json.loads(upload_r2.MANIFEST.read_text())
     assert len(list((server.folder / "releases").iterdir())) == 2
 
 

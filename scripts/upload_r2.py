@@ -55,6 +55,8 @@ DATA = ROOT / "dist" / "data"
 RELEASES = ROOT / "releases"
 MANIFEST = ROOT / ".r2-manifest.json"
 BUCKET = "sensisat-data"
+#: A line of the record: the index.json that an upload was sending when it stopped, which may have arrived.
+SENDING = "index.json, being sent"
 
 #: Served content types. R2 does not guess, and a .tif sent as application/octet-stream
 #: still decodes, but the catalogue and index must be JSON or the viewer's fetch fails.
@@ -239,8 +241,8 @@ def main() -> int:
         there = hashlib.sha256(online.encode()).hexdigest()
         version = json.loads(online).get("version", "without a name")
         here = digest(DATA / "index.json")
-        # Ours is the one this copy sent last, or this very one, sent by an upload that then stopped.
-        elsewhere = there not in (recorded.get("index.json"), here)
+        # Ours is the one this copy sent last, or was sending when it was stopped, or this very one.
+        elsewhere = there not in (recorded.get("index.json"), recorded.get(SENDING), here)
         if there != here and not args.allow_index:
             print(f"REFUSING to overwrite index.json (data version online: {version}): the deployed viewer reads it, and "
                   f"a shape it does not understand breaks the live map silently.\n"
@@ -253,6 +255,10 @@ def main() -> int:
         if (there != here and not args.allow_index) or (elsewhere and not args.force):
             print("Nothing was sent.")
             return 3
+        if elsewhere:
+            recorded.clear()                            # it knows nothing of that release
+        recorded["index.json"] = there                  # as just read, whatever the record said
+        recorded.pop(SENDING, None)
     if args.prefix:
         print(f"uploading under prefix {args.prefix!r} — production keys untouched")
     now = {f.relative_to(DATA).as_posix(): digest(f) for f in files}
@@ -281,7 +287,8 @@ def main() -> int:
     if not todo:
         print("  nothing changed — the rasters are immutable, so this is the normal case.")
         if live:
-            keep_release()                      # the pages may have
+            write_record(recorded)              # of an upload that stopped after its last file
+            keep_release()                      # the pages may have changed
         return 0
 
     # In the order things point at each other: the rasters; the copy of the version, and the file
@@ -303,11 +310,14 @@ def main() -> int:
             continue
         if live:
             # From here until each has landed nobody knows what the server has. An upload that is
-            # interrupted must leave a record that says so, or the way back would skip them. Not
-            # index.json: it goes alone, and the live one is read at every start.
-            for f in step:
-                if f != DATA / "index.json":
-                    recorded.pop(f.relative_to(DATA).as_posix(), None)
+            # interrupted must leave a record that says so, or the way back would skip them.
+            # index.json goes alone, and the live one is read at every start: there the record
+            # says what was being sent, so that it is known as ours.
+            for key in (f.relative_to(DATA).as_posix() for f in step):
+                if key == "index.json":
+                    recorded[SENDING] = now[key]
+                else:
+                    recorded.pop(key, None)
             write_record(recorded)
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for path, ok, msg in pool.map(lambda f: put(f, args.bucket, args.prefix), step):
@@ -319,6 +329,8 @@ def main() -> int:
                     failed.append(key)
                 elif live:
                     recorded[key] = now[key]
+                    if key == "index.json":
+                        recorded.pop(SENDING, None)
                     write_record(recorded)
     if failed:
         waiting = f", and {len(held)} that point at them were not sent" if held else ""
