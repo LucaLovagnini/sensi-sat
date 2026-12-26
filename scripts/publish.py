@@ -37,7 +37,9 @@ import re
 import shutil
 import subprocess
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import numpy as np
 
@@ -405,6 +407,11 @@ def _not_published(directory: str, names: list[str]) -> set[str]:
 #: file gathered from each package's own licence file.
 NOTICES = "THIRD-PARTY-NOTICES.txt"
 _LICENCE_FILE = re.compile(r"(?i)^(licen[cs]e|copying|notice)(\.(md|txt))?$")
+#: The full text of a licence, by its SPDX name (the short standard name in package.json),
+#: for a package that declares it and ships no copy. Apache-2.0 asks whoever passes the
+#: code on to include the licence, and lerc's package has none (issue #41). Only for a
+#: licence whose text is the same for everybody: MIT and BSD name the author in it.
+LICENCE_TEXTS = ROOT / "scripts" / "licences"
 
 
 def runtime_packages(lock: Path = VIEWER / "package-lock.json") -> list[str]:
@@ -428,8 +435,8 @@ def third_party_notices(modules: Path = VIEWER / "node_modules",
                         lock: Path = VIEWER / "package-lock.json") -> str:
     """The text of THIRD-PARTY-NOTICES.txt: per package, its name, version, declared
     licence and the full text of its licence file. A package that ships no licence
-    file (lerc, today) is listed with its declared licence and its repository, so it
-    is visible rather than silently left out."""
+    file (lerc, today) gets the text of the licence it declares, from LICENCE_TEXTS.
+    One whose licence is not there stops the publication: its text has to be found."""
     modules = Path(modules)
     if not modules.exists():
         # Refuse rather than ship the site without the notices its code requires.
@@ -439,7 +446,8 @@ def third_party_notices(modules: Path = VIEWER / "node_modules",
            "=" * 56, "",
            "The map's JavaScript bundles the open-source packages below. Each is listed",
            "with its version, its declared licence and that licence's full text, as",
-           "shipped in the package. Written by scripts/publish.py.", ""]
+           "shipped in the package or, where it ships none, as published by the licence's",
+           "author. Written by scripts/publish.py.", ""]
     for path in runtime_packages(lock):
         root = modules / path
         name = path.split("node_modules/")[-1]
@@ -451,8 +459,13 @@ def third_party_notices(modules: Path = VIEWER / "node_modules",
         if not files:
             repo = meta.get("repository")
             repo = repo.get("url") if isinstance(repo, dict) else repo
-            out += ["(no licence file in the package; declared licence above"
-                    + (f"; source: {repo}" if repo else "") + ")"]
+            text = LICENCE_TEXTS / f"{meta.get('license')}.txt"
+            if not text.exists():
+                raise SystemExit(f"  refusing to assemble dist/: the package {path} ships no licence file, and "
+                                 f"{text.relative_to(ROOT)} does not exist. Find the text its licence asks "
+                                 f"us to include.")
+            out += ["(the package ships no licence file; the text of its declared licence follows"
+                    + (f"; source: {repo}" if repo else "") + ")", "", text.read_text().strip("\n")]
         for f in files:
             out += ["", f.read_text(errors="replace").strip()]
         out.append("")
@@ -539,6 +552,50 @@ def broken_published_links(data_dir: Path) -> list[str]:
     return broken
 
 
+class _Links(HTMLParser):
+    """Every address in a page's href, src and poster attributes. Comments are not read: on a
+    Spanish page they hold the English, whose addresses are one folder out."""
+
+    def __init__(self, page: str) -> None:
+        super().__init__()
+        self.found: list[str] = []
+        self.feed(page)
+
+    def handle_starttag(self, tag, attrs):
+        self.found += [value for name, value in attrs if name in ("href", "src", "poster") and value]
+
+
+def broken_page_links(site_dir: Path) -> list[str]:
+    """Every link from one published page to another file of the site that is not there.
+
+    Read from dist/site/ once it is assembled, because one target exists nowhere else:
+    THIRD-PARTY-NOTICES.txt is written by `copy_tree`, and a new name for it would leave
+    the pages with a link that answers 404 (issue #41). The map's own sentences have
+    links too, in the bundle, and a browser reads those from the page the map is on.
+
+    Links to other sites are opened by scripts/verify_m4b.py, which needs the network.
+    """
+    site_dir = Path(site_dir).resolve()
+    in_the_map = re.findall(r"""href=\\?["']([^"'\\]+)""", (site_dir / "app.bundle.js").read_text())
+    broken = []
+    for page in sorted(site_dir.rglob("*.html")):
+        html = page.read_text()
+        links = _Links(html).found + (in_the_map if "app.bundle.js" in html else [])
+        for link in sorted(set(links)):
+            url = urlsplit(link)
+            if (url.scheme or url.netloc) and (url.scheme, url.netloc) != ("https", "sensisat.org"):
+                continue                                    # another site, or mailto:, data:
+            path = unquote(url.path)
+            if not path and not url.netloc:
+                continue                                    # a place in the same page
+            target = (site_dir / path.lstrip("/") if url.netloc or path.startswith("/") else page.parent / path).resolve()
+            # The host serves es/ from es/index.html, and /how-it-works from how-it-works.html.
+            files = [target / "index.html"] if target.is_dir() else [target, target.with_name(target.name + ".html")]
+            if not (target.is_relative_to(site_dir) and any(f.is_file() for f in files)):
+                broken.append(f"  {page.relative_to(site_dir)} -> {link}")
+    return broken
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -619,7 +676,7 @@ def main() -> int:
           f"{(DATA / 'index.json').stat().st_size / 1024:.1f} KiB "
           f"(replaces a 64-request STAC walk)")
 
-    broken = broken_published_links(DATA)
+    broken = broken_published_links(DATA) + broken_page_links(SITE)
     if broken:
         print(f"\n  FAIL: {len(broken)} published links point at nothing a reader can fetch:")
         print("\n".join(broken[:12]))

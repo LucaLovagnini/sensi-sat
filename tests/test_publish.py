@@ -675,6 +675,61 @@ def test_every_runtime_package_has_its_notice_in_the_shipped_file():
         assert f"\n{name} " in text, f"{path} is bundled but has no entry in the notices"
     assert "OpenLayers Contributors" in text, "the OpenLayers BSD notice is missing"
     assert "Permission is hereby granted" in text, "no MIT notice text was included"
+    lerc = text.split("\nlerc ")[1].split("-" * 78)[0]
+    assert "END OF TERMS AND CONDITIONS" in lerc, "lerc is under Apache-2.0, which asks for a copy of the licence"
+
+
+def test_a_package_without_a_licence_file_gets_the_text_or_stops_the_publication(tmp_path):
+    from publish import third_party_notices
+
+    root = tmp_path / "node_modules" / "bare"
+    root.mkdir(parents=True)
+    lock = tmp_path / "package-lock.json"
+    lock.write_text(json.dumps({"packages": {"": {}, "node_modules/bare": {"version": "1.0.0"}}}))
+    package = {"version": "1.0.0", "repository": {"url": "https://example.org/bare"}}
+    (root / "package.json").write_text(json.dumps({**package, "license": "Apache-2.0"}))
+    text = third_party_notices(tmp_path / "node_modules", lock)
+    assert "\nbare 1.0.0 — Apache-2.0\n" in text and "https://example.org/bare" in text
+    assert "Version 2.0, January 2004" in text and "END OF TERMS AND CONDITIONS" in text
+
+    # An MIT text names its author, so there is none to fall back on.
+    (root / "package.json").write_text(json.dumps({**package, "license": "MIT"}))
+    with pytest.raises(SystemExit, match="bare ships no licence file"):
+        third_party_notices(tmp_path / "node_modules", lock)
+
+
+def test_every_link_between_the_published_pages_leads_to_a_published_file(tmp_path):
+    """On a site assembled as copy_tree does, links as a browser reads them. The notices
+    exist only there, so no check on the repository can see their name change."""
+    from publish import broken_page_links
+
+    site = tmp_path / "site"
+    for name in viewer_files():
+        (site / name).parent.mkdir(parents=True, exist_ok=True)
+        if (VIEWER / name).exists():
+            shutil.copy2(VIEWER / name, site / name)
+        else:
+            (site / name).touch()                           # the built files, not in git
+    bundle = site / "app.bundle.js"
+    bundle.write_text("""a='<a href="about-the-data.html#accuracy">';b="<a href=\\"es/\\">"[0]""")
+    (site / NOTICES).touch()
+    # From es/, the second link of the script points at es/es/: the only one that is wrong.
+    assert broken_page_links(site) == ["  es/index.html -> es/"]
+    bundle.write_text("")
+    assert broken_page_links(site) == []
+
+    (site / NOTICES).rename(site / "NOTICES.txt")
+    assert broken_page_links(site) == [f"  about-the-data.html -> {NOTICES}",
+                                       f"  es/about-the-data.html -> ../{NOTICES}"]
+    (site / "NOTICES.txt").rename(site / NOTICES)
+
+    page = site / "how-it-works.html"
+    for link, good in {"https://sensisat.org/es/about-the-data": True, "/about-the-data": True, "es/": True,
+                       "https://sensisat.org/gone": False, "gone.png": False, "pictures/": False,
+                       "../outside.txt": False, "https://example.org/gone": True, "#here": True}.items():
+        page.write_text(f'<!-- <a href="old.html"> --><a class="x" href="{link}">')
+        (tmp_path / "outside.txt").touch()
+        assert broken_page_links(site) == ([] if good else [f"  how-it-works.html -> {link}"]), link
 
 
 # --- the pages: what they link to, and what they tell other sites ---------
