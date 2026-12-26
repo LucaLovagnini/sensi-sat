@@ -101,8 +101,8 @@ before publishing.
 reproject. A GeoTIFF source whose projection differs from the view simply never
 renders, with nothing in the console to say why. So the view is EPSG:4326 (the
 registry code for plain longitude and latitude), the projection the COGs are already
-in, and the *basemap* is the thing reprojected — which an ordinary raster tile layer
-handles fine.
+in. A basemap in another projection can be bent to it, which an ordinary raster tile layer
+does; IGN gives the grey map in degrees already, so nothing is bent (§11).
 
 **The map cannot be turned** (`enableRotation: false`). North is always up, so there is no button
 to straighten it, and two fingers only move and zoom.
@@ -906,7 +906,7 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
 - **It is asked for in degrees**, the projection of our view. IGN cuts the same map for several
   projections. Esri's had to be bent by the browser, which blurred it and left thin lines between
   the squares. IGN's calls the grid EPSG:4258; the difference from ours is less than a metre.
-- **It stops at zoom 16, as Esri's did, and is stretched beyond.** IGN offers three more levels.
+- **It stops at zoom 16, as Esri's did, and is stretched beyond.** IGN offers four more levels.
   But most of their squares are drawn when somebody asks: 4 to 7 s each, against 0.2 s for the
   others, and one did not come in 30 s.
 - **It is drawn at 65 % over white.** As IGN draws it, its names, its relief and its blue sea

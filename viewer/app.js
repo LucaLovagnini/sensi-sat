@@ -451,7 +451,7 @@ const PNOA_LAST_YEAR = PNOA_YEARS[PNOA_YEARS.length - 1];
  */
 const VIEW = 'EPSG:4326';
 const IGN_DEGREES = new TileGrid({
-  origin: [-180, 90], tileSize: 256,
+  extent: [-180, -90, 180, 90], origin: [-180, 90], tileSize: 256,
   resolutions: Array.from({length: 16}, (_, z) => 180 / 256 / 2 ** z),
 });
 
@@ -644,8 +644,8 @@ setBasemap('light');
  * The view is EPSG:4326 — the projection our COGs are already in — and NOT the
  * usual EPSG:3857. This is forced, not a preference: a WebGLTileLayer cannot
  * reproject, so a GeoTIFF source whose projection differs from the view simply
- * never renders, with no error to say why. The basemap is the piece that gets
- * reprojected instead, which an ordinary raster TileLayer does support.
+ * never renders, with no error to say why. The basemap does not have to be: an ordinary
+ * raster TileLayer can bend it to the view, though IGN gives its map in degrees already.
  *
  * The attribution control is made NON-collapsible. OpenLayers' default starts
  * collapsed behind a small "i" button, so no basemap credit was visible until a

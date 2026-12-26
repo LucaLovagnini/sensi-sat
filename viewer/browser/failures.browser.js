@@ -832,6 +832,31 @@ for (const [name, screen] of both(SCREENS)) {
     }));
 }
 
+test('what is asked of IGN, and how it is drawn', () => visitWithout(DESKTOP, () => false, async (page, ign) => {
+  await drawn(page, 'buildings-dated');
+  const near = (colour, wanted) => assert.ok(colour.every((v, i) => Math.abs(v - wanted[i]) <= 2), `${colour}, not ${wanted}`);
+  const asks = async (wanted) => {
+    for (let i = 0; i < 100 && !ign.asked.some(wanted); i++) await page.waitForTimeout(50);
+    assert.ok(ign.asked.some(wanted), `not asked: ${ign.asked.slice(-3).join('  ')}`);
+  };
+  await page.waitForTimeout(500);
+  // The test's squares are (200, 200, 205). The map is at 65 % over white, a photograph is as it is.
+  near(await cornerOf(page), [219, 219, 222]);
+  await chooseBackground(page, 'pnoa');
+  await asks((url) => url.pathname === '/wms-inspire/pnoa-ma' && url.searchParams.get('LAYERS') === 'OI.OrthoimageCoverage');
+  await page.waitForTimeout(500);
+  near(await cornerOf(page), [200, 200, 205]);
+  await chooseBackground(page, 'light');
+  await page.evaluate(() => {
+    const view = window.sensisat.map.getView();
+    view.setCenter([-15.42, 28.14]);
+    view.setResolution(180 / 256 / 2 ** 14);
+  });
+  // A square of IGN's grid in degrees, the port of Las Palmas: opened by hand on 2026-12-26.
+  await asks((url) => url.href === 'https://www.ign.es/wmts/ign-base?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=IGNBase-gris'
+    + '&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=EPSG:4258&TILEMATRIX=14&TILEROW=5630&TILECOL=14980');
+}));
+
 test('photographs that do not come are said like the map, and only while they are on it', () =>
   visitWithout(DESKTOP, (url) => !url.pathname.startsWith('/wmts/'), async (page, ign, {problems}) => {
     await drawn(page, 'buildings-dated');
