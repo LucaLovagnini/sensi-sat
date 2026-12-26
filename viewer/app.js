@@ -612,6 +612,10 @@ setBasemap('light');
  */
 const map = new OLMap({
   target: 'map', layers: [base],
+  // How many squares can be on their way at once, counted over all the layers. OpenLayers' own
+  // limit is 16. A server that takes requests and never answers held all sixteen places with the
+  // background, and the layer never came. A screen of 3840 × 2160 can ask for some 250.
+  maxTilesLoading: 1024,
   // OpenLayers has English words of its own for these buttons, so ours are passed in.
   controls: defaultControls({
     zoomOptions: {zoomInTipLabel: T.controls.zoomIn, zoomOutTipLabel: T.controls.zoomOut},

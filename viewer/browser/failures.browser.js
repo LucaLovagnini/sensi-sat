@@ -821,3 +821,12 @@ for (const [name, {language, ...screen}] of both({'a phone': PHONE, 'a desktop':
     });
   });
 }
+
+test('a background server that never answers does not hold the layer back', () => {
+  let held = 0;
+  return open('/', {...DESKTOP, prepare: (page) => page.route(/^https:\/\/www\.ign\.es\//, () => { held += 1; })}, async (page) => {
+    await drawn(page, 'buildings-dated');
+    await paintedAgain(page);
+    assert.ok(held > 16, `only ${held} squares are held, and OpenLayers' own limit is 16`);
+  });
+});

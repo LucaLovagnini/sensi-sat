@@ -924,3 +924,6 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
 - **When squares do not come**, the background is white, so the layer is still readable, and a
   note under the buttons says so. Pressing the button asks for them again. The browser test
   blocks them.
+- **A server that never answers does not hold the layer back.** OpenLayers lets 16 squares be on
+  their way at once, over all the layers, and the background can take every place. The limit is
+  1024 here (`maxTilesLoading`), and a screen of 3840 × 2160 can ask for some 250.
