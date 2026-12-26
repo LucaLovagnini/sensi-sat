@@ -248,7 +248,6 @@ export default {
   controls: {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
-    resetRotation: 'Reset rotation',
     attributions: 'Attributions',
   },
 

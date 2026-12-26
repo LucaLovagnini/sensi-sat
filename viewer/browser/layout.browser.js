@@ -514,19 +514,6 @@ test('with only the text enlarged, the name of the site is whole', () => openMap
   assert.ok(header >= name && name >= 40, `the name has ${name} px and the header ${header}`);
 }));
 
-for (const [name, screen] of both({'a phone': PHONE})) {
-  test(`${name}, with only the text enlarged: the language link leaves the button of a turned map free`, () => openMap(screen, async (page) => {
-    await page.addStyleTag({content: '.language { font-size: 26px !important; }'});
-    await page.evaluate(() => window.sensisat.map.getView().setRotation(0.5));
-    const button = page.locator('.ol-rotate:not(.ol-hidden) button');
-    await button.waitFor({state: 'visible'});
-    const [turned, link] = await Promise.all([button, page.locator('.language a')].map((e) => e.boundingBox()));
-    assert.ok(turned.y >= link.y + link.height, `the button is at ${turned.y} px and the link ends at ${link.y + link.height}`);
-    await button.tap({timeout: 5000});
-    await page.waitForFunction(() => window.sensisat.map.getView().getRotation() === 0);
-  }));
-}
-
 test('the wide letters are wide', () => openMap(PHONE, async (page) => {
   // A machine without either font would test the usual letters twice.
   const [usual, wide] = await page.evaluate(() => {
@@ -719,23 +706,47 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a phone on its s
   });
 }
 
-for (const [name, screen] of both({...PHONES, 'an enlarged page': ENLARGED, 'an enlarged page with wide letters': {...ENLARGED, wide: true},
-                                                  'an enlarged page on a small phone': {width: 180, height: 320, touch: true}, 'a desktop': DESKTOP})) {
-  test(`${name}: a turned map can be put straight, and the language link is not in the way`, () => openMap(screen, async (page) => {
-    // As two fingers do. The button is there only while the map is turned.
-    await page.evaluate(() => window.sensisat.map.getView().setRotation(0.5));
-    const button = page.locator('.ol-rotate:not(.ol-hidden) button');
-    await button.waitFor({state: 'visible'});
-    const boxes = await Promise.all([button, page.locator('.language a')].map((e) => e.boundingBox()));
-    const apart = boxes[0].x >= boxes[1].x + boxes[1].width || boxes[1].x >= boxes[0].x + boxes[0].width
-      || boxes[0].y >= boxes[1].y + boxes[1].height || boxes[1].y >= boxes[0].y + boxes[0].height;
-    assert.ok(apart, `they lie over each other: ${JSON.stringify(boxes)}`);
-    const {x, y, width, height} = boxes[0], map = await page.locator('#map').boundingBox();
-    assert.ok(x >= map.x && x + width <= map.x + map.width && y >= map.y && y + height <= map.y + map.height, 'the button is outside the map');
-    await (screen.touch ? button.tap({timeout: 5000}) : button.click({timeout: 5000}));      // the real element, uncovered
-    await page.waitForFunction(() => window.sensisat.map.getView().getRotation() === 0);
-  }));
-}
+test('two fingers zoom the map, and nothing turns it', () => openMap(PHONE, async (page) => {
+  const view = () => page.evaluate(() => {
+    const now = window.sensisat.map.getView();
+    return {resolution: now.getResolution(), rotation: now.getRotation()};
+  });
+  const before = await view();
+  // Both fingers, a quarter of a turn, moving apart. Drawn as events, which every engine takes.
+  await page.evaluate(() => {
+    const {map} = window.sensisat, box = map.getViewport().getBoundingClientRect();
+    const touch = (type, finger, angle, radius) => {
+      const side = finger === 1 ? 1 : -1, at = {
+        clientX: box.left + box.width / 2 + side * radius * Math.cos(angle),
+        clientY: box.top + box.height / 2 + side * radius * Math.sin(angle)};
+      map.getViewport().querySelector('canvas').dispatchEvent(new PointerEvent(type, {
+        ...at, pointerId: finger + 10, pointerType: 'touch', isPrimary: finger === 1, bubbles: true, cancelable: true,
+        button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1}));
+    };
+    for (const finger of [1, 2]) touch('pointerdown', finger, 0, 40);
+    for (let step = 1; step <= 10; step += 1) for (const finger of [1, 2]) touch('pointermove', finger, step * Math.PI / 20, 40 + 6 * step);
+    for (const finger of [1, 2]) touch('pointerup', finger, Math.PI / 2, 100);
+  });
+  await page.waitForFunction(() => !window.sensisat.map.getView().getAnimating());
+  const after = await view();
+  assert.ok(after.resolution < before.resolution, 'the two fingers did not reach the map');
+  assert.equal(after.rotation, 0);
+}));
+
+test('the mouse with Alt and Shift does not turn the map, and no button is there to straighten it', () => openMap(DESKTOP, async (page) => {
+  const box = await page.locator('#map').boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.keyboard.down('Alt');
+  await page.keyboard.down('Shift');
+  await page.mouse.move(x + 200, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 200, {steps: 10});
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await page.keyboard.up('Alt');
+  assert.equal(await page.evaluate(() => window.sensisat.map.getView().getRotation()), 0);
+  assert.equal(await page.locator('.ol-rotate').count(), 0);
+}));
 
 test('the Spanish map says nothing in English, and calls each layer what its page calls it', () =>
   openMap({...LARGE_DESKTOP, language: 'es'}, async (page) => {

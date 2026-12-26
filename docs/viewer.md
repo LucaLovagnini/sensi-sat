@@ -104,6 +104,9 @@ registry code for plain longitude and latitude), the projection the COGs are alr
 in, and the *basemap* is the thing reprojected — which an ordinary raster tile layer
 handles fine.
 
+**The map cannot be turned** (`enableRotation: false`). North is always up, so there is no button
+to straighten it, and two fingers only move and zoom.
+
 **Only numbers may be style variables.** OpenLayers compiles `['var', x]` to a
 `uniform float`, so putting a colour in a variable fails shader compilation with
 `mismatching ternary operator operand types` — and then **nothing** renders,

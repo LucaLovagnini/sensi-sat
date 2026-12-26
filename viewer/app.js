@@ -547,10 +547,11 @@ const map = new OLMap({
   // OpenLayers has English words of its own for these buttons, so ours are passed in.
   controls: defaultControls({
     zoomOptions: {zoomInTipLabel: T.controls.zoomIn, zoomOutTipLabel: T.controls.zoomOut},
-    rotateOptions: {tipLabel: T.controls.resetRotation},
+    rotate: false,
     attributionOptions: {collapsible: false, tipLabel: T.controls.attributions},
   }),
-  view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19}),
+  // North is always up: neither two fingers nor Alt, Shift and the mouse can turn the map.
+  view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19, enableRotation: false}),
 });
 let dataLayer = null;
 
