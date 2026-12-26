@@ -415,7 +415,7 @@ domain since 2026-09-24.
 ```bash
 python scripts/build.py --all     # produce the layers (--layer X for one; see issue #58)
 python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
-python scripts/upload_r2.py --allow-index   # dist/data/ -> R2 (only when the layers changed)
+python scripts/upload_r2.py --allow-index   # dist/data/ -> R2 (sends only what changed: maps, catalogue, statistics)
 npx wrangler deploy               # dist/site/ -> Workers Assets, straight after
 ```
 

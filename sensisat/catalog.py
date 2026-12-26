@@ -83,7 +83,8 @@ LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/"
 #: layer's edge does, so their terms are published on every collection.
 ISLAND_BOUNDARIES = "OpenStreetMap island boundaries"
 
-#: The sources' own terms, as read at source on 2026-09-21 — published beside our
+#: The sources' own terms, as read at source on 2026-09-21, and the
+#: citations they ask for on 2026-12-26 — published beside our
 #: licence so a reuser sees what attribution they inherit. Not SPDX identifiers where
 #: the source has none. A `{placeholder}` is filled from the download manifest when
 #: the catalogue is written (see `access_dates`).
@@ -92,12 +93,14 @@ SOURCE_TERMS = {
                                   "source: Dirección General del Catastro, accessed {catastro_accessed}; "
                                   "derived from the cadastre, never presented as cadastral cartography or "
                                   "cadastral information",
-    "WSF Evolution": "CC-BY-4.0 (DLR)",
-    "WSF Tracker": "CC-BY-4.0 (DLR + MindEarth; acknowledge MindEarth)",
+    "WSF Evolution": "CC-BY-4.0 (DLR; cite Marconcini et al. 2021, doi:10.1553/giscience2021_01_s33)",
+    "WSF Tracker": "CC-BY-4.0 (DLR + MindEarth; cite the WSF Tracker, doi:10.5281/zenodo.20424536, "
+                   "and acknowledge MindEarth)",
     "Mapa de Cultivos": "CC-BY-4.0 (Gobierno de Canarias)",
     "Copernicus Imperviousness Density 2024": "Regulation (EU) 1159/2013: attribution, state modifications, no implied endorsement",
     "Copernicus Impervious Built-Up Change": "Regulation (EU) 1159/2013: attribution, state modifications, no implied endorsement",
-    "GHS-BUILT-S R2023A": "CC-BY-4.0 (European Commission reuse notice; cite Pesaresi & Politis 2023)",
+    "GHS-BUILT-S R2023A": "CC-BY-4.0 (European Commission reuse notice; cite Pesaresi & Politis 2023, "
+                         "doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA)",
     ISLAND_BOUNDARIES: "ODbL (© OpenStreetMap contributors): attribution required; share-alike for "
                        "derived databases. Every layer is clipped to these coastlines.",
 }

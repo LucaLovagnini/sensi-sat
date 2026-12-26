@@ -556,10 +556,11 @@ the same incomplete tree. The order matters for the fix as much as for the diagn
 no amount of care *within* one build closes it, because the run that writes the wrong
 figure is not the run that removed the file.
 
-Running `publish.py` restores both the file and the figure. If `publish.py` is
-refusing — it exits 3 at the figure checks, which it reaches *before* the code that
-writes any file — then nothing has been written and the index must be restored by
-hand. `runtime_index()` only builds the dictionary; `publish.py` serialises it to two
+Running `publish.py` restores both the file and the figure. It writes the index before it
+runs the tests, because some of them read it, so the file is there even when a test then
+stops it (issue #72). If it refuses earlier — a stale document, an outdated Spanish text, a
+map that disagrees with its statistics — nothing has been written and the index must be
+restored by hand. `runtime_index()` only builds the dictionary; `publish.py` serialises it to two
 paths, `data/processed/index.json` (which `size_published()` counts) and the copy
 inside `dist/`. Restoring the first and re-running `sync_docs.py` is what returns the
 figure to 67.9:
@@ -568,7 +569,7 @@ figure to 67.9:
 import json, sys; sys.path.insert(0, "scripts")
 from publish import runtime_index
 from sensisat.config import PROCESSED
-# Compact, exactly as publish.py:353 writes it. The serialisation is not cosmetic:
+# Compact, exactly as `index_json` in publish.py writes it. The serialisation is not cosmetic:
 # size_published() counts these bytes, and indent=1 would write 79.2 KiB where
 # publish.py writes 52.0 — a 27.2 KiB difference, enough to move the figure this
 # whole paragraph is about.
