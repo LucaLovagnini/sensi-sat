@@ -25,10 +25,7 @@ separately (MIT, see `LICENSE`).
   Vantor, Earthstar Geographics, HERE, Garmin, © OpenStreetMap contributors and the
   GIS user community); they are shown under Esri's terms for static maps, which
   require that credit, and are **not** covered by CC BY 4.0. Our own layers drawn
-  over them are. The first two images carry the credit and this exclusion in their
-  footer. The third has an older footer, which says only "Esri World Imagery
-  (streamed)": it cannot be drawn again, because the producer has deleted the release
-  of WSF Tracker that it shows. The credit above holds for it all the same.
+  over them are. Each image carries Esri's credit and this exclusion in its footer.
 - **The island outlines** come from OpenStreetMap under the Open Database Licence;
   see the next section.
 
