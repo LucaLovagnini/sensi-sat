@@ -6,7 +6,7 @@
  */
 import test, {after, before} from 'node:test';
 import assert from 'node:assert/strict';
-import {drawn, open, publishedTotal, start, stop} from './site.mjs';
+import {drawn, open, publishedTotal, start, stop, wire} from './site.mjs';
 import {numberFormat} from '../number.js';
 import {textsOf} from '../text.js';
 
@@ -43,13 +43,13 @@ after(stop);
  * happens to each request for one: 'fail', 'hold' until release(), or 'pass'. With `opens` the
  * start of a file always passes: the map can open it, and not read the rest.
  */
-function visit({language = 'en', opens = false, ...screen}, wanted, now, use) {
+function visit({language = 'en', opens = false, also = [], ...screen}, wanted, now, use) {
   const held = [];
-  const files = {now, asked: 0, release: () => Promise.all(held.splice(0).map((route) => route.continue()))};
-  return open(language === 'en' ? '/' : `/${language}/`, {...screen, expected: FAILED, prepare: async (page) => {
+  const files = {now, opens, asked: 0, release: () => Promise.all(held.splice(0).map((route) => route.continue()))};
+  return open(language === 'en' ? '/' : `/${language}/`, {...screen, expected: [...FAILED, ...also], prepare: async (page) => {
     await page.clock.install();
     await page.route(wanted, (route) => {
-      if (opens && route.request().headers().range === 'bytes=0-65535') return route.continue();
+      if (files.opens && route.request().headers().range === 'bytes=0-65535') return route.continue();
       files.asked += 1;
       if (files.now === 'hold') { held.push(route); return undefined; }
       return files.now === 'fail' ? route.abort() : route.continue();
@@ -120,15 +120,15 @@ for (const [name, screen] of both(SCREENS)) {
       await press(page, screen);           // still blocked: it says so once more
       await says(page, problems.layer);
       files.now = 'pass';
+      // The count reads the same file on its own. The read that failed must not be kept.
+      await moveTo(page, TENERIFE, 0.05);
+      await regime(page, 'near');
       await press(page, screen);
       await drawn(page, 'buildings-dated');
       await says(page, null);
       assert.equal(await page.locator('#status.error').count(), 0);
       await page.waitForFunction((all) => window.sensisat.state.scope?.label === all, where.all(8));
       assert.equal(await number(page), buildings(screen.language, 2026));
-      // The count reads the same file on its own, and a read that failed must not be kept.
-      await moveTo(page, TENERIFE, 0.05);
-      await regime(page, 'near');
     }));
 
   test(`${name}: without WebGL one sentence says so, and the numbers, the years and the links work`, () =>
@@ -175,9 +175,10 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: a slow file is called slow, not broken, and the message goes when it arrives`, () =>
     visit(screen, RASTER, 'hold', async (page, files, {problems}) => {
       await page.waitForFunction(() => window.sensisat);
-      await page.clock.fastForward(12_000);
+      // Far from the limit: a busy machine adds seconds of its own. watch.test.js has the exact time.
+      await page.clock.fastForward(8000);
       await says(page, null);
-      await page.clock.fastForward(4000);
+      await page.clock.fastForward(8000);
       await says(page, problems.slow);
       await readable(page, screen);
       assert.equal(await page.locator('#status.error').count(), 0);
@@ -306,4 +307,244 @@ test('the message is a live region from the start, so a screen reader reads it o
     assert.equal(await page.evaluate(() => document.activeElement.textContent), problems.retry);
     files.now = 'pass';
     await files.release();
+  }));
+
+/** How many points of the map have a layer on them. */
+const painted = (page) => page.evaluate(() => {
+  return [...document.querySelectorAll('#map canvas')].reduce((sum, canvas) => {
+    const gl = canvas.getContext('webgl');
+    if (!gl) return sum;                              // the basemap's
+    const pixels = new Uint8Array(4 * canvas.width * canvas.height);
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    return sum + pixels.filter((value, i) => i % 4 === 3 && value).length;
+  }, 0);
+});
+const paintedAgain = async (page, wanted = true) => {
+  for (let i = 0; i < 100; i++) {
+    if (Boolean(await painted(page)) === wanted) return;
+    await page.waitForTimeout(50);
+  }
+  assert.fail(wanted ? 'the map is empty' : 'the map is still drawn');
+};
+const setYear = (page, value) => page.locator('#year').evaluate((slider, to) => {
+  slider.value = to; slider.dispatchEvent(new Event('input'));
+}, value);
+/** From now on, every message the live region gets, an empty one too. */
+const listen = (page) => page.evaluate(() => {
+  const region = document.querySelector('#map-message [role=status]');
+  window.said = [];
+  new MutationObserver(() => window.said.push(region.textContent)).observe(region, {childList: true, characterData: true, subtree: true});
+});
+const heard = (page) => page.evaluate(() => window.said);
+
+/** With the browser's own cache, and a server that leaves requests without an answer. */
+function visitCached(use) {
+  Object.assign(wire, {asked: [], rule: () => 'pass'});
+  return open('/', {...DESKTOP, cached: true, expected: [/Content[- ]Security[- ]Policy|violates|Refused to/i],
+    prepare: (page) => page.clock.install()}, async (page) => {
+    try { await use(page); } finally { wire.rule = () => 'pass'; }
+  });
+}
+/** A piece of the picture. By where it starts: of the start of the file Chrome can ask for a part
+ *  of its own choice, the one missing in its cache. */
+const piece = ({range}) => Number(/^bytes=(\d+)/.exec(range)?.[1] ?? 0) >= 65536;
+const openRequests = () => wire.asked.filter(({open: still}) => still).length;
+
+test('pieces that are never answered: trying again draws the map, and leaves no request behind', () => visitCached(async (page) => {
+  const {problems} = textsOf('en');
+  wire.rule = (request) => (piece(request) ? 'hold' : 'pass');
+  await drawn(page, 'buildings-dated');
+  const asked = () => wire.asked.filter(piece).length;
+  let before = 0;
+  for (let i = 0; i < 4; i++) {
+    await says(page, null);                             // the file is open...
+    for (let k = 0; asked() === before && k < 100; k++) await page.waitForTimeout(50);
+    assert.ok(asked() > before, 'nothing is held back, so this test sees nothing');      // ...and a piece asked for
+    await page.clock.fastForward(16_000);
+    await says(page, problems.slow);
+    before = asked();
+    if (i < 3) await retry(page).click();
+  }
+  assert.ok(openRequests() <= 3, `${openRequests()} requests are open, and only the last try is of use`);
+  wire.rule = () => 'pass';
+  await retry(page).click();
+  await paintedAgain(page);
+  await says(page, null);
+  assert.equal(openRequests(), 0);
+}));
+
+test('an address that is never answered does not hold back the next try', () => visitCached(async (page) => {
+  const {problems} = textsOf('en');
+  await drawn(page, 'buildings-dated');
+  wire.rule = () => 'hold';
+  await page.selectOption('#layer', 'covered-agriculture');
+  await page.waitForTimeout(500);                       // the request is there, and fills the cache
+  await page.clock.fastForward(16_000);
+  await says(page, problems.slow);
+  wire.rule = () => 'pass';
+  await retry(page).click();
+  await drawn(page, 'covered-agriculture');             // within 10 s: Chrome's own limit is 20
+  await paintedAgain(page);
+}));
+
+test('a layer that opened before and now does not: no warning about a picture that is not there', () =>
+  visit(DESKTOP, only('buildings-dated'), 'pass', async (page, files, {problems, caption, layers}) => {
+    await drawn(page, 'buildings-dated');
+    const warning = (words) => page.waitForFunction((wanted) => document.querySelector('#caption').textContent === wanted, words);
+    await warning(caption.zoomedOut(layers['buildings-dated'].landShare));
+    await page.selectOption('#layer', 'covered-agriculture');
+    await drawn(page, 'covered-agriculture');
+    files.now = 'fail';
+    await page.selectOption('#layer', 'buildings-dated');
+    await says(page, problems.layer);
+    await warning('');
+  }));
+
+for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: Play on a layer that does not come says so once, and the panel stays still`, () =>
+    visit(screen, only('density-trend'), 'fail', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await page.selectOption('#layer', 'density-trend');
+      await says(page, problems.layer);
+      await listen(page);
+      const top = () => page.locator('#layer').evaluate((menu) => menu.getBoundingClientRect().top);
+      const first = await top();
+      for (const step of [0, 1, 2, 3, 4]) {
+        await setYear(page, step);
+        assert.equal(await top(), first);
+        await page.waitForTimeout(100);
+      }
+      assert.deepEqual(await heard(page), []);
+      // Nothing arrives, and a step every 5 s: the time goes on from one step to the next.
+      files.now = 'hold';
+      await page.selectOption('#layer', 'covered-agriculture');
+      await page.selectOption('#layer', 'density-trend');
+      await says(page, null);
+      for (const step of [1, 2, 3, 4]) {
+        await page.clock.fastForward(5000);
+        await setYear(page, step);
+      }
+      await says(page, problems.slow);
+      files.now = 'pass';
+      await setYear(page, 5);
+      await drawn(page, 'density-trend');
+      await says(page, null);
+    }));
+
+  test(`${name}: when the browser takes WebGL away the map says so, unless it comes back`, () =>
+    // Safari's engine writes this of the one frame between the loss and the return.
+    visit({...screen, also: [/^console: WebGL: INVALID_OPERATION: glDrawElements: Insufficient buffer size/]}, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      const lose = () => page.evaluate(() => {
+        const gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find(Boolean);
+        window.taken = gl.getExtension('WEBGL_lose_context');
+        window.taken.loseContext();
+      });
+      await listen(page);
+      await lose();
+      await page.waitForTimeout(200);
+      await page.evaluate(() => window.taken.restoreContext());
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(10_000);
+      await paintedAgain(page);
+      assert.deepEqual(await heard(page), [], 'it was back at once');
+
+      // Taken away just before another layer is chosen: the message would be of the one before.
+      await lose();
+      await page.waitForTimeout(200);
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await page.clock.fastForward(4000);
+      await page.selectOption('#layer', 'buildings-dated');
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      assert.deepEqual(await heard(page), [], 'the new layer has a canvas of its own');
+      // Back on the same canvas: a page out of sight does not draw, so its canvas is not replaced.
+      await page.evaluate(() => [...document.querySelectorAll('#map canvas')].find((canvas) => canvas.getContext('webgl'))
+        .dispatchEvent(new Event('webglcontextlost')));
+      await page.clock.fastForward(4000);
+      assert.deepEqual(await heard(page), [], 'the canvas works');
+
+      await lose();
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await readable(page, screen);
+      await page.evaluate(() => window.taken.restoreContext());
+      await says(page, null);
+      await paintedAgain(page);
+
+      await lose();
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await press(page, screen);
+      await says(page, null);
+      await paintedAgain(page);
+      // A layer that is replaced loses its canvas too, and that is no news.
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await says(page, null);
+    }));
+
+  test(`${name}: trying again without a connection keeps what is drawn, and it follows the slider`, () =>
+    visit(screen, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      // A piece of it is lost later, as after a move. The invented files are read whole at once.
+      await page.evaluate(() => {
+        const source = window.sensisat.layer.getSource();
+        source.dispatchEvent({type: 'tileloaderror', tile: {getError: () => null}});
+      });
+      await says(page, problems.part);
+      files.now = 'fail';
+      await press(page, screen);
+      await says(page, problems.part);
+      await paintedAgain(page);
+      assert.equal(await page.locator('#status.error').count(), 0);
+      // Everything in the invented file is of 1900: after it, nothing is added.
+      await page.click('#viewmodes [data-mode=since]');
+      await paintedAgain(page, false);
+      await page.click('#viewmodes [data-mode=state]');
+      await paintedAgain(page);
+      // While it tries again, too.
+      files.now = 'hold';
+      await press(page, screen);
+      await says(page, problems.again);
+      await paintedAgain(page);
+      await page.click('#viewmodes [data-mode=since]');
+      await paintedAgain(page, false);
+      await page.click('#viewmodes [data-mode=state]');
+      files.now = 'fail';
+      // The start of the file can be in the browser's cache: it opens, and no piece comes. Twice,
+      // because the second time the layer before it is one with nothing drawn.
+      files.opens = true;
+      for (let i = 0; i < 2; i++) {
+        const before = files.asked;
+        await press(page, screen);
+        await page.waitForFunction(() => window.sensisat.layer.get('ready'));
+        for (let k = 0; files.asked === before && k < 100; k++) await page.waitForTimeout(50);
+        await says(page, problems.part);
+        await paintedAgain(page);
+      }
+      files.now = 'pass';
+      await press(page, screen);
+      await says(page, null);
+      await page.waitForFunction(() => window.sensisat.map.getLayers().getLength() === 2);      // the basemap and one
+      await paintedAgain(page);
+    }));
+}
+
+test('by keyboard: when the button goes, the focus is on the menu of the layers', () =>
+  visit(DESKTOP, RASTER, 'fail', async (page, files, {problems}) => {
+    await says(page, problems.layer);
+    await retry(page).focus();
+    files.now = 'pass';
+    await page.keyboard.press('Enter');
+    await drawn(page, 'buildings-dated');
+    await says(page, null);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'layer');
   }));

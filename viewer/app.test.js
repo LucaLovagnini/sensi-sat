@@ -383,3 +383,12 @@ test('the island sum is taken from one layer, never across the two eras', () => 
   assert.ok(/const entry = state\.catalog\?\.\[state\.layer\]/.test(CODE),
             '`entry` is no longer one layer, so "one entry" no longer means one era');
 });
+
+test('no request goes around the browser\'s cache, and each for a layer can be stopped', () => {
+  // The trend's slider asks for the same file at every step, and the cache answers. A request
+  // that is never answered is stopped instead (beginReading), which frees its place there.
+  assert.ok(!/\bcache:\s*['"]/.test(CODE), 'a request has its own cache mode');
+  const requests = CODE.match(/\bfetch\([^)]*\)/g);
+  assert.equal(requests.length, 3);
+  for (const request of requests) assert.ok(/signal/.test(request), `${request} cannot be stopped`);
+});
