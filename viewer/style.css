@@ -165,6 +165,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 }
 /* High contrast: the system's own colours, which it does not give to a picture by itself. */
 @media (forced-colors: active) {
+  /* The white under the grey map is part of the map: with a dark theme it became black. */
+  #map .ol-layer { forced-color-adjust: none; }
   .plot .until, .plot .since { fill: Highlight; }
   .plot .band { fill: GrayText; stroke: GrayText; }
   .plot .line { stroke: GrayText; }

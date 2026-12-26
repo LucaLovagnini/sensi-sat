@@ -360,14 +360,15 @@ test('a browser that does not know :focus-visible still starts the map', () =>
     assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), []);
   }));
 
-for (const colours of ['none', 'active']) {
-  test(`the slider and the basemap are drawn, with forced colours: ${colours}`, () => openMap(PHONE, async (page) => {
-    await page.emulateMedia({forcedColors: colours});
+for (const [colours, scheme] of [['none', 'light'], ['active', 'light'], ['active', 'dark']]) {
+  test(`the slider and the basemap are drawn, with forced colours: ${colours}, ${scheme}`, () => openMap(PHONE, async (page) => {
+    await page.emulateMedia({forcedColors: colours, colorScheme: scheme});
     await page.waitForTimeout(300);
     const {others} = await picture(page, '#year');
     assert.ok(others > 500, `only ${others} pixels of the slider differ from what is behind it`);
     const {corner} = await picture(page, '#map');
-    assert.ok(corner.every((v) => v > 150), `the map's corner is ${corner}, not the grey of the basemap`);
+    // The grey of the test's squares (200, 200, 205), at 65 % over white.
+    assert.ok(corner.every((v) => v > 210 && v < 230), `the map's corner is ${corner}, not the grey of the basemap`);
   }));
 }
 
