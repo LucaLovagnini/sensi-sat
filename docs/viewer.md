@@ -793,6 +793,11 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
   place at once (2 ms). OpenLayers, too, does not ask for a piece while an older source is waiting
   for the same one. With either, "Try again" did nothing. Some of the browser tests therefore run
   without interception (`cached` in `site.mjs`), because Playwright's switches the cache off.
+- **The years of the GHSL layer are not stopped when the slider goes on.** What they bring stays in the
+  browser's cache, so Play has something to draw the next time round. So each file that is opened has a
+  name of its own for OpenLayers: a year left before it came, and chosen again, is asked for again. And
+  OpenLayers has no more than 16 pieces on their way at a time. If those of the years before never come,
+  the year on the map asks for nothing. That is said as slow too, and trying again stops them all.
 - **Trying again does not move the map.** A view opened from a link (§11) is there before any file is,
   and is still there when the file comes at last. What was drawn stays until the new picture is
   complete, so trying without a connection takes nothing away.
@@ -930,8 +935,8 @@ for every view: nothing to keep in a cache per view, no redirect that could drop
 archive serves every link, and nobody's place on the map is in a log. For the same reason the canonical
 address and the `hreflang` links (which tell a search engine that the page exists in another language) are right as they are. The price is
 that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. A
-link to the layer that is on the map already keeps its picture and reads nothing, so it works without a
-connection too. And a
+link to another year or place of the layer on the map keeps its picture and reads the file only for ground
+that was not on screen before. If anything is wrong with that picture, the link does what "Try again" does. And a
 program that keeps the canonical address of a page, instead of the one in the bar, keeps the map without
 the view. The button gives the right one.
 

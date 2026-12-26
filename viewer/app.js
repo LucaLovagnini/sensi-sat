@@ -26,6 +26,7 @@ import XYZ from 'ol/source/XYZ.js';
 import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
 import { setLevel as setLogLevel } from 'ol/console.js';
+import { getUid } from 'ol/util.js';
 import { createEmpty, extend, getCenter, getForViewAndSize, isEmpty } from 'ol/extent.js';
 import { getContext as webglContext } from 'ol/webgl.js';
 // geotiff.js directly, for COUNTING rather than drawing. It is already here as
@@ -724,6 +725,11 @@ function readyText() {
  * browser opens only so many connections. With any of these, "Try again" did nothing.
  */
 let reading = null;
+/** How many files were opened so far. */
+let sources = 0;
+/** The pieces that the last frame of the map needed, by source: also those it could not ask for yet. */
+let wantedPieces = {};
+map.on('postrender', ({frameState}) => { if (frameState) wantedPieces = frameState.wantedTiles; });
 
 function beginReading() {
   reading?.watch.end();                // first, so that stopping it is not taken for a failure
@@ -759,7 +765,7 @@ async function showLayer(again = false) {
   // It can have been taken away for good, or be back.
   if (fresh || lost || picture() === 'lost') canDraw = hasWebGL();
   if (canDraw) couldDraw = true;
-  const drawn = again && !lost && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
+  const drawn = again && !lost && picture() !== 'lost' && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
   if (fresh || !canDraw) beginReading();
   if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);
   else if (fresh) tell(again ? 'again' : null, again && retryLayer);
@@ -796,9 +802,10 @@ async function showLayer(again = false) {
                loader: (url, headers) => fetch(url, {headers, signal})}],
     normalize: false, interpolate: false, convertToRGB: false,
   });
-  // The years of the trend are bands of one file. OpenLayers knows a piece by the name of its
-  // source, and would not ask for one while the year before is waiting for the same.
-  source.setKey(`${entry.asset}#${bands}`);
+  // OpenLayers knows a piece by the name of its source, and does not ask for one while another
+  // source is waiting for the same. So each has a name of its own: the years of the trend are bands
+  // of one file, and one can be left before it came and chosen again.
+  source.setKey(`${entry.asset}#${++sources}`);
   const layer = new WebGLTileLayer({
     source, style: {color: colourFor(state.layer), variables: variables()}, opacity: 0.92,
   });
@@ -807,7 +814,8 @@ async function showLayer(again = false) {
   map.addLayer(layer);
 
   try {
-    await watch.follow(source, {ifItFails: kept ? 'part' : 'layer', complete: forgetKept});
+    await watch.follow(source, {ifItFails: kept ? 'part' : 'layer', complete: forgetKept,
+                                wanted: () => Object.keys(wantedPieces[getUid(source)] ?? {})});
     // Another layer was chosen while this file was opening: its own call writes the
     // status line, and this one must not name the old layer.
     if (dataLayer !== layer) return;
@@ -1466,7 +1474,7 @@ function setPlaying(on) {
 /** Show a layer as it opens, or with what a link chose: a year, or the year of "Added since", or a period. */
 function setLayer(name, {year, since, period} = {}) {
   // A link can ask for the layer that is on the map already.
-  const same = name === state.layer, before = state.year;
+  const same = name === state.layer && Boolean(reading), before = state.year;
   state.layer = name;
   // It would go on under a layer without a slider, where the button to stop it is not shown.
   setPlaying(false);
@@ -1495,18 +1503,19 @@ function setLayer(name, {year, since, period} = {}) {
   buildPeriodControl(period);
   syncTimeControls();
   syncBasemapNote();      // the photograph that follows the year: this layer has another one
-  const drawn = same && (kept ?? (dataLayer?.get('ready') ? dataLayer : null));
-  if (drawn && (def.kind !== 'trend' || state.year === before)) {
-    // Another year or place of the picture that is there. Read again, it would be lost without a
-    // connection. The trend has a file part for each year, and does as with its slider.
-    for (const layer of [dataLayer, kept]) layer?.updateStyleVariables(variables());
+  // Nothing at all is wrong with the picture that is there: it is open, it can load more, and the
+  // browser has not taken it away.
+  const good = same && dataLayer?.get('ready') && !kept && !reading.problem && !lost && picture() !== 'lost';
+  if (good && (def.kind !== 'trend' || state.year === before)) {
+    // Another year or place of it. Read again, it would be lost without a connection.
+    dataLayer.updateStyleVariables(variables());
     renderReadout(scope());
     renderLegend();
-    if (dataLayer?.get('ready')) status(readyText());
+    status(readyText());
   } else {
-    // Nothing drawn yet: the reading that failed, or is not answered, is stopped (showLayer).
-    if (same && !drawn && reading) reading.layer = null;
-    showLayer();
+    // Another year of the trend is another part of the file, as with its slider. All the rest of
+    // the same layer is what "Try again" does: what is drawn stays until the new one is complete.
+    showLayer(same && !good);
   }
   // The map stays where it is, so no moveend asks for the number of this place. Not after the
   // file is open: it can be slow, and until then the number would be that of all the islands.
@@ -1631,7 +1640,7 @@ function init(catalog) {
   // The readout follows the map. `moveend` rather than `change:center` because a
   // pan fires hundreds of the latter, and the only view worth measuring is the one
   // the user stops on; the debounce then absorbs a flick of the wheel.
-  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); el('caption').textContent = caption(); noteView(); });
+  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); el('caption').textContent = caption(); noteView(); reading?.watch.look(); });
   // A window that changes its size, or a phone that is turned, goes on showing the whole
   // archipelago if it did, and otherwise stays where it is. `home` is another place on the new
   // size either way: kept, it would call a map that cuts islands off the whole archipelago.

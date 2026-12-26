@@ -213,3 +213,34 @@ test('after its end a watch says nothing at all', async (t) => {
   other.starts('a'); other.breaks('a');
   assert.deepEqual(said, []);
 });
+
+test('a source that needs a piece and cannot ask for it is slow, and one that needs nothing is not', async (t) => {
+  for (const [name, needs, wanted] of [['16 pieces of other years are on their way', ['a', 'b'], [null, 'slow']], ['the open sea', [], [null]]]) {
+    await t.test(name, async (inner) => {
+      const {said, follow, seconds} = setup(inner);
+      await follow({wanted: () => needs}).open();
+      seconds(16);
+      assert.deepEqual(said, wanted);
+    });
+  }
+});
+
+test('a piece that has come is not missing, and after a move of the map the wait starts again', async (t) => {
+  const {said, watch, follow, seconds} = setup(t), piece = (name) => ({getKey: () => name});
+  let needs = ['a'];
+  const source = follow({wanted: () => needs}), a = piece('a');
+  await source.open();
+  source.starts(a); source.arrives(a);
+  seconds(1000);
+  assert.deepEqual(said, [null], 'all it needs is there');
+  needs = ['a', 'b'];
+  watch.look();
+  seconds(10);
+  watch.look();                             // moved once more: the wait goes on
+  seconds(6);
+  assert.deepEqual(said, [null, 'slow']);
+  watch.end();
+  watch.look();
+  seconds(1000);
+  assert.deepEqual(said, [null, 'slow']);
+});
