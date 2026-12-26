@@ -18,6 +18,8 @@ const SMALL_PHONE = {width: 360, height: 640, touch: true};
 const ON_ITS_SIDE = {width: 844, height: 390, touch: true};
 const DESKTOP = {width: 1280, height: 800};
 const TOUCH_LAPTOP = {...DESKTOP, touch: true};
+const LAPTOP = {width: 1536, height: 730};
+const LOW_LAPTOP = {width: 1366, height: 650};          // what a browser leaves of a screen 768 px high
 const TABLET = {upright: {width: 744, height: 1133}, across: {width: 1133, height: 744, touch: true}};
 const LARGE_DESKTOP = {width: 1920, height: 1080};      // high enough for the layer's note too
 // What is left of an upright phone when the page is enlarged to twice its size, and of a very
@@ -27,7 +29,8 @@ const SHORT_PHONE = {width: 320, height: 454, touch: true};
 const WIDE_PHONE = {...PHONE, wide: true}, WIDE_SMALL_PHONE = {...SMALL_PHONE, wide: true};
 const PHONES = {'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE, 'a small phone': SMALL_PHONE,
                 'a small phone with wide letters': WIDE_SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE};
-const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a laptop with a touch screen': TOUCH_LAPTOP, 'a large desktop': LARGE_DESKTOP};
+const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a laptop': LAPTOP, 'a low laptop': LOW_LAPTOP,
+                 'a laptop with a touch screen': TOUCH_LAPTOP, 'a large desktop': LARGE_DESKTOP};
 /** The same screens, in every language: Spanish needs more room than English. */
 const inSpanish = (screens) => Object.fromEntries(Object.entries(screens)
   .map(([name, screen]) => [`${name}, in Spanish`, {...screen, language: 'es'}]));
@@ -141,11 +144,12 @@ for (const [name, screen] of both(SCREENS)) {
         assert.deepEqual(await hidden(page, [...wanted, ...legend]), [], id);
         assert.deepEqual(await tooWide(page), [], id);
         if (UNTIMED.includes(id) || id === 'density-trend') continue;
-        // On a desktop the notes of this mode stand between the slider and the number, and
-        // can push it below the edge.
-        if (!screen.touch || screen.width === TOUCH_LAPTOP.width) continue;
         await page.click('#viewmodes [data-mode=since]');
         assert.deepEqual(await hidden(page, screen.height === PHONE.height ? [...wanted, '#legend'] : wanted), [], `${id}, Added since`);
+        // The longest warning about the number.
+        if (id !== 'buildings-dated' || screen.touch) continue;
+        await page.locator('#year').evaluate((slider) => { slider.value = 1950; slider.dispatchEvent(new Event('input')); });
+        assert.deepEqual(await hidden(page, [...wanted, '#precision-note']), [], `${id}, Added since 1950`);
       }
     }));
 
@@ -203,6 +207,37 @@ for (const [name, screen] of both(SCREENS)) {
       assert.deepEqual(reached, order.map(({name: control}) => control));
       assert.ok(reached.includes('play'));
     }));
+}
+
+for (const [name, screen] of both({'a laptop': LAPTOP, 'a tablet on its side': TABLET.across})) {
+  test(`${name}: on "Settlement extent to 2015" the note about the method does not push the legend out of sight`, () =>
+    openMap(screen, async (page) => {
+      await chooseLayer(page, 'settlement-era-a');
+      for (const mode of ['state', 'since']) {
+        await page.click(`#viewmodes [data-mode=${mode}]`);
+        assert.equal(await page.locator('#seam-note').isVisible(), true);
+        assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), [], mode);
+      }
+    }));
+}
+
+// The second one with the bars of its browser on show.
+for (const [name, screen] of both({'a phone on its side': ON_ITS_SIDE, 'a low phone on its side': {...ON_ITS_SIDE, height: 340},
+                                    'a very small phone': {width: 320, height: 568, touch: true}})) {
+  test(`${name}: the caption of the number leaves room for the colours of the legend`, () => openMap(screen, async (page) => {
+    // The whole legend where there is room for it, and its first colour everywhere.
+    const whole = (mode) => screen.height === ON_ITS_SIDE.height || (screen.width === 320 && mode === 'state');
+    for (const id of ['settlement-era-a', 'settlement-era-b']) {
+      await chooseLayer(page, id);
+      for (const mode of ['state', 'since']) {
+        await page.click(`#viewmodes [data-mode=${mode}]`);
+        assert.deepEqual(await hidden(page, ['#year', '#readout', whole(mode) ? '#legend' : '#legend .key']), [], `${id}, ${mode}`);
+      }
+    }
+    // Its caption is longer: no room on the lowest screen, nor in Spanish with wide letters on the smallest.
+    await chooseLayer(page, 'density-trend');
+    if (screen.height === ON_ITS_SIDE.height || (screen.width === 320 && !screen.language)) assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend .key']), [], 'density-trend');
+  }));
 }
 
 for (const [name, screen] of Object.entries(SCREENS)) {
@@ -423,6 +458,32 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       assert.equal(await page.locator('#growth').isVisible(), false, id);
     }
   }));
+
+  test(`${name}: the number, the legend and the note under it stay where they are on the layers without a chart too`, () => openMap(screen, async (page) => {
+    const places = () => page.evaluate(() => Object.fromEntries(['.year-row', '#readout', '#legend', '#seam-note']
+      .map((s) => [s, document.querySelector(s).getBoundingClientRect().top])));
+    const lines = () => page.evaluate(() => [...document.querySelectorAll('#readout .cap')].reduce((sum, caption) => {
+      const text = document.createRange();
+      text.selectNodeContents(caption);
+      return sum + text.getClientRects().length;
+    }, 0));
+    let grew = 0;
+    for (const id of LAYERS.slice(1)) {
+      await chooseLayer(page, id);
+      // The numbers of these two are always of whole islands.
+      const town = ['density-trend', 'loss-events'].includes(id) ? 'far' : 'near';
+      for (const mode of UNTIMED.includes(id) || id === 'density-trend' ? [null] : ['state', 'since']) {
+        if (mode) await page.click(`#viewmodes [data-mode=${mode}]`);
+        await moveTo(page, TENERIFE, 0.05, town);
+        const before = await places(), short = await lines();
+        await moveTo(page, [-13.85, 29.0], 1.1, 'far');      // three islands with long names
+        assert.match(await page.locator('#readout').innerText(), /La Graciosa/, id);
+        assert.deepEqual(await places(), before, `${id}, ${mode}`);
+        if (await lines() > short) grew += 1;
+      }
+    }
+    assert.ok(grew >= 5, `the caption took more lines only ${grew} times, so this test sees little`);
+  }));
 }
 
 for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
@@ -513,19 +574,6 @@ test('with only the text enlarged, the name of the site is whole', () => openMap
   const [header, name] = await page.evaluate(() => ['header', 'header h1'].map((q) => document.querySelector(q).getBoundingClientRect().height));
   assert.ok(header >= name && name >= 40, `the name has ${name} px and the header ${header}`);
 }));
-
-for (const [name, screen] of both({'a phone': PHONE})) {
-  test(`${name}, with only the text enlarged: the language link leaves the button of a turned map free`, () => openMap(screen, async (page) => {
-    await page.addStyleTag({content: '.language { font-size: 26px !important; }'});
-    await page.evaluate(() => window.sensisat.map.getView().setRotation(0.5));
-    const button = page.locator('.ol-rotate:not(.ol-hidden) button');
-    await button.waitFor({state: 'visible'});
-    const [turned, link] = await Promise.all([button, page.locator('.language a')].map((e) => e.boundingBox()));
-    assert.ok(turned.y >= link.y + link.height, `the button is at ${turned.y} px and the link ends at ${link.y + link.height}`);
-    await button.tap({timeout: 5000});
-    await page.waitForFunction(() => window.sensisat.map.getView().getRotation() === 0);
-  }));
-}
 
 test('the wide letters are wide', () => openMap(PHONE, async (page) => {
   // A machine without either font would test the usual letters twice.
@@ -719,21 +767,100 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a phone on its s
   });
 }
 
-for (const [name, screen] of both({...PHONES, 'an enlarged page': ENLARGED, 'an enlarged page with wide letters': {...ENLARGED, wide: true},
-                                                  'an enlarged page on a small phone': {width: 180, height: 320, touch: true}, 'a desktop': DESKTOP})) {
-  test(`${name}: a turned map can be put straight, and the language link is not in the way`, () => openMap(screen, async (page) => {
-    // As two fingers do. The button is there only while the map is turned.
-    await page.evaluate(() => window.sensisat.map.getView().setRotation(0.5));
-    const button = page.locator('.ol-rotate:not(.ol-hidden) button');
-    await button.waitFor({state: 'visible'});
-    const boxes = await Promise.all([button, page.locator('.language a')].map((e) => e.boundingBox()));
-    const apart = boxes[0].x >= boxes[1].x + boxes[1].width || boxes[1].x >= boxes[0].x + boxes[0].width
-      || boxes[0].y >= boxes[1].y + boxes[1].height || boxes[1].y >= boxes[0].y + boxes[0].height;
-    assert.ok(apart, `they lie over each other: ${JSON.stringify(boxes)}`);
-    const {x, y, width, height} = boxes[0], map = await page.locator('#map').boundingBox();
-    assert.ok(x >= map.x && x + width <= map.x + map.width && y >= map.y && y + height <= map.y + map.height, 'the button is outside the map');
-    await (screen.touch ? button.tap({timeout: 5000}) : button.click({timeout: 5000}));      // the real element, uncovered
-    await page.waitForFunction(() => window.sensisat.map.getView().getRotation() === 0);
+test('two fingers zoom the map, and nothing turns it', () => openMap(PHONE, async (page) => {
+  const view = () => page.evaluate(() => {
+    const now = window.sensisat.map.getView();
+    return {resolution: now.getResolution(), rotation: now.getRotation()};
+  });
+  const before = await view();
+  // Both fingers, a quarter of a turn, moving apart. Drawn as events, which every engine takes.
+  await page.evaluate(() => {
+    const {map} = window.sensisat, box = map.getViewport().getBoundingClientRect();
+    const touch = (type, finger, angle, radius) => {
+      const side = finger === 1 ? 1 : -1, at = {
+        clientX: box.left + box.width / 2 + side * radius * Math.cos(angle),
+        clientY: box.top + box.height / 2 + side * radius * Math.sin(angle)};
+      map.getViewport().querySelector('canvas').dispatchEvent(new PointerEvent(type, {
+        ...at, pointerId: finger + 10, pointerType: 'touch', isPrimary: finger === 1, bubbles: true, cancelable: true,
+        button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1}));
+    };
+    for (const finger of [1, 2]) touch('pointerdown', finger, 0, 40);
+    for (let step = 1; step <= 10; step += 1) for (const finger of [1, 2]) touch('pointermove', finger, step * Math.PI / 20, 40 + 6 * step);
+    for (const finger of [1, 2]) touch('pointerup', finger, Math.PI / 2, 100);
+  });
+  await page.waitForFunction(() => !window.sensisat.map.getView().getAnimating());
+  const after = await view();
+  assert.ok(after.resolution < before.resolution, 'the two fingers did not reach the map');
+  assert.equal(after.rotation, 0);
+}));
+
+test('the mouse with Alt and Shift does not turn the map, and no button is there to straighten it', () => openMap(DESKTOP, async (page) => {
+  const box = await page.locator('#map').boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.keyboard.down('Alt');
+  await page.keyboard.down('Shift');
+  await page.mouse.move(x + 200, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 200, {steps: 10});
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await page.keyboard.up('Alt');
+  assert.equal(await page.evaluate(() => window.sensisat.map.getView().getRotation()), 0);
+  assert.equal(await page.locator('.ol-rotate').count(), 0);
+}));
+
+for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  const [play, stopIt] = screen.language ? ['Reproducir los años', 'Detener'] : ['Play through the years', 'Stop'];
+  test(`${name}: the round button is called "${stopIt}" while the years play`, () => openMap(screen, async (page) => {
+    // By its role and name, as a screen reader finds it, and by its tooltip and its picture.
+    const is = async (label, picture) => {
+      const button = page.getByRole('button', {name: label, exact: true});
+      assert.equal(await button.count(), 1, `no button is called "${label}"`);
+      assert.deepEqual(await button.evaluate((b) => [b.id, b.title, b.textContent]), ['play', label, picture]);
+    };
+    const year = () => page.locator('#year-out').innerText();
+    const moves = async () => { const now = await year(); await page.waitForFunction((was) => document.querySelector('#year-out').innerText !== was, now); };
+    const rests = async () => { const now = await year(); await page.waitForTimeout(500); assert.equal(await year(), now, 'it plays on'); };
+    await is(play, '►');
+
+    // By keyboard. The focus stays, which is what makes a screen reader say the new name.
+    await page.focus('#play');
+    await page.keyboard.press('Enter');
+    await is(stopIt, '❙❙');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'play');
+    await moves();
+    // The visitor moves the slider: the years play on from there, and the button still stops them.
+    await page.locator('#year').evaluate((slider) => { slider.value = 1990; slider.dispatchEvent(new Event('input')); });
+    await moves();
+    await is(stopIt, '❙❙');
+    // Past the last year they begin again.
+    await page.locator('#year').evaluate((slider) => { slider.value = slider.max; slider.dispatchEvent(new Event('input')); });
+    await page.waitForFunction(() => Number(document.querySelector('#year').value) < 1950);
+    await is(stopIt, '❙❙');
+    // A screen reader is not given every year that goes by, and is given the last one, once.
+    const live = () => page.locator('#year-out').getAttribute('aria-live');
+    assert.equal(await live(), 'off');
+    await page.evaluate(() => {
+      const out = document.querySelector('#year-out');
+      window.said = [];
+      new MutationObserver(() => { if (out.getAttribute('aria-live') === 'polite') window.said.push(out.textContent); })
+        .observe(out, {childList: true, characterData: true, subtree: true});
+    });
+    await page.keyboard.press('Enter');
+    await is(play, '►');
+    assert.equal(await live(), 'polite');
+    await rests();
+    assert.deepEqual(await page.evaluate(() => window.said), [await year()]);
+
+    // Another layer opens on its own year, at rest, also when there was no button in between.
+    for (const id of ['settlement-era-a', 'covered-agriculture']) {
+      await page.click('#play');
+      await is(stopIt, '❙❙');
+      await chooseLayer(page, id);
+      await chooseLayer(page, 'buildings-dated');
+      await is(play, '►');
+      await rests();
+    }
   }));
 }
 
