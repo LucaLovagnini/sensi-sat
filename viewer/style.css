@@ -100,12 +100,18 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 #readout .big { font-size: 21px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
 #readout .cap { color: var(--muted); font-size: 11.5px; }
 
-/* The most lines they need: with one line less over the next view, all that follows would
-   jump. A narrow panel needs one more for each. */
-#readout.steady .cap { min-height: 3lh; }
+/* The most lines they need, on every layer: with one line less over the next view, all that
+   follows would jump. A narrow panel needs one more for each. */
+#readout .cap { min-height: 3lh; }
+/* The layer of what was gained and lost has two of them, and no number above: the place, then
+   the two amounts. */
+#readout .cap:first-child { min-height: 2lh; }
+#readout .cap + .cap { min-height: 0; }
+/* The longest two in Spanish. Not on a low phone, where the legend would go out of sight. */
+@media (min-width: 761px), (min-height: 700px) { :lang(es) #readout.long .cap { min-height: 4lh; } }
 #growth-half { min-height: 2lh; }
 @media (max-width: 350px), (max-height: 500px) {
-  #readout.steady .cap { min-height: 4lh; }
+  #readout .big + .cap { min-height: 4lh; }
   #growth-half { min-height: 3lh; }
 }
 

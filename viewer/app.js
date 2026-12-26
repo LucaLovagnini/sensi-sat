@@ -1122,8 +1122,8 @@ function syncTimeControls() {
   // shader ignores the mode, so offering it there printed "Showing only what
   // appeared after 1960" over a map, legend and readout that did not change.
   el('viewmodes').parentElement.style.display = def.kind === 'trend' ? 'none' : '';
-  // The number's caption keeps the same height wherever the map goes, or the chart jumps.
-  el('readout').className = def.growth ? 'steady' : '';
+  // Their captions are the longest: style.css can keep a line more for them.
+  el('readout').className = ['epoch', 'trend'].includes(def.kind) ? 'long' : '';
   el('layer-note').textContent = words.note;
   el('layer-about').hash = def.about;      // the page itself is index.html's, per language
   el('seam-note').textContent = words.seam ?? '';
@@ -1193,7 +1193,7 @@ function arrangePanel() {
   } else {
     el('layer-field').before(el('basemap-field'));
     yearRow.before(el('mode-note'));
-    footer.before(...blocks('readout', 'precision-note', 'seam-note', 'legend', 'caption', 'growth'));
+    footer.before(...blocks('readout', 'precision-note', 'legend', 'seam-note', 'caption', 'growth'));
   }
   if (document.activeElement !== focused && focused?.getClientRects().length) {
     focused.focus({preventScroll: !byKeyboard, focusVisible: byKeyboard});

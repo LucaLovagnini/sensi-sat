@@ -18,6 +18,7 @@ const SMALL_PHONE = {width: 360, height: 640, touch: true};
 const ON_ITS_SIDE = {width: 844, height: 390, touch: true};
 const DESKTOP = {width: 1280, height: 800};
 const TOUCH_LAPTOP = {...DESKTOP, touch: true};
+const LAPTOP = {width: 1536, height: 730};
 const LOW_LAPTOP = {width: 1366, height: 650};          // what a browser leaves of a screen 768 px high
 const TABLET = {upright: {width: 744, height: 1133}, across: {width: 1133, height: 744, touch: true}};
 const LARGE_DESKTOP = {width: 1920, height: 1080};      // high enough for the layer's note too
@@ -28,7 +29,7 @@ const SHORT_PHONE = {width: 320, height: 454, touch: true};
 const WIDE_PHONE = {...PHONE, wide: true}, WIDE_SMALL_PHONE = {...SMALL_PHONE, wide: true};
 const PHONES = {'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE, 'a small phone': SMALL_PHONE,
                 'a small phone with wide letters': WIDE_SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE};
-const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a low laptop': LOW_LAPTOP,
+const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a laptop': LAPTOP, 'a low laptop': LOW_LAPTOP,
                  'a laptop with a touch screen': TOUCH_LAPTOP, 'a large desktop': LARGE_DESKTOP};
 /** The same screens, in every language: Spanish needs more room than English. */
 const inSpanish = (screens) => Object.fromEntries(Object.entries(screens)
@@ -201,6 +202,18 @@ for (const [name, screen] of both(SCREENS)) {
       }
       assert.deepEqual(reached, order.map(({name: control}) => control));
       assert.ok(reached.includes('play'));
+    }));
+}
+
+for (const [name, screen] of both({'a laptop': LAPTOP, 'a tablet on its side': TABLET.across})) {
+  test(`${name}: on "Settlement extent to 2015" the note about the method does not push the legend out of sight`, () =>
+    openMap(screen, async (page) => {
+      await chooseLayer(page, 'settlement-era-a');
+      for (const mode of ['state', 'since']) {
+        await page.click(`#viewmodes [data-mode=${mode}]`);
+        assert.equal(await page.locator('#seam-note').isVisible(), true);
+        assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), [], mode);
+      }
     }));
 }
 
@@ -421,6 +434,32 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await chooseLayer(page, id);
       assert.equal(await page.locator('#growth').isVisible(), false, id);
     }
+  }));
+
+  test(`${name}: the number, the legend and the note under it stay where they are on the layers without a chart too`, () => openMap(screen, async (page) => {
+    const places = () => page.evaluate(() => Object.fromEntries(['.year-row', '#readout', '#legend', '#seam-note']
+      .map((s) => [s, document.querySelector(s).getBoundingClientRect().top])));
+    const lines = () => page.evaluate(() => [...document.querySelectorAll('#readout .cap')].reduce((sum, caption) => {
+      const text = document.createRange();
+      text.selectNodeContents(caption);
+      return sum + text.getClientRects().length;
+    }, 0));
+    let grew = 0;
+    for (const id of LAYERS.slice(1)) {
+      await chooseLayer(page, id);
+      // The numbers of these two are always of whole islands.
+      const town = ['density-trend', 'loss-events'].includes(id) ? 'far' : 'near';
+      for (const mode of UNTIMED.includes(id) || id === 'density-trend' ? [null] : ['state', 'since']) {
+        if (mode) await page.click(`#viewmodes [data-mode=${mode}]`);
+        await moveTo(page, TENERIFE, 0.05, town);
+        const before = await places(), short = await lines();
+        await moveTo(page, [-13.85, 29.0], 1.1, 'far');      // three islands with long names
+        assert.match(await page.locator('#readout').innerText(), /La Graciosa/, id);
+        assert.deepEqual(await places(), before, `${id}, ${mode}`);
+        if (await lines() > short) grew += 1;
+      }
+    }
+    assert.ok(grew >= 5, `the caption took more lines only ${grew} times, so this test sees little`);
   }));
 }
 

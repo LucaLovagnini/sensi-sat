@@ -672,7 +672,7 @@ does not read Spanish: that a sentence says what the English says is judged by t
 who reviews the pull request.
 
 ## 9. On a phone, and the test in a real browser
-<!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84); measured:the panel in Chromium at 1366 × 650 and 1280 × 800, in both languages, before and after the number moved, 2026-12-26 @ 2026-12-26 -->
+<!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84); measured:the panel in Chromium at 1366 × 650, 1536 × 730, 1133 × 744 and 1280 × 800, in both languages and at every year of the slider, 2026-12-26 @ 2026-12-26 -->
 
 On a phone the panel used to open on the basemap buttons, the layer menu and a long note. The
 slider, the number and the legend came after them, so nobody saw them without scrolling. On a
@@ -688,9 +688,19 @@ laptop's panel in "Added since", and moved it each time one of them came or went
   so that a page enlarged to twice its size still has a map.
 - **The layer's note is folded** behind a button that says it holds the layer's limits, on every
   screen lower than 1080 px. On a laptop, 1280 × 800, the number was 144 px below the edge of
-  the panel, and now it is in sight, in "Added since" too, down to 1366 × 650. At that height
-  what comes after the number, such as the legend, can need a scroll. From 1080 px of height up
-  the note is open and there is no button, except where the screen is up to 760 px wide.
+  the panel, and now it is in sight, in "Added since" too, down to 1366 × 650. From 1080 px of
+  height up the note is open and there is no button, except where the screen is up to 760 px wide.
+- **On a low screen the end of the legend can still need a scroll**, mostly because the warning
+  about rounded years comes before it on "Buildings, dated":
+
+  | screen | when |
+  |---|---|
+  | 1536 × 730 | "Added since" on "Buildings, dated", on the round years up to 1980 |
+  | 1133 × 744, a tablet | the same, on every year up to 1980 |
+  | 1366 × 650 | the same (in Spanish on every year); "State at year" on "Buildings, dated", on the round years up to 1980; "Added since" on "Settlement extent to 2015" |
+
+- **The note about the change of method comes after the legend**, on every screen. It has five
+  lines, and before the legend it pushed it below the edge at 1536 × 730.
 - **The button is hidden until `app.js` can answer it.** Without the script, the note and the
   link in it are simply there.
 - **Warnings that depend on the year or the zoom are never folded.** When there is more below,
@@ -756,7 +766,7 @@ What the tests do not see: a real finger, a real screen reader, and the browser'
 take part of a phone's screen.
 
 ## 10. The chart of the area on screen
-<!-- figures: viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80) @ 2026-12-25 -->
+<!-- figures: viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80); measured:the lines of every layer's caption in Chromium, on panels of 1280, 844, 390, 360, 320 and 195 px screens, in both languages, with usual and wide letters, 2026-12-26 @ 2026-12-26 -->
 
 "Buildings, dated" has a small chart under its number: a curve of the footprint by year, with the
 chosen year marked, and the year after which half of it was built. One press opens the new
@@ -806,10 +816,18 @@ ends where the slider does, until the page is loaded again.
 **What moves when the map does.** The slider, the number and the legend never do. The chart moves
 only when a warning comes or goes above it: the one about a zoomed-out picture, or, in "Added
 since", the one about recent buildings, from 2014 to 2023. The warnings matter more. It has a fixed height,
-and on this layer the number's caption keeps room for the most lines it needs: three, or four in
-a narrow panel. One case is left: in English, on a desktop with wide letters, "Added since" with the
-names of three islands takes a fourth line, and what follows moves by one. A line kept for it would
-put the years of the curve below the edge at 1440 x 900, on every computer, so it is not kept. With no building in view there is no chart.
+and on every layer, with a chart or without, the number's caption keeps room for the most lines it
+needs: three, or four in a narrow panel. In Spanish, "Zonas construidas, 2016 →" and the GHSL layer
+keep four. With no building in view there is no chart.
+
+Three cases are left, where the names of three islands take one line more and what follows moves
+by it. In each, keeping the line would cost more:
+
+- in English, on a desktop with wide letters, "Added since" on "Buildings, dated": the years of the
+  curve would go below the edge at 1440 x 900, on every computer;
+- in Spanish, on a phone lower than 700 px, the GHSL layer, and with wide letters the other of
+  the two: the GHSL legend would go out of sight at 360 × 640;
+- a page enlarged to twice its size, 195 px wide, where a caption can take seven lines.
 
 **For everyone.** The bars are in a real table, with every amount beside its bar, and the curve
 has a sentence that says its values. Pale and solid bars differ by their outline, not by colour
