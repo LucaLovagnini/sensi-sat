@@ -332,7 +332,8 @@ stays until then, to look at. The documents are updated after the move.
 The move takes a moment. If it is interrupted, the next `build.py` or `publish.py` says so and
 moves the rest. Two builds, or a build and `publish.py`, do not run at the same time: the second
 one refuses. If a file the build made was meanwhile changed in `data/processed/` too, by a git
-merge for example, nothing is moved, and the message names the file.
+merge for example, nothing is moved, and the message names the file. The same if the code changed
+(`sensisat/`, `build.py` or `publish.py`): do not switch branch or edit them during a build.
 
 One consequence: the two settlement layers must stand on the same places, so when the places
 change they have to be built in one run:

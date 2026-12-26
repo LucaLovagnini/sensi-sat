@@ -43,8 +43,11 @@ only the one that chose the code:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import importlib
 import json
 import os
+import pkgutil
 import shlex
 import subprocess
 import sys
@@ -58,6 +61,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd  # noqa: E402
 
+import sensisat  # noqa: E402
 from sensisat import catalog, derive, layers, qa, staging  # noqa: E402
 from sensisat.config import ISLAND_BBOX, PROCESSED  # noqa: E402
 from sensisat.grid import for_island  # noqa: E402
@@ -509,8 +513,12 @@ def main() -> int:
         with staging.alone(PROCESSED) as lock:
             if staging.complete(PROCESSED):
                 print(f"  the last build was interrupted while its files moved into {PROCESSED}: moved the rest")
-            before = staging.start(PROCESSED)
+            before, program = staging.start(PROCESSED), code_hash()
             code = work(lock)
+            if not code and code_hash() != program:
+                print("  REFUSED: the code changed while the build ran (another branch, or an edit), so its "
+                      "layers may not be of one version. Build again")
+                code = 1
             if not code:
                 staging.land(PROCESSED, before)
                 return update_documents()
@@ -523,6 +531,26 @@ def main() -> int:
     except staging.Edited as why:
         print(f"  REFUSED: {why}")
         return 1
+    except OSError as why:
+        if "No space left on device" not in str(why):
+            raise
+        print("  the disk is full: a build needs room for a copy of data/processed. Free some and build again")
+        return 1
+
+
+def code_hash() -> str:
+    """The program that makes the layers, and the accepted reading of the register beside it."""
+    root = Path(__file__).resolve().parents[1]
+    files = [*(root / "sensisat").rglob("*.py"), *(root / "sensisat").rglob("*.json"),
+             root / "scripts" / "build.py", root / "scripts" / "publish.py"]
+    return hashlib.sha1(b"".join(f.read_bytes() for f in sorted(files))).hexdigest()
+
+
+def load_everything() -> None:
+    """Python reads a module when it is first used: a dataset's, when its layer starts. Read
+    then, it could be another branch's, even if the first branch is back by the end."""
+    for module in pkgutil.walk_packages(sensisat.__path__, "sensisat."):
+        importlib.import_module(module.name)
 
 
 #: Set for the process that does the work, where PROCESSED is the copy (`config.PROCESSED`).
@@ -573,6 +601,7 @@ def arguments() -> argparse.Namespace:
 
 def run(args: argparse.Namespace) -> int:
     """The build itself, on the copy. 0 only if all of it may go into data/processed."""
+    load_everything()
     if args.seam_only:
         # index.json stays. It is a copy of layers.json and the mosaics' sizes, neither
         # of which changes here, and it holds nothing from seam.json

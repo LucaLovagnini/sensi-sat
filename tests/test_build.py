@@ -10,6 +10,9 @@ tests are about which records survive, not about the numbers in them.
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -417,6 +420,41 @@ def test_a_file_changed_by_someone_else_meanwhile_is_not_overwritten(earlier, ca
     assert earlier(write_mosaics=merge) == 1
     assert f"REFUSED: statistics/layers.json changed in {earlier.folder} while the build ran" in capsys.readouterr().out
     assert _files(earlier.folder) == {**before, "statistics/layers.json": "from a merge"}
+
+
+def test_code_that_changes_while_the_build_runs_stops_it(earlier, monkeypatch, tmp_path, capsys):
+    """Switching branch during a build gave later layers the other branch's code, and every
+    check passed: 2.69 km2 of sealed ground became 2.47. Read at the start, a module cannot change."""
+    code = tmp_path / "code" / "sensisat" / "layers.py"
+    for file in (code, tmp_path / "code/scripts/build.py", tmp_path / "code/scripts/publish.py"):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("this branch")
+    monkeypatch.setattr(build, "__file__", str(tmp_path / "code/scripts/build.py"))
+
+    def switch(*args):
+        code.write_text("another branch")
+        return [], []
+    before = _files(earlier.folder)
+    assert earlier(write_mosaics=switch) == 1
+    assert "REFUSED: the code changed while the build ran" in capsys.readouterr().out
+    assert _files(earlier.folder) == before
+
+    late = ("import sys; sys.path.insert(0, 'scripts'); import build; from pathlib import Path; "
+            "sys.argv = ['build.py', '--catalog-only']; build.refuse_old_files = lambda _: True; build.run(build.arguments()); "
+            ""
+            "print([p.stem for p in Path('sensisat/datasets').glob('[a-z]*.py') if f'sensisat.datasets.{p.stem}' not in sys.modules])")
+    assert subprocess.run([sys.executable, "-c", late], cwd=ROOT, capture_output=True, text=True,
+                          env={**os.environ, "PYTHONPATH": str(ROOT)}).stdout == "[]\n"
+
+
+def test_a_full_disk_is_said_in_one_sentence(earlier, monkeypatch, capsys):
+    def full(*args):
+        raise shutil.Error([("a", "b", "[Errno 28] No space left on device: 'b'")])         # what copytree raises
+    monkeypatch.setattr(staging.shutil, "copytree", full)
+    before = _files(earlier.folder)
+    assert earlier() == 1
+    assert "the disk is full" in capsys.readouterr().out
+    assert _files(earlier.folder) == before
 
 
 def test_a_file_changed_after_an_interrupted_move_is_not_overwritten(earlier, monkeypatch, capsys):
