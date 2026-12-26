@@ -550,19 +550,28 @@ function basemapSource(key) {
   return watched(source);
 }
 
-/** The squares that did not come, of each background's source: where they are, and their level. */
-const missing = new WeakMap();
+/**
+ * Of each background's source: the squares that did not come (where they are, and their level), how
+ * many are on their way, and whether there was ever an answer for all that were asked for.
+ */
+const squares = new WeakMap();
 /** The photographs name no projection: they are asked for in that of the view. */
 const projectionOf = (source) => source.getProjection() ?? get(VIEW);
 
 function watched(source) {
-  missing.set(source, new Map());
-  source.on('tileloaderror', ({tile}) => {
-    const {tileCoord} = tile, grid = source.getTileGridForProjection(projectionOf(source));
-    missing.get(source).set(String(tileCoord), {level: tileCoord[0], grid, extent: grid.getTileCoordExtent(tileCoord)});
+  const its = {missing: new Map(), coming: 0, answered: false};
+  squares.set(source, its);
+  source.on('tileloadstart', () => { its.coming += 1; });
+  source.on(['tileloadend', 'tileloaderror'], ({type, tile: {tileCoord}}) => {
+    const failed = type === 'tileloaderror', grid = source.getTileGridForProjection(projectionOf(source));
+    if (failed) its.missing.set(String(tileCoord), {level: tileCoord[0], grid, extent: grid.getTileCoordExtent(tileCoord)});
+    else its.missing.delete(String(tileCoord));
+    its.coming -= 1;
+    if (!its.coming) its.answered = true;
+    if (source !== base.getSource()) return;
+    if (failed || its.answered) forgetPhotograph();
     syncBackground();
   });
-  source.on('tileloadend', ({tile}) => { if (missing.get(source).delete(String(tile.tileCoord))) syncBackground(); });
   return source;
 }
 
@@ -571,20 +580,28 @@ function watched(source) {
  *
  * Every time the map stops, because a square that failed is not asked for again: it is missing
  * whenever the map comes back to it, and not elsewhere, nor at another level of detail.
+ *
+ * What is said stays until a new source has its answers. That nothing has failed yet does not mean
+ * that all is well: with every year of Play the message would go and come back, be read out again,
+ * and take the focus away from its button.
  */
 function syncBackground() {
   const source = base.getSource(), projection = projectionOf(source), view = map.getView();
-  const size = map.getSize();
+  const size = map.getSize(), {missing, answered} = squares.get(source);
   if (!size) return;
   const seen = transformExtent(view.calculateExtent(size), VIEW, projection);
   const resolution = view.getResolution() * get(VIEW).getMetersPerUnit() / projection.getMetersPerUnit();
-  const gone = [...missing.get(source).values()].some(({level, grid, extent}) =>
+  const gone = [...missing.values()].some(({level, grid, extent}) =>
     level === grid.getZForResolution(resolution) && intersects(extent, seen));
-  tell(gone ? 'background' : null, gone ? retryBackground : null, 'background');
+  if (gone) tell('background', retryBackground, 'background');
+  else if (answered) tell(null, null, 'background');
 }
 
 /** A new source asks for every square again. */
-function retryBackground() { setBasemap(activeBasemap()); }
+function retryBackground() {
+  setBasemap(activeBasemap());
+  tell('again', retryBackground, 'background');
+}
 
 /** Which basemap is selected — read from the lit button, the thing the user can see. */
 function activeBasemap() {
@@ -614,16 +631,11 @@ function forgetPhotograph() {
  *
  * As one source whose year was changed, OpenLayers went on drawing the squares of the year before
  * wherever one of the new year had failed: 2012 stood under the name of 2015. The one before stays
- * only until the new one is there, so that Play does not flash, and goes at the first failure.
+ * only until the new one is there, so that Play does not flash, and goes at the first failure
+ * (`watched`).
  */
 function changePhotograph(source) {
   const next = new TileLayer({source});
-  let coming = 0;
-  source.on('tileloadstart', () => { coming += 1; });
-  source.on(['tileloadend', 'tileloaderror'], ({type}) => {
-    coming -= 1;
-    if (base === next && (!coming || type === 'tileloaderror')) forgetPhotograph();
-  });
   map.getLayers().insertAt(0, next);
   // If one is still leaving, the one after it has not come either, and is of no use.
   if (leaving) map.removeLayer(base);

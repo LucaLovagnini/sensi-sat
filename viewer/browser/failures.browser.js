@@ -1363,6 +1363,33 @@ test('a year whose photograph fails is dark and says so, also after going to ano
   });
 });
 
+test('while the years go by and no photograph comes, it is said once, and the button keeps the focus', () =>
+  visitWithout(DESKTOP, (url) => !url.pathname.startsWith('/wmts/'), async (page, ign, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    await setYear(page, 2004);
+    await listen(page);
+    await chooseBackground(page, 'pnoaYear');
+    await says(page, problems.background);
+    await retry(page).focus();
+    const focused = () => retry(page).evaluate((button) => button === document.activeElement);
+    for (let year = 2005; year <= 2026; year++) {
+      await setYear(page, year);
+      await page.waitForTimeout(130);
+      assert.ok(await focused(), `the focus is lost at ${year}`);
+    }
+    assert.ok(new Set(ign.asked.map(photographOf)).size >= 6, 'the photographs did not change, so this test sees nothing');
+    assert.deepEqual(await heard(page), [problems.background]);
+    // Trying again says that, and then how it went.
+    await retry(page).click();
+    await says(page, problems.background);
+    assert.ok(await focused());
+    assert.deepEqual(await heard(page), [problems.background, problems.again, problems.background]);
+    ign.lost = () => false;
+    await retry(page).click();
+    await says(page, null);
+    await turns(page, PHOTOGRAPH);
+  }));
+
 test('a photograph that never comes does not leave that of another year in its place', () =>
   visitWithout(DESKTOP, () => false, async (page) => {
     const hold = await holdYear(page, 'PNOA2015');
