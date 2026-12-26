@@ -7,7 +7,10 @@ deletes each release when the next one comes out (issue #58), and this one also 
    January 2026, against the one made of release 2607, up to July 2026, on the same squares.
 2. **What was dropped.** The land that the new release no longer calls built: how much of it has
    a registered building in the same square, and how sealed it is (Copernicus, 2024), beside the
-   same for the land that stayed.
+   same for the land that stayed. And two checks on each release: how well it agrees with
+   Copernicus' map of what was built in 2021, made by another producer, as the area both call
+   built over the area either does; and how much land appears in the last two half-years that
+   both releases have, which are the ones a later release changes most.
 3. **The join, a second time.** `derive.seam_record` measures how much less the first map of
    WSF Tracker shows than the last one of WSF Evolution. This measures it again without that
    function or the readers it uses: each source tile is opened by itself, every pixel is counted
@@ -21,7 +24,8 @@ Needs our copy of the release (scripts/fetch_wsf_tracker.py) and, for 1 and 2, t
 https://data.sensisat.org/settlement-era-b/archipelago.tif, saved in
 data/processed/settlement-era-b/. It stays on the server.
 
-Outputs: docs/figures/data/wsf_tracker_releases.csv, wsf_tracker_dropped.csv, seam_2607.csv
+Outputs: docs/figures/data/wsf_tracker_releases.csv, wsf_tracker_dropped.csv,
+wsf_tracker_checks.csv, seam_2607.csv
 """
 
 from __future__ import annotations
@@ -42,7 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sensisat import zones  # noqa: E402
 from sensisat.catalog import mosaic_path  # noqa: E402
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW, pixel_area_m2  # noqa: E402
-from sensisat.datasets import crops  # noqa: E402
+from sensisat.datasets import copernicus, crops  # noqa: E402
 from sensisat.datasets import wsf_tracker as wt  # noqa: E402
 
 OUT = FIGURES / "data"
@@ -89,6 +93,8 @@ def on(data: np.ndarray, at: Affine, to: Affine, shape: tuple[int, int]) -> np.n
 
 def compare() -> None:
     rows, seen = [], {}
+    checks = {name: np.zeros(4) for name in ("up to January 2026", wt.RELEASE)}
+    by_2021 = wt.epochs_up_to(2021.5)                # July 2021
     for island in ISLAND_BBOX:
         old, t = part(OLD, island)
         new, at = part(mosaic_path(PROCESSED, "settlement-era-b"), island)
@@ -99,6 +105,11 @@ def compare() -> None:
         building, at = part(mosaic_path(PROCESSED, "buildings-dated"), island, parts=2)
         building = on(building, at, t, old.shape)
         dropped = (old > 0) & (new == 0)
+        theirs = (copernicus.on_grid("ibu_2021", island, transform=t, shape=old.shape)[0] == 1) & land
+        for name, ours in zip(checks, (old, new), strict=True):
+            then = (ours > 0) & (ours <= by_2021)
+            checks[name] += [km2(then & theirs, t), km2(then | theirs, t),
+                             km2(ours == OLD_LAST - 1, t), km2(ours == OLD_LAST, t)]
         rows.append({
             "island": island, "old_km2": km2(old > 0, t), "new_km2": km2(new > 0, t),
             "dropped_km2": km2(dropped, t), "dropped_from_first_map_km2": km2(dropped & (old == 1), t),
@@ -122,6 +133,12 @@ def compare() -> None:
                           for k, (a, b, c) in seen.items()])
     kinds.round(2).to_csv(OUT / "wsf_tracker_dropped.csv", index=False)
     print("\n" + kinds.round(1).to_string(index=False))
+    c = pd.DataFrame([{"release": name, "agreement_with_copernicus_2021": both / either,
+                       f"first_seen_by_{wt.epoch_to_label(OLD_LAST - 1)}_km2": before,
+                       f"first_seen_by_{wt.epoch_to_label(OLD_LAST)}_km2": last}
+                      for name, (both, either, before, last) in checks.items()]).round(3)
+    c.to_csv(OUT / "wsf_tracker_checks.csv", index=False)
+    print("\n" + c.to_string(index=False))
 
 
 def settled_in_tiles(product: str, island: str, is_built) -> float:

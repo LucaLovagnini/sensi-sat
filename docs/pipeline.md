@@ -262,7 +262,7 @@ GDAL's own reprojection of each original tile, which does not use our reader, at
 of every island. The percentages equal the blend worked out by hand.
 
 ### WSF Tracker: our copy, and moving to a newer release
-<!-- figures: scripts/analysis_28_tracker_2607.py; docs/figures/data/seam_2607.csv; docs/figures/data/wsf_tracker_releases.csv; docs/figures/data/wsf_tracker_dropped.csv; sensisat/datasets/wsf_tracker.py; measured:both releases on the same grid through our own layer code, 2026-12-26 (issue #58) @ 2026-12-26 -->
+<!-- figures: scripts/analysis_28_tracker_2607.py; docs/figures/data/seam_2607.csv; docs/figures/data/wsf_tracker_releases.csv; docs/figures/data/wsf_tracker_dropped.csv; docs/figures/data/wsf_tracker_checks.csv; sensisat/datasets/wsf_tracker.py; measured:both releases on the same grid through our own layer code, 2026-12-26 (issue #58) @ 2026-12-26 -->
 
 Its producer publishes a release about twice a year and deletes the one before. So the build
 reads a copy of our own, `data/raw/wsf_tracker/World_WSF_2607/`, and checks its values against
@@ -285,7 +285,7 @@ January 2026) to this one (up to July 2026), inside the islands and without gree
 What was dropped looks less like settlement than what stayed: 28 % of it has a registered
 building in the same square, against 52 %, and it is 23 % sealed, against 61 %. But that 28 %
 does hold a building. Against Copernicus' map of 2021 the new release agrees hardly better
-than the old one: 0.400 against 0.396, as the area both call built over the area either does.
+than the old one: 0.419 against 0.415, as the area both call built over the area either does.
 The newest half-years move most: the last two went from 0.55 and 0.63 km² to 0.38 and 0.37.
 
 **To move to another release:** `python scripts/fetch_wsf_tracker.py --release World_WSF_YYMM`

@@ -27,7 +27,9 @@ the archipelago by seven respected products:
 
 <!--[[[cog
 # The original datasets, not our layers. WSF Tracker is the one we move to a newer release,
-# so its row is measured on the build; the others were measured once, in September 2026.
+# so its row is measured on the build; the others were measured once, in September 2026, and
+# each must be in the registry, because the figure gate does not look inside this code.
+from sensisat.provenance import HISTORICAL
 for source, counts, value in [
     ("CORINE 2018", '"artificial surfaces", incl. quarries and sports grounds', "469.5"),
     ("WSF Evolution", "30 m pixels containing any settlement", "376.9"),
@@ -38,6 +40,8 @@ for source, counts, value in [
     ("GHSL", "m² of built surface", "152.9"),
     ("Spanish cadastre, as summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0)", "building footprints", "100.3"),
 ]:
+    if source != "WSF Tracker" and value not in HISTORICAL:
+        raise ValueError(f"{value} is typed here and is not in sensisat/provenance.py")
     if source == "CORINE 2018":
         cog.outl("| source | what it counts | km² |\n|---|---|---|")
     cog.outl(f"| {source} | {counts} | {value} |")
