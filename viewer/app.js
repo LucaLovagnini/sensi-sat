@@ -22,6 +22,7 @@ import View from 'ol/View.js';
 import { defaults as defaultControls } from 'ol/control/defaults.js';
 import TileLayer from 'ol/layer/Tile.js';
 import WebGLTileLayer from 'ol/layer/WebGLTile.js';
+import TileGrid from 'ol/tilegrid/TileGrid.js';
 import XYZ from 'ol/source/XYZ.js';
 import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
@@ -434,28 +435,42 @@ const PNOA_YEARS = [2005, 2009, 2012, 2015, 2018, 2021, 2024];
 const PNOA_FIRST_YEAR = PNOA_YEARS[0];
 const PNOA_LAST_YEAR = PNOA_YEARS[PNOA_YEARS.length - 1];
 
+/**
+ * The squares in which IGN cuts its map for a view in degrees, which ours is. The usual web
+ * maps are cut for another projection, and the browser then has to bend them: that blurs the
+ * street names and left thin lines between the squares. Its service calls the grid EPSG:4258,
+ * the European system of coordinates; it differs from ours, EPSG:4326, by less than a metre.
+ *
+ * Sixteen levels and not the twenty it offers. From the seventeenth on, most squares are drawn
+ * when they are asked for, and take 4 to 7 s each (measured 2026-12-26; the others, 0.2 s).
+ * The deepest one that is ready is stretched instead, and the note under the buttons says so.
+ */
+const IGN_DEGREES = new TileGrid({
+  origin: [-180, 90], tileSize: 256,
+  resolutions: Array.from({length: 16}, (_, z) => 180 / 256 / 2 ** z),
+});
+
 /*
  * The names on the buttons are in text.en.js.
  *
  * Each basemap's credit is the provider's OWN string, not our paraphrase: Esri's
- * from the service's `copyrightText` (MapServer?f=json), IGN's from the WMS
- * capabilities' <AccessConstraints>, all read 2026-12-01. Esri's Light Gray carries
- * OpenStreetMap data, so it names OSM too. Plain text, no links: a URL inside an
+ * from the service's `copyrightText` (MapServer?f=json), IGN's from the
+ * capabilities' <AccessConstraints>, which is what its licence asks for a service. Read
+ * 2026-12-01, and the grey map's 2026-12-26. Plain text, no links: a URL inside an
  * attribution would also swallow the "CC" of the licence next to it for the figure
  * gate's reader, which only exempts "CC BY 4.0" written whole.
  */
 const BASEMAPS = {
   light: {
     kind: 'xyz',
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    attributions: 'Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community',
-    // Light Gray Canvas is a GENERALISED basemap and stops at z16. Past that it
-    // answers 200 with a 2,521-byte "Map data not yet available" image — the same
-    // bytes at z17, z18 and z19 — so nothing errors and the map simply fills with
-    // that notice. Declaring the real limit makes OpenLayers stretch the deepest
-    // tile it has instead of asking for one that does not exist. Esri's own service
-    // metadata is no help: it advertises LODs 0-23.
-    maxZoom: 16,
+    url: 'https://www.ign.es/wmts/ign-base?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=IGNBase-gris'
+      + '&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=EPSG:4258&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+    attributions: 'Mapa Base © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
+    degrees: true,           // cut into IGN_DEGREES
+    maxZoom: 16,             // of the view: the last level of the grid above
+    // Drawn over white, so paler than IGN draws it. Its names and its relief are dark enough
+    // to compete with the layer; like this the layers stand out as they did on Esri's map.
+    opacity: 0.65,
   },
   pnoa: {
     kind: 'wms',
@@ -486,8 +501,11 @@ function pnoaYearFor(year) {
 function basemapSource(key) {
   const b = BASEMAPS[key];
   if (b.kind === 'xyz') {
-    return new XYZ({url: b.url, attributions: b.attributions,
-                    maxZoom: b.maxZoom ?? 19, crossOrigin: 'anonymous'});
+    const source = new XYZ({url: b.url, attributions: b.attributions, maxZoom: b.maxZoom, crossOrigin: 'anonymous',
+                            ...(b.degrees && {projection: 'EPSG:4326', tileGrid: IGN_DEGREES})});
+    // A square that failed is not asked for again. The button makes a new source, which does.
+    source.on('tileloaderror', () => { source.set('failed', true); syncBasemapNote(); });
+    return source;
   }
   // The most recent slot uses the CURRENT mosaic, not the historical PNOA2024
   // layer: measured, that layer sits 20 m east and 10 m north of every other year,
@@ -563,6 +581,10 @@ function syncBasemapYear() {
 function syncBasemapNote() {
   if (activeBasemap() === 'pnoaYear') { syncBasemapYear(); return; }
   const key = activeBasemap(), b = BASEMAPS[key];
+  if (baseLayer().getSource().get('failed')) {
+    el('basemap-note').textContent = T.basemapNotes.failed({title: T.basemaps[key]});
+    return;
+  }
   const deeper = Object.keys(BASEMAPS)
     .filter((k) => k !== key && (BASEMAPS[k].maxZoom ?? 99) > (b?.maxZoom ?? 99))
     .map((k) => T.basemaps[k]);
@@ -571,7 +593,15 @@ function syncBasemapNote() {
       ? T.basemapNotes.stretched({title: T.basemaps[key], deeper}) : '';
 }
 
-const base = new TileLayer({source: basemapSource('light')});
+const base = new TileLayer();
+
+function setBasemap(key) {
+  base.setSource(basemapSource(key));
+  base.setOpacity(BASEMAPS[key].opacity ?? 1);
+  // White under the grey map, which also keeps the layer readable where the map did not load.
+  base.setBackground(BASEMAPS[key].opacity ? '#fff' : undefined);
+}
+setBasemap('light');
 
 /**
  * The view is EPSG:4326 — the projection our COGs are already in — and NOT the
@@ -1364,7 +1394,7 @@ function init(catalog) {
       b.classList.add('on');
       state.basemap = b.dataset.base;
       el('basemap-note').textContent = '';
-      baseLayer().setSource(basemapSource(b.dataset.base));
+      setBasemap(b.dataset.base);
       syncBasemapNote();
       map.renderSync();
     };

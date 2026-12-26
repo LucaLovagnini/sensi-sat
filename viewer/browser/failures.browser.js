@@ -307,3 +307,32 @@ test('the message is a live region from the start, so a screen reader reads it o
     files.now = 'pass';
     await files.release();
   }));
+
+/* ------------------------------------------------------------------ the background */
+
+for (const [name, {language, ...screen}] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: without the background the layer is over white, and the map says how to try again`, async () => {
+    let blocked = true;
+    const map = /^https:\/\/www\.ign\.es\/wmts\//;
+    // Each browser says in its own way that the square did not come.
+    const expected = [/^console: [^]*(Failed to load resource|Cross-Origin Request Blocked)[^]*www\.ign\.es[^]*$/];
+    await open(language === 'en' ? '/' : `/${language}/`, {...screen, expected, prepare: (page) =>
+      page.route(map, (route) => (blocked ? route.abort() : route.fallback()))}, async (page) => {
+      const {basemaps, basemapNotes} = textsOf(language);
+      const note = (words) => page.waitForFunction((wanted) => document.querySelector('#basemap-note').textContent === wanted, words);
+      await note(basemapNotes.failed({title: basemaps.light}));
+      await drawn(page, 'buildings-dated');
+      const png = (await page.locator('#map').screenshot()).toString('base64');
+      const corner = await page.evaluate(async (data) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const context = new OffscreenCanvas(1, 1).getContext('2d');
+        context.drawImage(image, 0, 0);
+        return [...context.getImageData(0, 0, 1, 1).data];
+      }, png);
+      assert.deepEqual(corner, [255, 255, 255, 255], 'the map is not white where the background is missing');
+      blocked = false;
+      await page.click('#basemaps [data-base=light]');
+      await note('');
+    });
+  });
+}

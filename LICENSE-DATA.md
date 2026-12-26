@@ -101,9 +101,14 @@ different quantities across layers (see the ladder of definitions on the page).
 **Imagery used to check the layers and shown under them. Two crops are redistributed.**
 IGN's PNOA orthophotos (Instituto Geográfico Nacional de España, CC BY 4.0, credited
 as "CC BY 4.0 scne.es" in the services' own metadata) are the reference for the
-accuracy assessment and two of the map's basemaps. Esri's World Light Gray Canvas
-and World Imagery are the other two basemaps. None of these is part of the published
+accuracy assessment and two of the map's basemaps. The default basemap is the grey map
+of IGN's *Mapa Base de España* (layer `IGNBase-gris` of its service `ign-base`), also
+"CC BY 4.0 scne.es", with no conditions on its use ("No se aplican condiciones"). The
+map draws it over white, so it looks paler than IGN publishes it: that is the only
+change. Esri's World Imagery is the fourth basemap. None of these is part of the published
 data; the map credits each one, in its provider's own words, while it is on screen.
+IGN's [licence](https://www.ign.es/resources/licencia/Condiciones_licenciaUso_IGN.pdf)
+asks for the credit to be legible and beside the map (all read on 2026-12-26).
 The page about the data shows two small PNOA photographs (`viewer/pictures/place.jpg` and
 `years-place.jpg`), under their own CC BY 4.0 and with the credit beside each. The three
 other `years-*.jpg` pictures are drawn over the second one, from WSF Evolution (DLR,

@@ -855,3 +855,31 @@ without a browser. Compressed, the bundle grew by 1.6 KB, chart and texts togeth
   gives both amounts, and two bars side by side would invite the comparison the legend warns
   against.
 - **Greenhouses** and **sealed surface** have one date each, so there is nothing to draw.
+
+## 11. The background map
+<!-- figures: measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26 @ 2026-12-26 -->
+
+The grey map under the layers is IGN's: layer `IGNBase-gris` of the service `ign-base`, under
+CC BY 4.0. It was Esri's World Light Gray. Esri's page calls that one deprecated, says that it
+retires in December 2029, and puts it under Esri's own licence agreement (issue #68).
+
+- **It is asked for in degrees**, the projection of our view. IGN cuts the same map for several
+  projections. Esri's had to be bent by the browser, which blurred it and left thin lines between
+  the squares. IGN's calls the grid EPSG:4258; the difference from ours is less than a metre.
+- **It stops at zoom 16, as Esri's did, and is stretched beyond.** IGN offers three more levels.
+  But most of their squares are drawn when somebody asks: 4 to 7 s each, against 0.2 s for the
+  others, and one did not come in 30 s.
+- **It is drawn at 65 % over white.** As IGN draws it, its names, its relief and its blue sea
+  compete with the layers. Paler, a layer differs from the land under it as much as it did on
+  Esri's map, also in a simulation of the two common kinds of colour blindness.
+- **Its names are part of the picture**, so a layer covers them in places. IGN has no grey map
+  without names.
+- **It has one size of square**, 256 pixels, so on a screen of high density the names are a little
+  soft. Esri's was the same.
+- **Outside Spain** it has coasts, borders and large roads, enough for Africa's coast in the first
+  view.
+- **The first view loads less**: 40 squares and 92 KiB on a laptop, where Esri's took 55 and
+  145 KiB; on a phone 17 and 47 KiB, against 21 and 59.
+- **When squares do not come**, the background is white, so the layer is still readable, and a
+  note under the buttons says so. Pressing the button asks for them again. The browser test
+  blocks them.
