@@ -180,7 +180,12 @@ def _check_archive(code: str) -> None:
             try:
                 fetch(url, zip_path, quiet=True)
             except Exception:                                   # it may have another address now
-                fetch(dict(all_municipalities())[code], zip_path, quiet=True)
+                if not (current := dict(all_municipalities()).get(code)):
+                    raise LookupError(f"{_named(code)}: {zip_path} is missing, and the register's list no longer holds "
+                                      "this municipality: run cadastre.build_index(rebuild=True)") from None
+                fetch(current, zip_path, quiet=True)
+        except LookupError:
+            raise
         except Exception as exc:
             raise ConnectionError(f"{_named(code)}: {zip_path} is missing and could not be downloaded "
                                   f"({type(exc).__name__}: {exc}): build again when the server answers") from exc

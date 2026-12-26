@@ -162,9 +162,10 @@ def test_a_newer_archive_is_unpacked_again(register, monkeypatch) -> None:
 
 @pytest.mark.parametrize("trouble, said", [
     ("no connection", "is missing and could not be downloaded .*build again when"),
+    ("off the list", "the register's list no longer holds this municipality: run cadastre.build_index"),
     ("copied in by hand", "is not the file in data/raw/manifest.json: delete it"),
     ("never downloaded", "was never downloaded: run cadastre.build_index")])
-def test_only_the_archive_that_was_downloaded_is_built(register, trouble, said) -> None:
+def test_only_the_archive_that_was_downloaded_is_built(register, monkeypatch, trouble, said) -> None:
     """Whole files unpacked before are there each time, and are not used instead."""
     cadastre.build_index()
     if trouble == "copied in by hand":
@@ -172,12 +173,14 @@ def test_only_the_archive_that_was_downloaded_is_built(register, trouble, said) 
     else:
         cadastre._archive("35002").unlink()
         register["35002"] = None
+    if trouble == "off the list":
+        monkeypatch.setattr(cadastre, "all_municipalities", lambda: [("35001", "https://x/35001.zip")])
     if trouble == "never downloaded":
         cadastre._load_manifest().clear()
         cadastre._load_manifest()["https://x/A.ES.SDGC.BU.35001.zip"] = {
             "sha256": cadastre._sha256(cadastre._archive("35001")), "downloaded_at": "2026-09-19T23:06:14+0100"}
     name = "35002" if trouble == "never downloaded" else "35002-A TOWN"
-    with pytest.raises((ConnectionError, ValueError, FileNotFoundError), match=f"^{name}: .*{said}"):
+    with pytest.raises((ConnectionError, ValueError, FileNotFoundError, LookupError), match=f"^{name}: .*{said}"):
         cadastre.changes(["Gran Canaria"])
 
 
