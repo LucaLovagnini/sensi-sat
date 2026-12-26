@@ -911,8 +911,10 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
 - **It is drawn at 65 % over white.** As IGN draws it, its names, its relief and its blue sea
   compete with the layers. Paler, a layer differs from the land under it as much as it did on
   Esri's map, also in a simulation of the two common kinds of colour blindness.
-- **Its names are part of the picture**, so a layer covers them in places. IGN has no grey map
-  without names.
+- **Its names are part of the picture**, so a layer covers them in places. The service has no
+  map without names. It has a layer of names to draw above ours (`IGNBaseOrto`). Tried in the
+  first view and in a city, it was too heavy: it covers the data, brings orange roads close to our
+  amber, and leaves the names of the grey map under it.
 - **It has one size of square**, 256 pixels, so on a screen of high density the names are a little
   soft. Esri's was the same.
 - **Outside Spain** it has coasts, borders and large roads, enough for Africa's coast in the first
