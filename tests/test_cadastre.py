@@ -6,6 +6,7 @@ import json
 import zipfile
 import zlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import geopandas as gpd
 import pytest
@@ -74,6 +75,7 @@ def _gml(*corners: tuple[float, float]) -> str:
 """
 
 
+ALL_MUNICIPALITIES = cadastre.all_municipalities           # the fixture below replaces it
 GRAN_CANARIA = [(450_000.0, 3_090_000.0), (451_000.0, 3_091_000.0)]
 MADEIRA = [(320_000.0, 3_620_000.0)]
 
@@ -162,7 +164,7 @@ def test_a_newer_archive_is_unpacked_again(register, monkeypatch) -> None:
 
 @pytest.mark.parametrize("trouble, said", [
     ("no connection", "is missing and could not be downloaded .*build again when"),
-    ("off the list", "the register's list no longer holds this municipality: run cadastre.build_index"),
+    ("off the list", "list no longer holds this municipality: run cadastre.build_index.*delete that one's archive too"),
     ("copied in by hand", "is not the file in data/raw/manifest.json: delete it"),
     ("never downloaded", "was never downloaded: run cadastre.build_index")])
 def test_only_the_archive_that_was_downloaded_is_built(register, monkeypatch, trouble, said) -> None:
@@ -211,6 +213,21 @@ def test_an_archive_that_moved_to_another_address_is_still_found(register, monke
     cadastre._check_archive("35002")
     assert archive.exists() and asked == ([*old, new] if known == "the old address" else [new])
     cadastre._check_archive("35002")
+
+
+def test_a_province_that_answers_without_municipalities_stops_the_index(register, monkeypatch) -> None:
+    """A maintenance page comes with status 200, and the index would have lost a province."""
+    import requests
+
+    def get(url, **kwargs):
+        text = "<html>En mantenimiento</html>" if "_38" in url else 'href="https://x/35001-A TOWN/A.ES.SDGC.BU.35001.zip"'
+        return SimpleNamespace(url=url, text=text, raise_for_status=lambda: None)
+    monkeypatch.setattr(requests, "get", get)
+    assert [code for code, _ in cadastre.municipalities("35")] == ["35001"]
+    monkeypatch.setattr(cadastre, "all_municipalities", ALL_MUNICIPALITIES)
+    with pytest.raises(ConnectionError, match="atom_38.xml answered without a single municipality"):
+        cadastre.build_index()
+    assert not cadastre.INDEX.exists()
 
 
 def test_a_register_without_the_field_of_the_year_is_an_error(register) -> None:

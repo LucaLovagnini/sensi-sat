@@ -108,6 +108,9 @@ def municipalities(province: str) -> list[tuple[str, str]]:
     seen: dict[str, str] = {}
     for url, code in _ENTRY.findall(r.text):
         seen.setdefault(code, url)
+    if not seen:
+        # A maintenance page, say. Taken for an empty list, it would leave out the whole province.
+        raise ConnectionError(f"{r.url} answered without a single municipality: try again later")
     return sorted(seen.items())
 
 
@@ -182,7 +185,9 @@ def _check_archive(code: str) -> None:
             except Exception:                                   # it may have another address now
                 if not (current := dict(all_municipalities()).get(code)):
                     raise LookupError(f"{_named(code)}: {zip_path} is missing, and the register's list no longer holds "
-                                      "this municipality: run cadastre.build_index(rebuild=True)") from None
+                                      "this municipality: run cadastre.build_index(rebuild=True). If it was merged "
+                                      "into another, delete that one's archive too, so that it is downloaded "
+                                      "again") from None
                 fetch(current, zip_path, quiet=True)
         except LookupError:
             raise
