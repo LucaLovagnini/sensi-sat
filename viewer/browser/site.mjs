@@ -106,7 +106,10 @@ export const wire = {on: false, asked: [], rule: () => 'pass'};
 const server = http.createServer((request, response) => {
   const {pathname} = new URL(request.url, 'http://127.0.0.1');
   const path = pathname.endsWith('/') ? `${pathname}index.html` : pathname;
-  const body = find(path);
+  // Without interception this server plays IGN too, whose address is taken out of the script.
+  if (wire.on && /^\/wmt?s/.test(path)) { response.writeHead(200, {'Content-Type': 'image/png'}).end(GREY); return; }
+  const found = find(path);
+  const body = wire.on && path === '/app.bundle.js' ? Buffer.from(String(found).replaceAll('https://www.ign.es/', '/')) : found;
   if (!body) { response.writeHead(404).end(); return; }
   const headers = {...headersFor(path), 'Accept-Ranges': 'bytes'};
   if (wire.on) {
