@@ -24,9 +24,9 @@ convenience, but cog executes whatever Python a block contains — so reading th
 is the protection, not the convention.
 
 **Continuous integration** (CI: GitHub running the checks on its own machines) runs
-`ruff`, the whole `pytest` suite, the coverage reports, the viewer bundle build and the
+`ruff`, the whole `pytest` suite, the viewer bundle build and the
 browser tests on every pull request and every merge to `main`, and checks that the figure review is
-current (`.github/workflows/tests.yml`). Because the tests execute
+current and that the tests run no less of the code than before (`.github/workflows/tests.yml`). Because the tests execute
 the branch's code, cog blocks included, the workflow is triggered by `pull_request`,
 never `pull_request_target`: a pull request from a fork runs with a read-only token
 and **no secrets**, and no deploy credential exists anywhere in the workflow. Within
@@ -55,12 +55,23 @@ cannot reach `main` by being pushed. And some tests read `index.json`, which a r
 deletes until `publish.py` writes it again: in the hook they would block a push that has
 nothing wrong.
 
-**Coverage** is the share of the code the tests executed. CI prints it for Python
-(`pytest-cov`, configured under `[tool.coverage]` in `pyproject.toml`), for the viewer
-(monocart-coverage-reports, configured in `viewer/mcr.config.mjs`), and combined, for
-information: there is no threshold yet. Both count lines of code, so comments and blank
+**Coverage** is the share of the code the tests ran. CI measures it for Python
+(`pytest-cov`, configured under `[tool.coverage]` in `pyproject.toml`) and for the map
+(monocart-coverage-reports, configured in `viewer/mcr.config.mjs`), where it adds up what
+Node ran and what the browser tests ran. Both count lines of code, so comments and blank
 lines are not in either figure. A file left out of the measurement is listed in those
-two files with its reason.
+two files with its reason. A line that ran is not a line that was checked: the figure shows
+which code no test protects, and a new test must still fail when the code it covers is broken.
+
+**Coverage has a floor**, one for each language, in `coverage-floor.json`. The `tests` check
+fails when Python or the map is below its own, and names the files with more lines that no
+test runs. The same check runs on your computer: it is the last command of the list below.
+- *After adding tests, raise the floor* with `python scripts/coverage_summary.py --set-floor`,
+  after the four commands before it, so that nobody can lose them again. Do it in a fresh
+  clone: where the map files are, more tests run than on GitHub, and the command refuses.
+- *A change that deletes well-tested code* can fail too, because the share falls although no
+  test was lost. The message says so. The same command then lowers the floor; say why in the
+  pull request.
 
 ## What you need, and what a fresh copy can check
 
@@ -100,10 +111,10 @@ pip install -e ".[zarr,dev]" -c constraints.txt   # the exact versions CI tests 
 python -m pytest -q && ruff check .        # includes the figure gate
 python scripts/review_figures.py --list    # what a reviewer still judges by eye
 python -m pytest -q --cov                  # the same tests, counting the lines they ran
-(cd viewer && npm run coverage)            # the viewer's tests, counted the same way
 (cd viewer && npx playwright-core install --only-shell chromium)   # once: the browser of the next line
 (cd viewer && npm run test:browser)        # the pages at phone and desktop size (docs/viewer.md §9)
-python scripts/coverage_summary.py         # both reports summed up, and combined
+(cd viewer && npm run coverage)            # the map's lines that Node or the browser ran
+python scripts/coverage_summary.py         # both languages against their floors
 ```
 
 ## Every change is reviewed twice

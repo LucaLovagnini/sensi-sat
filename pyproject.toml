@@ -94,7 +94,7 @@ xfail_strict = true
 # data files in the checkout.
 
 # Coverage ("which lines did the tests execute?"), read by pytest-cov when a run
-# passes --cov. Line coverage is what issue #42 measures; branch coverage (did both
+# passes --cov. Line coverage is what has a floor; branch coverage (did both
 # outcomes of each `if` run) is reported beside it and not used as a target.
 [tool.coverage.run]
 source = ["sensisat", "scripts"]
@@ -123,8 +123,8 @@ omit = [
 ]
 
 [tool.coverage.report]
-# No fail_under yet: this measures, and the last pull request of issue #42 sets the
-# bar once the tests that can reach it exist.
+# No fail_under here: the floors of both languages are in coverage-floor.json, and
+# scripts/coverage_summary.py compares them (issue #107).
 precision = 1
 show_missing = true
 skip_covered = false
