@@ -275,8 +275,8 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   /* The map has no room for a message beside its buttons and credits, so it opens the panel. */
   #map-message.on { position: static; width: auto; max-width: none; margin: 4px 0; padding: 8px 10px; }
   #map-message [role=status] { flex-basis: 150px; }
-  /* Lower, so that the number stays in sight on a phone on its side. */
-  @media (max-height: 500px) { #map-message.on { margin: 0; padding: 5px 9px; font-size: 12px; line-height: 1.35; } }
+  /* Lower, so that the number stays in sight on a small phone, upright or on its side. */
+  @media (max-height: 700px) { #map-message.on { margin: 0; padding: 5px 9px; font-size: 12px; line-height: 1.35; } }
 
   #time-controls { display: contents; }
   #layer-field { order: 1; }

@@ -303,8 +303,8 @@ export default {
     noWebGL: 'Este navegador no puede dibujar las capas: necesitan WebGL, que falta o está desactivado. Los números y los enlaces sí funcionan.',
     // en 3fe94268 ac86f74e: 'The browser has stopped drawing the layers. The numbers are still right.'
     lost: 'El navegador ha dejado de dibujar las capas. Los números siguen siendo correctos.',
-    // en d37e1116 d4ab6b70: 'Try again'
-    retry: 'Volver a intentarlo',
+    // en d37e1116 c9d4428e: 'Try again'
+    retry: 'Reintentar',
   },
 
   status: {
