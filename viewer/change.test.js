@@ -146,7 +146,7 @@ test('other layers still read the one band they always did', () => {
   assert.ok(/def\.kind === 'change' \? changePeriods\(\)\.map\(\(_, i\) => i \+ 1\)\s*: \[def\.kind === 'trend' \? def\.epochs\.indexOf\(state\.year\) \+ 1 : 1\]/
               .test(show), 'the choice of bands has changed; check every layer');
   // A file that opens late must not name its layer over the one chosen since.
-  assert.ok(/await opened\(layer, source\);\s*(\/\/[^\n]*\s*)*if \(dataLayer !== layer\) return;/.test(show));
+  assert.ok(/await watch\.follow\(source, [^;]*\);\s*(\/\/[^\n]*\s*)*if \(dataLayer !== layer\) return;/.test(show));
 });
 
 /**
@@ -169,7 +169,7 @@ test('the map is told the new band, and before the readout prints the new number
     dataLayer: {updateStyleVariables: (v) => calls.push(['map', v.band]), get: () => true},
     renderReadout: () => calls.push(['readout', state.period]),
     renderLegend: () => {}, markPeriod: () => {}, scope: () => ({}),
-    status: () => {}, readyText: () => '', CAN_DRAW: true,
+    status: () => {}, readyText: () => '', canDraw: true, kept: null,
   });
   setPeriod('2018-2021');
   setPeriod('2021-2024');
@@ -183,7 +183,7 @@ test('a layer has its period before anything draws or describes it', () => {
   const state = {layer: 'buildings-dated', period: null};
   const {setLayer} = runnable(['setLayer'], {
     state, LAYERS, scopeToken: 0, moveTimer: null,
-    el: () => ({querySelectorAll: () => []}),
+    el: () => ({querySelectorAll: () => []}), setPlaying: () => {},
     buildPeriodControl: () => { state.period = state.layer === 'loss-events' ? '2021-2024' : null; },
     syncTimeControls: () => seen.push(['panel', state.period]),
     showLayer: () => seen.push(['map', state.period]),

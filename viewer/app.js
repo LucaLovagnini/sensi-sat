@@ -26,14 +26,14 @@ import TileGrid from 'ol/tilegrid/TileGrid.js';
 import XYZ from 'ol/source/XYZ.js';
 import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
-import TileState from 'ol/TileState.js';
+import { setLevel as setLogLevel } from 'ol/console.js';
 import { createEmpty, extend } from 'ol/extent.js';
 import { getContext as webglContext } from 'ol/webgl.js';
 // geotiff.js directly, for COUNTING rather than drawing. It is already here as
 // OpenLayers' own dependency, so this costs no bundle weight. OL's GeoTIFF source
 // reads whatever resolution the map needs; the readout needs full resolution and a
 // window of its own choosing, which is a different question asked of the same file.
-import { fromUrl, Pool } from 'geotiff';
+import { fromCustomClient, Pool } from 'geotiff';
 import {
   YEAR_OFFSET, UNDATED, FAR_ONLY_KINDS,
   regimeFor, blockSpan, budgetBlock, rowAreas, areaHistogram, statsFromHistogram, addedSince, totalAt,
@@ -48,6 +48,7 @@ import { CHANGE_CLASSES, periodsOf, bandOf, changeColour, signedChange } from '.
 import { FACTS } from './facts.generated.js';
 import { languageOf, textsOf } from './text.js';
 import { numberFormat, rangeFormat } from './number.js';
+import { watchLayer } from './watch.js';
 
 /**
  * Every text a visitor reads is in text.en.js and text.es.js, or in the page (index.html,
@@ -165,8 +166,10 @@ function tell(problem, retry) {
   const said = problem ? T.problems[problem] : '';
   if (words.textContent !== said) words.textContent = said;       // written again, it is read out again
   button.textContent = T.problems.retry;
+  // The button goes when all is well again. A keyboard that was on it goes on from the layer's menu.
+  if (!retry && document.activeElement === button) el('layer').focus({preventScroll: true});
   button.hidden = !retry;
-  button.onclick = retry ?? null;
+  button.onclick = retry || null;
   notice.classList.toggle('on', Boolean(problem));
 }
 
@@ -189,17 +192,8 @@ const state = { catalog: null, areaTable: null, scope: null, layer: 'buildings-d
                 mode: 'state', year: 2020, period: null, basemap: 'light', playing: null };
 
 /* ---------------------------------------------------------------- catalogue */
-/**
- * How the files are asked for. Once a visitor has pressed "Try again", without the browser's
- * cache: Chrome lets no second request for an address through while the first, which may never
- * be answered, is filling the cache. It waited 20 s (measured 2026-12-26), so the button did
- * nothing.
- */
-let asking = {};
-const withoutCache = () => { asking = {cache: 'no-store'}; };
-
-async function json(url) {
-  const r = await fetch(url, asking);
+async function json(url, signal) {
+  const r = await fetch(url, {signal});
   if (!r.ok) throw new Error(`${r.status} ${url}`);
   return r.json();
 }
@@ -217,12 +211,12 @@ const resolve = (base, href) => new URL(href, base).href;
  * The STAC walk stays as a fallback, so the viewer still works against a
  * `data/processed/` that predates the index.
  */
-async function loadCatalog() {
+async function loadCatalog(signal) {
   let index = null, indexUrl = null;
   for (const candidate of DATA_CANDIDATES) {
     try {
       indexUrl = new URL(`${candidate}/index.json`, location.href).href;
-      index = await json(indexUrl);
+      index = await json(indexUrl, signal);
       DATA = candidate;
       break;
     } catch { /* try the next layout */ }
@@ -249,16 +243,16 @@ async function loadCatalog() {
     }
     return out;
   }
-  return loadCatalogFromStac();
+  return loadCatalogFromStac(signal);
 }
 
 /** The original 64-request walk, kept as a fallback. */
-async function loadCatalogFromStac() {
+async function loadCatalogFromStac(signal) {
   let rootUrl = null, root = null;
   for (const candidate of DATA_CANDIDATES) {
     try {
       rootUrl = new URL(`${candidate}/catalog.json`, location.href).href;
-      root = await json(rootUrl);
+      root = await json(rootUrl, signal);
       DATA = candidate;
       break;
     } catch { /* try the next layout */ }
@@ -267,12 +261,12 @@ async function loadCatalogFromStac() {
   const out = {};
   for (const link of root.links.filter((l) => l.rel === 'child')) {
     const colUrl = resolve(rootUrl, link.href);
-    const col = await json(colUrl);
+    const col = await json(colUrl, signal);
     const islands = {};
     let asset = null;
     for (const itemLink of col.links.filter((l) => l.rel === 'item')) {
       const itemUrl = resolve(colUrl, itemLink.href);
-      const item = await json(itemUrl);
+      const item = await json(itemUrl, signal);
       // Every item now names the same archipelago asset, so the walk collapses to
       // one URL — taking it from whichever item we see first is correct, not a guess.
       asset = resolve(itemUrl, item.assets.data.href);
@@ -621,10 +615,11 @@ const map = new OLMap({
   // OpenLayers has English words of its own for these buttons, so ours are passed in.
   controls: defaultControls({
     zoomOptions: {zoomInTipLabel: T.controls.zoomIn, zoomOutTipLabel: T.controls.zoomOut},
-    rotateOptions: {tipLabel: T.controls.resetRotation},
+    rotate: false,
     attributionOptions: {collapsible: false, tipLabel: T.controls.attributions},
   }),
-  view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19}),
+  // North is always up: neither two fingers nor Alt, Shift and the mouse can turn the map.
+  view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19, enableRotation: false}),
 });
 let dataLayer = null;
 /** The layer that the view was last moved to show. Trying again must not move it once more. */
@@ -635,12 +630,68 @@ let placed = null;
  * textures that hold numbers and not only colours. Without them the basemap still draws, and the
  * numbers, which are read and counted without WebGL, are the same.
  */
-const CAN_DRAW = (() => {
+function hasWebGL() {
   const gl = webglContext(document.createElement('canvas'));
   const able = Boolean(gl?.getExtension('OES_texture_float'));
   gl?.getExtension('WEBGL_lose_context')?.loseContext();      // a page may have only a few of them
   return able;
-})();
+}
+let canDraw = hasWebGL();
+/** If it never could, there is nothing to try again; what was taken away can come back. */
+let couldDraw = canDraw;
+
+/**
+ * The browser can take WebGL away from a page that is running, for instance when the graphics
+ * card starts again or a phone needs the memory. The map is then empty. Most often it gives it
+ * back at once, and OpenLayers draws again, so nothing is said before a few seconds.
+ */
+const GIVEN_BACK_WITHIN = 3000;
+let lost = false;
+
+/**
+ * The canvases of layers that were taken off the map (showLayer). OpenLayers gives their WebGL
+ * back itself, which looks like a loss, and they stay in the page until the next frame: in a tab
+ * out of sight, for hours.
+ */
+const givenUp = new WeakSet();
+const canvases = () => [...map.getViewport().querySelectorAll('canvas')];
+/**
+ * 'lost', 'live', or neither: while the islands are out of view OpenLayers takes the canvas off
+ * the page, and then nothing can be said of it, nor is an event of it heard.
+ */
+function picture() {
+  const drawing = canvases().filter((canvas) => !givenUp.has(canvas))
+    .map((canvas) => canvas.getContext('webgl')).filter(Boolean);
+  return drawing.some((gl) => gl.isContextLost()) ? 'lost' : drawing.length ? 'live' : '';
+}
+
+function setLost(now) {
+  lost = now;
+  if (lost) tell('lost', retryLayer);
+  else tell(reading.problem, reading.problem && retryLayer);      // what stood before
+  el('caption').textContent = caption();
+}
+let lookingAgain = null;
+function lookAgain() {
+  clearTimeout(lookingAgain);
+  lookingAgain = setTimeout(() => {
+    lookingAgain = null;
+    if (!lost && picture() === 'lost') setLost(true);
+  }, GIVEN_BACK_WITHIN);
+}
+// On their way down (`true`): these two events do not go up from the canvas to the map.
+map.getViewport().addEventListener('webglcontextlost', lookAgain, true);
+map.getViewport().addEventListener('webglcontextrestored', () => map.render(), true);
+map.on('postrender', () => {
+  // However the picture came back: given back, or drawn on a new canvas.
+  if (lost && picture() === 'live') setLost(false);
+  // Lost while the islands were out of view.
+  else if (!lost && !lookingAgain && picture() === 'lost') lookAgain();
+});
+
+// OpenLayers writes an error in the console for each request that we stop ourselves
+// (beginReading). The errors that are errors are written by showLayer().
+setLogLevel('none');
 
 /** The status line of a loaded layer. It names the period where there is a choice. */
 function readyText() {
@@ -650,49 +701,61 @@ function readyText() {
 }
 
 /**
- * Resolve when the file of this layer is open, reject when it cannot be, and tell the visitor
- * when it does not come, or when a piece of the picture does not (issue #65).
+ * Everything that is being read for the layer on the map: one signal that stops it, and one
+ * watch that says when it does not come (watch.js).
  *
- * OpenLayers reports a file that failed only in the state of its source: getView() then never
- * settles, and there is no 'error' event. A piece that failed is not asked for again.
+ * What is not needed any more must be stopped, not only forgotten. Chrome lets no second request
+ * for an address through while the first fills its cache: 20 s, if that one is never answered.
+ * OpenLayers does not ask for a piece while an older source is waiting for the same one. And a
+ * browser opens only so many connections. With any of these, "Try again" did nothing.
  */
-function opened(layer, source) {
-  const pieces = new Set();
-  let timer, broken = false;
-  // Another layer may have been chosen, or this one tried again: then it has no more to say.
-  const current = () => dataLayer === layer && !broken;
-  const waiting = () => source.getState() === 'loading'
-    || [...pieces].some((tile) => tile.getState() === TileState.LOADING);
-  const wait = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { if (current() && waiting()) tell('slow', retryLayer); }, PATIENCE);
-  };
-  const arrived = () => { if (current()) { tell(null); wait(); } };
-  const failed = (problem) => { if (current()) { tell(problem, retryLayer); broken = true; } };
+let reading = null;
 
-  source.on('tileloadstart', ({tile}) => { if (!waiting()) wait(); pieces.add(tile); });
-  source.on('tileloadend', ({tile}) => { pieces.delete(tile); arrived(); });
-  source.on('tileloaderror', ({tile}) => { pieces.delete(tile); failed('part'); });
-  wait();
-  return new Promise((resolve, reject) => {
-    source.on('change', () => { if (source.getState() === 'error') reject(source.getError()); });
-    source.getView().then(resolve, reject);
-  }).then((view) => { arrived(); return view; }, (err) => { failed('layer'); throw err; });
+function beginReading() {
+  reading?.watch.end();                // first, so that stopping it is not taken for a failure
+  reading?.stop.abort();
+  scopeToken++;                        // nor a count that was reading the file
+  lost = false;
+  const say = (problem) => {
+    reading.problem = problem;
+    if (!lost) tell(problem, problem && retryLayer);
+  };
+  reading = {layer: state.layer, stop: new AbortController(), watch: watchLayer(say, PATIENCE), problem: null};
 }
 
 /** The button of the message: read the file again, from nothing. */
-function retryLayer() {
-  withoutCache();
-  images.delete(state.catalog[state.layer].asset);     // the count can be waiting for it too
-  showLayer(true);
+function retryLayer() { showLayer(true); }
+
+/**
+ * The layer before "Try again". It stays on the map until the new one is complete: without a
+ * connection the file can still open, from the browser's cache, and then nothing of it comes.
+ */
+let kept = null;
+
+function forgetKept() {
+  if (kept) map.removeLayer(kept);
+  kept = null;
 }
 
 async function showLayer(again = false) {
   const entry = state.catalog[state.layer];
-  // Whatever the message was, it was of the layer before.
-  tell(!CAN_DRAW ? 'noWebGL' : again ? 'again' : null, again ? retryLayer : null);
+  // A step of the trend's slider is a new source of the same layer: its message stays, and so
+  // does the time it has waited. Any other message was of the layer before.
+  const fresh = again || reading?.layer !== state.layer;
+  // It can have been taken away for good, or be back.
+  if (fresh || lost || picture() === 'lost') canDraw = hasWebGL();
+  if (canDraw) couldDraw = true;
+  const drawn = again && !lost && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
+  if (fresh || !canDraw) beginReading();
+  if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);
+  else if (fresh) tell(again ? 'again' : null, again && retryLayer);
+  if (!drawn) for (const canvas of canvases()) givenUp.add(canvas);
+  for (const old of [dataLayer, kept]) if (old && old !== drawn) map.removeLayer(old);
+  kept = drawn;
+  dataLayer = null;
   if (!entry?.asset) { status(T.status.notPublished(state.layer), true); return; }
   status(T.status.loading);
+  if (!canDraw) entry.pixelDeg = undefined;     // no picture, so no warning about it either
   // Before the raster: the figures come from index.json, which is already in memory,
   // so they never needed to wait for it. Leaving them alone until the COG resolved
   // meant the PREVIOUS layer's number sat under the new layer's name for about a
@@ -701,7 +764,7 @@ async function showLayer(again = false) {
   renderLegend();
   renderReadout(scope());
 
-  if (!CAN_DRAW) {
+  if (!canDraw) {
     status(readyText());
     // Each layer opens on all the islands, as below, but not at every step of the trend's slider.
     if (placed !== state.layer) {
@@ -719,21 +782,21 @@ async function showLayer(again = false) {
   const bands = def.kind === 'change' ? changePeriods().map((_, i) => i + 1)
     : [def.kind === 'trend' ? def.epochs.indexOf(state.year) + 1 : 1];
 
+  const {watch, stop: {signal}} = reading;
   const source = new GeoTIFF({
     sources: [{url: entry.asset, bands: bands[0] ? bands : [1], nodata: 0,
-               loader: (url, headers, signal) => fetch(url, {headers, signal, ...asking})}],
+               loader: (url, headers) => fetch(url, {headers, signal})}],
     normalize: false, interpolate: false, convertToRGB: false,
   });
   const layer = new WebGLTileLayer({
     source, style: {color: colourFor(state.layer), variables: variables()}, opacity: 0.92,
   });
 
-  if (dataLayer) map.removeLayer(dataLayer);
   dataLayer = layer;
   map.addLayer(layer);
 
   try {
-    const view = await opened(layer, source);
+    const view = await watch.follow(source, {ifItFails: kept ? 'part' : 'layer', complete: forgetKept});
     // Another layer was chosen while this file was opening: its own call moves the
     // map and writes the status line, and this one must not name the old layer.
     if (dataLayer !== layer) return;
@@ -747,10 +810,18 @@ async function showLayer(again = false) {
     el('caption').textContent = caption();      // it can say "zoomed out" from here on
     status(readyText());
   } catch (err) {
-    console.error(err);
     if (dataLayer !== layer) return;
-    entry.pixelDeg = undefined;                 // no picture, so no warning about it either
-    status(T.status.rasterUnreadable(err.message), true);
+    console.error(err);
+    if (kept) {
+      // The file does not open, and what was drawn of it before is still there.
+      map.removeLayer(layer);
+      dataLayer = kept;
+      kept = null;
+      status(readyText());
+    } else {
+      entry.pixelDeg = undefined;
+      status(T.status.rasterUnreadable(err.message), true);
+    }
   }
   renderLegend();
   renderReadout(scope());
@@ -762,7 +833,7 @@ async function showLayer(again = false) {
 function restyle() {
   const def = LAYERS[state.layer];
   if (def.kind === 'trend') { showLayer(); return; }   // a different band, so a new read
-  dataLayer?.updateStyleVariables(variables());        // there is none without WebGL
+  for (const layer of [dataLayer, kept]) layer?.updateStyleVariables(variables());
   renderReadout(scope());
 }
 
@@ -852,6 +923,7 @@ const zoomedOut = () => map.getView().getResolution() >= 4 * (state.catalog?.[st
 
 /** What the picture on screen can make a reader believe, and is not so. One at a time. */
 function caption() {
+  if (lost) return '';
   const {landShare} = T.layers[state.layer];
   if (landShare && zoomedOut()) return T.caption.zoomedOut(landShare);
   if (LAYERS[state.layer].kind === 'change' && zoomedOut()) return T.caption.zoomedOutChange;
@@ -874,8 +946,14 @@ function caption() {
  * count.js for the 104.3 -> 3,463.3 km2 this avoids).
  */
 const images = new Map();
+/** Each request can be stopped, with the others of the layer it is for (beginReading). */
+const client = (url) => ({url, request: async ({headers}) => {
+  const response = await fetch(url, {headers, signal: reading.stop.signal});
+  return {ok: response.ok, status: response.status, getHeader: (name) => response.headers.get(name),
+          getData: () => response.arrayBuffer()};
+}});
 const fullResImage = (url) => {
-  if (!images.has(url)) images.set(url, fromUrl(url).then((t) => t.getImage(0)));
+  if (!images.has(url)) images.set(url, fromCustomClient(client(url)).then((t) => t.getImage(0)));
   return images.get(url);
 };
 
@@ -992,8 +1070,9 @@ async function updateScope() {
   // the PREVIOUS view's number sitting there — it is correct, merely coarser, and
   // its caption says which islands it covers. The counted answer then replaces it.
   const slow = setTimeout(() => settle(far()), 250);
+  const file = fullResImage(entry.asset);
   try {
-    const image = await fullResImage(entry.asset);
+    const image = await file;
     if (token !== scopeToken) { clearTimeout(slow); return; }
     const win = windowFor(image, extent);
     if (!win) {
@@ -1027,8 +1106,10 @@ async function updateScope() {
     // A failed read must not blank the number. The island sums are honest because
     // the caption then names the islands rather than claiming to describe the screen.
     clearTimeout(slow);
+    // Or this file would stay unread until a reload. Not the one of a later try, though.
+    if (images.get(entry.asset) === file) images.delete(entry.asset);
+    if (token !== scopeToken) return;      // stopped with its layer, or no longer asked for
     console.error(err);
-    images.delete(entry.asset);            // or this file would stay unread until a reload
     settle(far());
   }
 }
@@ -1253,7 +1334,7 @@ function setPeriod(period) {
   restyle(); renderLegend();
   // Not before the raster has opened once: until then the status line says it is
   // loading, or that it could not be opened. What fails later is said by tell().
-  if (!CAN_DRAW || dataLayer?.get('ready')) status(readyText());
+  if (!canDraw || dataLayer?.get('ready')) status(readyText());
 }
 
 function syncTimeControls() {
@@ -1264,8 +1345,9 @@ function syncTimeControls() {
   // shader ignores the mode, so offering it there printed "Showing only what
   // appeared after 1960" over a map, legend and readout that did not change.
   el('viewmodes').parentElement.style.display = def.kind === 'trend' ? 'none' : '';
-  // The number's caption keeps the same height wherever the map goes, or the chart jumps.
-  el('readout').className = def.growth ? 'steady' : '';
+  // How much room style.css keeps for the caption: always the most under a chart, or the chart
+  // jumps, and a line more for the two longest.
+  el('readout').className = def.growth ? 'steady' : ['epoch', 'trend'].includes(def.kind) ? 'long' : '';
   el('layer-note').textContent = words.note;
   el('layer-about').hash = def.about;      // the page itself is index.html's, per language
   el('seam-note').textContent = words.seam ?? '';
@@ -1302,26 +1384,30 @@ function syncTimeControls() {
 }
 
 /* ------------------------------------------------------------- small screens */
-/** Whether style.css draws the panel in its order for small screens. Only it knows the sizes. */
-const smallScreen = () => getComputedStyle(el('panel')).getPropertyValue('--small-screen').trim() === 'yes';
-let arrangedForSmall = false;
+/** Which order the panel has: 'small', 'low' or neither, ''. Only style.css knows the sizes. */
+const screenKind = () => {
+  const style = getComputedStyle(el('panel'));
+  return ['small', 'low'].find((kind) => style.getPropertyValue(`--${kind}-screen`).trim() === 'yes') ?? '';
+};
+let arrangedFor = '';
 
 /**
  * Put the blocks of the panel in the order they are seen in, for the keyboard and for screen
  * readers.
  *
- * style.css alone decides where each block is drawn. But `order` moves only the picture: the
- * Tab key would still go to the basemap first, which a small screen shows last, and a screen
- * reader would reach the number after the warnings about it. The notes that leave
- * #time-controls are empty on a layer without a slider, so they need not be hidden with it.
+ * On a small screen style.css decides where each block is drawn. But `order` moves only the
+ * picture: the Tab key would still go to the basemap first, which a small screen shows last, and
+ * a screen reader would reach the note about "Added since" before the year and the number. On a
+ * low laptop that note comes after the legend, so that the number and its warning are in sight.
+ * It is empty on a layer without a slider, so it need not be hidden with #time-controls.
  * Not on every resize, because a control that moves loses the keyboard focus. When it does
  * move, it gets the focus back, and the panel scrolls to it if it is out of sight.
  */
 function arrangePanel() {
   // For a moment after a release, a visitor can have the new script and the page before it,
   // where the blocks have no names. They stay where they are.
-  if (!el('basemap-field') || smallScreen() === arrangedForSmall) return;
-  arrangedForSmall = !arrangedForSmall;
+  if (!el('basemap-field') || screenKind() === arrangedFor) return;
+  arrangedFor = screenKind();
   // An older page can lack one of them, such as the chart.
   const blocks = (...ids) => ids.map(el).filter(Boolean);
   const footer = el('panel').querySelector('footer'), yearRow = document.querySelector('.year-row');
@@ -1329,14 +1415,14 @@ function arrangePanel() {
   // A tap or a click leaves the focus on a button too. Only the keyboard needs it in sight.
   // An older browser does not know the selector, and `matches` would throw.
   const byKeyboard = CSS.supports('selector(:focus-visible)') && Boolean(focused?.matches(':focus-visible'));
-  if (arrangedForSmall) {
+  if (arrangedFor === 'small') {
     footer.before(...blocks('readout', 'precision-note', 'legend', 'caption', 'growth', 'mode-note',
                             'seam-note', 'basemap-field'));
   } else {
     el('layer-field').before(el('basemap-field'));
     yearRow.before(el('mode-note'));
-    yearRow.after(el('precision-note'), el('seam-note'));
-    footer.before(...blocks('legend', 'readout', 'caption', 'growth'));
+    footer.before(...blocks('readout', 'precision-note', 'legend', 'seam-note',
+                            ...(arrangedFor === 'low' ? ['mode-note'] : []), 'caption', 'growth'));
   }
   if (document.activeElement !== focused && focused?.getClientRects().length) {
     focused.focus({preventScroll: !byKeyboard, focusVisible: byKeyboard});
@@ -1344,8 +1430,28 @@ function arrangePanel() {
 }
 
 /* ------------------------------------------------------------------- wiring */
+/** What the play button is called at rest: the page says it, in its own language. */
+const playName = el('play').title;
+
+/**
+ * Show whether the years play, and stop them if not. The picture and the name of the button
+ * change in one step. The focus stays on it, so a screen reader says the new name.
+ */
+function setPlaying(on) {
+  clearTimeout(state.playing);
+  state.playing = null;
+  const button = el('play');
+  button.classList.toggle('on', on);
+  button.innerHTML = `<span aria-hidden="true">${on ? '&#10073;&#10073;' : '&#9658;'}</span>`;
+  button.title = on ? T.controls.stop : playName;
+  // A screen reader says the year when it changes. Not eight times a second.
+  el('year-out').setAttribute('aria-live', on ? 'off' : 'polite');
+}
+
 function setLayer(name) {
   state.layer = name;
+  // It would go on under a layer without a slider, where the button to stop it is not shown.
+  setPlaying(false);
   // The previous layer's measurement describes the previous layer. Clearing it makes
   // scope() fall back to the sum of this layer's published island figures — true, instant,
   // and replaced as soon as the view is measured. Keeping it would put one layer's
@@ -1440,9 +1546,13 @@ function init(catalog) {
   };
 
   el('play').onclick = () => {
-    const btn = el('play');
-    if (state.playing) { clearTimeout(state.playing); state.playing = null; btn.classList.remove('on'); btn.innerHTML = '&#9658;'; return; }
-    btn.classList.add('on'); btn.innerHTML = '&#10073;&#10073;';
+    if (state.playing) {
+      setPlaying(false);
+      // Written again, a moment after it may be said again: where it stopped is said once.
+      setTimeout(() => { el('year-out').textContent = el('year-out').textContent; }, 100);
+      return;
+    }
+    setPlaying(true);
     const slider = el('year');
     // A year the register uses for "date unknown" looks like a building boom when it goes
     // by in a flash, so Play stops on it long enough to read the warning beside it.
@@ -1480,28 +1590,27 @@ if (notesToggle) {
   notesToggle.hidden = false;
 }
 
-let started = false;
+let asked = null;
 async function start() {
-  const slow = setTimeout(() => { if (!started) tell('slow', retryStart); }, PATIENCE);
+  asked?.abort();                          // the try before, given up as slow
+  const {signal} = asked = new AbortController();
+  const slow = setTimeout(() => tell('slow', retryStart), PATIENCE);
   try {
     // One request. statistics/layers.json used to be fetched here and assigned to
     // state.stats, which nothing ever read — C2 moved those figures into index.json.
     // It was 10 KiB on the critical path for no consumer.
-    const catalog = await loadCatalog();
-    if (started) return;                   // an earlier try, given up as slow, came first
-    init(catalog);
-    started = true;
+    const catalog = await loadCatalog(signal);
+    clearTimeout(slow);
+    if (!signal.aborted) init(catalog);
   } catch (err) {
+    clearTimeout(slow);
+    if (signal.aborted) return;
     console.error(err);
-    if (started) return;
     status(T.status.catalogueUnreadable(err.message), true);
     tell('data', retryStart);
-  } finally {
-    clearTimeout(slow);
   }
 }
 function retryStart() {
-  withoutCache();
   status(T.status.loading);
   tell('again', retryStart);
   start();

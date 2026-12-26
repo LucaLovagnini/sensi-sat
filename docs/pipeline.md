@@ -257,6 +257,7 @@ number with a confidence interval. These catch the failures that are knowable
 | **agreement** | our footprint disagreeing with an unrelated producer's beyond what different definitions explain |
 | **same places** | one settlement layer rebuilt without the other: the layer to 2015 must stand exactly on the first map of the layer from 2016 |
 | **grid alignment** | two layers of one island silently half a pixel apart, and a 5 m layer that does not cut the shared pixels exactly in four |
+| **nothing missing** | a municipality absent from the building register, or with another number of buildings, or of buildings with a year, than last time. It runs before the build and stops it (section 6) |
 | **valid COG / valid STAC** | a file a browser or another person's tools cannot read |
 
 A **COG** (Cloud-Optimised GeoTIFF) is an ordinary GeoTIFF raster whose bytes are laid
@@ -298,9 +299,10 @@ implementation, that test fails.
 
 ```bash
 python scripts/build.py --all                              # everything
-python scripts/build.py --layer buildings-dated --island "Gran Canaria"
-python scripts/build.py --all --skip-existing               # resume
+python scripts/build.py --layer buildings-dated             # one layer
+python scripts/build.py --layer buildings-dated --island "Gran Canaria"   # the other islands must be on disk
 python scripts/build.py --seam-only                         # measure only the seam again
+python scripts/build.py --accept-cadastre                   # accept a new reading of the register
 python scripts/build.py --layer settlement-era-a --no-seam  # draw only the years to 2015 again
 pytest                                                      # the unit tests
 ```
@@ -321,15 +323,64 @@ stops it there: the warning above still holds. If the years in the files were al
 corrected ones, the command marks the files and changes no published byte. If they were the
 old ones, it draws them again, and the map and its statistics change.
 
-**A build that stops halfway** can leave statistics that do not match the files, and a survey
-year from the build before. `publish.py` refuses a map whose areas are not those of its
-statistics, but it cannot see a wrong survey year. Repeat the same command for the layers it was
-building (`--layer`), without `--skip-existing`; not `--all`, while issue #58 is open.
+**All or nothing.** A build works in a copy, `data/processed-staging/`, and moves the changed
+files into `data/processed/` only when everything asked for is made and every check has passed.
+Whatever stops it before that, a failed island, a failed check, a closed laptop, `data/processed/`
+is exactly as it was, and the next build starts again from a new copy. After a failure the copy
+stays until then, to look at. The documents are updated after the move.
+
+The move takes a moment. If it is interrupted, the next `build.py` or `publish.py` says so and
+moves the rest. Two builds, or a build and `publish.py`, do not run at the same time: the second
+one refuses. If a file the build made was meanwhile changed in `data/processed/` too, by a git
+merge for example, nothing is moved, and the message names the file. The same if the code changed
+(`sensisat/`, `build.py` or `publish.py`): do not switch branch or edit them during a build.
+
+One consequence: the two settlement layers must stand on the same places, so when the places
+change they have to be built in one run:
+`python scripts/build.py --layer settlement-era-a --layer settlement-era-b`.
 
 The first run of anything cadastral downloads 88 municipality archives from the
 Spanish Catastro. That is the one slow step, it is cached, and only the building
 files are unpacked — the building-part files are three times the size and nothing
 uses them.
+
+### A municipality that is missing stops the build
+<!-- figures: measured:Gran Canaria's building layer without its largest municipality, for issue #70; sensisat/datasets/cadastre.py; tests/test_cadastre.py @ 2026-12-26 -->
+
+The buildings come from one download per municipality, and a town left out is hard to see
+afterwards: without its largest municipality, 28.8 % of Gran Canaria's built area, the check on
+the island's total still passed (issue #70). So the build asks first, before it writes
+anything, and stops when:
+
+- a municipality cannot be downloaded or unpacked, holds no buildings, has no position, or lies on
+  none of the islands. No such failure is ever stored in the index of municipalities, so the next
+  run tries again;
+- a municipality is gone, is new, or has another number of buildings, or of buildings with a year,
+  than in the last accepted reading.
+
+A file that is not the one in its archive, by length and checksum, is unpacked again first. That
+covers one cut short and one left from an older archive. The archive itself must be the one that
+`data/raw/manifest.json` says was downloaded: a missing one is downloaded again, and the build
+stops if that fails or if the file is another one.
+
+**Where the accepted reading lives:** `sensisat/datasets/cadastre_buildings.json`: how many
+buildings each municipality of each island has, and how many of them have a year. It is in git
+because the downloads are not, so a new computer compares with it too. It is not among the
+published statistics.
+
+**How to accept a change.** A new reading of the register moves nearly every number, and that is
+right. The build prints each difference, the largest falls first, and stops. Read them, then run
+the command it prints:
+
+```bash
+python scripts/build.py --accept-cadastre --island Tenerife          # the ordinary changes
+python scripts/build.py --accept-cadastre 38023 --island Tenerife    # and this town's large fall
+```
+
+The first form is refused while any municipality is gone, or has lost more than 5 % of its
+buildings or of those with a year: each of those has to be named, so that accepting a new
+reading cannot accept a missing town with it. Then set the new reading date and a new file name for the layer in
+`sensisat/layers.py` (the command says which fields), build, and commit all of it with the reason.
 
 ---
 
@@ -556,10 +607,11 @@ the same incomplete tree. The order matters for the fix as much as for the diagn
 no amount of care *within* one build closes it, because the run that writes the wrong
 figure is not the run that removed the file.
 
-Running `publish.py` restores both the file and the figure. If `publish.py` is
-refusing — it exits 3 at the figure checks, which it reaches *before* the code that
-writes any file — then nothing has been written and the index must be restored by
-hand. `runtime_index()` only builds the dictionary; `publish.py` serialises it to two
+Running `publish.py` restores both the file and the figure. It writes the index before it
+runs the tests, because some of them read it, so the file is there even when a test then
+stops it (issue #72). If it refuses earlier — a stale document, an outdated Spanish text, a
+map that disagrees with its statistics — nothing has been written and the index must be
+restored by hand. `runtime_index()` only builds the dictionary; `publish.py` serialises it to two
 paths, `data/processed/index.json` (which `size_published()` counts) and the copy
 inside `dist/`. Restoring the first and re-running `sync_docs.py` is what returns the
 figure to 67.9:
@@ -568,7 +620,7 @@ figure to 67.9:
 import json, sys; sys.path.insert(0, "scripts")
 from publish import runtime_index
 from sensisat.config import PROCESSED
-# Compact, exactly as publish.py:353 writes it. The serialisation is not cosmetic:
+# Compact, exactly as `index_json` in publish.py writes it. The serialisation is not cosmetic:
 # size_published() counts these bytes, and indent=1 would write 79.2 KiB where
 # publish.py writes 52.0 — a 27.2 KiB difference, enough to move the figure this
 # whole paragraph is about.
