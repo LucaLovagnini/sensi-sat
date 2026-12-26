@@ -32,10 +32,12 @@ def tree(tmp_path, monkeypatch):
     monkeypatch.setattr(upload_r2, "RELEASES", tmp_path / "releases")
     monkeypatch.setattr(upload_r2, "_moment", iter("123456789").__next__)       # faster than a second
     monkeypatch.setattr(upload_r2, "online_md5", lambda key: None)
-    sent = []
+    sent, online = [], {"index.json": (data / "index.json").read_text()}
+    monkeypatch.setattr(upload_r2, "online_text", online.__getitem__)
 
     def fake_put(path, bucket, prefix=""):
         sent.append(path.name)
+        online[path.name] = path.read_text()
         return path, True, ""
 
     monkeypatch.setattr(upload_r2, "put", fake_put)

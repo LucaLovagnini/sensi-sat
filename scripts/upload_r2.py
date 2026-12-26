@@ -77,10 +77,10 @@ def online_md5(key: str) -> str | None:
     return None if answer is None else answer["ETag"].removeprefix("W/").strip('"')
 
 
-def online_index(key: str) -> dict:
-    """A kept index.json, as the live server has it."""
+def online_text(key: str) -> str:
+    """An index.json, as the live server has it."""
     from prune_r2 import LIVE, _get
-    return json.loads(_get(f"{LIVE}/{key}?asked={time.time_ns()}"))
+    return _get(f"{LIVE}/{key}?asked={time.time_ns()}")
 
 
 def ask_about_unrecorded(files: dict[str, str], recorded: dict[str, str], assets: list[str]) -> None:
@@ -93,6 +93,7 @@ def ask_about_unrecorded(files: dict[str, str], recorded: dict[str, str], assets
         kept = _is_version_record(key) or (_version_of(key) and _record_of(_version_of(key)) in recorded)
         if known or not (key.endswith(".tif") or kept):
             continue
+        recorded.pop(key, None)
         if there := online_md5(key):
             here = DATA / key
             same = here.exists() and hashlib.md5(here.read_bytes()).hexdigest() == there
@@ -135,7 +136,7 @@ def refusals(files: dict[str, str], recorded: dict[str, str], assets: list[str])
     for name in sorted({_version_of(key) for key in changed if key.startswith("versions/")}):
         index = f"versions/{name}/index.json"
         if _record_of(name) in changed or (
-                index in changed and _numbers(online_index(index)) != _numbers(json.loads((DATA / index).read_text()))):
+                index in changed and _numbers(json.loads(online_text(index))) != _numbers(json.loads((DATA / index).read_text()))):
             following = f"{name[:10]}-{int(name[11:] or 1) + 1}"
             why.append(f"the data version {name} is online with other data or other numbers. Give this one its own "
                        f"name, python scripts/build.py --catalog-only --data-version {following}, and publish again")
@@ -198,7 +199,9 @@ def main() -> int:
     # "re-upload everything", not "forget what production is serving" -- the
     # index.json guard below must still compare against the real record.
     recorded = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
-    known = {} if args.force else recorded
+    # The record, the questions to the server and the kept copy are about the live bucket only.
+    live = args.bucket == BUCKET and not args.prefix
+    known = recorded if live and not args.force else {}
     files = sorted(f for f in DATA.rglob("*") if f.is_file())
 
     # SHARED: index.json is the one object BOTH the deployed viewer and any preview
@@ -208,7 +211,7 @@ def main() -> int:
     # still returns 200 and nothing errors server-side. That happened on 2026-09-24.
     # So it is refused unless asked for by name, or written under a prefix where the
     # deployed viewer will not look.
-    if not args.prefix and not args.allow_index:
+    if live and not args.allow_index:
         shared = [f for f in files if f.name == "index.json" and f.parent == DATA]
         for f in shared:
             key = f.relative_to(DATA).as_posix()
@@ -221,7 +224,13 @@ def main() -> int:
     if args.prefix:
         print(f"uploading under prefix {args.prefix!r} — production keys untouched")
     now = {f.relative_to(DATA).as_posix(): digest(f) for f in files}
-    if not args.prefix:
+    if live:
+        # Two copies of the repository may both make releases, and each has a record of its own.
+        last = recorded.get("index.json")
+        if last and not args.force and hashlib.sha256(online_text("index.json").encode()).hexdigest() != last:
+            print("REFUSING to upload, nothing was sent: the index.json that is online is not the one this copy of "
+                  "the repository sent last, so its record is out of date. Run it again with --force, to send every file")
+            return 3
         index = json.loads((DATA / "index.json").read_text())
         assets = [layer["asset"] for layer in index["layers"].values()]
         ask_about_unrecorded(now, recorded, assets)
@@ -229,7 +238,7 @@ def main() -> int:
             print("REFUSING to upload, nothing was sent:\n  " + "\n  ".join(why))
             return 3
     todo = [f for f in files if known.get(key := f.relative_to(DATA).as_posix()) != now[key]]
-    if not args.prefix:
+    if live:
         # A version that is online stays as it was first sent, also in what may be worded otherwise
         # now: whoever cited it finds what they read.
         kept = [f for f in todo if _version_of(key := f.relative_to(DATA).as_posix()) and key in recorded]
@@ -241,7 +250,7 @@ def main() -> int:
     print(f"{len(files)} objects in {DATA}; {len(todo)} to upload ({mib:.1f} MiB)")
     if not todo:
         print("  nothing changed — the rasters are immutable, so this is the normal case.")
-        if not args.prefix:
+        if live:
             keep_release()                      # the pages may have
         return 0
 
@@ -259,7 +268,7 @@ def main() -> int:
         if failed:
             held += [f.relative_to(DATA).as_posix() for f in step]       # the server has them as recorded
             continue
-        if not args.prefix:
+        if live:
             # From here until each has landed nobody knows what the server has. An upload that is
             # interrupted must leave a record that says so, or the way back would skip them.
             for f in step:
@@ -273,7 +282,7 @@ def main() -> int:
                       + ("" if ok else f"  — {msg}"))
                 if not ok:
                     failed.append(key)
-                elif not args.prefix:
+                elif live:
                     recorded[key] = now[key]
                     write_record(recorded)
     if failed:
@@ -282,7 +291,7 @@ def main() -> int:
               "included, to send only what is missing.")
         return 2
     print(f"\n  uploaded {len(todo)} objects to {args.bucket}.")
-    if not args.prefix:
+    if live:
         keep_release()
     print("  verify a range before trusting it:  "
           "curl -sI -H 'Range: bytes=0-1023' https://data.sensisat.org/index.json")

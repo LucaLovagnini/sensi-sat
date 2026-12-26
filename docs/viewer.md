@@ -542,6 +542,8 @@ the wanted one.
 - **Do not run `publish.py` in between.** It makes `dist/` again from the data that is being withdrawn.
 - **Do not put back an old `.r2-manifest.json`.** It is the record of what the server holds, and with an old one
   the upload finds nothing to send.
+- **Make releases from one copy of the repository.** Each has a record of its own. `upload_r2.py` stops if
+  `index.json` online is not the one it sent last, and `--force` then sends every file.
 - The withdrawn version stays under `versions/`, because someone may have cited it.
 - `npx wrangler rollback` brings back the pages alone, and not the data. It is enough when only a page is wrong.
 

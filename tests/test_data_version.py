@@ -223,7 +223,7 @@ def server(tmp_path, monkeypatch):
         server.asked.append(key)
         return hashlib.md5(online[key]).hexdigest() if key in online else None
     monkeypatch.setattr(upload_r2, "online_md5", online_md5)
-    monkeypatch.setattr(upload_r2, "online_index", lambda key: json.loads(online[key]))
+    monkeypatch.setattr(upload_r2, "online_text", lambda key: online[key].decode())
 
     def release(version: str, *, raster: str, page: str = "page", data: str | None = None):
         """What publish.py leaves in dist/: one layer, its map called archipelago-<raster>.tif."""
@@ -461,6 +461,44 @@ def test_a_copy_without_the_record_asks_the_server(server, capsys):
     # With the file here again, it is the same one, and goes nowhere.
     server.release("2000-01-01", raster="a")
     assert server.upload() == 0 and server.sent == []
+
+
+def test_a_map_that_is_no_longer_online_is_sent_again(server):
+    """What a server once answered is not kept against a map that has gone since."""
+    raster = f"{LAYER}/archipelago-a.tif"
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    record = json.loads(upload_r2.MANIFEST.read_text())
+    upload_r2.MANIFEST.write_text(json.dumps({**record, raster: "md5 of another day"}))
+    del server.online[raster]
+    assert server.upload() == 0 and server.sent == [raster]
+
+
+@pytest.mark.parametrize("arguments", [["--bucket", "another"], ["--prefix", "v2"]], ids=lambda a: a[0])
+def test_another_bucket_gets_everything_and_is_no_release(server, monkeypatch, arguments):
+    """What the live bucket holds says nothing of another place."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    record, files = upload_r2.MANIFEST.read_text(), len(server.sent)
+    monkeypatch.setattr(sys, "argv", [*sys.argv, *arguments])
+    assert server.upload() == 0 and len(server.sent) == files and server.asked == []
+    assert upload_r2.MANIFEST.read_text() == record and len(list((server.folder / "releases").iterdir())) == 1
+
+
+def test_a_release_made_from_another_copy_is_seen(server, monkeypatch, capsys):
+    """Going back from here said "nothing changed", and left the other copy's release online."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    before, record = dict(server.online), upload_r2.MANIFEST.read_text()
+    server.release("2000-01-02", raster="b")
+    assert server.upload() == 0                                  # as if from the other copy
+    upload_r2.MANIFEST.write_text(record)
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 3 and server.sent == []
+    assert "with --force" in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--force"])
+    assert server.upload() == 0
+    assert {key: server.online[key] for key in before} == before
 
 
 def test_a_half_made_copy_is_not_a_release(server, monkeypatch):
