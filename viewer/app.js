@@ -551,28 +551,36 @@ function basemapSource(key) {
 }
 
 /**
- * Of each background's source: the squares that did not come (where they are, and their level), the
- * names of those that came or failed, and whether that was ever all that the map needed. Not all
- * that it had asked for: while the map is dragged, OpenLayers asks for two at a time.
+ * Of each background's source: the squares that did not come (where they are, and their level), and
+ * the names of those that came or failed.
  */
 const squares = new WeakMap();
 /** The photographs name no projection: they are asked for in that of the view. */
 const projectionOf = (source) => source.getProjection() ?? get(VIEW);
 
 function watched(source) {
-  const its = {missing: new Map(), over: new Set(), answered: false};
+  const its = {missing: new Map(), over: new Set()};
   squares.set(source, its);
   source.on(['tileloadend', 'tileloaderror'], ({type, tile}) => {
     const {tileCoord} = tile, failed = type === 'tileloaderror', grid = source.getTileGridForProjection(projectionOf(source));
     if (failed) its.missing.set(String(tileCoord), {level: tileCoord[0], grid, extent: grid.getTileCoordExtent(tileCoord)});
     else its.missing.delete(String(tileCoord));
     its.over.add(tile.getKey());
-    if (Object.keys(wantedPieces[getUid(source)] ?? {}).every((name) => its.over.has(name))) its.answered = true;
     if (source !== base.getSource()) return;
-    if (failed || its.answered) forgetPhotograph();
+    if (failed || answered(source)) forgetPhotograph();
     syncBackground();
   });
   return source;
+}
+
+/**
+ * Whether every square that the map needs of it now has come or failed. Not every one that was asked
+ * for: while the map is dragged, OpenLayers asks for two at a time. And now, not once: a move of the
+ * map needs others.
+ */
+function answered(source) {
+  const wanted = wantedPieces[getUid(source)], {over} = squares.get(source);
+  return Boolean(wanted) && Object.keys(wanted).every((name) => over.has(name));
 }
 
 /**
@@ -581,20 +589,20 @@ function watched(source) {
  * Every time the map stops, because a square that failed is not asked for again: it is missing
  * whenever the map comes back to it, and not elsewhere, nor at another level of detail.
  *
- * What is said stays until a new source has its answers. That nothing has failed yet does not mean
+ * What is said stays until the squares of a new source, or of a new place, have their answers. That nothing has failed yet does not mean
  * that all is well: with every year of Play the message would go and come back, be read out again,
  * and take the focus away from its button.
  */
 function syncBackground() {
   const source = base.getSource(), projection = projectionOf(source), view = map.getView();
-  const size = map.getSize(), {missing, answered} = squares.get(source);
+  const size = map.getSize(), {missing} = squares.get(source);
   if (!size) return;
   const seen = transformExtent(view.calculateExtent(size), VIEW, projection);
   const resolution = view.getResolution() * get(VIEW).getMetersPerUnit() / projection.getMetersPerUnit();
   const gone = [...missing.values()].some(({level, grid, extent}) =>
     level === grid.getZForResolution(resolution) && intersects(extent, seen));
   if (gone) tell('background', retryBackground, 'background');
-  else if (answered) tell(null, null, 'background');
+  else if (answered(source)) tell(null, null, 'background');
 }
 
 /** A new source asks for every square again. */
@@ -856,7 +864,8 @@ let reading = null;
 let sources = 0;
 /** The pieces that the last frame of the map needed, by source: also those it could not ask for yet. */
 let wantedPieces = {};
-map.on('postrender', ({frameState}) => { if (frameState) wantedPieces = frameState.wantedTiles; });
+// Before `postrender` comes `moveend`, and what is done then has to know the new place.
+map.on(['moveend', 'postrender'], ({frameState}) => { if (frameState) wantedPieces = frameState.wantedTiles; });
 
 function beginReading() {
   reading?.watch.end();                // first, so that stopping it is not taken for a failure

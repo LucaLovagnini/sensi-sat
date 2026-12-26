@@ -1390,6 +1390,38 @@ test('while the years go by and no photograph comes, it is said once, and the bu
     await turns(page, PHOTOGRAPH);
   }));
 
+test('moving the map while no background comes repeats nothing, and the button keeps the focus', () =>
+  visitWithout(DESKTOP, () => true, async (page, ign, {problems}) => {
+    // Each square takes its time to fail, as with a server in trouble.
+    await page.route(/^https:\/\/www\.ign\.es\//, async (route) => {
+      await new Promise((done) => setTimeout(done, 150));
+      return route.fallback();
+    });
+    await drawn(page, 'buildings-dated');
+    for (const id of ['light', 'pnoa']) {
+      await chooseBackground(page, id);
+      await says(page, problems.background);
+      await page.waitForTimeout(500);
+      await retry(page).focus();
+      await listen(page);
+      const asked = ign.asked.length;
+      for (const [lon, zoom] of [[-15.6, 12], [-16.6, 12], [-16.6, 13], [-14, 13], [-14, 9]]) {
+        await page.evaluate(([to, level]) => {
+          const view = window.sensisat.map.getView();
+          view.setCenter([to, 28.2]);
+          view.setZoom(level);
+        }, [lon, zoom]);
+        await page.waitForTimeout(400);
+        assert.ok(await retry(page).evaluate((button) => button === document.activeElement), `${id}: the focus is lost at ${lon}, ${zoom}`);
+      }
+      assert.ok(ign.asked.length > asked, 'nothing new was asked for, so this test sees nothing');
+      assert.deepEqual(await heard(page), [], id);
+    }
+    ign.lost = () => false;
+    await retry(page).click();
+    await says(page, null);
+  }));
+
 test('a photograph that never comes does not leave that of another year in its place', () =>
   visitWithout(DESKTOP, () => false, async (page) => {
     const hold = await holdYear(page, 'PNOA2015');

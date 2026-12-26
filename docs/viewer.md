@@ -1143,7 +1143,8 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
   phone shows it too. A message about the layer comes first. OpenLayers does not ask again for a
   square that failed, so the message is there whenever that square is in the view, and only then. The
   button asks for all of them again, and so does going to another year of "Aerial by year" and back.
-  What is said stays until the new squares have come or failed, so Play does not repeat it at each year.
+  What is said stays until the new squares have come or failed, so neither Play nor a move of the map
+  repeats it.
 - **A photograph never stands under the name of another year.** Each year is a source of its own
   (`changePhotograph` in `viewer/app.js`). With one source for all, OpenLayers drew the squares of the
   year before where those of the new one had failed. The photograph before stays behind the new one
