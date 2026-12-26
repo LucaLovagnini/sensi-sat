@@ -97,7 +97,7 @@ def register(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             with zipfile.ZipFile(dest, "w") as zf:
                 zf.writestr(f"{dest.stem}.building.gml", content)
                 zf.writestr(f"{dest.stem}.buildingpart.gml", "never unpacked")
-        manifest[url] = {"sha256": cadastre._sha256(dest)}
+        manifest[url] = {"sha256": cadastre._sha256(dest), "downloaded_at": "2026-09-19T23:06:14+0100"}
         return type("Asset", (), {"path": dest})
     monkeypatch.setattr(cadastre, "fetch", fetch)
     return online
@@ -174,10 +174,40 @@ def test_only_the_archive_that_was_downloaded_is_built(register, trouble, said) 
         register["35002"] = None
     if trouble == "never downloaded":
         cadastre._load_manifest().clear()
-        cadastre._load_manifest()["https://x/A.ES.SDGC.BU.35001.zip"] = {"sha256": cadastre._sha256(cadastre._archive("35001"))}
+        cadastre._load_manifest()["https://x/A.ES.SDGC.BU.35001.zip"] = {
+            "sha256": cadastre._sha256(cadastre._archive("35001")), "downloaded_at": "2026-09-19T23:06:14+0100"}
     name = "35002" if trouble == "never downloaded" else "35002-A TOWN"
     with pytest.raises((ConnectionError, ValueError, FileNotFoundError), match=f"^{name}: .*{said}"):
         cadastre.changes(["Gran Canaria"])
+
+
+@pytest.mark.parametrize("known", ["the old address", "both"])
+def test_an_archive_that_moved_to_another_address_is_still_found(register, monkeypatch, known) -> None:
+    """The manifest keeps the old address too, and first: its entry was taken for the archive on
+    disk, so "delete it, and it is downloaded again" could be repeated for ever."""
+    cadastre.build_index()
+    manifest, archive = cadastre._load_manifest(), cadastre._archive("35002")
+    new = "https://x/35002-A TOWN/A.ES.SDGC.BU.35002.zip"
+    old = {"https://x/35002-OLD NAME/A.ES.SDGC.BU.35002.zip": {"sha256": "another", "downloaded_at": "2026-01-01T00:00:00+0000"}}
+    recorded = {**old, **manifest}
+    manifest.clear()
+    manifest.update(recorded)
+    cadastre._check_archive("35002")                                     # the one on disk is the latest
+
+    if known == "the old address":
+        del manifest[new]
+    archive.unlink()
+    download, asked = cadastre.fetch, []
+
+    def fetch(url, dest, quiet=True):
+        asked.append(url)
+        if "OLD" in url:
+            raise OSError("404 not found")
+        return download(url, dest, quiet)
+    monkeypatch.setattr(cadastre, "fetch", fetch)
+    cadastre._check_archive("35002")
+    assert archive.exists() and asked == ([*old, new] if known == "the old address" else [new])
+    cadastre._check_archive("35002")
 
 
 def test_a_register_without_the_field_of_the_year_is_an_error(register) -> None:

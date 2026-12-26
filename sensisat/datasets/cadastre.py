@@ -152,9 +152,10 @@ def _archive(code: str) -> Path:
 
 
 def _downloaded(code: str) -> tuple[str | None, dict]:
-    """The address of a municipality's archive and its entry in the manifest of downloads."""
-    return next(((url, entry) for url, entry in _load_manifest().items()
-                 if url.endswith(f"/{_archive(code).name}")), (None, {}))
+    """The address of a municipality's archive and its entry in the manifest of downloads: the
+    latest one, because the register can move an archive to another address."""
+    return max(((url, entry) for url, entry in _load_manifest().items() if url.endswith(f"/{_archive(code).name}")),
+               key=lambda found: found[1]["downloaded_at"], default=(None, {}))
 
 
 def _named(code: str) -> str:
@@ -176,7 +177,10 @@ def _check_archive(code: str) -> None:
         raise FileNotFoundError(f"{code}: {zip_path} was never downloaded: run cadastre.build_index(rebuild=True)")
     else:
         try:
-            fetch(url, zip_path, quiet=True)
+            try:
+                fetch(url, zip_path, quiet=True)
+            except Exception:                                   # it may have another address now
+                fetch(dict(all_municipalities())[code], zip_path, quiet=True)
         except Exception as exc:
             raise ConnectionError(f"{_named(code)}: {zip_path} is missing and could not be downloaded "
                                   f"({type(exc).__name__}: {exc}): build again when the server answers") from exc
