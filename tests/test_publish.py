@@ -1030,7 +1030,7 @@ def test_the_map_says_so_when_its_script_never_runs():
     message over a working map."""
     html, css, js = ((VIEWER / n).read_text() for n in ("index.html", "style.css", "app.js"))
     assert 'id="stalled"' in html and re.search(r"#stalled \{[^}]*animation: stalled", css)
-    assert js.index("el('stalled')?.remove()") < js.index("init(await loadCatalog())")
+    assert js.index("el('stalled')?.remove()") < js.index("\nstart();\n")
 
 
 def test_the_map_the_page_and_the_form_name_the_layers_alike():

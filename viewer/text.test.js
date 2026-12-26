@@ -278,7 +278,7 @@ function render(state, scope, texts = T, language = 'en', resolution = 0) {
     addedSince, totalAt, growthOf, curveSvg, decimalsFor, decadesShown: null,
     numberFormat, LANGUAGE: language, CHANGE_CLASSES, periodLabel: rangeFormat(language), C: {built: [], added: [], undated: [], green: []},
     toEpoch: (y) => y - 2015, epochLabel: (e) => `epoch ${e}`, sinceLabel: () => state.sinceYear,
-    sliderYear: () => (state.mode === 'since' ? state.sinceYear : state.year), CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010, zoomedOut: () => resolution > 0,
+    sliderYear: () => (state.mode === 'since' ? state.sinceYear : state.year), CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010, lost: false, zoomedOut: () => resolution > 0,
     CADASTRE_MAJOR_BUCKETS: new Set([1900, 1960, 1980]), scope,
   };
   const notes = new Function(...Object.keys(deps), `${source}\nrenderReadout(scope); renderLegend();
@@ -465,7 +465,7 @@ function holes(language, original) {
     basemaps: [b.unavailable, b.photograph(2015), b.nearestPhotograph({year: 2015, flights: [2015, 2018]}),
                ...[0, 1, 3].map((n) => b.stretched({title: 'Map', deeper: ['A', 'B', 'C'].slice(0, n)}))].join('\n'),
     status: [status.loading, status.catalogueNotFound(['here', 'there']),
-             ...['notPublished', 'rasterError', 'rasterUnreadable', 'catalogueUnreadable']
+             ...['notPublished', 'rasterUnreadable', 'catalogueUnreadable']
                .map((name) => status[name]('a reason'))].join('\n'),
   });
   return [...silent, ...Object.entries(said)
@@ -491,7 +491,7 @@ test('a language with something missing is caught', () => {
                    ['layers.settlement-era-a.seam: missing']);
   assert.deepEqual(shape((t) => { delete t.layers['buildings-dated'].sinceNote; }),
                    ['layers.buildings-dated.sinceNote: missing']);
-  for (const group of ['legend', 'precision', 'where', 'controls']) {
+  for (const group of ['legend', 'precision', 'where', 'controls', 'problems']) {
     assert.deepEqual(shape((t) => { t[group] = {}; }).sort(),
                      Object.keys(T[group]).map((k) => `${group}.${k}: missing`).sort());
   }
@@ -509,8 +509,8 @@ test('a language with something missing is caught', () => {
   }), ['layers.density-current.area: takes (invernaderos, where), not (datedShare, greenhouses, survey, where)']);
   // The right shape, and a sentence that is never said.
   for (const nothing of [undefined, null, '', ' ']) {
-    assert.deepEqual(holes('xx', with_((t) => { t.status.rasterError = (reason) => nothing; })),
-                     ['status.rasterError: says nothing']);
+    assert.deepEqual(holes('xx', with_((t) => { t.status.rasterUnreadable = (reason) => nothing; })),
+                     ['status.rasterUnreadable: says nothing']);
     assert.ok(holes('xx', with_((t) => { t.where.all = (total) => nothing; }))
       .includes('where.all: says nothing'));
     assert.ok(holes('xx', with_((t) => { t.precision.decade = (until) => nothing; }))

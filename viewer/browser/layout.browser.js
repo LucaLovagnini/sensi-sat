@@ -618,7 +618,7 @@ for (const [name, screen] of [...both({'a very small phone': {width: 320, height
 test('turning a tablet, or resizing a window, puts the blocks in order both ways', () => openMap(DESKTOP, async (page) => {
   await page.click('#viewmodes [data-mode=since]');
   const firstControl = (id) => page.waitForFunction((wanted) =>
-    document.querySelector('#panel :is(button, select)').closest('.field')?.id === wanted, id, {timeout: 5000});
+    document.querySelector('#panel .field :is(button, select)').closest('.field').id === wanted, id, {timeout: 5000});
   // Every element of the panel, shown or not, and what it is inside.
   const all = () => page.evaluate(() => [...document.querySelectorAll('#panel [id]')].map((e) => `${e.parentElement.id} > ${e.id}`));
   const opened = await all();
