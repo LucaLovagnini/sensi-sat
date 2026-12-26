@@ -75,7 +75,7 @@ def main():
 
     # ---- Gran Canaria detail: greenhouses, cadastre, cross-product ----
     gc = ISLAND_BBOX["Gran Canaria"]; z = zones.islands(); zg = z[z.name == "Gran Canaria"]
-    trk, tt, tc = wt.load(gc); mt = zone_masks(zg, tt, trk.shape, tc)["Gran Canaria"]
+    trk, tt, tc = wt.load(gc, release=wt.M0_RELEASE); mt = zone_masks(zg, tt, trk.shape, tc)["Gran Canaria"]
     imd_t = np.zeros(trk.shape, "float32")
     reproject(np.where(valid, imd, 0).astype("float32"), imd_t, src_transform=tr, src_crs=crs,
               dst_transform=tt, dst_crs=tc, resampling=Resampling.average, src_nodata=None, dst_nodata=None)

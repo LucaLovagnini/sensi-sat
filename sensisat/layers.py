@@ -54,6 +54,7 @@ from rasterio.warp import Resampling
 from . import derive
 from . import encoding as enc
 from .config import ISLAND_BBOX, PROCESSED
+from .datasets import wsf_tracker
 from .grid import NOMINAL_M, PIXEL_DEG, for_island, same_grid, snap, split
 from .raster import area_km2, row_areas_m2, weighted_km2
 
@@ -120,7 +121,7 @@ class LayerSpec:
     # it said 2020-12-31 for a layer holding 2026, so a catalogue search for
     # anything after 2020 did not find it (issue #31).
     start: str = "1975-01-01"
-    end: str | None = "2026-01-01"
+    end: str | None = None
     # The day the source was read, for a layer whose end is its source's own. The
     # newest year's data cannot reach past it: the cadastre copy was read in
     # September 2026, so a span ending 2026-12-31 claimed three months no data could
@@ -384,10 +385,8 @@ def first_map(island: str) -> np.ndarray:
     without the greenhouses and clipped to the island.
 
     Read from the island's file of `settlement-era-b`, where they are code 1, and not from
-    WSF Tracker. The two layers must stand on the same places, and the producer deletes each
-    release of WSF Tracker when the next one comes out (issue #58): the release behind the
-    published layers is gone, and this keeps the years possible to draw again without it.
-    `qa.same_places` checks the two published files against each other.
+    WSF Tracker, because the two layers must stand on the same places. `qa.same_places` checks
+    the two published files against each other.
     """
     import rasterio
 
@@ -408,27 +407,28 @@ def first_map(island: str) -> np.ndarray:
 # ---------------------------------------------------------------------------
 def _settlement_era_b(island: str) -> Built:
     from .datasets import crops
-    from .datasets import wsf_tracker as wt
 
     transform, shape = for_island(island)
-    trk, t_trk, _ = wt.load(ISLAND_BBOX[island])
+    trk, _, _ = wsf_tracker.load(ISLAND_BBOX[island])
     gh, _, _ = crops.greenhouse_mask(island, transform=transform, shape=shape)
     land = derive.island_mask(island, transform, shape, "EPSG:4326")
 
-    epochs = np.where(land & ~gh.astype(bool), np.clip(trk, 0, wt.N_EPOCHS), 0).astype("uint8")
+    last = wsf_tracker.N_EPOCHS
+    epochs = np.where(land & ~gh.astype(bool), trk, 0).astype("uint8")
     return Built(
         data=epochs, transform=transform, crs="EPSG:4326",
-        band_descriptions=["epoch first built (1 = 2016-07 ... 20 = 2026-01; 0 = not built)"],
+        band_descriptions=[f"epoch first built (1 = 2016-07 ... {last} = {wsf_tracker.LAST_LABEL}; 0 = not built)"],
         properties={
-            "epochs": wt.N_EPOCHS,
-            "epoch_labels": {i: wt.epoch_to_label(i) for i in range(1, wt.N_EPOCHS + 1)},
+            "epochs": last,
+            "epoch_labels": {i: wsf_tracker.epoch_to_label(i) for i in range(1, last + 1)},
+            "source_release": wsf_tracker.RELEASE,
             "greenhouse_masked": True,
             "greenhouse_survey_year": crops.survey_year(island),
             "greenhouse_removed_km2": round(
                 area_km2((trk > 0) & gh.astype(bool) & land, transform), 3),
             "footprint_km2": round(area_km2(epochs > 0, transform), 3),
             "baseline_km2": round(area_km2(epochs == 1, transform), 3),
-            "extent_by_epoch": extent_by_epoch(epochs, transform, wt.N_EPOCHS),
+            "extent_by_epoch": extent_by_epoch(epochs, transform, last),
         },
     )
 
@@ -617,9 +617,9 @@ LAYERS: dict[str, LayerSpec] = {
     "settlement-era-b": LayerSpec(
         "settlement-era-b", "Settlement extent 2016 onward", "extent", "epoch first built", 10,
         ["WSF Tracker", "Mapa de Cultivos"], _settlement_era_b,
-        "Twice-yearly settlement extent from 2016-07 to 2026-01, greenhouse-masked. "
+        f"Twice-yearly settlement extent from 2016-07 to {wsf_tracker.LAST_LABEL}, greenhouse-masked. "
         "Growth-only: a pixel keeps the epoch it was first seen built.",
-        start="2016-07-01", end="2026-01-01",
+        start="2016-07-01", end=f"{wsf_tracker.LAST_LABEL}-01",
     ),
     "covered-agriculture": LayerSpec(
         "covered-agriculture", "Covered agriculture (greenhouses)", "extent", "binary", 10,

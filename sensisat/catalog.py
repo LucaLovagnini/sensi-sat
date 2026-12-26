@@ -50,6 +50,7 @@ from pystac.extensions.raster import DataType, RasterBand, RasterExtension
 from shapely.geometry import box, mapping
 
 from . import encoding as enc
+from .datasets import wsf_tracker
 from .grid import NOMINAL_M
 from .layers import LAYERS, crash_pct, series_last_year, temporal_end
 
@@ -169,7 +170,7 @@ YEAR_BAND_CLASSES = [
 
 UNITS = {
     "year first built": "year (uint8, year-1899; 255 = built, year unknown)",
-    "epoch first built": "epoch index (1 = 2016-07, 20 = 2026-01)",
+    "epoch first built": f"epoch index (1 = 2016-07, {wsf_tracker.N_EPOCHS} = {wsf_tracker.LAST_LABEL})",
     "binary": "1 = present",
     "percent": "%",
     "amount": "m2 per cell",

@@ -61,7 +61,7 @@ for island in CODE:
     bbox = ISLAND_BBOX[island]; z = isl[isl.name==island]
     evo, te, ec = wsf.load("wsf_evolution", bbox)
     w15, t15, c15 = wsf.built_mask("wsf2015", bbox)
-    trk, tt, tc = wt.load(bbox)
+    trk, tt, tc = wt.load(bbox, release=wt.M0_RELEASE)
     # common 100 m grid = GHSL 3-arcsecond grid clipped to the island bbox
     g, tg, cg = ghsl.load(2015, bbox)
     mi = zone_masks(z, te, evo.shape, ec)[island]; m15 = zone_masks(z, t15, w15.shape, c15)[island]; mt = zone_masks(z, tt, trk.shape, tc)[island]
