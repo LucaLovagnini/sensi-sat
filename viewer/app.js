@@ -1477,7 +1477,8 @@ function writeAddress() {
  *
  * It replaces the address, so that the Back button leaves the map and does not walk through
  * every move. The first change is written at once, and those that follow at most twice a second:
- * Safari refuses more than 100 changes in 30 seconds, and Play alone makes over 200.
+ * Safari refuses more than 100 changes in 10 seconds, or in 30 if it is older, and one pull of
+ * the slider can make that many.
  */
 function noteView() {
   if (opening || viewLink() === shownLink) return;

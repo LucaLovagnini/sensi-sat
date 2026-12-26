@@ -863,7 +863,7 @@ without a browser. Compressed, the bundle grew by 1.6 KB, chart and texts togeth
 - **Greenhouses** and **sealed surface** have one date each, so there is nothing to draw.
 
 ## 11. The link to a view
-<!-- figures: viewer/link.js; measured:ten views of the published building layer opened again from their address in Chromium, at 1280 × 800 and 390 × 844, 2026-12-26 (issue #67); external:WebKit's limit on history.replaceState, 100 calls in 30 seconds @ 2026-12-26 -->
+<!-- figures: viewer/link.js; measured:ten views of the published building layer opened again from their address in Chromium, at 1280 × 800 and 390 × 844, 2026-12-26 (issue #67); measured:history.replaceState called until it refused, in WebKit 27.2, 2026-12-26: 100 calls in 10 seconds; external:the same limit in older versions of Safari, 100 in 30 seconds, by its error message; measured:the place of the map as it opens at 1280 × 800, on a map of 390 × 338, with the published boxes of the islands, 2026-12-26 @ 2026-12-26 -->
 
 The address follows the map, so that "this town, this layer, this year" can be sent, kept and cited:
 
@@ -900,10 +900,10 @@ is whole, or there is none: the map as it opens has a clean address, and the but
 there too.
 
 **No place means the whole archipelago**, which each screen fits to its own size. With the place of a
-laptop, a phone would cut islands off, and "all eight islands" would become five of them.
+laptop 1280 px wide, a phone would show two of the eight.
 
-**The place is as exact as one pixel of the screen**: 3 decimals of a degree with the archipelago in view
-(about 100 m), 4 or 5 in a town (about 10 m, or 1 m), 6 at the closest zoom. More would claim a detail that nobody saw.
+**The place is as exact as one pixel of the screen**: 2 or 3 decimals of a degree with the archipelago in view
+(about 1 km, or 100 m), 4 or 5 in a town (about 10 m, or 1 m), 6 at the closest zoom. More would claim a detail that nobody saw.
 But rounding moves the edge of the view, and with it the number. So the number is always counted over the
 place as the link gives it (`extentOnScreen`), before anybody copies one. On a screen of the same size the
 link then gives the same number, by construction and not by luck. Ten views of the published
@@ -922,8 +922,8 @@ a number, so nothing from an address is written into the page.
 
 **The address is replaced, not added to.** The Back button leaves the map, as before, and coming back
 opens the view that was left. The first change is written at once and those after it at most twice a
-second, and what is still waiting is written when the page is left: twice a second, because Safari refuses more
-than 100 changes in 30 seconds, and Play alone makes over 200. The link to the other language changes at once.
+second, and what is still waiting is written when the page is left: twice a second, because Safari refuses
+more than 100 changes in 10 seconds, or in 30 if it is older, and one pull of the slider can make that many. The link to the other language changes at once.
 
 **The map moves to the whole archipelago once, when it opens without a place.** It used to do it for every
 layer, so comparing two layers of one town meant finding the town again. Now another layer is shown where

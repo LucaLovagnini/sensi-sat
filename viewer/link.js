@@ -37,8 +37,8 @@ function readYear(text) {
 /**
  * The middle of the map, in degrees, and the zoom, as a link gives them.
  *
- * Two decimals of zoom, and as many of a degree as one pixel of the screen needs: 3 with the
- * archipelago in view (about 100 m), 4 or 5 in a town, 6 at the closest zoom (about 10 cm). More
+ * Two decimals of zoom, and as many of a degree as one pixel of the screen needs: 2 or 3 with
+ * the archipelago in view (about 1 km, or 100 m), 4 or 5 in a town, 6 at the closest zoom (about 10 cm). More
  * would say that the place is known better than it was seen.
  *
  * At zoom 0 a pixel of the screen is 360 / 256 degrees wide, and at each further zoom half of

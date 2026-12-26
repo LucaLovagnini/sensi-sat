@@ -940,6 +940,13 @@ test('a window that changes its size goes on showing all the islands, or the sam
 }));
 
 test('the address changes at most twice a second, and a browser that refuses does not stop the map', () => openMap(DESKTOP, async (page) => {
+  const first = await page.evaluate(() => {
+    const slider = document.querySelector('#year');
+    slider.value = 1900; slider.dispatchEvent(new Event('input'));
+    return location.hash;
+  });
+  assert.match(first, /year=1900&/, 'the first change waits');
+  await page.waitForTimeout(700);
   const writes = await page.evaluate(async () => {
     const {replaceState} = history;
     let count = 0;
@@ -971,7 +978,12 @@ test('the photograph that follows the year is that of the layer and of the view'
   assert.equal(await flight(), 'PNOA2005');
 }));
 
-test('the slider and Play leave the map where it is, on every layer that has them', () => openMap(DESKTOP, async (page) => {
+// Each step of the GHSL slider draws on a new canvas and gives the one before back at once. Safari's
+// engine goes on counting those for a while, and says so in the console from the sixteenth on.
+const CANVASES = [/^console: There are too many active WebGL contexts on this page, the oldest context will be lost\. \([^)]*\)$/,
+                  /^console: WebGL: INVALID_OPERATION: loseContext: context already lost \([^)]*\)$/];
+
+test('the slider and Play leave the map where it is, on every layer that has them', () => openMap({...DESKTOP, expected: CANVASES}, async (page) => {
   await moveTo(page, TENERIFE, 0.05, 'near');
   const {centre, zoom} = await viewOf(page);
   // Each date of the GHSL layer is another part of its file, so it is opened again at every step.

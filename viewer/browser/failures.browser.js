@@ -120,16 +120,21 @@ for (const [name, screen] of both(SCREENS)) {
 
       await press(page, screen);           // still blocked: it says so once more
       await says(page, problems.layer);
+      await page.waitForFunction((all) => window.sensisat.state.scope?.label === all, where.all(8));
+      assert.equal(await number(page), buildings(screen.language, 2026));
       files.now = 'pass';
       // The count reads the same file on its own. The read that failed must not be kept.
       await moveTo(page, TENERIFE, 0.05);
       await regime(page, 'near');
+      const counted = await number(page);
       await press(page, screen);
       await drawn(page, 'buildings-dated');
       await says(page, null);
       assert.equal(await page.locator('#status.error').count(), 0);
-      await page.waitForFunction((all) => window.sensisat.state.scope?.label === all, where.all(8));
-      assert.equal(await number(page), buildings(screen.language, 2026));
+      // The visitor has gone to a town meanwhile, and stays there, with its number.
+      await page.waitForTimeout(500);
+      assert.equal(await page.evaluate(() => window.sensisat.state.scope?.regime), 'near');
+      assert.equal(await number(page), counted);
     }));
 
   test(`${name}: without WebGL one sentence says so, and the numbers, the years and the links work`, () =>
