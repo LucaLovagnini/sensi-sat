@@ -726,8 +726,12 @@ def test_every_link_between_the_published_pages_leads_to_a_published_file(tmp_pa
     page = site / "how-it-works.html"
     for link, good in {"https://sensisat.org/es/about-the-data": True, "/about-the-data": True, "es/": True,
                        "https://sensisat.org/gone": False, "gone.png": False, "pictures/": False,
-                       "../outside.txt": False, "https://example.org/gone": True, "#here": True}.items():
-        page.write_text(f'<!-- <a href="old.html"> --><a class="x" href="{link}">')
+                       "../outside.txt": False, "https://example.org/gone": True,
+                       "#here": True, "#gone": False, "about-the-data.html#accuracy": True,
+                       "about-the-data.html#gone": False, "https://sensisat.org/es/about-the-data#accuracy": True,
+                       # The disk of a Mac finds this one, and the site does not have it.
+                       "Pictures/place.jpg": False, "pictures/place.jpg": True, "ES/": False}.items():
+        page.write_text(f'<!-- <a href="old.html"> --><p id="here"><a class="x" href="{link}">')
         (tmp_path / "outside.txt").touch()
         assert broken_page_links(site) == ([] if good else [f"  how-it-works.html -> {link}"]), link
 
@@ -1079,6 +1083,30 @@ def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, c
     monkeypatch.setattr(translation, "check", lambda: 6)
     assert publish.main() == 3
     assert "a Spanish text is not current" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("link, good", [("../how-it-works.html", True), ("../", True), ("./", True),
+                                        ("../about-the-data.html#accuracy", True), ("how-it-works.html", False),
+                                        ("../../how-it-works.html", False)])
+def test_a_spanish_page_is_read_from_its_own_folder(link, good, tmp_path):
+    from publish import broken_page_links
+    (tmp_path / "es").mkdir()
+    for name in ("index.html", "how-it-works.html", "app.bundle.js", "es/index.html"):
+        (tmp_path / name).touch()
+    (tmp_path / "about-the-data.html").write_text('<h2 id="accuracy">')
+    (tmp_path / "es" / "about-the-data.html").write_text(f'<a href="{link}">')
+    assert broken_page_links(tmp_path) == ([] if good else [f"  es/about-the-data.html -> {link}"])
+
+
+def test_a_gate_that_cannot_start_says_why(monkeypatch, capsys):
+    """pytest writes nothing on its standard output when a package or conftest.py is broken."""
+    import sync_docs
+    monkeypatch.setattr(sync_docs, "_as_a_gate", lambda *selection: subprocess.CompletedProcess(
+        selection, 4, stdout="", stderr="ImportError while loading conftest"))
+    assert sync_docs.figure_gate() == 4
+    assert "ImportError while loading conftest" in capsys.readouterr().out
+    assert sync_docs.whole_suite() == 1
+    assert capsys.readouterr().out.count("ImportError while loading conftest") == 2
 
 
 def _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite) -> int:

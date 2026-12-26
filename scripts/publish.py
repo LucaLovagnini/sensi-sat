@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import posixpath
 import re
 import shutil
 import subprocess
@@ -552,47 +553,60 @@ def broken_published_links(data_dir: Path) -> list[str]:
     return broken
 
 
-class _Links(HTMLParser):
-    """Every address in a page's href, src and poster attributes. Comments are not read: on a
-    Spanish page they hold the English, whose addresses are one folder out."""
+class _Page(HTMLParser):
+    """The addresses in a page's href, src and poster attributes, and its ids. Comments are not
+    read: on a Spanish page they hold the English, whose addresses are one folder out."""
 
     def __init__(self, page: str) -> None:
         super().__init__()
-        self.found: list[str] = []
+        self.links: set[str] = set()
+        self.ids: set[str] = set()
         self.feed(page)
 
     def handle_starttag(self, tag, attrs):
-        self.found += [value for name, value in attrs if name in ("href", "src", "poster") and value]
+        self.links |= {value for name, value in attrs if name in ("href", "src", "poster") and value}
+        self.ids |= {value for name, value in attrs if name == "id" and value}
 
 
 def broken_page_links(site_dir: Path) -> list[str]:
-    """Every link from one published page to another file of the site that is not there.
+    """Every link from one published page to another file of the site, or to a place in a page,
+    that is not there.
 
     Read from dist/site/ once it is assembled, because one target exists nowhere else:
     THIRD-PARTY-NOTICES.txt is written by `copy_tree`, and a new name for it would leave
     the pages with a link that answers 404 (issue #41). The map's own sentences have
     links too, in the bundle, and a browser reads those from the page the map is on.
 
+    Names are compared letter by letter with the list of files. The disk of a Mac would say
+    that `Pictures/a.png` is there when `pictures/a.png` is; the site's host does not.
+
     Links to other sites are opened by scripts/verify_m4b.py, which needs the network.
     """
-    site_dir = Path(site_dir).resolve()
-    in_the_map = re.findall(r"""href=\\?["']([^"'\\]+)""", (site_dir / "app.bundle.js").read_text())
+    site_dir = Path(site_dir)
+    files = {f.relative_to(site_dir).as_posix() for f in site_dir.rglob("*") if f.is_file()}
+    pages = {name: _Page((site_dir / name).read_text()) for name in sorted(files) if name.endswith(".html")}
+    in_the_map = set(re.findall(r"""href=\\?["']([^"'\\]+)""", (site_dir / "app.bundle.js").read_text()))
     broken = []
-    for page in sorted(site_dir.rglob("*.html")):
-        html = page.read_text()
-        links = _Links(html).found + (in_the_map if "app.bundle.js" in html else [])
-        for link in sorted(set(links)):
+    for name, page in pages.items():
+        with_the_map = any(posixpath.basename(link) == "app.bundle.js" for link in page.links)
+        for link in sorted(page.links | (in_the_map if with_the_map else set())):
             url = urlsplit(link)
             if (url.scheme or url.netloc) and (url.scheme, url.netloc) != ("https", "sensisat.org"):
                 continue                                    # another site, or mailto:, data:
             path = unquote(url.path)
-            if not path and not url.netloc:
-                continue                                    # a place in the same page
-            target = (site_dir / path.lstrip("/") if url.netloc or path.startswith("/") else page.parent / path).resolve()
-            # The host serves es/ from es/index.html, and /how-it-works from how-it-works.html.
-            files = [target / "index.html"] if target.is_dir() else [target, target.with_name(target.name + ".html")]
-            if not (target.is_relative_to(site_dir) and any(f.is_file() for f in files)):
-                broken.append(f"  {page.relative_to(site_dir)} -> {link}")
+            target = name
+            if path or url.netloc:
+                # From the folder of the page, as a browser does, unless it starts at the root.
+                folder = "" if url.netloc or path.startswith("/") else posixpath.dirname(name)
+                wanted = posixpath.normpath(posixpath.join(folder, path.lstrip("/")))
+                # The host serves es/ from es/index.html, and /how-it-works from how-it-works.html.
+                served = [posixpath.normpath(posixpath.join(wanted, "index.html"))]
+                if path and not path.endswith("/"):
+                    served = [wanted, f"{wanted}.html", *served]
+                target = next((f for f in served if f in files), None)
+            place = unquote(url.fragment)
+            if target is None or (place and target in pages and place not in pages[target].ids):
+                broken.append(f"  {name} -> {link}")
     return broken
 
 
