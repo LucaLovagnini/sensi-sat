@@ -435,8 +435,8 @@ the first upload of a version that address answers 404.
 If something is wrong once it is online: "Going back to the release before", below.
 
 `upload_r2.py` refuses to replace `index.json` without `--allow-index`, to be given when the
-viewer that reads the new one is deployed with it. It sends the rasters first, then the
-catalogue and the statistics, then `index.json`. If a file fails, what comes after it waits,
+viewer that reads the new one is deployed with it. It sends the rasters first, then the copy of the
+version of the data (below), then the catalogue and the statistics, which say its name, then `index.json`. If a file fails, what comes after it waits,
 and the same command run again sends only what is missing.
 
 **A map file that changes in any way gets a new name, and the old file stays.** Even one
@@ -494,7 +494,7 @@ shows the one in `index.json`, so it is always the name of the numbers on screen
 | a map file changed, and the version did not | the same test and `publish.py`, where the map files are |
 | the catalogue says another version, because it is not in git | the same two |
 | other data under a name that is already online | `upload_r2.py`, which asks the server when its own record does not know |
-| other numbers in the index or the catalogue from the same statistics, because the code works them out in another way | the same |
+| other numbers or dates in the index or the catalogue from the same statistics, because the code works them out in another way | the same |
 | another map under the name of one that is online | the same |
 
 To give a name by hand: `python scripts/build.py --catalog-only --data-version 2026-12-25-2`.

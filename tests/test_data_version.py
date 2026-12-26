@@ -420,7 +420,7 @@ def test_after_a_failure_the_same_command_sends_the_rest(server):
     assert "index.json" not in server.online and not (server.folder / "releases").exists()
     server.broken = set()
     assert server.upload() == 0
-    assert server.sent == ["statistics/layers.json", "versions/2000-01-01/statistics/version.json", "index.json"]
+    assert server.sent == ["statistics/layers.json", "index.json"]
 
 
 @pytest.mark.parametrize("at", ["catalog.json", "statistics/layers.json", "index.json"])
@@ -452,14 +452,16 @@ def _in_dist(server, version: str) -> dict[str, bytes]:
 
 
 @pytest.mark.parametrize("record", [True, False], ids=["", "another clone"])
-@pytest.mark.parametrize("trouble", [*range(16), "failed"])
+@pytest.mark.parametrize("trouble", [*range(16), "one failed", "two failed"])
 def test_a_version_is_never_made_of_two_builds(server, trouble, record):
     """Stopped anywhere, then built again the same day with other data: the folder of the version
     is all of one build. It once kept the files that had landed, and nothing could replace them."""
     server.release("2000-01-01", raster="a")
     first = _in_dist(server, "2000-01-01")
-    if trouble == "failed":
-        server.broken = {"versions/2000-01-01/index.json", "versions/2000-01-01/statistics/version.json"}
+    if isinstance(trouble, str):
+        server.broken = {"versions/2000-01-01/index.json"}
+        if trouble == "two failed":
+            server.broken.add("versions/2000-01-01/statistics/version.json")
         assert server.upload() == 2
     else:
         server.killed_after = trouble
@@ -473,6 +475,47 @@ def test_a_version_is_never_made_of_two_builds(server, trouble, record):
     server.release("2000-01-01", raster="b", data="others")
     assert server.upload() == (3 if whole else 0)
     assert _folder_of(server.online, "2000-01-01") == (first if whole else _in_dist(server, "2000-01-01"))
+
+
+@pytest.mark.parametrize("stopped_after", range(15))
+def test_what_is_online_is_right_wherever_an_upload_stops(server, stopped_after):
+    """The map reads index.json, and a person the catalogue. Each leads to files that are there, and
+    the new name is on nothing before the version it names is whole. The catalogue once came first."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    server.release("2000-01-02", raster="b")
+    server.killed_after = stopped_after
+    if stopped_after < 14:                      # it has 14 files: two of the 16 are as they were
+        with pytest.raises(KeyboardInterrupt):
+            server.upload()
+    else:
+        assert server.upload() == 0
+    index = json.loads(server.online["index.json"])
+    raster = {"2000-01-01": "a", "2000-01-02": "b"}[index["version"]]
+    assert index["layers"][LAYER]["asset"] == f"{LAYER}/archipelago-{raster}.tif"
+    assert _followed(server.online) <= {f"{LAYER}/archipelago-{r}.tif" for r in "ab"}
+    named = [key for key, text in server.online.items() if not key.startswith("versions/") and b"2000-01-02" in text]
+    if named:
+        assert _folder_of(server.online, "2000-01-02") == _in_dist(server, "2000-01-02")
+    assert _followed(server.online, "versions/2000-01-01") == {f"{LAYER}/archipelago-a.tif"}
+
+
+@pytest.mark.parametrize("file, day", [
+    ("index.json", "2020-01-01"), (f"{LAYER}/{LAYER}-tenerife/{LAYER}-tenerife.json", "2020-01-01"),
+    (f"{LAYER}/collection.json", layers.LAYERS[LAYER].end)], ids=["index", "item", "collection"])
+def test_another_date_is_another_number(server, file, day):
+    """The cadastre's last day is written in the code, so no statistic changes with it."""
+    server.release("2000-01-01", raster="a")
+    path = server.folder / "dist" / "data" / "versions" / "2000-01-01" / file
+    if file == "index.json":
+        index = json.loads(path.read_text())
+        index["layers"][LAYER]["end"] = "2020-01-01"
+        path.write_text(json.dumps(index))
+    assert server.upload() == 0
+    before = dict(server.online)
+    assert day in path.read_text()
+    path.write_text(path.read_text().replace(day, "2020-06-30"))
+    assert server.upload() == 3 and server.online == before
 
 
 def test_other_numbers_in_the_catalogue_are_refused_too(server, capsys):

@@ -120,16 +120,17 @@ def _is_version_record(key: str) -> bool:
 
 
 def _numbers(text: str) -> dict:
-    """What a reader can cite from an index.json or a file of the catalogue: not its words, which
-    may change. A description holds numbers too."""
+    """What a reader can cite from an index.json or a file of the catalogue, dates too: not its
+    words, which may change. A description holds numbers too."""
     content = json.loads(text)
     if "layers" in content:
         return {"ground_area": content.get("ground_area"), "layers": {
-            name: {key: layer.get(key) for key in ("asset", "stats", "headline_km2", "islands")}
+            name: {key: layer.get(key) for key in ("asset", "start", "end", "stats", "headline_km2", "islands")}
             for name, layer in content["layers"].items()}}
     about = content.get("properties", {})
     said = [content.get("description"), about.get("description"), about.get("processing:lineage")]
-    return {"statistics": about.get("sensisat:statistics"), "said": [re.findall(r"\d+(?:[.,]\d+)*", s or "") for s in said]}
+    return {"statistics": about.get("sensisat:statistics"), "extent": content.get("extent"),
+            "dates": [about.get("start_datetime"), about.get("end_datetime")], "said": [re.findall(r"\d+(?:[.,]\d+)*", s or "") for s in said]}
 
 
 def _has_other_numbers(key: str) -> bool:
@@ -279,15 +280,16 @@ def main() -> int:
             keep_release()                      # the pages may have
         return 0
 
-    # In the order things point at each other: the rasters, then the catalogue and the
-    # statistics, then the file that closes the copy of a version (`closed_versions`), then
-    # index.json, which is what sends a map to the rest. When something
-    # fails, what comes after it waits, so nothing public names a file that is not there.
-    index = DATA / "index.json"
-    closing = [f for f in todo if _is_version_record(f.relative_to(DATA).as_posix())]
-    steps = [[f for f in todo if f.suffix == ".tif"],
-             [f for f in todo if f.suffix != ".tif" and f not in (index, *closing)],
-             closing, [f for f in todo if f == index]]
+    # In the order things point at each other: the rasters; the copy of the version, and the file
+    # that closes it (`closed_versions`); the catalogue and the statistics, which say its name; then
+    # index.json, which is what sends a map to the rest. When something fails, what comes after it
+    # waits, so nothing public names a file, or a version, that is not there.
+    def step_of(file: Path) -> int:
+        key = file.relative_to(DATA).as_posix()
+        if key == "index.json":
+            return 4
+        return 0 if file.suffix == ".tif" else 2 if _is_version_record(key) else 1 if _version_of(key) else 3
+    steps = [[f for f in todo if step_of(f) == n] for n in range(5)]
     failed: list[str] = []
     held: list[str] = []
     done = 0
