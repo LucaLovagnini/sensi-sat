@@ -132,8 +132,9 @@ for (const [name, screen] of both(SCREENS)) {
       await says(page, null);
       assert.equal(await page.locator('#status.error').count(), 0);
       // The visitor has gone to a town meanwhile, and stays there, with its number.
+      // A slow machine shows the sum of the island first.
       await page.waitForTimeout(500);
-      assert.equal(await page.evaluate(() => window.sensisat.state.scope?.regime), 'near');
+      await regime(page, 'near');
       assert.equal(await number(page), counted);
     }));
 
