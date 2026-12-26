@@ -108,12 +108,14 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 #readout .cap:first-child { min-height: 2lh; }
 #readout .cap + .cap { min-height: 0; }
 /* The longest two in Spanish. Not on a low phone, where the legend would go out of sight. */
-@media (min-width: 761px), (min-height: 700px) { :lang(es) #readout.long .cap { min-height: 4lh; } }
+@media (min-width: 761px) and (min-height: 501px), (min-height: 700px) { :lang(es) #readout.long .cap { min-height: 4lh; } }
 #growth-half { min-height: 2lh; }
 @media (max-width: 350px), (max-height: 500px) {
   #readout .big + .cap { min-height: 4lh; }
   #growth-half { min-height: 3lh; }
 }
+/* On a phone on its side the legend needs that room more, except over the chart. */
+@media (max-height: 500px) { #readout:not(.steady) .cap { min-height: 0; } }
 
 /* The chart of the area on screen. The numbers and years are HTML, so that they keep their
    shape in a picture that is stretched to the width of the panel. */

@@ -767,7 +767,7 @@ What the tests do not see: a real finger, a real screen reader, and the browser'
 take part of a phone's screen.
 
 ## 10. The chart of the area on screen
-<!-- figures: viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80); measured:the lines of every layer's caption in Chromium, on panels of 1280, 844, 390, 360, 320 and 195 px screens, in both languages, with usual and wide letters, 2026-12-26 @ 2026-12-26 -->
+<!-- figures: viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80); measured:the lines of every layer's caption in Chromium, on panels of 1280, 844, 390, 360, 320 and 195 px screens, in both languages, with usual and wide letters, 2026-12-26; measured:the legend in Chromium at 844 × 340 and 844 × 390, on every layer, 2026-12-26 @ 2026-12-26 -->
 
 "Buildings, dated" has a small chart under its number: a curve of the footprint by year, with the
 chosen year marked, and the year after which half of it was built. One press opens the new
@@ -818,16 +818,19 @@ ends where the slider does, until the page is loaded again.
 only when a warning comes or goes above it: the one about a zoomed-out picture, or, in "Added
 since", the one about recent buildings, from 2014 to 2023. The warnings matter more. It has a fixed height,
 and on every layer, with a chart or without, the number's caption keeps room for the most lines it
-needs: three, or four in a narrow panel. In Spanish, "Zonas construidas, 2016 →" and the GHSL layer
+needs: three, or four in a panel up to 350 px wide. In Spanish, "Zonas construidas, 2016 →" and the GHSL layer
 keep four. With no building in view there is no chart.
 
-Three cases are left, where the names of three islands take one line more and what follows moves
-by it. In each, keeping the line would cost more:
+Four cases are left, where the names of three islands take more lines and what follows moves by
+them. In each, keeping the lines would cost more:
 
 - in English, on a desktop with wide letters, "Added since" on "Buildings, dated": the years of the
   curve would go below the edge at 1440 x 900, on every computer;
 - in Spanish, on a phone lower than 700 px, the GHSL layer, and with wide letters the other of
   the two: the GHSL legend would go out of sight at 360 × 640;
+- on a phone on its side, up to 500 px high, every layer but "Buildings, dated", which keeps four
+  lines for its chart: elsewhere they would push the colours of the legend out of sight at
+  844 × 340, which is such a phone with the bars of its browser on show;
 - a page enlarged to twice its size, 195 px wide, where a caption can take seven lines.
 
 **For everyone.** The bars are in a real table, with every amount beside its bar, and the curve

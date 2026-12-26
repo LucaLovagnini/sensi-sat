@@ -1122,8 +1122,9 @@ function syncTimeControls() {
   // shader ignores the mode, so offering it there printed "Showing only what
   // appeared after 1960" over a map, legend and readout that did not change.
   el('viewmodes').parentElement.style.display = def.kind === 'trend' ? 'none' : '';
-  // Their captions are the longest: style.css can keep a line more for them.
-  el('readout').className = ['epoch', 'trend'].includes(def.kind) ? 'long' : '';
+  // How much room style.css keeps for the caption: always the most under a chart, or the chart
+  // jumps, and a line more for the two longest.
+  el('readout').className = def.growth ? 'steady' : ['epoch', 'trend'].includes(def.kind) ? 'long' : '';
   el('layer-note').textContent = words.note;
   el('layer-about').hash = def.about;      // the page itself is index.html's, per language
   el('seam-note').textContent = words.seam ?? '';
