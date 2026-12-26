@@ -822,16 +822,15 @@ async function showLayer(again = false) {
     // The finest level of the file is its own pixel, in degrees (zoomedOut).
     entry.pixelDeg = lastOf(source.getTileGrid().getResolutions());
     layer.set('ready', true);
-    // A browser can also say that it has WebGL and then not draw with it: then the layer is in no
-    // frame, though its islands are in view. Not before a first frame, for a tab out of sight.
+    // A browser can also say that it has WebGL and then not draw with it. OpenLayers then fails in
+    // every frame that has the layer, before it says that the map has moved: the number and the
+    // address would stay at the old place. Not before a first frame, for a tab out of sight.
     requestAnimationFrame(() => setTimeout(() => {
-      const inView = islandsInView(extentOnScreen(), entry.islands || {}).length > 0;
-      if (dataLayer !== layer || lost || !inView || getUid(source) in wantedPieces) return;
-      // OpenLayers fails in every frame that has this layer, before it says that the map has moved,
-      // and the number and the address would stay at the old place.
+      if (dataLayer !== layer) return;
+      try { map.renderSync(); return; } catch { /* no frame can be drawn with this layer */ }
       for (const canvas of canvases()) givenUp.add(canvas);
       map.removeLayer(layer);
-      setLost(true);
+      if (!lost) setLost(true);
     }, GIVEN_BACK_WITHIN));
     el('caption').textContent = caption();      // it can say "zoomed out" from here on
     status(readyText());

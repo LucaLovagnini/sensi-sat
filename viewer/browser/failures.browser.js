@@ -505,6 +505,25 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await page.clock.fastForward(1000);
       await page.waitForFunction((old) => location.href !== old, address);
       await says(page, problems.lost);
+      // A year of the trend after the message, and a layer opened over the sea, are no exception.
+      const follows = async (to) => {
+        await page.waitForTimeout(300);
+        await page.clock.fastForward(4000);
+        await says(page, problems.lost);
+        const before = await number(page);
+        await moveTo(page, to, 0.2);
+        await page.waitForFunction((old) => document.querySelector('#readout .big').innerText !== old, before);
+      };
+      await page.selectOption('#layer', 'density-trend');
+      await drawn(page, 'density-trend');
+      await follows(TENERIFE);
+      await setYear(page, 5);
+      await drawn(page, 'density-trend');
+      await follows([-15.6, 28]);
+      await moveTo(page, [-14.8, 29.2], 0.05);
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await follows([-15.6, 28]);
       await page.evaluate(() => { window.broken = false; });
       await press(page, screen);
       await drawn(page, 'covered-agriculture');
