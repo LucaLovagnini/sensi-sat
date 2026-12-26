@@ -11,7 +11,9 @@ PASS or FAIL, with what was found. Three kinds of check:
   * every EXTERNAL LINK resolves — an `href` that 404s is a promise the page breaks
     in front of the reader. The repository link is expected to fail until the
     going-public checklist's step 9 (the settings click), and this is the one check
-    that can see the result of that click, so it runs afterwards too;
+    that can see the result of that click, so it runs afterwards too. A DOI is the one
+    kind of link that is NOT opened: doi.org refuses automated visits. It is looked up in
+    its registry instead, and must be the publication that the page cites there;
   * the ACCURACY section carries measured figures, not the "not yet measured"
     placeholder it shipped with.
 
@@ -130,20 +132,35 @@ def resolves(url: str, timeout: float = 10) -> tuple[bool, str]:
 
 #: A DOI is the permanent address of a publication, and doi.org sends the reader on to it.
 DOI = re.compile(r"https?://(?:dx\.)?doi\.org/(10\..+)", re.I)
+
+
 class Publication(NamedTuple):
     author: str     # the family name of the first one
     year: str
     title: str
 
 
+def _publication(author, year, title) -> Publication:
+    """What a registry answered, once it is what it should be. An empty name must not pass:
+    it is found in every text."""
+    for what, value in (("first author", author), ("title", title)):
+        if not (isinstance(value, str) and value.strip()):
+            raise ValueError(f"the record has no {what} in words, but {value!r}")
+    if not re.fullmatch(r"\d{4}", str(year)):
+        raise ValueError(f"the record has no year, but {year!r}")
+    return Publication(author.strip(), str(year), title.strip())
+
+
 def _from_crossref(record: dict) -> Publication:
     work = record["message"]
-    return Publication(work["author"][0]["family"], str(work["issued"]["date-parts"][0][0]), work["title"][0])
+    return _publication(work["author"][0]["family"], work["issued"]["date-parts"][0][0], work["title"][0])
 
 
 def _from_datacite(record: dict) -> Publication:
     work = record["data"]["attributes"]
-    return Publication(work["creators"][0]["name"].split(",")[0], str(work["publicationYear"]), work["titles"][0]["title"])
+    name = work["creators"][0]["name"]                  # "Family, Given"
+    return _publication(name.split(",")[0] if isinstance(name, str) else name, work["publicationYear"],
+                        work["titles"][0]["title"])
 
 
 #: The two registries that hold ours.
@@ -169,6 +186,8 @@ def registered(doi: str, timeout: float = 20) -> tuple[Publication | None, str]:
         except urllib.error.HTTPError as e:
             if e.code != 404:
                 return None, f"{registry}: {e.code}"
+        except ValueError as e:                 # a record without what is asked of it, or no JSON
+            return None, f"{registry}: {e}"
         except Exception as e:                  # no connection, or an answer of another shape
             return None, f"{registry}: {type(e).__name__}"
     return None, "in neither Crossref nor DataCite"
@@ -202,8 +221,8 @@ def check_doi(url: str, pages: list[str]) -> tuple[bool, str]:
     if found is None:
         return False, note
     wrong = [p for p in pages if url in external_links(p) and not cites(p, url, found)]
-    return not wrong, (f"{note}: {found.author} {found.year}, {found.title[:60]}"
-                       + ("  (not what the page cites there)" if wrong else ""))
+    return not wrong, (f"registered as {found.author} {found.year}, {found.title[:60]} ({note})"
+                       + ("; not what the page cites there" if wrong else "; landing page not opened"))
 
 
 def main() -> int:
@@ -236,6 +255,10 @@ def main() -> int:
         if not ok and url.startswith("https://sensisat.org/"):
             note += "  (expected until a page added here is released)"
         report("link " + re.sub(r"^https?://", "", url)[:20], ok, f"{note}  {url}")
+
+    if any(map(DOI.fullmatch, links)):
+        print("\n  A DOI that passes is registered, as the publication that the page cites. doi.org itself"
+              "\n  refuses automated visits, so the page behind it was not opened: try one in a browser.")
 
     failed = [n for n, ok, _ in results if not ok]
     print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")

@@ -582,7 +582,7 @@ def broken_page_links(site_dir: Path) -> list[str]:
     Names are compared letter by letter with the list of files. The disk of a Mac would say
     that `Pictures/a.png` is there when `pictures/a.png` is; the site's host does not.
 
-    Links to other sites are opened by scripts/verify_m4b.py, which needs the network.
+    Links to other sites are checked by scripts/verify_m4b.py, which needs the network.
     """
     site_dir = Path(site_dir)
     files = {f.relative_to(site_dir).as_posix() for f in site_dir.rglob("*") if f.is_file()}

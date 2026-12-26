@@ -1249,7 +1249,7 @@ def test_the_two_reading_pages_and_the_readme_link_to_each_other():
 
 
 def test_every_link_from_one_page_into_the_repository_or_another_page_has_a_target():
-    """scripts/verify_m4b.py opens the links on the network; this runs without one. A file
+    """scripts/verify_m4b.py checks the links on the network; this runs without one. A file
     or a heading renamed here would otherwise leave a link on the site that leads nowhere."""
     def anchor(heading: str) -> str:                       # as GitHub makes it
         return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")

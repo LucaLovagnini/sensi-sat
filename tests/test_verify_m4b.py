@@ -1,5 +1,6 @@
 """scripts/verify_m4b.py, without the network: how it judges a DOI."""
 
+import copy
 import io
 import json
 import sys
@@ -35,7 +36,7 @@ def _registries(monkeypatch, answers: dict) -> list[str]:
 
 
 @pytest.mark.parametrize("answers, asked, ok, note", [
-    ({"crossref": CROSSREF}, ["crossref"], True, "Crossref: Brown"),
+    ({"crossref": CROSSREF}, ["crossref"], True, "registered as Brown 2022, Dynamic World, a map (Crossref); landing page not opened"),
     ({"crossref": 404, "datacite": DATACITE}, ["crossref", "datacite"], False, "not what the page cites"),
     ({"crossref": 404, "datacite": 404}, ["crossref", "datacite"], False, "in neither"),
     # Out of order is not "not registered", and must not be taken for it.
@@ -47,6 +48,30 @@ def test_a_doi_is_judged_by_its_registry(monkeypatch, answers, asked, ok, note):
     page = f'<table><tr><td>Google; cite <a href="{URL}">Brown et&nbsp;al. (2022)</a></td></tr></table>'
     good, said = verify_m4b.check_doi(URL, [page, "<p>another page, without the link</p>"])
     assert (good, seen) == (ok, asked) and note in said
+
+
+def _changed(record: dict, path: list, value) -> dict:
+    record = copy.deepcopy(record)
+    place = record
+    for step in path[:-1]:
+        place = place[step]
+    place[path[-1]] = value
+    return record
+
+
+@pytest.mark.parametrize("value", [None, "", " ", 7, ["a"], {}])
+@pytest.mark.parametrize("registry, path, reason", [
+    ("crossref", ["message", "title", 0], "no title"), ("crossref", ["message", "author", 0, "family"], "no first author"),
+    ("crossref", ["message", "issued", "date-parts", 0, 0], "no year"),
+    ("datacite", ["data", "attributes", "titles", 0, "title"], "no title"),
+    ("datacite", ["data", "attributes", "creators", 0, "name"], "no first author"),
+    ("datacite", ["data", "attributes", "publicationYear"], "no year")])
+def test_a_record_without_what_is_asked_of_it_fails_and_says_why(registry, path, reason, value, monkeypatch):
+    """An empty name is in every text, so it would pass on any page."""
+    record = _changed({"crossref": CROSSREF, "datacite": DATACITE}[registry], path, value)
+    _registries(monkeypatch, {"crossref": 404, registry: record})
+    good, said = verify_m4b.check_doi(URL, [f'<p>Brown, Marconcini 2022 2026 None <a href="{URL}">x</a></p>'])
+    assert good is False and f"the record has {reason}" in said, said
 
 
 ROW = f'<tr><td>DLR; cite <a href="{URL}">Marconcini et&nbsp;al. (2021)</a></td></tr>'
