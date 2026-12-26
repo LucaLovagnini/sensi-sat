@@ -715,6 +715,11 @@ def test_every_link_between_the_published_pages_leads_to_a_published_file(tmp_pa
     (site / NOTICES).touch()
     # From es/, the second link of the script points at es/es/: the only one that is wrong.
     assert broken_page_links(site) == ["  es/index.html -> es/"]
+    # A version in the address of the script does not hide its links.
+    page = site / "es" / "index.html"
+    page.write_text(page.read_text().replace("app.bundle.js", "app.bundle.js?v=2"))
+    assert "app.bundle.js?v=2" in page.read_text()
+    assert broken_page_links(site) == ["  es/index.html -> es/"]
     bundle.write_text("")
     assert broken_page_links(site) == []
 

@@ -1,7 +1,7 @@
 """Assemble the deployable site into dist/ — everything a static host needs, nothing else.
 
     python scripts/publish.py            # build dist/
-    python scripts/upload_r2.py          # dist/data/ -> R2   (only when the data changed)
+    python scripts/upload_r2.py          # dist/data/ -> R2   (sends only what changed)
     npx wrangler deploy                  # dist/site/ -> Workers Assets  (you run this)
 
 Three things happen here that do not happen in `build.py`, and each exists for a
@@ -588,7 +588,7 @@ def broken_page_links(site_dir: Path) -> list[str]:
     in_the_map = set(re.findall(r"""href=\\?["']([^"'\\]+)""", (site_dir / "app.bundle.js").read_text()))
     broken = []
     for name, page in pages.items():
-        with_the_map = any(posixpath.basename(link) == "app.bundle.js" for link in page.links)
+        with_the_map = any(posixpath.basename(urlsplit(link).path) == "app.bundle.js" for link in page.links)
         for link in sorted(page.links | (in_the_map if with_the_map else set())):
             url = urlsplit(link)
             if (url.scheme or url.netloc) and (url.scheme, url.netloc) != ("https", "sensisat.org"):
@@ -702,8 +702,9 @@ def main() -> int:
         print(f"\n  FAIL: {total:.1f} MiB exceeds the {args.budget_mib:.0f} MiB budget (G6)")
         return 2
     print(f"\n  within the {args.budget_mib:.0f} MiB budget (G6)")
-    print("\nDeploy in two steps, one straight after the other. The first is skipped unless")
-    print("the layers themselves changed — the rasters are immutable and rarely move:")
+    print("\nDeploy in two steps, one straight after the other. The first sends only the files that")
+    print("changed. Do not skip it because no map did: the catalogue (collection.json, the items)")
+    print("and the statistics are published there too.")
     print("  python scripts/upload_r2.py --allow-index   # dist/data/  -> R2, index.json last")
     print("  npx wrangler deploy                         # dist/site/  -> Workers Assets")
     print("Delete nothing from R2 for a release: pages already open, and copies of index.json")
