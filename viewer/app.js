@@ -822,6 +822,12 @@ async function showLayer(again = false) {
     // The finest level of the file is its own pixel, in degrees (zoomedOut).
     entry.pixelDeg = lastOf(source.getTileGrid().getResolutions());
     layer.set('ready', true);
+    // A browser can also say that it has WebGL and then not draw with it: then the layer is in no
+    // frame, though its islands are in view. Not before a first frame, for a tab out of sight.
+    requestAnimationFrame(() => setTimeout(() => {
+      const inView = islandsInView(extentOnScreen(), entry.islands || {}).length > 0;
+      if (dataLayer === layer && !lost && inView && !(getUid(source) in wantedPieces)) setLost(true);
+    }, GIVEN_BACK_WITHIN));
     el('caption').textContent = caption();      // it can say "zoomed out" from here on
     status(readyText());
   } catch (err) {

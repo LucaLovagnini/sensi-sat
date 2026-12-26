@@ -303,3 +303,9 @@ export const drawn = (page, id) => page.waitForFunction((wanted) => {
   const said = await page.locator('#status').textContent({timeout: 1000}).catch(() => '(no status line)');
   throw new Error(`the map has not drawn ${id}, and its status line says "${said}"`, {cause: error});
 });
+
+// Each layer, and each step of the GHSL slider, draws on a new canvas and gives the one before back at
+// once. Safari's engine goes on counting those for a while, and says so in the console from the
+// sixteenth on.
+export const CANVASES = [/^console: There are too many active WebGL contexts on this page, the oldest context will be lost\. \([^)]*\)$/,
+                  /^console: WebGL: INVALID_OPERATION: loseContext: context already lost \([^)]*\)$/];
