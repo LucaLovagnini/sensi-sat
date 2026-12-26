@@ -205,11 +205,11 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: trying again does not wait for the answer that never comes, nor listen to it later`, () =>
     visit(screen, RASTER, 'hold', async (page, files, {problems}) => {
       await page.waitForFunction(() => window.sensisat);
-      // The map is moved meanwhile, so the count opens the file too, and waits as well.
-      const before = files.asked;
+      // The count opens the file too, and waits as well: two requests, the picture's and its own. It
+      // can have asked before the map is moved.
       await moveTo(page, TENERIFE, 0.05);
-      for (let k = 0; files.asked === before && k < 100; k++) await page.waitForTimeout(50);
-      assert.ok(files.asked > before, 'the count did not ask for the file, so this test sees nothing');
+      for (let k = 0; files.asked < 2 && k < 100; k++) await page.waitForTimeout(50);
+      assert.ok(files.asked >= 2, 'the count did not ask for the file, so this test sees nothing');
       await page.clock.fastForward(16_000);
       await says(page, problems.slow);
       await press(page, screen);
