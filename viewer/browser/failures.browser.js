@@ -13,7 +13,10 @@ import {textsOf} from '../text.js';
 const PHONE = {width: 390, height: 844, touch: true}, DESKTOP = {width: 1280, height: 800};
 const SCREENS = {
   'a phone': PHONE, 'a phone with wide letters': {...PHONE, wide: true},
-  'a small phone': {width: 360, height: 640, touch: true}, 'a phone on its side': {width: 844, height: 390, touch: true},
+  'a small phone': {width: 360, height: 640, touch: true},
+  'a small phone with wide letters': {width: 360, height: 640, touch: true, wide: true},
+  'a very small phone': {width: 320, height: 568, touch: true},
+  'a phone on its side': {width: 844, height: 390, touch: true},
   'an enlarged page': {width: 195, height: 422, touch: true},
   'an enlarged page on its side': {width: 422, height: 195, touch: true},
   'an enlarged desktop': {width: 640, height: 400}, 'a narrow desktop': {width: 800, height: 700},
@@ -108,17 +111,32 @@ async function readable(page, {width, height, touch}) {
   assert.ok(Math.round(100 * tall) >= 4400, `the button is too low for a finger: ${tall} px`);
 }
 
+/**
+ * That the year and the number are still in sight, although on a phone the message comes first:
+ * under every message, because the longest is not the same in each language.
+ */
+async function numberInSight(page, {retry: button, ...messages}) {
+  const below = await page.evaluate((all) => {
+    const [region, press] = document.querySelector('#map-message').children, said = region.textContent;
+    const out = Object.entries(all).filter(([name, words]) => {
+      region.textContent = words;
+      press.hidden = name === 'noWebGL';
+      const [edge, last] = ['#panel', '#readout .big'].map((q) => document.querySelector(q).getBoundingClientRect().bottom);
+      return last > edge;
+    }).map(([name]) => name);
+    region.textContent = said;
+    press.hidden = false;
+    return out;
+  }, messages);
+  assert.deepEqual(below, [], 'under these messages the number is out of sight');
+}
+
 for (const [name, screen] of both(SCREENS)) {
   test(`${name}: a layer that cannot be loaded says so, and trying again brings it back`, () =>
     visit(screen, RASTER, 'fail', async (page, files, {problems, where}) => {
       await says(page, problems.layer);
       await readable(page, screen);
-      if (screen.width >= 360 && !screen.wide && screen.height >= 390) {
-        // The year and the number are still in sight, although on a phone the message comes first.
-        const [edge, last] = await page.evaluate(() => ['#panel', '#readout .big']
-          .map((q) => document.querySelector(q).getBoundingClientRect().bottom));
-        assert.ok(last <= edge, `the number ends at ${last}, and the panel at ${edge}`);
-      }
+      if (screen.width >= 320 && screen.height >= 390) await numberInSight(page, problems);
       assert.equal(await page.locator('#status.error').count(), 1);
       assert.match(await number(page), /^[\d., ]+ km²$/);
       assert.equal(await page.locator('#caption').innerText(), '', 'a warning about a picture that is not there');
@@ -221,7 +239,9 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await drawn(page, 'buildings-dated');
       await says(page, null);
       // The number of a town is counted, and not that of its whole island.
-      await moveTo(page, TENERIFE, 0.05);
+      // Not the same place as before: back on it in the frame that ends the opening move, the map
+      // has not moved for OpenLayers, and nothing would be counted.
+      await moveTo(page, [-15.6, 28], 0.05);
       await regime(page, 'near');
       await files.release();
       await page.waitForTimeout(300);
