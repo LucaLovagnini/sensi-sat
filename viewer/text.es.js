@@ -284,6 +284,15 @@ export default {
     stop: 'Detener',
   },
 
+  link: {
+    // en 0e6c33d7 1fa9134a: 'Link copied. A smaller or larger screen shows less or more ground, so the number there can be different.'
+    copied: 'Enlace copiado. En una pantalla más pequeña o más grande se ve menos o más terreno, así que allí la cifra puede ser otra.',
+    // en c0a7de25 0417a152: 'The browser did not let us copy the link. Here it is, for you to copy.'
+    refused: 'El navegador no ha dejado copiar el enlace. Aquí está, para que lo copie.',
+    // en 30a85847 e4da0864: '⚠ A part of this link could not be read.'
+    unreadable: '⚠ No se ha podido leer una parte del enlace.',
+  },
+
   problems: {
     // en a05e5104 0125c777: 'This layer could not be loaded, so the map does not show it. The numbers are still right.'
     layer: 'No se pudo cargar esta capa, así que el mapa no la muestra. Los números siguen siendo correctos.',
@@ -301,8 +310,8 @@ export default {
     lost: 'El navegador ha dejado de dibujar las capas. Los números siguen siendo correctos.',
     // en e50fd437 5dc5100b: 'Part of the background did not load. The layer over it is not affected.'
     background: 'Una parte del fondo no se ha cargado. A la capa no le afecta.',
-    // en d37e1116 d4ab6b70: 'Try again'
-    retry: 'Volver a intentarlo',
+    // en d37e1116 c9d4428e: 'Try again'
+    retry: 'Reintentar',
   },
 
   status: {

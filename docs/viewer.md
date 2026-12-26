@@ -102,7 +102,7 @@ reproject. A GeoTIFF source whose projection differs from the view simply never
 renders, with nothing in the console to say why. So the view is EPSG:4326 (the
 registry code for plain longitude and latitude), the projection the COGs are already
 in. A basemap in another projection can be bent to it, which an ordinary raster tile layer
-does; IGN gives the grey map in degrees already, so nothing is bent (§11).
+does; IGN gives the grey map in degrees already, so nothing is bent (§12).
 
 **The map cannot be turned** (`enableRotation: false`). North is always up, so there is no button
 to straighten it, and two fingers only move and zoom.
@@ -209,7 +209,7 @@ cog.outl(f"{km2(area('buildings-dated', 'Gran Canaria'))} km² of buildings on G
          f"{km2(area('covered-agriculture', 'Gran Canaria'))} km² of greenhouses, "
          f"{km2(area('density-current', 'Gran Canaria'))} km² sealed.")
 ]]]-->
-35.63 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 110.62 km² sealed.
+35.63 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 110.61 km² sealed.
 <!--[[[end]]]-->
 
 ## 5. The readout follows the map
@@ -404,7 +404,7 @@ built-in.
 <!-- figures: viewer/count.js @ 2026-09-25 -->
 
 **A per-zone panel beyond what the view implies** — statistics for a named
-municipality or protected area (M5) — and deep-linking of view state into the URL.
+municipality or protected area (M5).
 Views up to about most of an island are counted exactly; above that the answer is
 whole islands, and a reader looking at two islands at once has no way to ask about
 the ground between them. The options
@@ -422,15 +422,21 @@ Live, unannounced, at **`https://sensisat.org`** — deployed 2026-09-20, on tha
 domain since 2026-09-24.
 
 ```bash
-python scripts/build.py --all     # produce the layers (--layer X for one; see issue #58)
+python scripts/build.py --all     # produce the layers (--layer X for one)
 python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
-python scripts/upload_r2.py --allow-index   # dist/data/ -> R2 (sends only what changed: maps, catalogue, statistics)
-npx wrangler deploy               # dist/site/ -> Workers Assets, straight after
+# dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets, only if all of it went up
+python scripts/upload_r2.py --allow-index && npx wrangler deploy
+python scripts/verify_m4b.py      # every link on the page leads somewhere
 ```
 
+The last one comes after the upload. The page links to the files of its version of the data, and before
+the first upload of a version that address answers 404.
+
+If something is wrong once it is online: "Going back to the release before", below.
+
 `upload_r2.py` refuses to replace `index.json` without `--allow-index`, to be given when the
-viewer that reads the new one is deployed with it. It sends the rasters first, then the
-catalogue and the statistics, then `index.json`. If a file fails, what comes after it waits,
+viewer that reads the new one is deployed with it. It sends the rasters first, then the copy of the
+version of the data (below), then the catalogue and the statistics, which say its name, then `index.json`. If a file fails, what comes after it waits,
 and the same command run again sends only what is missing.
 
 **A map file that changes in any way gets a new name, and the old file stays.** Even one
@@ -441,9 +447,15 @@ or the first bytes of a raster kept by a browser. Under one name those mix with 
 file. Both failures were reproduced with the 5 m building layer (issue #86): an old viewer
 with an old index read the 5 m file as a 10 m one and reported four times the buildings
 (19.89 km² for 4.97), and a map left open while the file was replaced could not decode the
-blocks it had not read yet. So the layer is `buildings-dated/archipelago-5m.tif`
+blocks it had not read yet. So the layer became `buildings-dated/archipelago-5m.tif`
 (`LayerSpec.mosaic_name`), and `buildings-dated/archipelago.tif` stays on the server for
 the maps that ask for it: `KEPT` in `scripts/prune_r2.py` refuses to delete it.
+
+**The name says when the file last changed.** In the data update of December 2026 all seven
+files became `archipelago-2026-12.tif`. In two of them, the buildings and the greenhouses,
+only the labels inside the file changed (issue #77). That still needs a new name: a longer
+label moves every byte behind it. It costs somebody who comes back what a first visit does,
+and links to an old file go on working.
 
 The same day the settlement layer to 2015 became `settlement-era-a/archipelago-aligned.tif`,
 when its years were put in their true place (issue #69), and its old file stays for the same
@@ -463,6 +475,98 @@ With both files of the building layer there, the same view of Las Palmas in ever
 
 So no order of upload and deploy shows a wrong number. Data first and the site straight
 after keeps the time short in which the number is for the whole island.
+
+### The version of the data
+<!-- figures: sensisat/data_version.py; scripts/publish.py; scripts/upload_r2.py; measured:the copy of version 2026-12-25 as publish.keep_version writes it, and the seven map files, 2026-12-26; list-price:the 10 GB that R2 stores for free, docs/design/scaling.md §6; measured:HEAD requests against data.sensisat.org, 2026-12-26; external:Cloudflare, "Gradual rollouts" of static assets, read 2026-12-26 @ 2026-12-26 -->
+
+A paper has to be able to say which data it used, and its reader to get the same files later (issue #74).
+
+**The name is a day: `2026-12-25`.** It is the day the data was made. It changes when a published map
+file, `layers.json` or `seam.json` does, and not when only a page or the wording of the catalogue does. A
+second version of one day is `2026-12-25-2`. `layers.json` also holds a few sentences, the caveats of the
+layers. Another wording there gives a new name too, although no number changed: a paper cites the file,
+and it is another file.
+
+**Nobody has to remember it.** `statistics/version.json` holds the name, and a SHA-256 digest (a
+fingerprint of the bytes) of each file it stands for. `build.py` compares them at its end, and gives
+data that is different the name of the day. Building the same data again keeps the name, because the same
+sources give the same bytes. The name goes from there into the citation on the page in both languages,
+`CITATION.cff` (what GitHub shows under "Cite this repository"), the STAC catalogue, and `index.json`. The map
+shows the one in `index.json`, so it is always the name of the numbers on screen.
+
+| what goes wrong | what stops it |
+|---|---|
+| the statistics or the name of a map file changed, and the version did not | `tests/test_data_version.py`, on every pull request |
+| a map file changed, and the version did not | the same test and `publish.py`, where the map files are |
+| the catalogue says another version, because it is not in git | the same two |
+| other data under a name that is already online | `upload_r2.py`, which asks the server when its own record does not know |
+| other numbers or dates in the index or the catalogue from the same statistics, because the code works them out in another way | the same |
+| another map under the name of one that is online | the same |
+
+To give a name by hand: `python scripts/build.py --catalog-only --data-version 2026-12-25-2`.
+
+**Old versions stay online.** The map files do by themselves, since a changed one has a new name. The
+index, the catalogue and the statistics are replaced by each release, so `publish.py` puts a copy of them
+in `versions/<name>/`, with links to the map files of that version. **Once a version is online, its folder
+never changes**, not even in the wording of the catalogue: `upload_r2.py` leaves it as it was first sent. Its
+`version.json` is sent after the other files of the folder, and closes it. An upload that stopped before
+that has published no version, and the next one replaces what it left. The copy is 69 files and 0.43 MiB. A
+version in which all seven maps are new takes about 50 MB with them, and the 10 GB that R2 stores for free
+hold 200 of those (10,000 / 50). `prune_r2.py` refuses to delete any of it.
+
+**What a browser keeps.** `upload_r2.py` sends each file with a rule. A map file may be kept for a year. For
+everything else the browser asks at every visit whether it has changed. Without a rule each browser
+chose a time of its own, so a visitor could see the numbers of the release before. The rule
+arrives with a file when the file is next sent. The maps that were online before the rule do not have it,
+and it is not worth sending them all again with `--force`: browsers keep those for 4 hours, which
+Cloudflare says by itself, and the next version of a map brings the rule. Cloudflare's own copies are no problem here: it keeps
+none of the JSON files (`cf-cache-status: DYNAMIC`).
+
+**The script keeps its plain name, `app.bundle.js`.** For some seconds after a release, one of
+Cloudflare's servers can still have the pages of the release before. The new page then gets the old
+script, which happened on 2026-12-26 and was over at the next reload. With a name that changes at each
+release, such a server would not have the file at all, and the map would not start: Cloudflare's
+documentation describes that failure. So a new script must work with the old page, and an old one
+with the new page, as the browser tests check for the page.
+
+### Going back to the release before
+<!-- figures: scripts/upload_r2.py; tests/test_data_version.py @ 2026-12-26 -->
+
+`upload_r2.py` keeps what it has put online in `releases/`, one folder for each release, named after the
+moment. The map files are not in it, because they are still on the server. To go back:
+
+```bash
+ls releases                                 # the last one is online now; the one before it is wanted
+# only small files are sent, and index.json last; the pages only if all of them went up
+mv dist dist-withdrawn && cp -Rp releases/<the one before> dist \
+  && python scripts/upload_r2.py --allow-index && npx wrangler deploy
+```
+
+If the upload fails, repeat only `python scripts/upload_r2.py --allow-index && npx wrangler deploy`: the
+whole command would stop at `mv`.
+
+If the upload of the release stopped halfway, these steps are right too: the record says which files are
+in doubt, and they are sent. That release is not in `releases/`, and the last folder is
+the wanted one.
+
+- **Do not run `publish.py` in between.** It makes `dist/` again from the data that is being withdrawn.
+- **Do not put back an old `.r2-manifest.json`.** It is the record of what the server holds, and with an old one
+  the upload finds nothing to send.
+- **Only the main checkout makes releases, and goes back.** Each copy of the repository, a worktree too, has its
+  own `releases/` and its own record, and cannot see what another has sent but for `index.json`. In another copy the upload is refused, and names the
+  data version that is online. If the right copy is gone, `releases/` here ends with the last release made
+  here: use that folder, if it is the wanted one, with `--allow-index --force`, which replaces what is online.
+- The withdrawn version stays under `versions/`, because someone may have cited it.
+- `npx wrangler rollback` brings back the pages alone, and not the data. It is enough when only a page is wrong.
+
+Then revert the pull request, and do not publish from `main` until that is merged. The data in
+`data/processed` is still the withdrawn one: build the old one again, or put back a copy. **Copy
+`data/processed` before a build that changes the data**, because a source can disappear (issue #58).
+
+A test makes two releases and goes back, on a server that is a dictionary
+(`test_the_way_back_puts_the_release_before_online_and_sends_no_map`).
+
+### Where the files are
 
 **Two trees, because they go to two hosts.** `dist/site/` is the shell — 7 files,
 0.88 MiB when measured on 2026-09-24 — on Workers Assets, where requests to static assets are free and
@@ -678,7 +782,8 @@ who reviews the pull request.
 On a phone the panel used to open on the basemap buttons, the layer menu and a long note. The
 slider, the number and the legend came after them, so nobody saw them without scrolling. On a
 small screen the order is now: layer, year, number, the warning about the year if there is one,
-legend, the warning about a zoomed-out picture, chart, the other notes, basemap, links. A small
+legend, the warning about a zoomed-out picture, chart, the other notes, the button that copies the link
+(§11), basemap, links. A small
 screen is one up to 760 px wide or 500 px high, so a phone on its side counts too. A larger
 screen keeps the old order, with three changes:
 
@@ -783,18 +888,32 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
 - **Why 15 s.** A file opens with one request of 64 KiB. At 400 kbit/s, with 2 s before each
   answer, the first layer was open 3.3 s after `index.json` was read. The wait starts again each
   time something arrives. A step of the GHSL slider is a new source of the same layer, so the
-  message and the time go on: with Play they would start again at every step.
+  message and the time go on: with Play they would start again at every step. Only the pieces of the
+  year on screen count, so one of the year before that never comes says nothing. The list of the
+  layers (`index.json`) is different: there the message comes 15 s after the start, whatever has
+  arrived.
 - **What is not needed any more is stopped, not only forgotten** (`beginReading` in `viewer/app.js`).
   Chrome lets no second request for an address through while the first one is filling its cache: with
   a first request that was never answered, the second waited 20 s. Stopping the first frees the
   place at once (2 ms). OpenLayers, too, does not ask for a piece while an older source is waiting
   for the same one. With either, "Try again" did nothing. Some of the browser tests therefore run
   without interception (`cached` in `site.mjs`), because Playwright's switches the cache off.
-- **Trying again does not move the map**, unless the layer had never opened. What was drawn stays
-  until the new picture is complete, so trying without a connection takes nothing away.
+- **The years of the GHSL layer are not stopped when the slider goes on.** What they bring stays in the
+  browser's cache, so Play has something to draw the next time round. So each file that is opened has a
+  name of its own for OpenLayers: a year left before it came, and chosen again, is asked for again. They
+  cannot take the place of the year on the map: 1024 pieces can be on their way at once here, and not
+  OpenLayers' own 16 (§12). If it ever could not ask for its pieces, that is said as slow too, and trying
+  again stops them all.
+- **Trying again does not move the map.** A view opened from a link (§11) is there before any file is,
+  and is still there when the file comes at last. What was drawn stays until the new picture is
+  complete, so trying without a connection takes nothing away.
 - **The message stands over the map on a large screen, and at the top of the panel on a small
   one**, where the map has no room beside its buttons and credits. It is a live region (an element
   whose changes a screen reader reads out), so it is in the page, empty, from the start.
+- **A browser can say that it has WebGL and not draw with it.** Then OpenLayers draws no frame with the
+  layer, and nobody would hear of it. So 3 s after a layer opens the map asks for one frame. If that fails,
+  the layer is taken off, so that the number and the address still follow the map, and the map says that
+  the browser has stopped drawing.
 - **Only a canvas in use can be lost.** OpenLayers gives up the WebGL of a layer that is replaced,
   and in a tab out of sight its canvas stays in the page. Such canvases are marked. The message goes
   as soon as the map is drawn again. If WebGL is refused, the button stays, and each new layer asks
@@ -896,7 +1015,100 @@ without a browser. Compressed, the bundle grew by 1.6 KB, chart and texts togeth
   against.
 - **Greenhouses** and **sealed surface** have one date each, so there is nothing to draw.
 
-## 11. The background map
+## 11. The link to a view
+<!-- figures: viewer/link.js; measured:ten views of the published building layer opened again from their address in Chromium, at 1280 × 800 and 390 × 844, 2026-12-26 (issue #67); measured:history.replaceState called until it refused, in WebKit 27.2, 2026-12-26: 100 calls in 10 seconds; measured:the place of the map as it opens at 1280 × 800, on a map of 390 × 338, with the published boxes of the islands, 2026-12-26 @ 2026-12-26 -->
+
+The address follows the map, so that "this town, this layer, this year" can be sent, kept and cited:
+
+```
+https://sensisat.org/#layer=buildings-dated&year=1990&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=pnoa
+```
+
+| name | what it says | values |
+|---|---|---|
+| `layer` | the layer | its published id, such as `settlement-era-a` |
+| `year` | "State at year" | a year. On `settlement-era-b` a half-year, `2019-01` or `2019-07` |
+| `since` | "Added since", instead of `year` | the same |
+| `period` | the period of `loss-events` | as the index names it, `2021-2024` |
+| `lat`, `lon`, `zoom` | the middle of the map, in degrees, and the zoom as other web maps count it | all three, or none for the whole archipelago |
+| `basemap` | the background | `light`, `pnoa`, `pnoaYear`. An old name, `satellite`, opens `pnoa` |
+
+**These names are a promise.** People keep links for years. A name or a value is never given another
+meaning, and never refused. If a layer changes its id, `viewer/link.js` goes on reading the old one. If a
+background goes, its links open the closest one, without a warning: the number is the same on every
+background. The kept links in `viewer/link.test.js` must open for ever; new forms are added to the list,
+and no link in it is changed or taken out. Names were chosen over one letter each because a citation is read by people
+too, and ids over the words on the buttons because those change and are translated.
+
+**After a "#", not after a "?".** What follows a "#" stays in the browser. So the server sends one page
+for every view: nothing to keep in a cache per view, no redirect that could drop it, one copy in a web
+archive serves every link, and nobody's place on the map is in a log of ours. The provider of the background
+does see which squares it is asked for, also when it is a link that chooses the place and the background. For the same reason the canonical
+address and the `hreflang` links (which tell a search engine that the page exists in another language) are right as they are. The price is
+that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. A
+link to another year or place of the layer on the map keeps its picture and reads the file only for ground
+that was not on screen before. If anything is wrong with that picture, the link does what "Try again" does. And a
+program that keeps the canonical address of a page, instead of the one in the bar, keeps the map without
+the view. The button gives the right one.
+
+**The year is always written, also when it is the one the map opens on.** That one is the newest year, and
+it moves with the data. A link that left it out would show another number after the next update. So a link
+is whole, or there is none: the map as it opens has a clean address, and the button gives the whole link
+there too.
+
+**No place means the whole archipelago**, which each screen fits to its own size. With the place of a
+laptop 1280 px wide, a phone would show two of the eight.
+
+**The place is as exact as one pixel of the screen**: 2 or 3 decimals of a degree with the archipelago in view
+(about 1 km, or 100 m), 4 or 5 in a town (about 10 m, or 1 m), 6 at the closest zoom. More would claim a detail that nobody saw.
+But rounding moves the edge of the view, and with it the number. So the number is always counted over the
+place as the link gives it (`extentOnScreen`), before anybody copies one. On a screen of the same size the
+link then gives the same number, by construction and not by luck. Ten views of the published
+layer agreed in every year.
+
+**What a link does not carry.** The size of the screen, because it cannot be given to another one. The
+other mode's year, which is not on screen. Whether the note or the decades are open.
+
+**A wrong link opens a map that works, and says so.** A year outside the layer goes to the nearest one.
+Anything else that cannot be read is left out: a place that is not on the Earth, or a layer that does not
+exist, and then its year too, because on another layer it would give a number nobody asked for. A line at
+the top of the panel says that a part of the link could not be read, until the visitor changes something.
+It is one line long, because it pushes down the number and the warning about it. A link in which another program wrote `&amp;` or
+`%26` for "&", or `%3D` for "=", is read as it was. Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
+a number, so nothing from an address is written into the page.
+
+**The address is replaced, not added to.** The Back button leaves the map, as before, and coming back
+opens the view that was left. The first change is written at once and those after it at most twice a
+second, and what is still waiting is written when the page is left: twice a second, because Safari refuses
+more than 100 changes in 10 seconds, and one pull of the slider can make that many. The link to the other language changes at once.
+
+**The map moves to the whole archipelago once, when it opens without a place.** It used to do it for every
+layer, so comparing two layers of one town meant finding the town again. Now another layer is shown where
+the map is. The size of the archipelago comes from the index, so the map is in place before the first
+raster is open. When the window changes its size, a map that showed all the islands goes on doing so.
+What "all the islands" is depends on the size, so it is worked out again at each change, also when the
+map is somewhere else: a phone that is turned would otherwise call a view with islands cut off the whole
+archipelago.
+
+**The button** is under the chart and says in words what happened, to a screen reader too. Where the browser
+does not let a page copy, the link appears in a field, selected. On the site it gives the canonical address,
+without `www.` and without what other sites add after a "?". While the years are playing, it stops them.
+
+### What to cite
+
+The same link shows less ground on a phone than on a laptop. So a number that says "in view" belongs to
+one size of screen, and the link alone does not give it back on another. A citation of a number names:
+
+1. the layer, and the year or period;
+2. the words under the number, which say what area it is of. The number of whole islands is the same on
+   every screen, and is the better one to cite;
+3. the version of the data ("How to cite" on the public page), because an update changes the numbers behind
+   the same link;
+4. the link.
+
+"How to cite" says this to the reader, and the button says the part about the screen.
+
+## 12. The background map
 <!-- figures: measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); measured:the requests open at once in quick panning and in Play against an invented server, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26 @ 2026-12-26 -->
 
 The grey map under the layers is IGN's: layer `IGNBase-gris` of the service `ign-base`, under
@@ -927,8 +1139,8 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
   Sentinel-2 satellite pictures, and its service adds a world picture by NASA for the sea and
   Africa.
 - **When squares do not come**, the grey map has white in their place and a photograph has near-black,
-  so the layer is still readable, and the map says so in the place of its other messages (§9), where a phone shows it too. A message about
-  the layer comes first. OpenLayers does not ask again for a square that failed, so the message is
+  so the layer is still readable, and the map says so in the place of its other messages (§9), where a
+  phone shows it too. A message about the layer comes first. OpenLayers does not ask again for a square that failed, so the message is
   there whenever that square is in the view, and only then. The button asks for all of them again.
 - **A server that never answers does not hold the layer back.** OpenLayers lets 16 squares be on
   their way at once, over all the layers, and the background can take every place. The limit is

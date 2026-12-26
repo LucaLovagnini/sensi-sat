@@ -1,14 +1,21 @@
-"""WSF Tracker (DLR + MindEarth, published 2026-06-10) — 10 m, twice a year.
+"""WSF Tracker (DLR + MindEarth) — 10 m, twice a year. Release 2607, up to July 2026.
 
-A global GeoZarr (Zarr v3) on source.coop, readable anonymously over HTTP range
-requests: no download of the 10 m global grid (1,536,433 x 4,007,502 pixels) is
-needed, only the window we ask for.
+**We build from a copy on disk, never from the producer's server.** The producer keeps only
+the newest release and deletes the one before it, about every six months: the release behind
+our maps of 2026 disappeared on 2026-12-10 (issue #58). `scripts/fetch_wsf_tracker.py` saves
+the part with the islands under data/raw/wsf_tracker/, one file an island, about 2 MB in all.
+The name of the release and the checksums of its values are written below, so a build uses
+that release and no other. Moving to a newer one is a change of data: the producer revises
+the past too (2607 no longer has 11 km2 that the release before it called built), so somebody
+must compare the two first.
 
-Encoding, from the array's own metadata (verified 2026-09-19):
-    int8, 0 = no built-up / nodata, 1..20 = the EARLIEST biannual epoch at which
-    built-up was detected. 1 = 2016-07-01, 2 = 2017-01-01, 3 = 2017-07-01, ...,
-    20 = 2026-01-01. Overviews (levels 1-12) aggregate by MIN over 2x2 blocks,
-    "preserving the earliest detected built-up".
+Encoding, from the producer's own README and array metadata (read 2026-12-26):
+    uint8, 0 = no settlement or no data, 1..N = the EARLIEST half-yearly date at which
+    built-up was detected. 1 = 2016-07-01, 2 = 2017-01-01, ..., 21 = 2026-07-01.
+    N = 2 x (YY - 16) + (1 if MM is 07), for a release called World_WSF_YYMM.
+    The grid is 1,536,433 x 4,007,502 pixels. Its zoomed-out copies (levels 1 to 11) hold the
+    MEDIAN date of the pixels below, so only level 0, the full picture, can be measured.
+The release before it was int8 and its copies held the earliest date. We never read them.
 
 Two consequences worth stating plainly:
 
@@ -26,10 +33,14 @@ License: CC BY 4.0. Source: https://source.coop/mindearth/wsf
 
 from __future__ import annotations
 
+import hashlib
+from functools import cache
+from pathlib import Path
+
 import numpy as np
 from rasterio.transform import Affine
 
-from ..config import CANARIES_BBOX
+from ..config import ISLAND_BBOX, RAW
 
 NAME = "WSF Tracker (DLR + MindEarth)"
 MEASURE = "extent"
@@ -38,20 +49,46 @@ RESOLUTION_M = 10
 LICENSE = "CC BY 4.0"
 SOURCE_URL = "https://source.coop/mindearth/wsf"
 
+RELEASE = "World_WSF_2607"
+#: SHA-256 of each island's values, row by row, so another compression of the same values
+#: passes and another release does not.
+VALUES_SHA256 = {
+    "El Hierro": "a0d6e3c674ee2adf256e2057d9a42ec37afafa3fe4dfbf8050eb89d9e15e8863",
+    "La Palma": "a67d751442b3893bceeb2237591027b463479b2a1a60ccbe7fcc3ede7148120a",
+    "La Gomera": "5ca80e87f4e7c6e0fab422d80d2cc87b912ee325e00cd35c65ddfc6847dfad80",
+    "Tenerife": "e1139efbe55fc964f3ce0d8da5d16e1521f053f61eeb517330816eb42240875d",
+    "Gran Canaria": "469e9e11a9a489d42d3fab71096ebfbcf434ea11020e909e99d1d22a2c9f512f",
+    "Fuerteventura": "2381335d353dc8bbd333f0789d38e3f6d1fc66f890c51a6d87d4581f53c461aa",
+    "Lanzarote": "d54197078546f56a21e5c678c0c1fb3da1bd9277886b773e809bcf96d7fd205e",
+    "La Graciosa": "fe5d1ef8ccfe655f62698210a29ca7d31ae8a74486a832f67a5121d02b94a591",
+}
+#: What M0 measured in September 2026. Its numbers stay in the documents as they were, and
+#: the analyses behind them ask for it by name, so that none can be run again on other data.
+M0_RELEASE = "World_WSF_20160701-20260101"
+
 BUCKET = "us-west-2.opendata.source.coop"
 PREFIX = "mindearth/wsf"
-STORE = f"{BUCKET}/{PREFIX}/World_WSF_20160701-20260101.zarr"
 REGION = "us-west-2"
 
-N_EPOCHS = 20
 PIXEL_DEG = 8.983152841195216e-05
 ORIGIN_LON = -180.00001488697754
 ORIGIN_LAT = 78.0100585990529
 SHAPE = (1536433, 4007502)
 
 
+def epochs_in(release: str) -> int:
+    """How many half-years a release holds, by the producer's own formula."""
+    yymm = release.rsplit("_", 1)[-1]
+    if len(yymm) != 4 or yymm[2:] not in ("01", "07"):
+        raise ValueError(f"{release!r} does not end in a year and January or July (YYMM)")
+    return 2 * (int(yymm[:2]) - 16) + (yymm[2:] == "07")
+
+
+N_EPOCHS = epochs_in(RELEASE)
+
+
 def epoch_to_decimal_year(epoch: int) -> float:
-    """1 -> 2016.5 (July 2016), 2 -> 2017.0, ..., 20 -> 2026.0."""
+    """1 -> 2016.5 (July 2016), 2 -> 2017.0, ..., 21 -> 2026.5."""
     return 2016.0 + 0.5 * epoch
 
 
@@ -60,39 +97,18 @@ def epoch_to_label(epoch: int) -> str:
     return f"{year}-07" if epoch % 2 == 1 else f"{year + 1}-01"
 
 
+#: The newest map's date, "2026-07": for every text that says how far the layer goes.
+LAST_LABEL = epoch_to_label(N_EPOCHS)
+
+
 def epochs_up_to(decimal_year: float) -> int:
     """Highest epoch index whose date is <= the given decimal year."""
     return max(0, min(N_EPOCHS, int((decimal_year - 2016.0) / 0.5)))
 
 
-# s3fs binds its filesystem to the asyncio event loop that created it, and mixing
-# a hand-made filesystem with the one zarr creates leaves connections attached to a
-# dead loop — which surfaces much later, and misleadingly, as an SSL error. So all
-# access goes through zarr's own store, opened once per level and reused.
-_ARRAYS: dict[int, object] = {}
-
-STORAGE_OPTIONS = {"anon": True, "client_kwargs": {"region_name": REGION}}
-
-
-def _open_array(level: int = 0):
-    if level not in _ARRAYS:
-        import zarr
-        store = zarr.storage.FsspecStore.from_url(
-            f"s3://{STORE}/{level}/wsf_tracker", storage_options=STORAGE_OPTIONS, read_only=True
-        )
-        _ARRAYS[level] = zarr.open_array(store=store, mode="r")
-    return _ARRAYS[level]
-
-
-def level_geometry(level: int = 0) -> tuple[float, float, float]:
-    """(pixel_size_deg, origin_lon, origin_lat) for an overview level."""
-    scale = 2 ** level
-    return PIXEL_DEG * scale, ORIGIN_LON, ORIGIN_LAT
-
-
-def window_for(bbox, level: int = 0) -> tuple[slice, slice, Affine]:
-    """Row/column slices covering bbox, plus the transform of that window."""
-    px, lon0, lat0 = level_geometry(level)
+def window_for(bbox) -> tuple[slice, slice, Affine]:
+    """Row/column slices of the producer's grid covering bbox, plus the transform of that window."""
+    px, lon0, lat0 = PIXEL_DEG, ORIGIN_LON, ORIGIN_LAT
     lon_min, lat_min, lon_max, lat_max = bbox
     col0 = max(0, int((lon_min - lon0) / px))
     col1 = int(np.ceil((lon_max - lon0) / px))
@@ -102,34 +118,61 @@ def window_for(bbox, level: int = 0) -> tuple[slice, slice, Affine]:
     return slice(row0, row1), slice(col0, col1), transform
 
 
-def load(bbox=CANARIES_BBOX, level: int = 0):
-    """Return (array of epoch indices, transform, crs) for bbox.
+def island_path(island: str, release: str = RELEASE) -> Path:
+    from ..catalog import _slug
+    return RAW / "wsf_tracker" / release / f"{_slug(island)}.tif"
 
-    `level` selects an overview: 0 is native 10 m, each level halves resolution.
-    Reading is lazy over the network; only the requested window is transferred.
+
+@cache
+def _island(island: str) -> np.ndarray:
+    """One island's values from our copy, checked against the checksum above."""
+    import rasterio
+
+    path = island_path(island)
+    if not path.exists():
+        raise FileNotFoundError(
+            f"{path} is missing. WSF Tracker is read from a copy of our own, because its producer deletes "
+            f"each release: `python scripts/fetch_wsf_tracker.py` saves {RELEASE} while it is still there")
+    with rasterio.open(path) as src:
+        values = src.read(1)
+    rows, cols, _ = window_for(ISLAND_BBOX[island])
+    if (values.shape != (rows.stop - rows.start, cols.stop - cols.start)
+            or hashlib.sha256(values.tobytes()).hexdigest() != VALUES_SHA256[island]):
+        raise ValueError(f"{path} does not hold the values of {RELEASE} that this code was written for")
+    values.setflags(write=False)                     # shared by every caller of this process
+    return values
+
+
+def load(bbox, *, release: str = RELEASE):
+    """Return (array of epoch indices, transform, crs) for a box inside one island's own box.
+
+    `release` is for code whose results belong to one release (the analyses of M0). Asked for
+    another than the one we build from, this refuses.
     """
-    arr = _open_array(level)
-    rows, cols, transform = window_for(bbox, level)
-    data = np.asarray(arr[rows, cols])
-    return data, transform, "EPSG:4326"
+    if release != RELEASE:
+        raise LookupError(f"this was measured on {release}, which its producer has deleted. On {RELEASE} it "
+                          "would give other numbers and write them over the evidence of a past decision")
+    rows, cols, transform = window_for(bbox)
+    for island, box in ISLAND_BBOX.items():
+        r, c, _ = window_for(box)
+        if r.start <= rows.start and rows.stop <= r.stop and c.start <= cols.start and cols.stop <= c.stop:
+            part = _island(island)[rows.start - r.start:rows.stop - r.start, cols.start - c.start:cols.stop - c.start]
+            return part, transform, "EPSG:4326"
+    raise ValueError(f"{bbox} is not inside the box of one island, and our copy of WSF Tracker is cut by island")
 
 
-def built_mask(bbox=CANARIES_BBOX, *, by_epoch: int | None = None, level: int = 0):
-    """Boolean 'was built-up by `by_epoch`' mask (default: by the latest epoch)."""
-    data, transform, crs = load(bbox, level)
-    limit = N_EPOCHS if by_epoch is None else by_epoch
-    return (data > 0) & (data <= limit), transform, crs
+def store_url(release: str = RELEASE) -> str:
+    """Where the producer keeps the full picture of a release."""
+    return f"s3://{BUCKET}/{PREFIX}/{release}.zarr/0/wsf_tracker"
 
 
-def describe() -> dict:
-    """The array's own metadata, so claims about the encoding are checkable."""
-    arr = _open_array(0)
-    attrs = dict(arr.attrs)
-    return {
-        "shape": tuple(arr.shape),
-        "dtype": str(arr.dtype),
-        "fill_value": arr.fill_value,
-        "valid_range": (attrs.get("valid_min"), attrs.get("valid_max")),
-        "long_name": attrs.get("long_name"),
-        "description": attrs.get("description"),
-    }
+def open_store(release: str = RELEASE):
+    """The producer's own array, over the network. Only `scripts/fetch_wsf_tracker.py` calls this."""
+    import zarr
+
+    # Through zarr's own store: s3fs ties its connections to the event loop that made them,
+    # and one made by hand beside zarr's fails much later with a misleading SSL error.
+    store = zarr.storage.FsspecStore.from_url(
+        store_url(release), read_only=True,
+        storage_options={"anon": True, "client_kwargs": {"region_name": REGION}})
+    return zarr.open_array(store=store, mode="r")

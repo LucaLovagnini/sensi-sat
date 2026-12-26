@@ -168,6 +168,7 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(),
              "write_catalog": write_catalog}
     for name, step in steps.items():
         monkeypatch.setattr(build, name, layer_steps or step)
+    monkeypatch.setattr(build, "write_version", lambda name: 0)          # test_data_version.py
     monkeypatch.setattr(build, "write_sizes", write_sizes)
     monkeypatch.setattr(build, "_missing_rasters", lambda: list(missing))
     monkeypatch.setattr(build.qa, "stac_valid", gate)
@@ -236,14 +237,16 @@ def test_the_building_layer_built_alone_is_still_held_to_the_shared_grid(
 
     _measure(monkeypatch)
     monkeypatch.setattr(build, "refuse_changed_register", lambda islands: False)     # the downloads are not in git
+    monkeypatch.setattr("sensisat.datasets.cadastre.changed_since_read", list)
     assert _run_main(monkeypatch, tmp_path, argv=["--layer", "buildings-dated"], build_one=build_one) == code
     out = capsys.readouterr().out
     assert out.count("grid-alignment     buildings-dated") >= 8
     assert "grid-alignment 8" in out
 
 
-def test_the_record_of_a_layer_is_written_before_another_is_drawn_from_it(seam, monkeypatch, tmp_path):
-    """The layer to 2015 reads the survey year of the places it reuses from that record."""
+def test_the_statistics_are_written_once_after_every_layer(seam, monkeypatch, tmp_path):
+    """The layer to 2015 comes after the one from 2016, because it is drawn from its files. It
+    needs no record of that layer: the file says which survey and which release it is made of."""
     from types import SimpleNamespace
 
     from sensisat.grid import for_island
@@ -264,8 +267,8 @@ def test_the_record_of_a_layer_is_written_before_another_is_drawn_from_it(seam, 
     code = _run_main(monkeypatch, tmp_path, build_one=build_one, write_statistics=written,
                      argv=["--layer", "settlement-era-a", "--layer", "settlement-era-b", "--island", "Tenerife"])
     assert code == 0
-    assert steps == [("settlement-era-b", True), ("written", {"settlement-era-b"}),
-                     ("settlement-era-a", True), ("written", {"settlement-era-a", "settlement-era-b"})]
+    assert steps == [("settlement-era-b", True), ("settlement-era-a", True),
+                     ("written", {"settlement-era-a", "settlement-era-b"})]
 
 
 # ---------------------------------------------------------------------------
@@ -499,6 +502,43 @@ def test_a_file_changed_after_an_interrupted_move_is_not_overwritten(earlier, mo
     assert _files(earlier.folder) == before
 
 
+def test_a_file_changed_after_it_was_moved_stops_the_rest_of_the_move(earlier, monkeypatch):
+    """The new content is in the list too, so that a pull over a file already moved is seen."""
+    replace, moved = staging.os.replace, []
+
+    def stopped_after_three(source, target):
+        replace(source, target)
+        moved.append(Path(target))
+        if len(moved) == 4:                                         # the list, and three files
+            raise KeyboardInterrupt
+    with monkeypatch.context() as during, pytest.raises(KeyboardInterrupt):
+        during.setattr(staging.os, "replace", stopped_after_three)
+        earlier()
+    moved[-1].write_text("from a pull")
+    before = _files(earlier.folder)
+    with pytest.raises(staging.Edited, match=str(moved[-1].relative_to(earlier.folder))):
+        staging.complete(earlier.folder)
+    assert _files(earlier.folder) == before
+    moved[-1].write_text("this build")
+    assert staging.complete(earlier.folder)
+
+
+def test_a_list_of_an_older_version_says_what_to_do(earlier, capsys):
+    """It held one content of each file where there are two now, and ended in a traceback."""
+    staging.start(earlier.folder)
+    staging.to_move(earlier.folder).write_text(json.dumps({"gone": [], "moved": {
+        "density-trend/tenerife.tif": "0a1b", "settlement-era-b/tenerife.tif": None, "statistics/layers.json": "2c3d",
+        "catalog.json": "4e5f"}}))
+    before = _files(earlier.folder)
+    assert earlier() == 1
+    out = capsys.readouterr().out
+    assert "its files moved: density-trend, settlement-era-b. Move that folder somewhere else" in out
+    assert "Keep it until that has worked" in out
+    staging.folder(earlier.folder).rename(earlier.folder.with_name("kept"))
+    assert _files(earlier.folder) == before
+    assert earlier() == 0, "what it says has to work"
+
+
 def test_one_island_is_not_built_where_the_others_have_no_file(earlier, capsys):
     """In a new clone: the statistics of all islands are in git, and no raster is."""
     (earlier.folder / "statistics" / "layers.json").write_text(json.dumps({"density-trend": dict.fromkeys(ISLANDS, {})}))
@@ -529,19 +569,25 @@ def test_the_second_process_works_in_the_copy_and_holds_the_lock_too(tmp_path, m
     folder, script = tmp_path / "processed", tmp_path / "build.py"
     folder.mkdir()
     script.write_text("import time; from pathlib import Path; from sensisat import layers\n"
-                      "Path(__file__).with_name('says').write_text(str(layers.PROCESSED)); time.sleep(2)")
+                      "Path(__file__).with_name('says').write_text(str(layers.PROCESSED))\n"
+                      "while not Path(__file__).with_name('end').exists(): time.sleep(0.05)")
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     monkeypatch.setattr(build, "PROCESSED", folder)
     monkeypatch.setattr(build, "__file__", str(script))
     monkeypatch.setattr(sys, "argv", ["build.py"])
-    with staging.alone(folder) as lock:
-        second = Thread(target=build.work, args=[lock])
-        second.start()
-        while not (tmp_path / "says").exists() and second.is_alive():
-            time.sleep(0.05)
-    with pytest.raises(BlockingIOError), staging.alone(folder):
-        pass
-    second.join()
+    second = None
+    try:
+        with staging.alone(folder) as lock:
+            second = Thread(target=build.work, args=[lock])
+            second.start()
+            while not (tmp_path / "says").exists() and second.is_alive():
+                time.sleep(0.05)
+        with pytest.raises(BlockingIOError), staging.alone(folder):
+            pass
+    finally:
+        (tmp_path / "end").touch()                                  # it runs until it is told to end
+        if second and second.is_alive():
+            second.join()
     assert (tmp_path / "says").read_text() == str(staging.folder(folder))
     with staging.alone(folder):
         pass
@@ -565,6 +611,9 @@ def _register(monkeypatch, now: dict, accepted: dict, tmp_path) -> Path:
     record.write_text(json.dumps({"Tenerife": accepted, "La Palma": {"38037": _count(10)}}))
     monkeypatch.setattr(cadastre, "RECORD", record)
     monkeypatch.setattr(cadastre, "_check_archive", lambda code: None)
+    monkeypatch.setattr(cadastre, "DEST", tmp_path / "register")
+    monkeypatch.setattr(cadastre, "INDEX", tmp_path / "register" / "index.json")
+    monkeypatch.setattr(cadastre, "build_index", dict)
     monkeypatch.setattr(cadastre, "unpack", lambda code: None)
     monkeypatch.setattr(cadastre, "codes_for", lambda island: sorted(now))
     monkeypatch.setattr(cadastre, "count_buildings", now.__getitem__)
@@ -614,6 +663,40 @@ def test_the_accepted_register_is_built(seam, monkeypatch, tmp_path):
     assert built == [("buildings-dated", "Tenerife")]
 
 
+@pytest.mark.parametrize("moment", ["right after it is checked", "while it is drawn"])
+def test_a_register_replaced_while_the_build_runs_stops_it(seam, monkeypatch, tmp_path, capsys, moment):
+    """The layer reads the files again after they were counted, so it could draw another reading."""
+    from sensisat.datasets import cadastre
+    count = cadastre.count_buildings
+    _register(monkeypatch, {"38023": 1}, {"38023": 1}, tmp_path)
+    monkeypatch.setattr(cadastre, "count_buildings", count)
+    gml = cadastre._gml("38023")
+    gml.parent.mkdir(parents=True)
+    gml.write_text("<bu-ext2d:Building ><x:beginning>1990</gml:FeatureCollection>")
+    check = build.refuse_changed_register
+
+    def replace():
+        time.sleep(0.02)                                            # some systems tell the time in steps of 4 ms
+        gml.write_text(gml.read_text().replace("1990", "1991"))
+
+    def checked(islands):
+        refused = check(islands)
+        if moment == "right after it is checked":
+            replace()
+        return refused
+
+    def build_one(layer, island):
+        if moment == "while it is drawn":
+            replace()
+        return {"layer": layer, "island": island, "gates": []}
+    monkeypatch.setattr(build, "refuse_changed_register", checked)
+    before = _files(tmp_path / "statistics")
+    assert _run_main(monkeypatch, tmp_path, argv=["--layer", "buildings-dated", "--island", "Tenerife"],
+                     build_one=build_one, write_mosaics=_forbidden) == 1
+    assert "changed while the build ran: A.ES.SDGC.BU.38023.building.gml. Build again" in capsys.readouterr().out
+    assert _files(tmp_path / "statistics") == before
+
+
 def test_another_layer_does_not_ask_about_the_register(seam, monkeypatch, tmp_path):
     monkeypatch.setattr(build, "refuse_changed_register", _forbidden)
     _measure(monkeypatch)
@@ -647,6 +730,22 @@ def test_a_new_reading_is_accepted_on_purpose(seam, monkeypatch, tmp_path, capsy
     assert json.loads(record.read_text()) == {"Tenerife": {code: _count(n) for code, n in now.items()},
                                               "La Palma": {"38037": _count(10)}}
     assert build.refuse_changed_register(["Tenerife"]) is False
+
+
+def test_what_is_accepted_is_the_reading_that_was_shown(seam, monkeypatch, tmp_path, capsys):
+    """And two commands at the same moment do not write over each other."""
+    from sensisat.datasets import cadastre
+    record = _register(monkeypatch, {"38023": 101}, {"38023": 100}, tmp_path)
+    before = record.read_text()
+    with staging.alone(build.PROCESSED):
+        assert _accept(monkeypatch, tmp_path) == 1
+    assert record.read_text() == before
+
+    later = iter([_count(101), _count(102), _count(103)])
+    monkeypatch.setattr(cadastre, "count_buildings", lambda code: next(later))
+    assert _accept(monkeypatch, tmp_path) == 0
+    assert "has 101 buildings" in capsys.readouterr().out
+    assert json.loads(record.read_text())["Tenerife"] == {"38023": _count(101)}
 
 
 @pytest.mark.parametrize("now, code", [(1050, 0), (951, 0), (949, 1), (_count(1000, 951), 0), (_count(1000, 949), 1),
@@ -696,9 +795,9 @@ def _files(folder: Path) -> dict[str, str]:
     return {str(p.relative_to(folder)): p.read_text() for p in folder.rglob("*") if p.is_file()}
 
 
-def test_seam_only_writes_the_seam_and_the_sizes_and_nothing_else(seam, monkeypatch, tmp_path):
-    """`index.json` stays too: it copies layers.json, which does not change here, and
-    holds nothing from the seam, so unlike after a layer build it is not stale."""
+def test_seam_only_writes_the_seam_and_the_sizes_and_builds_nothing(seam, monkeypatch, tmp_path):
+    """The naming step is replaced here. In a real run another seam is another version of the
+    data: it removes `index.json` and writes the catalogue again (test_data_version.py)."""
     others = {"index.json": "index", "catalog.json": "catalogue", "statistics/layers.json": "layers",
               "density-trend/tenerife.tif": "raster", "density-trend/archipelago.tif": "mosaic"}
     for name, text in others.items():
@@ -740,11 +839,11 @@ def test_the_recorded_sizes_survive_a_run_without_every_raster(
     sizes.write_text("the release")
     (tmp_path / "statistics" / "layers.json").write_text("{}")
     _measure(monkeypatch)
-    missing = ["loss-events/archipelago.tif"]
+    missing = [f"loss-events/{build.catalog.mosaic_file('loss-events')}"]
     assert _run_main(monkeypatch, tmp_path, argv=arguments, missing=missing) == 1
     assert sizes.read_text() == "the release"
     assert ("INCOMPLETE: sizes.json was left alone, because 1 published raster(s) are not on disk "
-            "to be measured: loss-events/archipelago.tif") in capsys.readouterr().out
+            f"to be measured: {missing[0]}") in capsys.readouterr().out
 
 
 def _building_files(folder: Path, *, old: tuple[str, ...]) -> None:
@@ -767,7 +866,7 @@ def _building_files(folder: Path, *, old: tuple[str, ...]) -> None:
                          ids=lambda a: " ".join(a))
 def test_files_of_an_earlier_version_stop_the_run_before_it_writes(seam, monkeypatch, tmp_path, capsys, arguments):
     """The island files are not in git, so a checkout can hold the 10 m ones beside the 5 m
-    code. A catalogue-only run would have joined them into archipelago-5m.tif."""
+    code. A catalogue-only run would have joined them into the new file."""
     _building_files(tmp_path, old=tuple(ISLANDS))
     (tmp_path / "statistics" / "layers.json").write_text("{}")
     before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
@@ -778,7 +877,7 @@ def test_files_of_an_earlier_version_stop_the_run_before_it_writes(seam, monkeyp
     assert _run_main(monkeypatch, tmp_path, argv=arguments, layer_steps=forbidden) == 1
     out = capsys.readouterr().out
     assert "REFUSED: buildings-dated/" in out and "2 band(s)" in out
-    assert "python scripts/build.py --layer buildings-dated --no-seam" in out
+    assert "python scripts/build.py --all" in out
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
 
 
@@ -793,8 +892,26 @@ def test_rebuilding_every_island_of_the_layer_is_not_stopped_by_its_old_files(se
 def test_the_mosaic_step_refuses_old_island_files_by_itself(seam, tmp_path):
     _building_files(tmp_path, old=("La Palma",))
     written, gates = build.write_mosaics([{"layer": "buildings-dated"}], {})
-    assert written == [] and not (tmp_path / "buildings-dated" / "archipelago-5m.tif").exists()
+    assert written == [] and not (tmp_path / "buildings-dated" / build.catalog.mosaic_file("buildings-dated")).exists()
     assert len(gates) == 1 and not gates[0].passed and "la-palma.tif has 2 band(s)" in gates[0].detail
+
+
+def test_the_build_reads_the_labels_of_the_file_it_has_just_joined(seam, monkeypatch, tmp_path):
+    """The check existed for a mosaic made in its own test, and nothing proved that a build asks
+    it (issue #77). Here the island files name the measure the building layer had by mistake."""
+    import numpy as np
+
+    from sensisat.grid import for_island, split
+
+    spec, island = build.layers.LAYERS["buildings-dated"], "La Graciosa"
+    transform = split(*for_island(island), 2)[0]
+    path = tmp_path / "buildings-dated" / f"{build.catalog._slug(island)}.tif"     # one island: a small file
+    for measure, passes in ((spec.measure, True), ("extent", False)):
+        build.write_cog(path, np.ones((32, 32), "uint8"), transform, "EPSG:4326", tags=build.layers.file_labels(
+            "buildings-dated", island, {}) | {"sensisat_measure": measure})
+        _, gates = build.write_mosaics([{"layer": "buildings-dated"}], {})
+        (labels,) = [g for g in gates if g.gate == "labels"]
+        assert labels.passed is passes, labels.detail
 
 
 @pytest.mark.needs_rasters
@@ -810,8 +927,8 @@ def test_missing_rasters_names_each_published_file_that_is_not_there(seam, tmp_p
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).touch()
     assert build._missing_rasters() == []
-    (tmp_path / "density-current" / "archipelago.tif").unlink()
-    assert build._missing_rasters() == ["density-current/archipelago.tif"]
+    (tmp_path / "density-current" / build.catalog.mosaic_file("density-current")).unlink()
+    assert build._missing_rasters() == [f"density-current/{build.catalog.mosaic_file('density-current')}"]
 
 
 def test_a_document_sync_that_returns_an_error_is_reported(seam, monkeypatch, tmp_path, capsys):

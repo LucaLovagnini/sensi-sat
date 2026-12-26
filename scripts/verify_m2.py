@@ -56,24 +56,26 @@ def main() -> int:
           f"{total_2020:.2f} km2 = {ratio:.3f}x M0 "
           f"({LAYERS['buildings-dated'].resolution_m} m rasterisation vs HISDAC-ES exact polygon area)")
 
-    # 3. The greenhouse mask reproduces analysis 3's definition factor.
-    seam = pd.DataFrame(json.loads((PROCESSED / "statistics" / "seam.json").read_text()))
-    gc = seam[seam["island"] == "Gran Canaria"].iloc[0]
-    check("Gran Canaria definition factor 1.41 (masked)",
-          gc["definition_factor_masked"] == 1.41 and gc["definition_factor_raw"] == 1.73,
-          f"raw {gc['definition_factor_raw']} -> masked {gc['definition_factor_masked']}")
-
-    # 4. The seam record reproduces m0_seam_factors.csv for the five islands it covered.
-    m0 = pd.read_csv(FIGURES / "data" / "m0_seam_factors.csv").set_index("island")
+    # 3. and 4. The seam record agrees with a second measurement of the same release, made without
+    # our readers (analysis 28). M0's own numbers belong to a release that no longer exists.
+    seam = pd.DataFrame(json.loads((PROCESSED / "statistics" / "seam.json").read_text())).set_index("island")
+    again = pd.read_csv(FIGURES / "data" / "seam_2607.csv").set_index("island")
+    # seam_record rounds its areas to two decimals before it divides them, and the factor too. Each
+    # island is allowed what that can do and no more: 0.01 on Tenerife, 0.08 on La Graciosa, where
+    # there are only 0.14 km2 to divide by.
+    off = []
+    for name, top in (("definition_factor_raw", "trk_e1"), ("definition_factor_masked", "trk_e1_nogh")):
+        want = again[top] / again["wsf15"]
+        allowed = 0.0051 + want * (0.0051 / again[top] + 0.0051 / again["wsf15"])
+        off += [f"{island}.{name}" for island in ISLAND_BBOX
+                if abs(seam.loc[island, name] - want[island]) > allowed[island]]
+    check("definition factors, before and after the greenhouse mask", not off,
+          f"{len(ISLAND_BBOX)} islands within the rounding" + (f"; differs {off}" if off else ""))
     cols = ["evo30", "wsf15", "trk_e1", "trk_e1_nogh"]
-    diffs = []
-    for island in m0.index:
-        ours = seam[seam["island"] == island].iloc[0]
-        for col in cols:
-            if abs(ours[col] - m0.loc[island, col]) > 0.01:
-                diffs.append(f"{island}.{col}")
-    check("seam record reproduces M0 for 5 islands", not diffs,
-          f"{len(m0)} islands x {len(cols)} extents exact" + (f"; differs {diffs}" if diffs else ""))
+    diffs = [f"{island}.{col}" for island in ISLAND_BBOX for col in cols
+             if abs(seam.loc[island, col] - again.loc[island, col]) > 0.011]
+    check("seam record agrees with a second measurement", not diffs,
+          f"{len(ISLAND_BBOX)} islands x {len(cols)} extents within 0.01 km2" + (f"; differs {diffs}" if diffs else ""))
 
     # 5. GHSL trend reproduces M0's 152.9 km2 for 2020.
     stats = json.loads((PROCESSED / "statistics" / "layers.json").read_text())

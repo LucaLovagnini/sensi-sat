@@ -1,0 +1,191 @@
+"""Analysis 28 — what WSF Tracker's release of July 2026 changes, and the 2015/2016 join on it.
+
+WSF Tracker records the half-year in which each 10 m square was first seen built. Its producer
+deletes each release when the next one comes out (issue #58), and this one also revised the past.
+
+1. **Old against new.** Our layer "Settlement extent 2016" as published on 2026-12-01, up to
+   January 2026, against the one made of release 2607, up to July 2026, on the same squares.
+2. **What was dropped.** The land that the new release no longer calls built: how much of it has
+   a registered building in the same square, and how sealed it is (Copernicus, 2024), beside the
+   same for the land that stayed. And two checks on each release: how well it agrees with
+   Copernicus' map of what was built in 2021, made by another producer, as the area both call
+   built over the area either does; and how much land appears in the last two half-years that
+   both releases have, which are the ones a later release changes most.
+3. **The join, a second time.** `derive.seam_record` measures how much less the first map of
+   WSF Tracker shows than the last one of WSF Evolution. This measures it again without that
+   function or the readers it uses: each source tile is opened by itself, every pixel is counted
+   at the place its own file gives it, and the greenhouse parcels and outlines are drawn here.
+   `scripts/verify_m2.py` compares the published record with it.
+
+    python scripts/analysis_28_tracker_2607.py              # 1, 2 and 3, after a build
+    python scripts/analysis_28_tracker_2607.py --seam       # only 3, from the sources
+
+Needs our copy of the release (scripts/fetch_wsf_tracker.py) and, for 1 and 2, the old file:
+https://data.sensisat.org/settlement-era-b/archipelago.tif, saved in
+data/processed/settlement-era-b/. It stays on the server.
+
+Outputs: docs/figures/data/wsf_tracker_releases.csv, wsf_tracker_dropped.csv,
+wsf_tracker_checks.csv, seam_2607.csv
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import rasterio
+from rasterio.features import geometry_mask, rasterize
+from rasterio.transform import Affine
+from rasterio.windows import from_bounds
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from sensisat import zones  # noqa: E402
+from sensisat.catalog import mosaic_path  # noqa: E402
+from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW, pixel_area_m2  # noqa: E402
+from sensisat.datasets import copernicus, crops  # noqa: E402
+from sensisat.datasets import wsf_tracker as wt  # noqa: E402
+
+OUT = FIGURES / "data"
+OLD = PROCESSED / "settlement-era-b" / "archipelago.tif"
+OLD_LAST = 20                                    # January 2026
+
+
+def km2(mask: np.ndarray, transform) -> float:
+    """Area of the True pixels: each row's count times the area of a pixel at its latitude."""
+    lats = transform.f + (np.arange(mask.shape[0]) + .5) * transform.e
+    return float(sum(n * pixel_area_m2(transform.a, lat) for n, lat in zip(mask.sum(axis=1), lats, strict=True)) / 1e6)
+
+
+def outline(island: str):
+    isl = zones.islands()
+    return isl[isl["name"] == island].to_crs(4326).geometry
+
+
+def part(path: Path, island: str, parts: int = 1) -> tuple[np.ndarray, Affine]:
+    """An island's land in a published file. With `parts` 2, True where any of the four small
+    pixels of a 10 m square holds something."""
+    with rasterio.open(path) as src:
+        window = from_bounds(*ISLAND_BBOX[island], src.transform).round_offsets().round_lengths()
+        # From the corner of a 10 m square, whatever the pixels of the file.
+        window = rasterio.windows.Window(window.col_off // parts * parts, window.row_off // parts * parts,
+                                         window.width // parts * parts, window.height // parts * parts)
+        data, transform = src.read(1, window=window), src.window_transform(window)
+    if parts > 1:
+        h, w = data.shape
+        data = (data > 0).reshape(h // parts, parts, w // parts, parts).any(axis=(1, 3))
+        transform = transform * Affine.scale(parts)
+    return data, transform
+
+
+def on(data: np.ndarray, at: Affine, to: Affine, shape: tuple[int, int]) -> np.ndarray:
+    """`data` moved by whole pixels onto another window of the same grid."""
+    c, r = round((to.c - at.c) / at.a), round((at.f - to.f) / at.a)
+    out = np.zeros(shape, data.dtype)
+    r0, c0 = max(0, -r), max(0, -c)
+    piece = data[max(0, r):max(0, r) + shape[0] - r0, max(0, c):max(0, c) + shape[1] - c0]
+    out[r0:r0 + piece.shape[0], c0:c0 + piece.shape[1]] = piece
+    return out
+
+
+def compare() -> None:
+    rows, seen = [], {}
+    checks = {name: np.zeros(4) for name in ("up to January 2026", wt.RELEASE)}
+    by_2021 = wt.epochs_up_to(2021.5)                # July 2021
+    for island in ISLAND_BBOX:
+        old, t = part(OLD, island)
+        new, at = part(mosaic_path(PROCESSED, "settlement-era-b"), island)
+        land = geometry_mask(outline(island), old.shape, t, invert=True)
+        old, new = np.where(land, old, 0), np.where(land, on(new, at, t, old.shape), 0)
+        sealed, at = part(mosaic_path(PROCESSED, "density-current"), island)
+        sealed = on(sealed, at, t, old.shape)
+        building, at = part(mosaic_path(PROCESSED, "buildings-dated"), island, parts=2)
+        building = on(building, at, t, old.shape)
+        dropped = (old > 0) & (new == 0)
+        theirs = (copernicus.on_grid("ibu_2021", island, transform=t, shape=old.shape)[0] == 1) & land
+        for name, ours in zip(checks, (old, new), strict=True):
+            then = (ours > 0) & (ours <= by_2021)
+            checks[name] += [km2(then & theirs, t), km2(then | theirs, t),
+                             km2(ours == OLD_LAST - 1, t), km2(ours == OLD_LAST, t)]
+        rows.append({
+            "island": island, "old_km2": km2(old > 0, t), "new_km2": km2(new > 0, t),
+            "dropped_km2": km2(dropped, t), "dropped_from_first_map_km2": km2(dropped & (old == 1), t),
+            "added_to_the_same_dates_km2": km2((old == 0) & (new > 0) & (new <= OLD_LAST), t),
+            "newest_half_year_km2": km2((old == 0) & (new > OLD_LAST), t),
+            "another_date_km2": km2((old > 0) & (new > 0) & (old != new), t),
+            "first_map_old_km2": km2(old == 1, t), "first_map_new_km2": km2(new == 1, t)})
+        for name, where in (("kept", (old > 0) & (new > 0)), ("dropped", dropped),
+                            ("added", (old == 0) & (new > 0) & (new <= OLD_LAST)),
+                            ("newest half-year", (old == 0) & (new > OLD_LAST))):
+            s = seen.setdefault(name, np.zeros(3))
+            lats = t.f + (np.arange(old.shape[0]) + .5) * t.e
+            cell = np.array([pixel_area_m2(t.a, lat) for lat in lats]) / 1e6
+            s += [where.sum(axis=1) @ cell, (where & building).sum(axis=1) @ cell,
+                  np.where(where, sealed, 0).sum(axis=1) @ cell / 100]
+    d = pd.DataFrame(rows)
+    d.loc[len(d)] = ["archipelago", *d.drop(columns="island").sum()]
+    d.round(3).to_csv(OUT / "wsf_tracker_releases.csv", index=False)
+    print(d.round(2).to_string(index=False))
+    kinds = pd.DataFrame([{"land": k, "km2": a, "with_a_building_pct": 100 * b / a, "mean_sealing_pct": 100 * c / a}
+                          for k, (a, b, c) in seen.items()])
+    kinds.round(2).to_csv(OUT / "wsf_tracker_dropped.csv", index=False)
+    print("\n" + kinds.round(1).to_string(index=False))
+    c = pd.DataFrame([{"release": name, "agreement_with_copernicus_2021": both / either,
+                       f"first_seen_by_{wt.epoch_to_label(OLD_LAST - 1)}_km2": before,
+                       f"first_seen_by_{wt.epoch_to_label(OLD_LAST)}_km2": last}
+                      for name, (both, either, before, last) in checks.items()]).round(3)
+    c.to_csv(OUT / "wsf_tracker_checks.csv", index=False)
+    print("\n" + c.to_string(index=False))
+
+
+def settled_in_tiles(product: str, island: str, is_built) -> float:
+    """km² of an island's settlement in a WSF product, from its tiles one by one. Two tiles
+    overlap a little: a pixel counts for the first tile that has its centre."""
+    west, south, east, north = ISLAND_BBOX[island]
+    total, done = 0.0, []
+    for path in sorted((RAW / product).glob("*.tif")):
+        with rasterio.open(path) as src:
+            t, b = src.transform, src.bounds
+            c0, c1 = max(0, int((west - t.c) / t.a) - 1), min(src.width, int((east - t.c) / t.a) + 2)
+            r0, r1 = max(0, int((t.f - north) / t.a) - 1), min(src.height, int((t.f - south) / t.a) + 2)
+            if c0 >= c1 or r0 >= r1:
+                continue
+            window = rasterio.windows.Window(c0, r0, c1 - c0, r1 - r0)
+            data, at = src.read(1, window=window), src.window_transform(window)
+        lon = at.c + (np.arange(data.shape[1]) + .5) * at.a
+        lat = at.f + (np.arange(data.shape[0]) + .5) * at.e
+        built = is_built(data) & geometry_mask(outline(island), data.shape, at, invert=True)
+        for box in done:
+            built &= ~(((lat > box.bottom) & (lat < box.top))[:, None] & ((lon > box.left) & (lon < box.right))[None])
+        done.append(b)
+        total += km2(built, at)
+    return total
+
+
+def seam() -> None:
+    rows = []
+    for island in ISLAND_BBOX:
+        with rasterio.open(wt.island_path(island)) as src:
+            first, t = src.read(1) == 1, src.transform
+        first &= geometry_mask(outline(island), first.shape, t, invert=True)
+        parcels = [g for g in crops.parcels(island).geometry if g is not None and not g.is_empty]
+        under_plastic = rasterize(((g, 1) for g in parcels), first.shape, transform=t, dtype="uint8") if len(parcels) \
+            else np.zeros(first.shape, "uint8")
+        evo = settled_in_tiles("wsf_evolution", island, lambda d: (d > 0) & (d <= 2015))
+        masked = km2(first & (under_plastic == 0), t)
+        rows.append({"island": island, "evo30": evo, "wsf15": settled_in_tiles("wsf2015", island, lambda d: d == 255),
+                     "trk_e1": km2(first, t), "trk_e1_nogh": masked, "net_evo_to_tracker_masked": masked / evo})
+    d = pd.DataFrame(rows).round(3)
+    d.to_csv(OUT / "seam_2607.csv", index=False)
+    print("\n" + d.to_string(index=False))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--seam", action="store_true", help="only the join, which needs no build")
+    if not ap.parse_args().seam:
+        compare()
+    seam()

@@ -27,7 +27,8 @@ import XYZ from 'ol/source/XYZ.js';
 import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
 import { setLevel as setLogLevel } from 'ol/console.js';
-import { createEmpty, extend, intersects } from 'ol/extent.js';
+import { getUid } from 'ol/util.js';
+import { createEmpty, extend, getCenter, getForViewAndSize, intersects, isEmpty } from 'ol/extent.js';
 import { get, transformExtent } from 'ol/proj.js';
 import { getContext as webglContext } from 'ol/webgl.js';
 // geotiff.js directly, for COUNTING rather than drawing. It is already here as
@@ -49,6 +50,7 @@ import { CHANGE_CLASSES, periodsOf, bandOf, changeColour, signedChange } from '.
 import { FACTS } from './facts.generated.js';
 import { languageOf, textsOf } from './text.js';
 import { numberFormat, rangeFormat } from './number.js';
+import { placeText, writeLink, readLink, pageAddress, copyText } from './link.js';
 import { watchLayer } from './watch.js';
 
 /**
@@ -135,7 +137,8 @@ const LAYERS = {
     growth: true,     // the only layer with a chart: docs/viewer.md §10 says why
   },
   'settlement-era-a': {about: 'method-change', kind: 'year', min: 1985, max: 2015, start: 2015},
-  'settlement-era-b': {about: 'method-change', kind: 'epoch', min: 2016.5, max: 2026, start: 2026},
+  // `max` and `start` come from the published statistics: followTracker().
+  'settlement-era-b': {about: 'method-change', kind: 'epoch', min: 2016.5},
   'covered-agriculture': {about: 'greenhouses', kind: 'binary'},
   'density-current': {about: 'definitions', kind: 'percent'},
   'density-trend': {
@@ -237,6 +240,7 @@ async function loadCatalog(signal) {
     // never work the value out for itself (CLAUDE.md #2), so its absence disables
     // the counting path rather than licensing a guess.
     state.areaTable = index.ground_area || null;
+    state.version = index.version;
     const out = {};
     for (const [id, layer] of Object.entries(index.layers)) {
       // One asset per layer: the map draws the whole archipelago from a single COG,
@@ -268,6 +272,7 @@ async function loadCatalogFromStac(signal) {
     } catch { /* try the next layout */ }
   }
   if (!root) throw new Error(T.status.catalogueNotFound(DATA_CANDIDATES));
+  state.version = root.version;
   const out = {};
   for (const link of root.links.filter((l) => l.rel === 'child')) {
     const colUrl = resolve(rootUrl, link.href);
@@ -347,8 +352,25 @@ function colourFor(name) {
   return ['case', ['>', band, 0], C.built, NONE];
 }
 
+/** The number of WSF Tracker's newest map: 21 is July 2026. */
+let lastEpoch = 1;
+
+/**
+ * Take the newest map's date from the published statistics, and end the slider there.
+ *
+ * Not a number typed here. A browser can hand this script a copy of the index.json of the
+ * release before, and a slider that ends after its data shows "undefined".
+ */
+function followTracker(catalog) {
+  const name = 'settlement-era-b', entry = catalog[name] || {};
+  const epochs = [entry, ...Object.values(entry.islands || {})]
+    .flatMap((e) => Object.keys(e.stats?.extent_by_epoch || {}).map(Number));
+  lastEpoch = Math.max(1, ...epochs);
+  LAYERS[name].max = LAYERS[name].start = 2016 + lastEpoch / 2;
+}
+
 /** Slider year -> WSF Tracker epoch. One rule, used by the shader and the readout. */
-const toEpoch = (y) => Math.max(1, Math.min(20, Math.round((y - 2016) / 0.5)));
+const toEpoch = (y) => Math.max(1, Math.min(lastEpoch, Math.round((y - 2016) / 0.5)));
 
 /** The epoch's published name, e.g. 2016-07. Falls back to the raw number. */
 function epochLabel(e) {
@@ -371,7 +393,7 @@ function variables() {
   }
   if (def.kind === 'epoch') {
     return since
-      ? {lo: toEpoch(state.sinceYear) + 1, hi: 20, since}
+      ? {lo: toEpoch(state.sinceYear) + 1, hi: lastEpoch, since}
       : {lo: 1, hi: toEpoch(state.year), since};
   }
   if (def.kind === 'change') return {band: bandOf(changePeriods(), state.period)};
@@ -565,10 +587,7 @@ function syncBackground() {
 }
 
 /** A new source asks for every square again. */
-function retryBackground() {
-  setBasemap(activeBasemap());
-  syncBackground();
-}
+function retryBackground() { setBasemap(activeBasemap()); }
 
 /** The basemap layer, looked up from the map rather than held in a variable. */
 function baseLayer() {
@@ -610,6 +629,16 @@ function syncBasemapYear() {
   syncBackground();
 }
 
+function setBasemap(key) {
+  el('basemaps').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.base === key));
+  state.basemap = key;
+  el('basemap-note').textContent = '';
+  drawBasemap(key);
+  syncBasemapNote();
+  syncBackground();
+  map.renderSync();
+}
+
 /**
  * Say so when the view has gone deeper than the basemap has pictures for.
  *
@@ -631,13 +660,13 @@ function syncBasemapNote() {
 
 const base = new TileLayer();
 
-function setBasemap(key) {
+function drawBasemap(key) {
   base.setSource(basemapSource(key));
   base.setOpacity(BASEMAPS[key].opacity ?? 1);
   // White under the grey map, which also keeps the layer readable where the map did not load.
   base.setBackground(BASEMAPS[key].opacity ? '#fff' : undefined);
 }
-setBasemap('light');
+drawBasemap('light');
 
 /**
  * The view is EPSG:4326 — the projection our COGs are already in — and NOT the
@@ -667,9 +696,43 @@ const map = new OLMap({
   // North is always up: neither two fingers nor Alt, Shift and the mouse can turn the map.
   view: new View({projection: VIEW, center: [-15.6, 28.0], zoom: 9, maxZoom: 19, enableRotation: false}),
 });
+
+/** The place on screen, in the words of a link (link.js), and as its numbers. */
+const here = () => {
+  const view = map.getView(), [lon, lat] = view.getCenter();
+  return placeText({lat, lon, zoom: view.getZoom()});
+};
+const placeNow = () => Object.fromEntries([...new URLSearchParams(here())].map(([name, text]) => [name, Number(text)]));
+
+/** Where the whole archipelago is, in the same words, on a screen of this size. */
+let home = null;
+
+/** Work out `home` for the map as large as it is now. Returns the function that goes there. */
+function findHome() {
+  const all = createEmpty(), view = map.getView(), [width, height] = map.getSize();
+  for (const {islands} of Object.values(state.catalog)) {
+    // From the published index, so it is known before any raster is open.
+    for (const {bbox} of Object.values(islands)) if (bbox) extend(all, bbox);
+  }
+  // 30 px free on every side. A map smaller than that has no size for them: as near as it goes.
+  const room = [width - 60, height - 60];
+  const [center, resolution] = isEmpty(all) ? [view.getCenter(), view.getResolution()]
+    : [getCenter(all), Math.min(...room) > 0 ? view.getResolutionForExtent(all, room) : view.getMinResolution()];
+  home = placeText({lat: center[1], lon: center[0], zoom: view.getZoomForResolution(resolution)});
+  return () => { view.setCenter(center); view.setResolution(resolution); };
+}
+
+/**
+ * The ground on screen, for the count. It is the place as a link gives it, less than a pixel of
+ * the middle of the screen away from the real one: so a link opened on a screen of the same size
+ * shows the same number, to the last decimal.
+ */
+function extentOnScreen() {
+  const view = map.getView(), {lat, lon, zoom} = placeNow();
+  return getForViewAndSize([lon, lat], view.getResolutionForZoom(zoom), 0, map.getSize());
+}
+
 let dataLayer = null;
-/** The layer that the view was last moved to show. Trying again must not move it once more. */
-let placed = null;
 
 /**
  * Whether this browser can draw a layer. It takes WebGL, which draws with the graphics card, and
@@ -756,6 +819,11 @@ function readyText() {
  * browser opens only so many connections. With any of these, "Try again" did nothing.
  */
 let reading = null;
+/** How many files were opened so far. */
+let sources = 0;
+/** The pieces that the last frame of the map needed, by source: also those it could not ask for yet. */
+let wantedPieces = {};
+map.on('postrender', ({frameState}) => { if (frameState) wantedPieces = frameState.wantedTiles; });
 
 function beginReading() {
   reading?.watch.end();                // first, so that stopping it is not taken for a failure
@@ -791,7 +859,7 @@ async function showLayer(again = false) {
   // It can have been taken away for good, or be back.
   if (fresh || lost || picture() === 'lost') canDraw = hasWebGL();
   if (canDraw) couldDraw = true;
-  const drawn = again && !lost && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
+  const drawn = again && !lost && picture() !== 'lost' && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
   if (fresh || !canDraw) beginReading();
   if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);
   else if (fresh) tell(again ? 'again' : null, again && retryLayer);
@@ -812,13 +880,7 @@ async function showLayer(again = false) {
 
   if (!canDraw) {
     status(readyText());
-    // Each layer opens on all the islands, as below, but not at every step of the trend's slider.
-    if (placed !== state.layer) {
-      const islands = Object.values(entry.islands).reduce((all, {bbox}) => extend(all, bbox), createEmpty());
-      map.getView().fit(islands, {padding: [30, 30, 30, 30]});
-      placed = state.layer;
-    }
-    scheduleScope(400);
+    scheduleScope();
     return;
   }
 
@@ -834,6 +896,10 @@ async function showLayer(again = false) {
                loader: (url, headers) => fetch(url, {headers, signal})}],
     normalize: false, interpolate: false, convertToRGB: false,
   });
+  // OpenLayers knows a piece by the name of its source, and does not ask for one while another
+  // source is waiting for the same. So each has a name of its own: the years of the trend are bands
+  // of one file, and one can be left before it came and chosen again.
+  source.setKey(`${entry.asset}#${++sources}`);
   const layer = new WebGLTileLayer({
     source, style: {color: colourFor(state.layer), variables: variables()}, opacity: 0.92,
   });
@@ -842,17 +908,24 @@ async function showLayer(again = false) {
   map.addLayer(layer);
 
   try {
-    const view = await watch.follow(source, {ifItFails: kept ? 'part' : 'layer', complete: forgetKept});
-    // Another layer was chosen while this file was opening: its own call moves the
-    // map and writes the status line, and this one must not name the old layer.
+    await watch.follow(source, {ifItFails: kept ? 'part' : 'layer', complete: forgetKept,
+                                wanted: () => Object.keys(wantedPieces[getUid(source)] ?? {})});
+    // Another layer was chosen while this file was opening: its own call writes the
+    // status line, and this one must not name the old layer.
     if (dataLayer !== layer) return;
     // The finest level of the file is its own pixel, in degrees (zoomedOut).
     entry.pixelDeg = lastOf(source.getTileGrid().getResolutions());
-    if (!again || placed !== state.layer) {
-      map.getView().fit(entry.bbox ?? view.extent, {padding: [30, 30, 30, 30], duration: 350});
-    }
-    placed = state.layer;
     layer.set('ready', true);
+    // A browser can also say that it has WebGL and then not draw with it. OpenLayers then fails in
+    // every frame that has the layer, before it says that the map has moved: the number and the
+    // address would stay at the old place. Not before a first frame, for a tab out of sight.
+    requestAnimationFrame(() => setTimeout(() => {
+      if (dataLayer !== layer) return;
+      try { map.renderSync(); return; } catch { /* no frame can be drawn with this layer */ }
+      for (const canvas of canvases()) givenUp.add(canvas);
+      map.removeLayer(layer);
+      if (!lost) setLost(true);
+    }, GIVEN_BACK_WITHIN));
     el('caption').textContent = caption();      // it can say "zoomed out" from here on
     status(readyText());
   } catch (err) {
@@ -871,9 +944,8 @@ async function showLayer(again = false) {
   }
   renderLegend();
   renderReadout(scope());
-  // fit() animates, so its moveend arrives on its own; this covers the case where
-  // the view does not move at all because the new layer has the same extent.
-  scheduleScope(400);
+  // Counted already since the layer was chosen (setLayer), but for a file that had failed.
+  if (again || !state.scope) scheduleScope();
 }
 
 function restyle() {
@@ -992,15 +1064,23 @@ function caption() {
  * count.js for the 104.3 -> 3,463.3 km2 this avoids).
  */
 const images = new Map();
-/** Each request can be stopped, with the others of the layer it is for (beginReading). */
-const client = (url) => ({url, request: async ({headers}) => {
-  const response = await fetch(url, {headers, signal: reading.stop.signal});
+/**
+ * Each request can be stopped, with the others of the layer it is for (beginReading). `opened`
+ * holds the signal of the last count that wanted this file: geotiff.js asks a moment later, when
+ * another layer can be on the map already.
+ */
+const client = (url, opened) => ({url, request: async ({headers}) => {
+  const response = await fetch(url, {headers, signal: opened.signal});
   return {ok: response.ok, status: response.status, getHeader: (name) => response.headers.get(name),
           getData: () => response.arrayBuffer()};
 }});
-const fullResImage = (url) => {
-  if (!images.has(url)) images.set(url, fromCustomClient(client(url)).then((t) => t.getImage(0)));
-  return images.get(url);
+const fullResImage = (url, signal) => {
+  if (!images.has(url)) {
+    const opened = {signal};
+    opened.image = fromCustomClient(client(url, opened)).then((t) => t.getImage(0));
+    images.set(url, opened);
+  }
+  return Object.assign(images.get(url), {signal});
 };
 
 /**
@@ -1091,7 +1171,7 @@ async function updateScope() {
   const entry = state.catalog?.[state.layer];
   if (!entry) return;
   const def = LAYERS[state.layer];
-  const extent = map.getView().calculateExtent(map.getSize());
+  const extent = extentOnScreen();
   const names = islandsInView(extent, entry.islands || {});
   const total = Object.keys(entry.islands || {}).length;
 
@@ -1116,9 +1196,9 @@ async function updateScope() {
   // the PREVIOUS view's number sitting there — it is correct, merely coarser, and
   // its caption says which islands it covers. The counted answer then replaces it.
   const slow = setTimeout(() => settle(far()), 250);
-  const file = fullResImage(entry.asset);
+  const opened = fullResImage(entry.asset, reading.stop.signal);
   try {
-    const image = await file;
+    const image = await opened.image;
     if (token !== scopeToken) { clearTimeout(slow); return; }
     const win = windowFor(image, extent);
     if (!win) {
@@ -1153,7 +1233,7 @@ async function updateScope() {
     // the caption then names the islands rather than claiming to describe the screen.
     clearTimeout(slow);
     // Or this file would stay unread until a reload. Not the one of a later try, though.
-    if (images.get(entry.asset) === file) images.delete(entry.asset);
+    if (images.get(entry.asset) === opened) images.delete(entry.asset);
     if (token !== scopeToken) return;      // stopped with its layer, or no longer asked for
     console.error(err);
     settle(far());
@@ -1348,14 +1428,15 @@ function renderReadout(entry) {
  * press would drop the keyboard focus from the button just pressed. `aria-pressed`
  * is what tells a screen reader which one is on, as the colour tells everyone else.
  */
-function buildPeriodControl() {
+function buildPeriodControl(chosen) {
   const periods = LAYERS[state.layer].kind === 'change' ? changePeriods() : [];
   // Every layer opens on its own default, like the view mode: here the newest period.
   state.period = lastOf(periods) ?? null;
+  if (chosen) state.period = chosen;      // by a link
   el('period-control').hidden = periods.length < 2;
   el('periods').innerHTML = periods.map((p) =>
     `<button type="button" data-period="${p}">${periodLabel(p)}</button>`).join('');
-  el('periods').querySelectorAll('button').forEach((b) => { b.onclick = () => setPeriod(b.dataset.period); });
+  el('periods').querySelectorAll('button').forEach((b) => { b.onclick = () => { setPeriod(b.dataset.period); noteView(); }; });
   markPeriod();
 }
 
@@ -1463,12 +1544,12 @@ function arrangePanel() {
   const byKeyboard = CSS.supports('selector(:focus-visible)') && Boolean(focused?.matches(':focus-visible'));
   if (arrangedFor === 'small') {
     footer.before(...blocks('readout', 'precision-note', 'legend', 'caption', 'growth', 'mode-note',
-                            'seam-note', 'basemap-field'));
+                            'seam-note', 'share', 'basemap-field'));
   } else {
     el('layer-field').before(el('basemap-field'));
     yearRow.before(el('mode-note'));
     footer.before(...blocks('readout', 'precision-note', 'legend', 'seam-note',
-                            ...(arrangedFor === 'low' ? ['mode-note'] : []), 'caption', 'growth'));
+                            ...(arrangedFor === 'low' ? ['mode-note'] : []), 'caption', 'growth', 'share'));
   }
   if (document.activeElement !== focused && focused?.getClientRects().length) {
     focused.focus({preventScroll: !byKeyboard, focusVisible: byKeyboard});
@@ -1494,7 +1575,10 @@ function setPlaying(on) {
   el('year-out').setAttribute('aria-live', on ? 'off' : 'polite');
 }
 
-function setLayer(name) {
+/** Show a layer as it opens, or with what a link chose: a year, or the year of "Added since", or a period. */
+function setLayer(name, {year, since, period} = {}) {
+  // A link can ask for the layer that is on the map already.
+  const same = name === state.layer && Boolean(reading), before = state.year;
   state.layer = name;
   // It would go on under a layer without a slider, where the button to stop it is not shown.
   setPlaying(false);
@@ -1510,50 +1594,192 @@ function setLayer(name) {
   clearTimeout(moveTimer);
   const def = LAYERS[name];
   if (def.kind === 'trend') state.year = def.start;
-  else if (def.kind === 'year' || def.kind === 'epoch') state.year = Math.floor(def.start ?? def.max);
+  else if (def.kind === 'year') state.year = Math.floor(def.start ?? def.max);
+  // Not rounded: 2026.5 is July 2026, and rounded down the layer would open one map too early.
+  else if (def.kind === 'epoch') state.year = def.start;
   state.sinceYear = def.kind ? Math.floor(((def.min ?? 1900) + (def.max ?? 2020)) / 2) : 2000;
   // Every layer opens in "State at year". The "since" year is re-derived per layer
   // just above, so a mode carried over would show a year nobody chose — and on the
   // trend layer, which does not draw the mode, a note about a view that is not there.
   state.mode = 'state';
+  if (year != null) state.year = year;
+  if (since != null) { state.sinceYear = since; state.mode = 'since'; }
   el('viewmodes').querySelectorAll('button')
     .forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
-  buildPeriodControl();
+  buildPeriodControl(period);
   syncTimeControls();
-  showLayer();
+  syncBasemapNote();      // the photograph that follows the year: this layer has another one
+  // Nothing at all is wrong with the picture that is there: it is open, it can load more, and the
+  // browser has not taken it away.
+  const good = same && dataLayer?.get('ready') && !kept && !reading.problem && !lost && picture() !== 'lost';
+  if (good && (def.kind !== 'trend' || state.year === before)) {
+    // Another year or place of it. Read again, it would be lost without a connection.
+    dataLayer.updateStyleVariables(variables());
+    renderReadout(scope());
+    renderLegend();
+    status(readyText());
+  } else if (def.kind === 'trend' && state.year !== before) {
+    // Another year of the trend is another part of the file, as with its slider. The picture of the
+    // year before must not stay under this one's name. If something was wrong, from the start.
+    if (same && !good) reading.layer = null;
+    showLayer();
+  } else {
+    // What "Try again" does: what is drawn stays until the new one is complete, and shows the year,
+    // or the period, of the link meanwhile.
+    if (same) for (const layer of [dataLayer, kept]) layer?.updateStyleVariables(variables());
+    showLayer(same);
+  }
+  // The map stays where it is, so no moveend asks for the number of this place. Not after the
+  // file is open: it can be slow, and until then the number would be that of all the islands.
+  scheduleScope();
+}
+
+/* ------------------------------------------------------------ the link to a view */
+/** What the page says when nobody has chosen anything. Then the address stays clean. */
+const OPENING = writeLink({layer: state.layer, kind: LAYERS[state.layer].kind, mode: 'state',
+                           year: LAYERS[state.layer].start, place: null, basemap: state.basemap});
+
+/** The link to the view on screen, without the "#". */
+function viewLink() {
+  const place = here();
+  return writeLink({layer: state.layer, kind: LAYERS[state.layer].kind, mode: state.mode, year: sliderYear(),
+                    period: state.period, place: place === home ? null : place, basemap: activeBasemap()});
+}
+
+let shownLink = null, addressTimer = null, addressIsOld = false, opening = false;
+/** The "#" part as this page last read or wrote it. */
+let knownHash = null;
+const hashNow = () => (shownLink === OPENING ? '' : `#${shownLink}`);
+
+/** The page in the other language opens on the same view. */
+function syncLanguageLink(hash = hashNow()) {
+  const other = document.querySelector('.language a');
+  if (other) other.hash = hash;
+}
+
+/** What was said about a link is not true of the next view. */
+function clearLinkNotes() {
+  // An index.html older than this script has none of them.
+  for (const id of ['link-warning', 'copy-note']) if (el(id)) el(id).textContent = '';
+  if (el('copied-link')) el('copied-link').hidden = true;
+}
+
+/** Write the view on screen in the address, unless it is there already. */
+function writeAddress() {
+  // Another link was opened a moment ago, and its `hashchange` is on its way: do not write over it.
+  if (!addressIsOld || location.hash !== knownHash) return;
+  addressIsOld = false;
+  try {
+    history.replaceState(history.state, '', location.pathname + location.search + hashNow());
+    knownHash = location.hash;
+  } catch (err) { console.warn(err); }
+}
+
+/**
+ * Keep the address up to date. Called after everything a visitor can do to the view; it does
+ * nothing if the view is still the same.
+ *
+ * It replaces the address, so that the Back button leaves the map and does not walk through
+ * every move. The first change is written at once, and those that follow at most twice a second:
+ * Safari refuses more than 100 changes in 10 seconds, and one pull of the slider can make that
+ * many.
+ */
+function noteView() {
+  if (opening || viewLink() === shownLink) return;
+  shownLink = viewLink();
+  addressIsOld = true;
+  clearLinkNotes();
+  syncLanguageLink();
+  const write = () => {
+    addressTimer = addressIsOld ? setTimeout(write, 500) : null;
+    writeAddress();
+  };
+  if (!addressTimer) write();
+}
+
+/** Open the view an address asks for: all of it, some of it, or the one the map opens on. */
+function openView(hash) {
+  // Opening draws the map, and that calls noteView() too. The address stays as it was given, with
+  // what is wrong in it, so that the page says so again when it is loaded again.
+  opening = true;
+  const published = Object.fromEntries(Object.entries(LAYERS).filter(([id]) => state.catalog[id]));
+  const link = readLink(hash, {layers: published, basemaps: BASEMAPS, maxZoom: map.getView().getMaxZoom(),
+                               periodsOf: (id) => periodsOf(state.catalog[id])});
+  const goHome = findHome();
+  if (link.place) {
+    map.getView().setCenter([link.place.lon, link.place.lat]);
+    map.getView().setZoom(link.place.zoom);
+  } else goHome();
+  el('layer').value = link.layer;
+  setLayer(link.layer, link);
+  if (link.basemap !== activeBasemap()) setBasemap(link.basemap);
+  opening = false;
+  clearTimeout(addressTimer);
+  addressTimer = null;
+  addressIsOld = false;
+  knownHash = location.hash;
+  shownLink = viewLink();
+  clearLinkNotes();
+  syncLanguageLink();
+  if (!link.readable && el('link-warning')) el('link-warning').textContent = T.link.unreadable;
+}
+
+async function copyLink() {
+  const field = el('copied-link'), note = el('copy-note');
+  // The next year would take the answer away at once, and it is this year that is wanted.
+  if (state.playing) el('play').click();
+  // Always the whole link, also where the address is clean: the map opens on another year after
+  // the next update of the data.
+  const link = `${pageAddress(location, document.querySelector('link[rel=canonical]')?.href)}#${viewLink()}`;
+  note.textContent = '';
+  field.hidden = true;
+  try {
+    await copyText(link);
+    note.textContent = T.link.copied;
+  } catch {
+    field.value = link;
+    field.hidden = false;
+    field.focus();
+    field.setSelectionRange(0, link.length);
+    note.textContent = T.link.refused;
+  }
 }
 
 function init(catalog) {
   state.catalog = catalog;
+  followTracker(catalog);
+  // The name to cite, from the file the numbers come from. An index.json or an index.html
+  // from before 2026-12-26 has none, and then the line stays hidden.
+  if (state.version && el('version')) {
+    el('version').textContent = state.version;
+    el('version').parentElement.hidden = false;
+  }
   const layerSel = el('layer');
 
   // The readout follows the map. `moveend` rather than `change:center` because a
   // pan fires hundreds of the latter, and the only view worth measuring is the one
   // the user stops on; the debounce then absorbs a flick of the wheel.
-  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); syncBackground(); el('caption').textContent = caption(); });
+  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); syncBackground(); el('caption').textContent = caption(); noteView(); reading?.watch.look(); });
+  // A window that changes its size, or a phone that is turned, goes on showing the whole
+  // archipelago if it did, and otherwise stays where it is. `home` is another place on the new
+  // size either way: kept, it would call a map that cuts islands off the whole archipelago.
+  map.on('change:size', () => {
+    const wasHome = here() === home, goHome = findHome();
+    if (wasHome) goHome();
+  });
 
   layerSel.innerHTML = Object.keys(LAYERS)
     .filter((id) => catalog[id])
     .map((id) => `<option value="${id}">${T.layers[id].title}</option>`).join('');
-  layerSel.value = state.layer;
 
   const basemapBox = el('basemaps');
   basemapBox.innerHTML = Object.keys(BASEMAPS)
     .map((k, i) => `<button data-base="${k}"${i === 0 ? ' class="on"' : ''}>${T.basemaps[k]}</button>`).join('');
   basemapBox.querySelectorAll('button').forEach((b) => {
-    b.onclick = () => {
-      basemapBox.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
-      b.classList.add('on');
-      state.basemap = b.dataset.base;
-      el('basemap-note').textContent = '';
-      setBasemap(b.dataset.base);
-      syncBasemapNote();
-      syncBackground();
-      map.renderSync();
-    };
+    b.onclick = () => { setBasemap(b.dataset.base); noteView(); };
   });
 
-  layerSel.onchange = () => setLayer(layerSel.value);
+  layerSel.onchange = () => { setLayer(layerSel.value); noteView(); };
 
   arrangePanel();
   window.addEventListener('resize', arrangePanel);
@@ -1569,7 +1795,7 @@ function init(catalog) {
       viewModes.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
       b.classList.add('on');
       state.mode = b.dataset.mode;
-      syncTimeControls(); restyle(); renderLegend();
+      syncTimeControls(); syncBasemapYear(); restyle(); renderLegend(); noteView();
     };
   });
 
@@ -1589,7 +1815,7 @@ function init(catalog) {
     if (sentence) sentence.innerHTML = T.layers[state.layer].onlyAfter(sinceLabel());
     el('precision-note').textContent = precisionNote();
     syncBasemapYear();
-    restyle(); renderLegend();
+    restyle(); renderLegend(); noteView();
   };
 
   el('play').onclick = () => {
@@ -1614,7 +1840,13 @@ function init(catalog) {
     state.playing = setTimeout(step, pause());
   };
 
-  setLayer(state.layer);
+  openView(location.hash);
+  // Another link opened in this tab, or the "#" part changed by hand: the page is not loaded again.
+  window.addEventListener('hashchange', () => openView(location.hash));
+  // Leaving by a link, or closing the page, within half a second of the last change.
+  for (const leaving of ['click', 'pagehide']) window.addEventListener(leaving, writeAddress, true);
+  const copyButton = el('copy-link');
+  if (copyButton) { copyButton.onclick = copyLink; copyButton.hidden = false; }
 
   // Exposed for debugging and for driving the viewer from a test harness. The
   // module scope is otherwise closed, so there is no other way to inspect what the
@@ -1626,6 +1858,9 @@ function init(catalog) {
 // The script is running, so the "map has not started" message (index.html, style.css)
 // must not appear: from here on status() says what is wrong.
 el('stalled')?.remove();
+
+// Until the catalogue is here, and if it never comes, the other language gets the address as it is.
+syncLanguageLink(location.hash);
 
 // The fold of the layer's note. Here and not in init(), so that it works without a catalogue:
 // the note holds the link to the page about the data. The page before this button existed can

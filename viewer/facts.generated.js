@@ -3,16 +3,16 @@
 // page and the STAC descriptions, so a number cannot be right in one place
 // and wrong in another. Regenerate: python scripts/sync_docs.py
 export const FACTS = {
-  undated_pct: "36",
+  undated_pct: "35",
   sealed_vs_built: "2.1",
   gc_growth_1995_2015_pct: "5",
-  greenhouse_flagged_pct: "68",
+  greenhouse_flagged_pct: "65",
   cadastre_last_year: "2026",
   cadastre_unsettled_from: "2025",
   cadastre_read_date: "2026-09-19",
   land_share_buildings_pct: "1.4",
-  land_share_settlement_to_2015_pct: "3.2",
-  land_share_settlement_from_2016_pct: "3.5",
+  land_share_settlement_to_2015_pct: "3.1",
+  land_share_settlement_from_2016_pct: "3.4",
   land_share_greenhouses_pct: "0.8",
   ghsl_unreliable_from: "2010",
   ghsl_unreliable_to: "2020",
@@ -22,16 +22,16 @@ export const FACTS = {
 
 // The same figures as Spanish writes them. A date is the same in both.
 export const FACTS_ES = {
-  undated_pct: "36",
+  undated_pct: "35",
   sealed_vs_built: "2,1",
   gc_growth_1995_2015_pct: "5",
-  greenhouse_flagged_pct: "68",
+  greenhouse_flagged_pct: "65",
   cadastre_last_year: "2026",
   cadastre_unsettled_from: "2025",
   cadastre_read_date: "2026-09-19",
   land_share_buildings_pct: "1,4",
-  land_share_settlement_to_2015_pct: "3,2",
-  land_share_settlement_from_2016_pct: "3,5",
+  land_share_settlement_to_2015_pct: "3,1",
+  land_share_settlement_from_2016_pct: "3,4",
   land_share_greenhouses_pct: "0,8",
   ghsl_unreliable_from: "2010",
   ghsl_unreliable_to: "2020",

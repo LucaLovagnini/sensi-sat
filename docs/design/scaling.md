@@ -77,7 +77,7 @@ things that actually break are **other people's servers**:
   realistic outcome is being blocked — which breaks the feature for everyone.
 - ~~**Esri's tile service.** Same shape, commercial terms.~~ Not used since December 2026. The grey
   map is IGN's too, already cut into squares and kept by its cache for a year
-  (`docs/viewer.md` §11). So every background now depends on one provider.
+  (`docs/viewer.md` §12). So every background now depends on one provider.
 - **esm.sh.** The viewer imports OpenLayers as ES modules, which costs **248
   module requests** on a cold load `[measured]`. That is a third party on the
   critical path of every page load, and a performance problem before it is
@@ -127,7 +127,8 @@ being up. Built with esbuild via `npm run build` in `viewer/`.
 **G4 — Immutable caching.** Serve the published layers with
 `Cache-Control: public, max-age=31536000, immutable` on versioned paths, so the
 CDN answers essentially every request and the origin is touched once per edge per
-version. **Status: not done — the dev server deliberately sends `no-cache`.** The first
+version. **Status: `scripts/upload_r2.py` sends it with every map file since 2026-12-26** (issue #74),
+and tells browsers to ask for the other files at each visit. The dev server deliberately sends `no-cache`. The first
 versioned name exists since the building layer changed its pixels: `LayerSpec.mosaic_name`,
 with the old file left in place (`docs/viewer.md` §7).
 

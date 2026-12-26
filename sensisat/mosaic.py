@@ -54,8 +54,28 @@ from affine import Affine
 from rasterio.enums import Resampling
 
 #: The tag of an island file that says which way of drawing made it (`LayerSpec.drawing`).
-#: For the build alone: it is left out of the mosaic, so adding it changed no published byte.
+#: For the build alone: it is left out of the mosaic, whose name already tells versions apart.
 DRAWING_TAG = "sensisat_drawing"
+#: The island a file covers, in an island file, and all of them, in the mosaic.
+ISLAND_TAG, ISLANDS_TAG = "sensisat_island", "sensisat_islands"
+
+
+def labels_of(paths: list[Path]) -> dict[str, str]:
+    """The labels of the mosaic made of these island files: small texts inside the file, which
+    a mapping program shows as its properties.
+
+    What every island file says, the mosaic says too. What only one says is true of that
+    island and not of the file. They used to be copied from the first one, so all seven
+    published files called themselves "El Hierro" (issue #77).
+    """
+    every = []
+    for p in paths:
+        with rasterio.open(p) as src:
+            every.append(src.tags())
+    same = {k: v for k, v in every[0].items()
+            if k not in (DRAWING_TAG, ISLAND_TAG) and all(t.get(k) == v for t in every)}
+    islands = [t[ISLAND_TAG] for t in every if ISLAND_TAG in t]
+    return {**same, **({ISLANDS_TAG: ", ".join(sorted(islands))} if islands else {})}
 
 
 def archipelago_grid(transforms: list[Affine], shapes: list[tuple[int, int]]
@@ -192,7 +212,7 @@ def mosaic(paths: list[Path], out: Path, *, blocksize: int,
 
     with rasterio.open(paths[0]) as src:
         descriptions = list(src.descriptions)
-        tags = {k: v for k, v in src.tags().items() if k != DRAWING_TAG}
+    tags = labels_of(paths)
 
     profile = {
         "driver": "GTiff", "height": grid["height"], "width": grid["width"],

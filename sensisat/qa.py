@@ -253,13 +253,18 @@ def grid_nesting(layer: str, island: str, fine: tuple[Affine, tuple[int, int]],
                 "" if ok else f"{fine[1]} at {fine[0][:6]} vs {coarse[1]} at {coarse[0][:6]}")
 
 
+#: Not `--layer X`: a build that keeps an old file of any other layer is refused, and a checkout
+#: with one old layer usually has several.
+REBUILD = "rebuild every layer with python scripts/build.py --all"
+
+
 def fits_layer(path: Path, spec) -> str | None:
     """What is wrong with this island file for the layer as it is defined now, or None.
 
     The island files stay on disk between builds and are not in git, so a checkout can
     hold those of an earlier version of a layer. When the building layer went from 10 m
     and two bands to 5 m and one, joining such files would have written the old map under
-    the new file's name (`archipelago-5m.tif`), and every other check compares a mosaic
+    the new file's name, and every other check compares a mosaic
     with its island files, which agree with each other.
 
     Nor do bands and pixels tell everything: the years of `settlement-era-a` moved and its
@@ -274,12 +279,10 @@ def fits_layer(path: Path, spec) -> str | None:
         if drawing == spec.drawing:
             return None
         why = (f"was drawn in another way ({drawing}), and the layer is now drawn with {spec.drawing or 'no mark'}"
-               if drawing else "does not say how it was drawn, so its years may be the old ones")
-        return (f"{path.parent.name}/{path.name} {why}: "
-                f"rebuild it with python scripts/build.py --layer {spec.name} --no-seam")
+               if drawing else "does not say how it was drawn, so its values may be the old ones")
+        return f"{path.parent.name}/{path.name} {why}: {REBUILD}"
     return (f"{path.parent.name}/{path.name} has {bands} band(s) and pixels of {step:.4g} degrees, "
-            f"and the layer is now {spec.bands} band(s) and {spec.pixel_deg:.4g} ({spec.resolution_m} m): "
-            f"rebuild it with python scripts/build.py --layer {spec.name} --no-seam")
+            f"and the layer is now {spec.bands} band(s) and {spec.pixel_deg:.4g} ({spec.resolution_m} m): {REBUILD}")
 
 
 def cog_valid(path: Path, layer: str = "", island: str = "-") -> Gate:
@@ -366,6 +369,24 @@ def mosaic_readback(path: Path, island_paths: list[Path], layer: str) -> Gate:
                     f"{type(exc).__name__}: {exc}")
     return Gate("read-back", layer, "archipelago", n == 0, n, criterion,
                 f"{n:,d} values differ" if n else "")
+
+
+def mosaic_labels(path: Path, layer: str, measure: str, encoding: str, islands: list[str]) -> Gate:
+    """Does the published file say what it is, and name all the islands it covers?
+
+    Its labels are the only thing a person has who downloads the file and opens it in a
+    mapping program. No other check reads them, and for months every file said "El Hierro"
+    (issue #77) and the building layer named the wrong measure (issue #71).
+    """
+    from .mosaic import ISLAND_TAG, ISLANDS_TAG
+
+    want = {"sensisat_layer": layer, "sensisat_measure": measure, "sensisat_encoding": encoding,
+            ISLANDS_TAG: ", ".join(sorted(islands)), ISLAND_TAG: None}
+    with rasterio.open(path) as src:
+        tags = src.tags()
+    wrong = [f"{k} is {tags.get(k)!r}, not {v!r}" for k, v in want.items() if tags.get(k) != v]
+    return Gate("labels", layer, "archipelago", not wrong, None, "names its layer, measure and islands",
+                "; ".join(wrong))
 
 
 def same_places(era_a: Path, era_b: Path, *, rows: int = 1024) -> Gate:

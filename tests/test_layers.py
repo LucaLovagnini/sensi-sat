@@ -277,6 +277,93 @@ def test_the_density_layers_declare_no_nodata(monkeypatch, tiny_transform):
             assert "nodata" not in inspect.getsource(spec.build), name
 
 
+def test_the_ghsl_layer_stands_on_the_producers_own_cells(tmp_path, monkeypatch):
+    """Issue #69. Every published cell was half a cell north and east of its place, because
+    the island's box starts inside a GHSL cell and its corner was taken for the cell's."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from sensisat import derive
+    from sensisat.datasets import ghsl
+
+    step = 1 / 1200
+    first_col, first_row = 197_000, 73_000                 # cells from the corner of GHSL's world grid
+    corner = from_origin(ghsl.GRID_LON0 + first_col * step, ghsl.GRID_LAT0 - first_row * step, step, step)
+    values = np.random.default_rng(3).integers(0, 8000, (400, 500)).astype("uint16")
+    tile = tmp_path / "tile.tif"
+    with rasterio.open(tile, "w", driver="GTiff", height=400, width=500, count=1, dtype="uint16",
+                       crs="EPSG:4326", transform=corner) as dst:
+        dst.write(values, 1)
+    west, north = corner.c + 100.4 * step, corner.f - 50.6 * step
+    monkeypatch.setitem(layers.ISLAND_BBOX, "Gran Canaria", (west, north - 60 * step, west + 80 * step, north))
+    monkeypatch.setattr(ghsl, "fetch_tiles", lambda *a, **kw: [tile])
+    monkeypatch.setattr(derive, "island_mask", lambda island, t, shape, crs=None: np.ones(shape, bool))
+    built = layers.build("density-trend", "Gran Canaria")
+
+    cols = (built.transform.c - ghsl.GRID_LON0) / step
+    rows = (ghsl.GRID_LAT0 - built.transform.f) / step
+    assert abs(cols - round(cols)) < 1e-3 and abs(rows - round(rows)) < 1e-3
+    c, r = round(cols) - first_col, round(rows) - first_row
+    height, width = built.data.shape[1:]
+    assert (built.data == values[r:r + height, c:c + width]).all()
+
+
+def test_copernicus_is_read_in_its_own_place(tmp_path, monkeypatch):
+    """Issue #69. Its squares were up to 8 m away in the layer of sealed ground and up to
+    17 m in the one of built-up gained and lost, by another amount on each island."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.warp import transform_bounds
+
+    from sensisat.datasets import copernicus as cop
+
+    box = (-15.60, 28.00, -15.57, 28.02)
+    west, _, _, north = transform_bounds("EPSG:4326", "EPSG:3035", *box, densify_pts=21)
+    corner = from_origin(20 * round(west / 20) - 1000, 20 * round(north / 20) + 1000, 20, 20)
+    values = np.random.default_rng(5).integers(0, 250, (300, 400)).astype("uint8")
+    tile = tmp_path / "tile.tif"
+    with rasterio.open(tile, "w", driver="GTiff", height=300, width=400, count=1, dtype="uint8",
+                       crs="EPSG:3035", transform=corner) as dst:
+        dst.write(values, 1)
+    monkeypatch.setattr(cop, "tiles", lambda product: [tile])
+    arr, transform, _ = cop.load("ibuc_2018_2021", box)
+    c, r = (transform.c - corner.c) / 20, (corner.f - transform.f) / 20
+    assert (c, r) == (round(c), round(r)), "the picture starts inside a square of the product"
+    c, r = int(c), int(r)
+    assert (arr == values[r:r + arr.shape[0], c:c + arr.shape[1]]).all()
+
+
+def test_a_sealed_percentage_blends_the_four_nearest_squares(monkeypatch):
+    """What the layer's own comment says bilinear does, worked out by hand. GDAL blended a
+    wider area, because it guesses a scale from the sizes of the two pictures and one is
+    turned against the other."""
+    import numpy as np
+    from rasterio.transform import from_origin
+    from rasterio.warp import transform as reproject_points
+
+    from sensisat.datasets import copernicus as cop
+    from sensisat.grid import snap
+
+    ours, shape = snap((-18.02, 27.70, -17.98, 27.73))
+    cols, rows = np.meshgrid(np.arange(shape[1]) + .5, np.arange(shape[0]) + .5)
+    x, y = map(np.array, reproject_points("EPSG:4326", "EPSG:3035", (ours.c + cols * ours.a).ravel(),
+                                          (ours.f + rows * ours.e).ravel()))
+    source = from_origin(x.min() - 100, y.max() + 100, 10, 10)
+    size = (int((y.max() - y.min()) / 10) + 24, int((x.max() - x.min()) / 10) + 24)
+    values = np.random.default_rng(33).integers(0, 101, size).astype("uint8")
+    monkeypatch.setattr(cop, "load", lambda *a, **kw: (values, source, "EPSG:3035"))
+    got, _, _ = cop.on_grid("imd_2024", "El Hierro", transform=ours, shape=shape)
+
+    across, down = (x - source.c) / 10 - .5, (source.f - y) / 10 - .5
+    c, r = np.floor(across).astype(int), np.floor(down).astype(int)
+    u, v = across - c, down - r
+    v00, v01, v10, v11 = (values[r + i, c + j].astype(float) for i in (0, 1) for j in (0, 1))
+    by_hand = (v00 * (1 - u) + v01 * u) * (1 - v) + (v10 * (1 - u) + v11 * u) * v
+    assert np.abs(got.ravel() - by_hand).mean() < .01
+
+
 @pytest.fixture
 def two_tiles(tmp_path, monkeypatch):
     """A small island over the edge between two WSF Evolution tiles, with nothing on disk but
@@ -305,16 +392,15 @@ def two_tiles(tmp_path, monkeypatch):
             dst.write(values, 1)
         tiles[lat] = (corner, values)
     epochs = rng.integers(0, 4, shape).astype("uint8")
-    write_cog(processed / "settlement-era-b" / "gran-canaria.tif", epochs, transform, "EPSG:4326")
+    write_cog(processed / "settlement-era-b" / "gran-canaria.tif", epochs, transform, "EPSG:4326",
+              tags=layers.file_labels("settlement-era-b", "Gran Canaria",
+                                      {"greenhouse_survey_year": 2019, "source_release": "World_WSF_2607"}))
 
     monkeypatch.setattr(layers, "PROCESSED", processed)
     monkeypatch.setattr(layers, "for_island", lambda island: (transform, shape))
     monkeypatch.setattr(wsf, "RAW", raw)
     monkeypatch.setattr(wsf, "head", lambda url: pytest.fail("the producer's server was asked"))
     monkeypatch.setattr(crops, "fetch_island", lambda key, **kw: pytest.fail("the crop map was asked for"))
-    (processed / "statistics").mkdir()
-    (processed / "statistics" / "layers.json").write_text(json.dumps(
-        {"settlement-era-b": {"Gran Canaria": {"properties": {"greenhouse_survey_year": 2019}}}}))
 
     def true_years():
         out = np.zeros(shape, int)
@@ -347,9 +433,18 @@ def test_the_settlement_years_come_from_the_ground_they_belong_to(two_tiles):
 
 def test_the_survey_year_is_the_one_of_the_places_it_reuses(two_tiles):
     """It asked the crop maps again, which name the newest survey, and downloaded one if there
-    was none. The places come from the later layer's build, so its record says which it was."""
-    assert layers.build("settlement-era-a", "Gran Canaria").properties["greenhouse_survey_year"] == 2019
-    (layers.PROCESSED / "statistics" / "layers.json").write_text("{}")
+    was none. Then it read the later layer's record, and nothing proved that the record was
+    that of the file (issue #69). Now the file itself says it, with the release of its places."""
+    import rasterio
+
+    from sensisat.raster import write_cog
+
+    properties = layers.build("settlement-era-a", "Gran Canaria").properties
+    assert properties["greenhouse_survey_year"] == 2019 and properties["source_release"] == "World_WSF_2607"
+    path = layers.PROCESSED / "settlement-era-b" / "gran-canaria.tif"
+    with rasterio.open(path) as src:
+        data, transform = src.read(1), src.transform
+    write_cog(path, data, transform, "EPSG:4326")
     assert "greenhouse_survey_year" not in layers.build("settlement-era-a", "Gran Canaria").properties
 
 

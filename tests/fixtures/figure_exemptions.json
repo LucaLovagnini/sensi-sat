@@ -1,6 +1,6 @@
 {
   "viewer/about-the-data.html": {
-    "generated": 39,
+    "generated": 43,
     "superscript": 3,
     "citation": 36,
     "doi": 3,
@@ -36,23 +36,23 @@
     "list_marker": 0
   },
   "README.md": {
-    "generated": 0,
+    "generated": 1,
     "doi": 0,
     "url": 0,
     "entity": 0,
     "css": 0,
     "interpolation": 0,
-    "licence": 2,
+    "licence": 1,
     "issue": 0,
     "regulation": 0,
     "version": 0,
     "comment": 0,
     "reference": 1,
-    "year": 7,
+    "year": 4,
     "list_marker": 0
   },
   "viewer/es/about-the-data.html": {
-    "generated": 39,
+    "generated": 43,
     "superscript": 3,
     "citation": 36,
     "doi": 3,
@@ -174,6 +174,22 @@
     "entity": 0,
     "css": 0,
     "interpolation": 0,
+    "licence": 0,
+    "issue": 0,
+    "regulation": 0,
+    "version": 0,
+    "comment": 0,
+    "reference": 0,
+    "year": 0,
+    "list_marker": 0
+  },
+  "viewer/link.js": {
+    "generated": 0,
+    "doi": 0,
+    "url": 0,
+    "entity": 0,
+    "css": 0,
+    "interpolation": 1,
     "licence": 0,
     "issue": 0,
     "regulation": 0,

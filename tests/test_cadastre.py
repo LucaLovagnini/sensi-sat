@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 import zipfile
 import zlib
 from pathlib import Path
@@ -95,7 +97,9 @@ def register(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         content = online[Path(url).stem[-5:]]
         if content is None:
             raise OSError("the connection was lost")
-        if not dest.exists():
+        if isinstance(content, bytes):
+            dest.write_bytes(content)
+        elif not dest.exists():
             with zipfile.ZipFile(dest, "w") as zf:
                 zf.writestr(f"{dest.stem}.building.gml", content)
                 zf.writestr(f"{dest.stem}.buildingpart.gml", "never unpacked")
@@ -215,6 +219,63 @@ def test_an_archive_that_moved_to_another_address_is_still_found(register, monke
     cadastre._check_archive("35002")
 
 
+def test_making_the_index_does_not_accept_an_archive_copied_in_by_hand(register) -> None:
+    """The download step wrote down whatever file was there as the one that was downloaded."""
+    cadastre.build_index()
+    cadastre.INDEX.unlink()
+    recorded = json.dumps(cadastre._load_manifest())
+    cadastre._archive("35002").write_bytes(cadastre._archive("35001").read_bytes() + b"x")
+    with pytest.raises(RuntimeError, match="35002-A TOWN: .*is not the file in data/raw/manifest.json"):
+        cadastre.codes_for("Gran Canaria")
+    assert json.dumps(cadastre._load_manifest()) == recorded and not cadastre.INDEX.exists()
+
+
+def test_no_position_of_the_old_file_is_left_beside_the_new_one(register, monkeypatch) -> None:
+    """GDAL writes it down in a small file, which is read instead of the buildings."""
+    cadastre.build_index()
+    gml = cadastre._gml("35001")
+    gml.write_text("an older reading")
+    gml.with_suffix(".gfs").write_text("its position")
+    replace = cadastre.os.replace
+
+    def stopped_after(source, target):
+        replace(source, target)
+        if Path(target) == gml:
+            raise KeyboardInterrupt
+    monkeypatch.setattr(cadastre.os, "replace", stopped_after)
+    with pytest.raises(KeyboardInterrupt):
+        cadastre.unpack("35001")
+    assert gml.read_text() == register["35001"] and not gml.with_suffix(".gfs").exists()
+
+
+def test_a_file_that_changes_after_it_was_read_is_named(register) -> None:
+    """The buildings of a municipality, or the index: without a town in it, or with a town moved
+    to the other island, an island is drawn from other files than those that were counted."""
+    index = json.dumps(cadastre.build_index())
+    gml, name = cadastre._gml("35002"), "A.ES.SDGC.BU.35002.building.gml"
+    whole = gml.read_text()
+
+    def after(change) -> list[str]:
+        cadastre.on_disk(["Gran Canaria"])
+        assert cadastre.changed_since_read() == []
+        time.sleep(0.02)                                            # some systems tell the time in steps of 4 ms
+        change()
+        return cadastre.changed_since_read()
+
+    assert after(lambda: gml.write_text(whole.replace("1990", "1991"))) == [name]
+
+    def edited_with_the_old_date() -> None:
+        old = gml.stat()
+        gml.write_text(whole.replace("1990", "1992"))
+        os.utime(gml, ns=(old.st_atime_ns, old.st_mtime_ns))
+    assert after(edited_with_the_old_date) == [name]
+    assert after(gml.unlink) == [name]
+    assert after(lambda: (gml.write_text("other buildings"), gml.write_text(whole))) == [name], "put back"
+    assert after(lambda: cadastre.INDEX.write_text(index.replace("35002", "35009"))) == ["index.json"]
+    cadastre.INDEX.unlink()
+    assert after(lambda: (cadastre.INDEX.unlink(), cadastre.build_index())) == ["index.json"], "made again"
+
+
 def test_a_province_that_answers_without_municipalities_stops_the_index(register, monkeypatch) -> None:
     """A maintenance page comes with status 200, and the index would have lost a province."""
     import requests
@@ -250,7 +311,7 @@ def test_unpacking_that_stops_halfway_leaves_no_file_to_trust(register, monkeypa
 
 
 def test_a_damaged_archive_is_named(register) -> None:
-    (cadastre.DEST / "A.ES.SDGC.BU.35003.zip").write_bytes(b"PK cut short")
+    register["35003"] = b"PK cut short"
     with pytest.raises(RuntimeError, match="35003-A TOWN: .*35003.zip is damaged .*delete it"):
         cadastre.build_index()
 

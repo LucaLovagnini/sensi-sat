@@ -103,7 +103,7 @@ def tracker_undated_vs_cadastre(island: str) -> dict:
     bbox = ISLAND_BBOX[island]
     isl = zones.islands()
     z = isl[isl["name"] == island]
-    trk, tt, tc = wt.load(bbox)
+    trk, tt, tc = wt.load(bbox, release=wt.M0_RELEASE)
     evo, te, ec = wsf.load("wsf_evolution", bbox)
     evo10 = resample_to(evo, te, ec, tt, trk.shape, tc)
     m = zone_masks(z, tt, trk.shape, tc)[island]
