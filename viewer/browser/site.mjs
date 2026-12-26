@@ -164,22 +164,26 @@ const NO_DATA = [
  * no error in the console, and no request to another machine.
  *
  * `without` takes something away from the visitor: 'script', the 'data', a CSS unit, 'dvh',
- * the selector 'focus-visible', the functions that no 'browser of 2020' has, or
+ * the selector 'focus-visible', 'WebGL', the functions that no 'browser of 2020' has, or
  * the 'chart' from index.html, as in a copy older than the script.
  * Without the data some problems must come, and only those are not counted: NO_DATA.
  * `wide` gives the page the widest letters a visitor can have. The font is the system's own, and
  * that of Linux and of many phones is wider than a Mac's: more lines, less room. DejaVu Sans is
  * Linux's; Verdana has the same widths, and every Mac has it.
  *
+ * `prepare` is given the page before it loads, to block its files for example, and `expected`
+ * the problems that then must not count: patterns for the whole message.
+ *
  * `old` names files to serve as they were at BEFORE, for a visitor who loads the page during
  * a release and gets a part of each.
  */
-export async function open(path, {width, height, touch = false, wide = false, without, old = []}, use) {
+export async function open(path, {width, height, touch = false, wide = false, without, old = [], prepare, expected = []}, use) {
   const context = await browser.newContext({viewport: {width, height}, hasTouch: touch,
     ...(touch && ENGINE !== 'firefox' && {isMobile: true}), javaScriptEnabled: without !== 'script'});
   context.setDefaultTimeout(10_000);
   const problems = [];
-  const note = (problem) => { if (without !== 'data' || !NO_DATA.some((known) => known.test(problem))) problems.push(problem); };
+  const known = without === 'data' ? NO_DATA : expected;
+  const note = (problem) => { if (!known.some((pattern) => pattern.test(problem))) problems.push(problem); };
   const listed = () => problems.map((problem) => `\n  ${problem}`).join('');
   try {
     await context.route((url) => url.origin !== origin, (route) => {
@@ -205,6 +209,15 @@ export async function open(path, {width, height, touch = false, wide = false, wi
       await context.addInitScript(() => {
         delete Object.hasOwn;
         for (const list of [Array, String, Object.getPrototypeOf(Int8Array)]) delete list.prototype.at;
+      });
+    }
+    if (without === 'WebGL') {
+      await context.addInitScript(() => {
+        const {getContext} = HTMLCanvasElement.prototype;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+          // By every name it has: Safari's engine knows it as "webkit-3d" too.
+          return /webgl|3d/.test(kind) ? null : getContext.call(this, kind, ...options);
+        };
       });
     }
     if (without === 'focus-visible') {
@@ -237,6 +250,7 @@ export async function open(path, {width, height, touch = false, wide = false, wi
     const page = await context.newPage();
     page.on('console', (m) => { if (m.type() === 'error') note(`console: ${m.text()} (${m.location().url})`); });
     page.on('pageerror', (error) => note(`uncaught: ${error.message}`));
+    await prepare?.(page);
     await page.goto(origin + path);
     await use(page);
   } catch (error) {

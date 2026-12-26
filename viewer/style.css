@@ -192,10 +192,26 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
 .attrib a { color: var(--accent); text-decoration: none; font-size: 11.5px; }
 .attrib a:hover { text-decoration: underline; }
 
+/* What is wrong with the map (tell() in app.js), between the zoom buttons and the panel. Empty it
+   takes no room, but it is there for a screen reader. */
+#map-message { position: absolute; }
+#map-message.on {
+  position: fixed; z-index: 1; top: 12px; left: 60px; right: 400px; margin: 0 auto;
+  width: -moz-fit-content; width: fit-content; max-width: 480px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px;
+  background: var(--panel); border: 1px solid var(--accent); border-radius: 7px; font-size: 13px;
+}
+#map-message [role=status] { flex: 1 1 200px; }
+#map-message button {
+  background: var(--accent); color: #12181f; border: 1px solid var(--accent); border-radius: 7px;
+  padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer;
+}
+#map-message button[hidden] { display: none; }
+
 /* A finger needs about 44 px. For small screens, and for any screen that can be touched. On a
    low laptop that has a mouse too, the room goes to the warning about the picture instead. */
 @media (max-width: 760px), (max-height: 500px), (pointer: coarse), (any-pointer: coarse) and (min-height: 800px) {
-  select, .modes button, #notes-toggle:not([hidden]), #copy-link, #copied-link { min-height: 44px; }
+  select, .modes button, #notes-toggle:not([hidden]), #copy-link, #copied-link, #map-message button { min-height: 44px; }
   .language a { display: inline-block; padding: 13px 8px; margin: -13px -8px; }
   select, #copied-link { font-size: 16px; }      /* under 16 px an iPhone zooms the page in when it is touched */
   #play { width: 44px; height: 44px; }
@@ -261,6 +277,10 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #map .ol-rotate { top: 60px; right: 8px; z-index: 1; }
   header .sub { margin: 0; font-size: 12px; }
 
+  /* The map has no room for a message beside its buttons and credits, so it opens the panel. */
+  #map-message.on { position: static; width: auto; max-width: none; margin: 4px 0; padding: 8px 10px; }
+  #map-message [role=status] { flex-basis: 150px; }
+
   #time-controls { display: contents; }
   #layer-field { order: 1; }
   #notes-toggle { order: 2; }
@@ -304,6 +324,8 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   body { flex-direction: column; }
   #map { min-height: 0; }
   .language { right: 8px; }
+  /* In sight wherever the panel is scrolled to, if it asks for something and leaves room. */
+  @media (min-height: 501px) { #map-message.on:has(button:not([hidden])) { position: sticky; top: 4px; } }
   /* Never less than what the slider and the number need on a short phone, and never so much
      that no map is left. The first height is for a browser that does not know dvh. */
   #panel { width: 100%; height: min(max(60vh, 360px), 75vh); height: min(max(60dvh, 360px), 75dvh); border-left: none; border-top: 1px solid var(--line); }

@@ -572,7 +572,7 @@ for (const [name, screen] of [...both({'a very small phone': {width: 320, height
 test('turning a tablet, or resizing a window, puts the blocks in order both ways', () => openMap(DESKTOP, async (page) => {
   await page.click('#viewmodes [data-mode=since]');
   const firstControl = (id) => page.waitForFunction((wanted) =>
-    document.querySelector('#panel :is(button, select)').closest('.field')?.id === wanted, id, {timeout: 5000});
+    document.querySelector('#panel .field :is(button, select)').closest('.field').id === wanted, id, {timeout: 5000});
   // Every element of the panel, shown or not, and what it is inside.
   const all = () => page.evaluate(() => [...document.querySelectorAll('#panel [id]')].map((e) => `${e.parentElement.id} > ${e.id}`));
   const opened = await all();
@@ -881,7 +881,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: a link that is wrong opens a map that works, and says that something is missing`, () => openMap(screen, async (page) => {
     const {link} = textsOf(screen.language ?? 'en');
     for (const [hash, layer, year] of [
-      ['#layer=gone&year=1950&lat=28.3&lon=-16.5&zoom=12&basemap=light', 'buildings-dated', '2026'],
+      ['#layer=gone&year=1950&lat=28.3&lon=-16.5&zoom=12&basemap=pnoa', 'buildings-dated', '2026'],
       ['#layer=settlement-era-a&year=2040&basemap=nothing', 'settlement-era-a', '2015'],
       ['#layer=%3Cimg%20src=x%20onerror=alert(1)%3E&year=%00&since=NaN&lat=1e999&lon=0&zoom=9&period=', 'buildings-dated', '2026'],
     ]) {
@@ -889,6 +889,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       for (const open of [() => page.evaluate((to) => { location.hash = to; }, hash), () => page.reload()]) {
         await open();
         await settled(page, layer, hash.includes('28.3') ? 'near' : 'far');
+        assert.equal(await addressOf(page), hash, 'the address was changed by the page itself');
         assert.equal(await page.locator('#link-warning').innerText(), link.unreadable, hash);
         assert.deepEqual(await hidden(page, ['#link-warning', '#layer', '#readout .big']), [], hash);
         assert.deepEqual([await page.locator('#layer').inputValue(), await page.locator('#year-out').innerText()], [layer, year], hash);
@@ -962,4 +963,29 @@ test('the photograph that follows the year is that of the layer and of the view'
   assert.equal(await flight(), 'PNOA2015');
   await page.click('#viewmodes [data-mode=since]');           // and this on 2000
   assert.equal(await flight(), 'PNOA2005');
+}));
+
+test('the slider and Play leave the map where it is, on every layer that has them', () => openMap(DESKTOP, async (page) => {
+  await moveTo(page, TENERIFE, 0.05, 'near');
+  const {centre, zoom} = await viewOf(page);
+  // Each date of the GHSL layer is another part of its file, so it is opened again at every step.
+  for (const id of ['density-trend', 'buildings-dated', 'settlement-era-a', 'settlement-era-b']) {
+    await chooseLayer(page, id);
+    const [low, high] = await page.locator('#year').evaluate((slider) => [Number(slider.min), Number(slider.max)]);
+    for (const value of [low, low + 1, high]) {
+      await slideTo(page, value);
+      await drawn(page, id);
+      await page.waitForTimeout(500);      // as long as a move of the map would take
+      const now = await viewOf(page);
+      assert.deepEqual([now.centre, now.zoom], [centre, zoom], `${id}, ${value}`);
+    }
+  }
+  await chooseLayer(page, 'density-trend');
+  const year = () => page.locator('#year-out').innerText(), first = await year();
+  await page.click('#play');
+  await page.waitForFunction((from) => document.querySelector('#year-out').innerText !== from, first);
+  await page.waitForTimeout(1000);
+  await page.click('#play');
+  const now = await viewOf(page);
+  assert.deepEqual([now.centre, now.zoom], [centre, zoom], 'Play');
 }));

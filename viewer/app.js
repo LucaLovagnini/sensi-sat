@@ -25,7 +25,9 @@ import WebGLTileLayer from 'ol/layer/WebGLTile.js';
 import XYZ from 'ol/source/XYZ.js';
 import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
+import TileState from 'ol/TileState.js';
 import { createEmpty, extend, getForViewAndSize, isEmpty } from 'ol/extent.js';
+import { getContext as webglContext } from 'ol/webgl.js';
 // geotiff.js directly, for COUNTING rather than drawing. It is already here as
 // OpenLayers' own dependency, so this costs no bundle weight. OL's GeoTIFF source
 // reads whatever resolution the map needs; the readout needs full resolution and a
@@ -145,6 +147,38 @@ const el = (id) => document.getElementById(id);
 const lastOf = (list) => list[list.length - 1];
 const status = (msg, bad) => { const s = el('status'); s.textContent = msg; s.classList.toggle('error', !!bad); };
 
+/**
+ * What is wrong with the map, in words anyone can act on: over the map, or on a small screen at
+ * the top of the panel (style.css). The status line keeps the browser's own reason.
+ *
+ * Made here, empty and before anything can go wrong, because a screen reader reads out only what
+ * changes inside an element it already knows.
+ */
+const notice = document.createElement('div');
+notice.id = 'map-message';
+notice.innerHTML = '<div role="status"></div><button type="button" hidden></button>';
+el('panel').prepend(notice);
+
+/** Show one of T.problems, with a button if there is something to `retry`; null takes it away. */
+function tell(problem, retry) {
+  const [words, button] = notice.children;
+  const said = problem ? T.problems[problem] : '';
+  if (words.textContent !== said) words.textContent = said;       // written again, it is read out again
+  button.textContent = T.problems.retry;
+  button.hidden = !retry;
+  button.onclick = retry ?? null;
+  notice.classList.toggle('on', Boolean(problem));
+}
+
+/**
+ * How long nothing at all may arrive before the map says that it is slow, in milliseconds.
+ *
+ * It says slow and not broken, because from here the two look the same, and it goes on waiting.
+ * A file opens with one request of 64 KiB: 3.3 s on a connection of 400 kbit/s that takes 2 s
+ * to answer (measured 2026-12-26), so whoever waits longer has a connection much worse than that.
+ */
+const PATIENCE = 15000;
+
 // `scope` is what the readout is currently describing — see updateScope(). It is
 // null until the first view has been measured, and cleared whenever the layer
 // changes, because a scope belongs to one layer and showing another layer's number
@@ -155,8 +189,17 @@ const state = { catalog: null, areaTable: null, scope: null, layer: 'buildings-d
                 mode: 'state', year: 2020, period: null, basemap: 'light', playing: null };
 
 /* ---------------------------------------------------------------- catalogue */
+/**
+ * How the files are asked for. Once a visitor has pressed "Try again", without the browser's
+ * cache: Chrome lets no second request for an address through while the first, which may never
+ * be answered, is filling the cache. It waited 20 s (measured 2026-12-26), so the button did
+ * nothing.
+ */
+let asking = {};
+const withoutCache = () => { asking = {cache: 'no-store'}; };
+
 async function json(url) {
-  const r = await fetch(url);
+  const r = await fetch(url, asking);
   if (!r.ok) throw new Error(`${r.status} ${url}`);
   return r.json();
 }
@@ -596,6 +639,18 @@ function extentOnScreen() {
 
 let dataLayer = null;
 
+/**
+ * Whether this browser can draw a layer. It takes WebGL, which draws with the graphics card, and
+ * textures that hold numbers and not only colours. Without them the basemap still draws, and the
+ * numbers, which are read and counted without WebGL, are the same.
+ */
+const CAN_DRAW = (() => {
+  const gl = webglContext(document.createElement('canvas'));
+  const able = Boolean(gl?.getExtension('OES_texture_float'));
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();      // a page may have only a few of them
+  return able;
+})();
+
 /** The status line of a loaded layer. It names the period where there is a choice. */
 function readyText() {
   const chosen = LAYERS[state.layer].kind === 'change' && state.period;
@@ -603,8 +658,48 @@ function readyText() {
                          period: chosen ? periodLabel(state.period) : null});
 }
 
-async function showLayer() {
+/**
+ * Resolve when the file of this layer is open, reject when it cannot be, and tell the visitor
+ * when it does not come, or when a piece of the picture does not (issue #65).
+ *
+ * OpenLayers reports a file that failed only in the state of its source: getView() then never
+ * settles, and there is no 'error' event. A piece that failed is not asked for again.
+ */
+function opened(layer, source) {
+  const pieces = new Set();
+  let timer, broken = false;
+  // Another layer may have been chosen, or this one tried again: then it has no more to say.
+  const current = () => dataLayer === layer && !broken;
+  const waiting = () => source.getState() === 'loading'
+    || [...pieces].some((tile) => tile.getState() === TileState.LOADING);
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (current() && waiting()) tell('slow', retryLayer); }, PATIENCE);
+  };
+  const arrived = () => { if (current()) { tell(null); wait(); } };
+  const failed = (problem) => { if (current()) { tell(problem, retryLayer); broken = true; } };
+
+  source.on('tileloadstart', ({tile}) => { if (!waiting()) wait(); pieces.add(tile); });
+  source.on('tileloadend', ({tile}) => { pieces.delete(tile); arrived(); });
+  source.on('tileloaderror', ({tile}) => { pieces.delete(tile); failed('part'); });
+  wait();
+  return new Promise((resolve, reject) => {
+    source.on('change', () => { if (source.getState() === 'error') reject(source.getError()); });
+    source.getView().then(resolve, reject);
+  }).then((view) => { arrived(); return view; }, (err) => { failed('layer'); throw err; });
+}
+
+/** The button of the message: read the file again, from nothing. */
+function retryLayer() {
+  withoutCache();
+  images.delete(state.catalog[state.layer].asset);     // the count can be waiting for it too
+  showLayer(true);
+}
+
+async function showLayer(again = false) {
   const entry = state.catalog[state.layer];
+  // Whatever the message was, it was of the layer before.
+  tell(!CAN_DRAW ? 'noWebGL' : again ? 'again' : null, again ? retryLayer : null);
   if (!entry?.asset) { status(T.status.notPublished(state.layer), true); return; }
   status(T.status.loading);
   // Before the raster: the figures come from index.json, which is already in memory,
@@ -615,6 +710,12 @@ async function showLayer() {
   renderLegend();
   renderReadout(scope());
 
+  if (!CAN_DRAW) {
+    status(readyText());
+    scheduleScope();
+    return;
+  }
+
   const def = LAYERS[state.layer];
   // The trend reads the one band of its epoch. The change layer reads every period's
   // band at once, and a style variable picks the one to draw (see change.js).
@@ -622,7 +723,8 @@ async function showLayer() {
     : [def.kind === 'trend' ? def.epochs.indexOf(state.year) + 1 : 1];
 
   const source = new GeoTIFF({
-    sources: [{url: entry.asset, bands: bands[0] ? bands : [1], nodata: 0}],
+    sources: [{url: entry.asset, bands: bands[0] ? bands : [1], nodata: 0,
+               loader: (url, headers, signal) => fetch(url, {headers, signal, ...asking})}],
     normalize: false, interpolate: false, convertToRGB: false,
   });
   const layer = new WebGLTileLayer({
@@ -633,9 +735,8 @@ async function showLayer() {
   dataLayer = layer;
   map.addLayer(layer);
 
-  source.on('error', (e) => status(T.status.rasterError(e.error?.message || e.message), true));
   try {
-    await source.getView();
+    await opened(layer, source);
     // Another layer was chosen while this file was opening: its own call writes the
     // status line, and this one must not name the old layer.
     if (dataLayer !== layer) return;
@@ -647,6 +748,7 @@ async function showLayer() {
   } catch (err) {
     console.error(err);
     if (dataLayer !== layer) return;
+    entry.pixelDeg = undefined;                 // no picture, so no warning about it either
     status(T.status.rasterUnreadable(err.message), true);
   }
   renderLegend();
@@ -655,10 +757,9 @@ async function showLayer() {
 }
 
 function restyle() {
-  if (!dataLayer) return;
   const def = LAYERS[state.layer];
   if (def.kind === 'trend') { showLayer(); return; }   // a different band, so a new read
-  dataLayer.updateStyleVariables(variables());
+  dataLayer?.updateStyleVariables(variables());        // there is none without WebGL
   renderReadout(scope());
 }
 
@@ -924,6 +1025,7 @@ async function updateScope() {
     // the caption then names the islands rather than claiming to describe the screen.
     clearTimeout(slow);
     console.error(err);
+    images.delete(entry.asset);            // or this file would stay unread until a reload
     settle(far());
   }
 }
@@ -1148,9 +1250,8 @@ function setPeriod(period) {
   markPeriod();
   restyle(); renderLegend();
   // Not before the raster has opened once: until then the status line says it is
-  // loading, or that it could not be opened. A read that fails LATER is not seen here.
-  // OpenLayers records it in the source's state and `ready` stays true (issue #65).
-  if (dataLayer?.get('ready')) status(readyText());
+  // loading, or that it could not be opened. What fails later is said by tell().
+  if (!CAN_DRAW || dataLayer?.get('ready')) status(readyText());
 }
 
 function syncTimeControls() {
@@ -1323,8 +1424,6 @@ function noteView() {
 
 /** Open the view an address asks for: all of it, some of it, or the one the map opens on. */
 function openView(hash) {
-  clearTimeout(addressTimer);
-  addressTimer = null;
   const published = Object.fromEntries(Object.entries(LAYERS).filter(([id]) => state.catalog[id]));
   const link = readLink(hash, {layers: published, basemaps: BASEMAPS, maxZoom: map.getView().getMaxZoom(),
                                periodsOf: (id) => periodsOf(state.catalog[id])});
@@ -1336,6 +1435,10 @@ function openView(hash) {
   el('layer').value = link.layer;
   setLayer(link.layer, link);
   if (link.basemap !== activeBasemap()) setBasemap(link.basemap);
+  // Opening draws the map, and that calls noteView() too. The address stays as it was given, with
+  // what is wrong in it, so that the page says so again when it is loaded again.
+  clearTimeout(addressTimer);
+  addressTimer = null;
   shownLink = viewLink();
   clearLinkNotes();
   syncLanguageLink();
@@ -1473,14 +1576,30 @@ if (notesToggle) {
   notesToggle.hidden = false;
 }
 
-(async () => {
+let started = false;
+async function start() {
+  const slow = setTimeout(() => { if (!started) tell('slow', retryStart); }, PATIENCE);
   try {
     // One request. statistics/layers.json used to be fetched here and assigned to
     // state.stats, which nothing ever read — C2 moved those figures into index.json.
     // It was 10 KiB on the critical path for no consumer.
-    init(await loadCatalog());
+    const catalog = await loadCatalog();
+    if (started) return;                   // an earlier try, given up as slow, came first
+    init(catalog);
+    started = true;
   } catch (err) {
-    status(T.status.catalogueUnreadable(err.message), true);
     console.error(err);
+    if (started) return;
+    status(T.status.catalogueUnreadable(err.message), true);
+    tell('data', retryStart);
+  } finally {
+    clearTimeout(slow);
   }
-})();
+}
+function retryStart() {
+  withoutCache();
+  status(T.status.loading);
+  tell('again', retryStart);
+  start();
+}
+start();
