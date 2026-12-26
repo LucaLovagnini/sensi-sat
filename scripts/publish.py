@@ -411,8 +411,9 @@ _LICENCE_FILE = re.compile(r"(?i)^(licen[cs]e|copying|notice)(\.(md|txt))?$")
 #: The full text of a licence, by its SPDX name (the short standard name in package.json),
 #: for a package that declares it and ships no copy. Apache-2.0 asks whoever passes the
 #: code on to include the licence, and lerc's package has none (issue #41). Only for a
-#: licence whose text is the same for everybody: MIT and BSD name the author in it.
-LICENCE_TEXTS = ROOT / "scripts" / "licences"
+#: licence whose text is the same for everybody: MIT and BSD name the author in it. A list,
+#: and not a file name made from what the package says: a package is somebody else's text.
+LICENCE_TEXTS = {"Apache-2.0": ROOT / "scripts" / "licences" / "Apache-2.0.txt"}
 
 
 def runtime_packages(lock: Path = VIEWER / "package-lock.json") -> list[str]:
@@ -460,11 +461,12 @@ def third_party_notices(modules: Path = VIEWER / "node_modules",
         if not files:
             repo = meta.get("repository")
             repo = repo.get("url") if isinstance(repo, dict) else repo
-            text = LICENCE_TEXTS / f"{meta.get('license')}.txt"
-            if not text.exists():
-                raise SystemExit(f"  refusing to assemble dist/: the package {path} ships no licence file, and "
-                                 f"{text.relative_to(ROOT)} does not exist. Find the text its licence asks "
-                                 f"us to include.")
+            declared = meta.get("license")
+            text = LICENCE_TEXTS.get(declared) if isinstance(declared, str) else None
+            if text is None:
+                raise SystemExit(f"  refusing to assemble dist/: the package {path} ships no licence file, and we "
+                                 f"have no text for the licence it declares, {declared!r}. Find the text that "
+                                 f"licence asks us to include, and add it to LICENCE_TEXTS in scripts/publish.py.")
             out += ["(the package ships no licence file; the text of its declared licence follows"
                     + (f"; source: {repo}" if repo else "") + ")", "", text.read_text().strip("\n")]
         for f in files:

@@ -692,10 +692,13 @@ def test_a_package_without_a_licence_file_gets_the_text_or_stops_the_publication
     assert "\nbare 1.0.0 — Apache-2.0\n" in text and "https://example.org/bare" in text
     assert "Version 2.0, January 2004" in text and "END OF TERMS AND CONDITIONS" in text
 
-    # An MIT text names its author, so there is none to fall back on.
-    (root / "package.json").write_text(json.dumps({**package, "license": "MIT"}))
-    with pytest.raises(SystemExit, match="bare ships no licence file"):
-        third_party_notices(tmp_path / "node_modules", lock)
+    # An MIT text names its author, so there is none to fall back on. And what a package
+    # declares is never made into the name of a file.
+    (tmp_path / "Secret.txt").write_text("not a licence")
+    for declared in ("MIT", str(tmp_path / "Secret"), "../../README.md/../Apache-2.0", ["Apache-2.0"], None):
+        (root / "package.json").write_text(json.dumps({**package, "license": declared}))
+        with pytest.raises(SystemExit, match="bare ships no licence file.*LICENCE_TEXTS"):
+            third_party_notices(tmp_path / "node_modules", lock)
 
 
 def test_every_link_between_the_published_pages_leads_to_a_published_file(tmp_path):
