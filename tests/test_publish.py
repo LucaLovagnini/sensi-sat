@@ -1010,10 +1010,83 @@ def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, c
     monkeypatch.setattr(publish.subprocess, "run", lambda *a, **k: pytest.fail("it went on"))
     monkeypatch.setattr(sys, "argv", ["publish.py"])
     monkeypatch.setattr(sync_docs, "run", lambda check: 0)
-    monkeypatch.setattr(sync_docs, "figure_gate", lambda: pytest.fail("the gate spoke first"))
+    monkeypatch.setattr(sync_docs, "whole_suite", lambda: pytest.fail("the tests spoke first"))
     monkeypatch.setattr(translation, "check", lambda: 6)
     assert publish.main() == 3
     assert "a Spanish text is not current" in capsys.readouterr().out
+
+
+def _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite) -> int:
+    """publish.main() over an empty build in which every check before the tests passes."""
+    import publish
+    import sync_docs
+    import translation
+
+    from sensisat import qa
+    (tmp_path / "statistics").mkdir()
+    (tmp_path / "statistics" / "layers.json").write_text("{}")
+    (tmp_path / "catalog.json").touch()
+    monkeypatch.setattr(publish, "PROCESSED", tmp_path)
+    monkeypatch.setattr(publish, "require_node", lambda: None)
+    monkeypatch.setattr(publish, "runtime_index", lambda: {"layers": {}})
+    monkeypatch.setattr(qa, "mosaic_statistics", lambda *a: qa.Gate("m", "", "", True, 0, ""))
+    monkeypatch.setattr(qa, "same_places", lambda *a: qa.Gate("m", "", "", True, 0, ""))
+    monkeypatch.setattr(sync_docs, "run", lambda check: 0)
+    monkeypatch.setattr(translation, "check", lambda: 0)
+    monkeypatch.setattr(sync_docs, "whole_suite", suite)
+    monkeypatch.setattr(sys, "argv", ["publish.py"])
+    return publish.main()
+
+
+def test_publish_stops_when_any_test_fails(tmp_path, monkeypatch, capsys):
+    """The figure gate alone let a mistake in the arithmetic through, on a machine from
+    which nothing had been pushed (issue #72). index.json is there before the tests run:
+    a rebuild deletes it, and the tests that read it cannot be skipped here."""
+    import publish
+    monkeypatch.setattr(publish, "copy_tree", lambda: pytest.fail("dist/ was assembled"))
+    monkeypatch.setattr(publish.subprocess, "run", lambda *a, **k: pytest.fail("it went on"))
+    seen = []
+
+    def suite():
+        seen.append((tmp_path / "index.json").exists())
+        return 1
+    assert _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite) == 3
+    assert seen == [True]
+    assert "while a test fails" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("failing", [None, "figures", "others"])
+def test_the_whole_suite_is_two_halves_that_leave_nothing_out(failing, monkeypatch, capsys):
+    import sync_docs
+    halves = {}
+
+    def gate(*selection):
+        name = "figures" if selection == (sync_docs.GATE,) else "others"
+        halves[name] = selection
+        return subprocess.CompletedProcess(selection, int(name == failing), stdout=f"{name}: 5 passed", stderr="")
+    monkeypatch.setattr(sync_docs, "_as_a_gate", gate)
+    assert sync_docs.whole_suite() == int(failing is not None)
+    # One half is the gate's file and the other is everything but that file, by its name:
+    # a list of the other files would leave out the next one.
+    assert halves == {"figures": (sync_docs.GATE,), "others": (f"--ignore={sync_docs.GATE}",)}
+    assert (ROOT / sync_docs.GATE).exists()
+    assert ("FAIL" in capsys.readouterr().out) == (failing is not None)
+
+
+def test_the_hook_is_started_with_an_empty_input(tmp_path):
+    """Started from a terminal, scripts/verify_m4c.py let the pre-push hook read the
+    terminal, and waited for ever (issue #72). Here the parent's input is a pipe that stays
+    open and silent, as a terminal does."""
+    hook = tmp_path / "hook"
+    hook.write_text("#!/bin/sh\nwhile read -r line; do :; done\nexit 7\n")
+    hook.chmod(0o755)
+    code = f"import sys, verify_m4c; from pathlib import Path; sys.exit(verify_m4c.hook_exit(Path({str(hook)!r})))"
+    process = subprocess.Popen([sys.executable, "-c", code], cwd=ROOT / "scripts", stdin=subprocess.PIPE)
+    try:
+        assert process.wait(timeout=20) == 7
+    finally:
+        process.kill()
+        process.stdin.close()
 
 
 #: The pages to read, with sections, tables and figures that cite each other.

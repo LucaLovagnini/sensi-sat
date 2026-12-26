@@ -22,7 +22,8 @@ silently exempted the whole ladder-of-definitions table, twice.
 
 This module is the one definition of all that. `tests/test_documented_numbers.py`
 turns it into tests (and holds the fixtures that keep the exceptions honest);
-`scripts/sync_docs.figure_gate` runs those tests for `build.py` and `publish.py`;
+`scripts/sync_docs.py` runs those tests for `build.py` (`figure_gate`) and, with all the
+others, for `publish.py` (`whole_suite`);
 `scripts/review_figures.py` lists what a human must still judge and fingerprints
 the set of figures for the attestation the pre-push hook checks.
 """

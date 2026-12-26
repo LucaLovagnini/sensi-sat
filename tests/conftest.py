@@ -28,7 +28,7 @@ The three rules are defined in this file, so there is one place to read them:
      of tests recorded beside it, or none where its cause is absent. An xfail must
      be in `ALLOWED_XFAILS_IN_CI`.
    - `SENSISAT_NO_SKIPS=1` (set wherever pytest runs as a gate: the figure gate
-     in build.py and publish.py, the pre-push hook, verify_m4c.py): every skip
+     in build.py, the whole suite in publish.py, the pre-push hook, verify_m4c.py): every skip
      and every xfail fails, with no allowed list. A gate that could not run a
      check has not passed it.
    A skipped check is not a passed check (CLAUDE.md #11), and a new skip nobody

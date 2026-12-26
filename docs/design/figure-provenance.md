@@ -248,6 +248,7 @@ figure is 98.92 %). The sentence was reworded.
 |---|---|
 | `sync_docs --check`, the classification gate, the collision check, the lint, the baseline, the manifest | **enforce** — pure computation, run by `pytest`, `build.py` (exit 4) and `publish.py` (exit 3) |
 | the attestation, checked by `publish.py` and the `pre-push` hook | **remind, loudly, at the right moment** — a named reviewer looked at this set of figures |
+| every other test, run by `publish.py` with the gate and by GitHub on each pull request; not by the hook, for the reason written in it | **enforce** — a mistake in the arithmetic cannot be published from a machine that never pushed it |
 | making the repository public | **nothing runs** — a settings click; the checklist in CLAUDE.md |
 
 Demonstrated against a throwaway local remote: with a current review the push goes

@@ -73,14 +73,24 @@ def viewer_files() -> list[str]:
     return VIEWER_FILES + sorted(p.relative_to(VIEWER).as_posix() for p in (VIEWER / "es").rglob("*.html"))
 
 
-def build_bundle() -> None:
-    """Rebuild the JavaScript bundle (guardrail G3) so dist/ is never stale."""
-    # Refuse rather than warn: carrying on would ship whatever app.bundle.js is on
-    # disk, which may predate the last edit to app.js, and nothing downstream checks.
+def require_node() -> None:
+    """Refuse before anything slow when Node or the viewer's packages are missing.
+
+    Refuse rather than warn: carrying on would ship whatever app.bundle.js is on disk,
+    which may predate the last edit to app.js. The tests of the map and the third-party
+    notices need them too.
+    """
+    if shutil.which("node") is None:
+        raise SystemExit("  refusing to assemble dist/: Node is not installed (or not on PATH), and the "
+                         "map is built and tested with it. CONTRIBUTING.md says which version.")
     if not (VIEWER / "node_modules").exists():
         raise SystemExit("  refusing to assemble dist/: viewer/node_modules is missing, so the "
                          "bundle cannot be rebuilt and app.bundle.js may be stale.\n"
-                         "  run `npm install` in viewer/; the third-party notices need it too")
+                         "  run `npm ci` in viewer/")
+
+
+def build_bundle() -> None:
+    """Rebuild the JavaScript bundle (guardrail G3) so dist/ is never stale."""
     print("  bundling javascript…")
     subprocess.run(["npm", "run", "build", "--silent"], cwd=VIEWER, check=True,
                    capture_output=True)
@@ -542,8 +552,8 @@ def main() -> int:
     # A stale figure only does harm once it is public, and this is the last moment
     # to stop it. Checked before anything is copied, so a failure costs nothing.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from sync_docs import figure_gate
     from sync_docs import run as sync_documents
+    from sync_docs import whole_suite
     if sync_documents(check=True) != 0:
         print("\n  refusing to assemble dist/ — run `python scripts/sync_docs.py` first")
         return 3
@@ -555,19 +565,7 @@ def main() -> int:
         print("\n  refusing to assemble dist/ while a Spanish text is not current "
               "(docs/viewer.md says how to update one)")
         return 3
-    # Then the whole gate: every figure accounted for, no live value typed by hand,
-    # every quantity word carrying its digits. dist/ is what the public reads.
-    if figure_gate() != 0:
-        print("\n  refusing to assemble dist/ while a figure is unaccounted for")
-        return 3
-    # And the judgement the gate cannot make: a named reviewer has read the generated
-    # figures against their facts, the registry against the layers, the declarations
-    # against their sources — for THIS set of figures (scripts/review_figures.py).
-    review = subprocess.run([sys.executable, str(ROOT / "scripts" / "review_figures.py"), "--check"])
-    if review.returncode != 0:
-        print("\n  refusing to assemble dist/ until the figure review is current (/verify-figures)")
-        return 3
-    # And the maps must hold what the statistics say. The rasters are not in git: a
+    # The maps must hold what the statistics say. The rasters are not in git: a
     # merge brings new statistics and leaves the rasters as the last local build
     # made them, so a checkout that was not rebuilt would ship old maps under new
     # numbers with every check above green (issue #32: a loss map painting 92.9 km2
@@ -589,15 +587,32 @@ def main() -> int:
               f"rebuild it first: python scripts/build.py {wrong} --no-seam")
         return 3
 
+    # Written into data/ so the path is identical locally and deployed: the viewer asks
+    # for `<data>/index.json` in both, with no build-time path rewriting. Before the
+    # tests, because some of them read it and a rebuild deletes it.
+    require_node()
+    index = runtime_index()
+    payload = index_json(index)
+    (PROCESSED / "index.json").write_text(payload)
+    # Then every test. The figure gate is one half: every figure accounted for, no live
+    # value typed by hand, every quantity word carrying its digits. The other half is the
+    # arithmetic behind the figures, the map and the files it reads. GitHub runs them on
+    # every pull request, but without the rasters, and never on what was not pushed.
+    print("Every test, with what this machine built (about 20 seconds):")
+    if whole_suite() != 0:
+        print("\n  refusing to assemble dist/ while a test fails or cannot run")
+        return 3
+    # And the judgement the gate cannot make: a named reviewer has read the generated
+    # figures against their facts, the registry against the layers, the declarations
+    # against their sources — for THIS set of figures (scripts/review_figures.py).
+    review = subprocess.run([sys.executable, str(ROOT / "scripts" / "review_figures.py"), "--check"])
+    if review.returncode != 0:
+        print("\n  refusing to assemble dist/ until the figure review is current (/verify-figures)")
+        return 3
     print(f"Assembling {DIST}")
     build_bundle()
     copy_tree()
 
-    index = runtime_index()
-    # Written into data/ so the path is identical locally and deployed: the viewer
-    # asks for `<data>/index.json` in both, with no build-time path rewriting.
-    payload = index_json(index)
-    (PROCESSED / "index.json").write_text(payload)
     (DATA / "index.json").write_text(payload)
     n_islands = sum(len(v["islands"]) for v in index["layers"].values())
     print(f"  index.json: {len(index['layers'])} layers, {n_islands} island entries, "
