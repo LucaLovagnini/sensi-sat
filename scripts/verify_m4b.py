@@ -21,9 +21,12 @@ promised topic is there". Neither substitutes for the other.
 
 from __future__ import annotations
 
+import html as entities
+import json
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -91,7 +94,7 @@ def page_text(html: str) -> str:
     English, then script and style bodies: a phrase in any of them is not told to a reader."""
     html = re.sub(r"(?s)<!--.*?-->", " ", html)
     html = re.sub(r"(?is)<(script|style)\b[^>]*>.*?</\1\s*>", " ", html)
-    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+    return re.sub(r"\s+", " ", entities.unescape(re.sub(r"<[^>]+>", " ", html)))
 
 
 #: An external href attribute, double-, single- or un-quoted. The look-behind keeps
@@ -100,6 +103,14 @@ HREF = re.compile(r"""(?<![\w-])href\s*=\s*(?:(["'])(https?://.+?)\1|(https?://[
 
 
 def resolves(url: str, timeout: float = 10) -> tuple[bool, str]:
+    """Does the page open, with its certificate checked? No site is excepted.
+
+    A certificate that a browser accepts and this refuses is usually a chain with a piece
+    missing. land.copernicus.eu was refused in December 2026 (issue #39) and passes now. Its
+    certificate comes from a root newer than Python's list of roots, so Python accepts it
+    only because the server also sends a certificate that ties the new root to an old one.
+    `openssl s_client -connect <host>:443 -showcerts` shows what a server sends.
+    """
     req = urllib.request.Request(url, method="GET", headers={"User-Agent": "sensisat-verify-m4b/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -108,6 +119,56 @@ def resolves(url: str, timeout: float = 10) -> tuple[bool, str]:
         return False, str(e.code)
     except Exception as e:  # DNS, TLS, timeout — all "the reader cannot get there"
         return False, type(e).__name__
+
+
+#: A DOI is the permanent address of a publication, and doi.org sends the reader on to it.
+DOI = re.compile(r"https?://(?:dx\.)?doi\.org/(10\..+)", re.I)
+#: The two registries that hold ours, and how each names the first author and the title.
+REGISTRIES = {
+    "Crossref": ("https://api.crossref.org/works/", lambda r: (r["message"]["author"][0]["family"], r["message"]["title"][0])),
+    "DataCite": ("https://api.datacite.org/dois/", lambda r: (r["data"]["attributes"]["creators"][0]["name"].split(",")[0],
+                                                              r["data"]["attributes"]["titles"][0]["title"])),
+}
+
+
+def registered(doi: str, timeout: float = 20) -> tuple[tuple[str, str] | None, str]:
+    """((first author, title), registry) of a DOI, or (None, why not).
+
+    From the registry and not from doi.org, which answers every program with a puzzle for
+    browsers (403, seen 2026-12-26): a good DOI and a mistyped one then look the same. A
+    registry answers 404 for a DOI that it does not hold, and only then is the next one asked.
+    """
+    for registry, (address, read) in REGISTRIES.items():
+        req = urllib.request.Request(address + urllib.parse.quote(doi), headers={"User-Agent": "sensisat-verify-m4b/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return read(json.load(r)), registry
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                return None, f"{registry}: {e.code}"
+        except Exception as e:                  # no connection, or an answer of another shape
+            return None, f"{registry}: {type(e).__name__}"
+    return None, "in neither Crossref nor DataCite"
+
+
+def cites(html: str, url: str, author: str, title: str) -> bool:
+    """Is this the publication that the page means? A mistyped DOI can be somebody else's.
+
+    Yes if the first author is named in every row or reference that has the link, or if the
+    page has the whole title somewhere: the row of WSF Tracker names no author.
+    """
+    html = re.sub(r"(?s)<!--.*?-->", " ", html)
+    around = [page_text(m.group()) for m in re.finditer(r"(?s)<(tr|li|p)\b.*?</\1>", html) if f'"{url}"' in m.group()]
+    named = bool(author and around) and all(author in text for text in around)
+    return named or bool(title) and title.lower() in page_text(html).lower()
+
+
+def check_doi(url: str, pages: list[str]) -> tuple[bool, str]:
+    found, note = registered(DOI.fullmatch(url).group(1))
+    if found is None:
+        return False, note
+    wrong = [p for p in pages if url in p and not cites(p, url, *found)]
+    return not wrong, f"{note}: {found[0]}, {found[1][:60]}" + ("  (the page does not cite this)" if wrong else "")
 
 
 def main() -> int:
@@ -130,10 +191,10 @@ def main() -> int:
     report("no placeholders", not found, "none" if not found else f"found: {', '.join(found)}")
 
     # The page on how SensiSat works makes no promise of M4b's, but its links must open too.
-    links = sorted({m.group(2) or m.group(3) for page in (html, *(p.read_text() for p in (PAGE_ES, HOW_IT_WORKS, *MAPS)))
-                    for m in HREF.finditer(page)})
+    pages = [html, *(p.read_text() for p in (PAGE_ES, HOW_IT_WORKS, *MAPS))]
+    links = sorted({m.group(2) or m.group(3) for page in pages for m in HREF.finditer(page)})
     for url in links:
-        ok, status = resolves(url)
+        ok, status = check_doi(url, pages) if DOI.fullmatch(url) else resolves(url)
         note = status
         if not ok and "github.com/LucaLovagnini/sensi-sat" in url:
             note += "  (expected until the repository is public — checklist step 9)"

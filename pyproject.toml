@@ -89,7 +89,7 @@ addopts = "--strict-markers"
 xfail_strict = true
 # No --cov here, on purpose. Coverage is asked for per run (`python -m pytest --cov`,
 # as CI does), because pytest also runs as a GATE in child processes: the figure gate
-# in build.py and publish.py, the pre-push hook and verify_m4c.py. With --cov in
+# in build.py, the pre-push hook and verify_m4c.py, the whole suite in publish.py. With --cov in
 # addopts every one of those would measure itself too, run slower, and leave coverage
 # data files in the checkout.
 

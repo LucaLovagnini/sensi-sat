@@ -675,6 +675,65 @@ def test_every_runtime_package_has_its_notice_in_the_shipped_file():
         assert f"\n{name} " in text, f"{path} is bundled but has no entry in the notices"
     assert "OpenLayers Contributors" in text, "the OpenLayers BSD notice is missing"
     assert "Permission is hereby granted" in text, "no MIT notice text was included"
+    lerc = text.split("\nlerc ")[1].split("-" * 78)[0]
+    assert "END OF TERMS AND CONDITIONS" in lerc, "lerc is under Apache-2.0, which asks for a copy of the licence"
+
+
+def test_a_package_without_a_licence_file_gets_the_text_or_stops_the_publication(tmp_path):
+    from publish import third_party_notices
+
+    root = tmp_path / "node_modules" / "bare"
+    root.mkdir(parents=True)
+    lock = tmp_path / "package-lock.json"
+    lock.write_text(json.dumps({"packages": {"": {}, "node_modules/bare": {"version": "1.0.0"}}}))
+    package = {"version": "1.0.0", "repository": {"url": "https://example.org/bare"}}
+    (root / "package.json").write_text(json.dumps({**package, "license": "Apache-2.0"}))
+    text = third_party_notices(tmp_path / "node_modules", lock)
+    assert "\nbare 1.0.0 — Apache-2.0\n" in text and "https://example.org/bare" in text
+    assert "Version 2.0, January 2004" in text and "END OF TERMS AND CONDITIONS" in text
+
+    # An MIT text names its author, so there is none to fall back on.
+    (root / "package.json").write_text(json.dumps({**package, "license": "MIT"}))
+    with pytest.raises(SystemExit, match="bare ships no licence file"):
+        third_party_notices(tmp_path / "node_modules", lock)
+
+
+def test_every_link_between_the_published_pages_leads_to_a_published_file(tmp_path):
+    """On a site assembled as copy_tree does, links as a browser reads them. The notices
+    exist only there, so no check on the repository can see their name change."""
+    from publish import broken_page_links
+
+    site = tmp_path / "site"
+    for name in viewer_files():
+        (site / name).parent.mkdir(parents=True, exist_ok=True)
+        if (VIEWER / name).exists():
+            shutil.copy2(VIEWER / name, site / name)
+        else:
+            (site / name).touch()                           # the built files, not in git
+    bundle = site / "app.bundle.js"
+    bundle.write_text("""a='<a href="about-the-data.html#accuracy">';b="<a href=\\"es/\\">"[0]""")
+    (site / NOTICES).touch()
+    # From es/, the second link of the script points at es/es/: the only one that is wrong.
+    assert broken_page_links(site) == ["  es/index.html -> es/"]
+    bundle.write_text("")
+    assert broken_page_links(site) == []
+
+    (site / NOTICES).rename(site / "NOTICES.txt")
+    assert broken_page_links(site) == [f"  about-the-data.html -> {NOTICES}",
+                                       f"  es/about-the-data.html -> ../{NOTICES}"]
+    (site / "NOTICES.txt").rename(site / NOTICES)
+
+    page = site / "how-it-works.html"
+    for link, good in {"https://sensisat.org/es/about-the-data": True, "/about-the-data": True, "es/": True,
+                       "https://sensisat.org/gone": False, "gone.png": False, "pictures/": False,
+                       "../outside.txt": False, "https://example.org/gone": True,
+                       "#here": True, "#gone": False, "about-the-data.html#accuracy": True,
+                       "about-the-data.html#gone": False, "https://sensisat.org/es/about-the-data#accuracy": True,
+                       # The disk of a Mac finds this one, and the site does not have it.
+                       "Pictures/place.jpg": False, "pictures/place.jpg": True, "ES/": False}.items():
+        page.write_text(f'<!-- <a href="old.html"> --><p id="here"><a class="x" href="{link}">')
+        (tmp_path / "outside.txt").touch()
+        assert broken_page_links(site) == ([] if good else [f"  how-it-works.html -> {link}"]), link
 
 
 # --- the pages: what they link to, and what they tell other sites ---------
@@ -749,6 +808,16 @@ def _missing_from_stylesheet(css: str) -> set[str]:
     names = {(a or b).strip() for a, b in named}
     return {posixpath.normpath(n) for n in names
             if not n.lower().startswith(("data:", "#"))} - set(VIEWER_FILES)
+
+
+def test_every_shipped_file_that_is_not_in_git_is_made_by_the_build():
+    """OpenLayers' stylesheet was once copied by hand: publish.py worked on the machine that
+    had the copy and on no other, and told the others to run a build that does not make it."""
+    tracked = subprocess.run(["git", "ls-files", "."], cwd=VIEWER, capture_output=True, text=True, check=True)
+    build = json.loads((VIEWER / "package.json").read_text())["scripts"]["build"]
+    made = set(VIEWER_FILES) - set(tracked.stdout.splitlines())
+    assert made == {"app.bundle.js", "ol.css"}
+    assert all(re.search(rf"[ =]{re.escape(name)}( |$)", build) for name in made), build
 
 
 def test_the_check_above_would_see_a_missing_file(monkeypatch):
@@ -1010,10 +1079,107 @@ def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, c
     monkeypatch.setattr(publish.subprocess, "run", lambda *a, **k: pytest.fail("it went on"))
     monkeypatch.setattr(sys, "argv", ["publish.py"])
     monkeypatch.setattr(sync_docs, "run", lambda check: 0)
-    monkeypatch.setattr(sync_docs, "figure_gate", lambda: pytest.fail("the gate spoke first"))
+    monkeypatch.setattr(sync_docs, "whole_suite", lambda: pytest.fail("the tests spoke first"))
     monkeypatch.setattr(translation, "check", lambda: 6)
     assert publish.main() == 3
     assert "a Spanish text is not current" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("link, good", [("../how-it-works.html", True), ("../", True), ("./", True),
+                                        ("../about-the-data.html#accuracy", True), ("how-it-works.html", False),
+                                        ("../../how-it-works.html", False)])
+def test_a_spanish_page_is_read_from_its_own_folder(link, good, tmp_path):
+    from publish import broken_page_links
+    (tmp_path / "es").mkdir()
+    for name in ("index.html", "how-it-works.html", "app.bundle.js", "es/index.html"):
+        (tmp_path / name).touch()
+    (tmp_path / "about-the-data.html").write_text('<h2 id="accuracy">')
+    (tmp_path / "es" / "about-the-data.html").write_text(f'<a href="{link}">')
+    assert broken_page_links(tmp_path) == ([] if good else [f"  es/about-the-data.html -> {link}"])
+
+
+def test_a_gate_that_cannot_start_says_why(monkeypatch, capsys):
+    """pytest writes nothing on its standard output when a package or conftest.py is broken."""
+    import sync_docs
+    monkeypatch.setattr(sync_docs, "_as_a_gate", lambda *selection: subprocess.CompletedProcess(
+        selection, 4, stdout="", stderr="ImportError while loading conftest"))
+    assert sync_docs.figure_gate() == 4
+    assert "ImportError while loading conftest" in capsys.readouterr().out
+    assert sync_docs.whole_suite() == 1
+    assert capsys.readouterr().out.count("ImportError while loading conftest") == 2
+
+
+def _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite) -> int:
+    """publish.main() over an empty build in which every check before the tests passes."""
+    import publish
+    import sync_docs
+    import translation
+
+    from sensisat import qa
+    (tmp_path / "statistics").mkdir()
+    (tmp_path / "statistics" / "layers.json").write_text("{}")
+    (tmp_path / "catalog.json").touch()
+    monkeypatch.setattr(publish, "PROCESSED", tmp_path)
+    monkeypatch.setattr(publish, "require_node", lambda: None)
+    monkeypatch.setattr(publish, "runtime_index", lambda: {"layers": {}})
+    monkeypatch.setattr(qa, "mosaic_statistics", lambda *a: qa.Gate("m", "", "", True, 0, ""))
+    monkeypatch.setattr(qa, "same_places", lambda *a: qa.Gate("m", "", "", True, 0, ""))
+    monkeypatch.setattr(sync_docs, "run", lambda check: 0)
+    monkeypatch.setattr(translation, "check", lambda: 0)
+    monkeypatch.setattr(sync_docs, "whole_suite", suite)
+    monkeypatch.setattr(sys, "argv", ["publish.py"])
+    return publish.main()
+
+
+def test_publish_stops_when_any_test_fails(tmp_path, monkeypatch, capsys):
+    """The figure gate alone let a mistake in the arithmetic through, on a machine from
+    which nothing had been pushed (issue #72). index.json is there before the tests run:
+    a rebuild deletes it, and the tests that read it cannot be skipped here."""
+    import publish
+    monkeypatch.setattr(publish, "copy_tree", lambda: pytest.fail("dist/ was assembled"))
+    monkeypatch.setattr(publish.subprocess, "run", lambda *a, **k: pytest.fail("it went on"))
+    seen = []
+
+    def suite():
+        seen.append((tmp_path / "index.json").exists())
+        return 1
+    assert _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite) == 3
+    assert seen == [True]
+    assert "while a test fails" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("failing", [None, "figures", "others"])
+def test_the_whole_suite_is_two_halves_that_leave_nothing_out(failing, monkeypatch, capsys):
+    import sync_docs
+    halves = {}
+
+    def gate(*selection):
+        name = "figures" if selection == (sync_docs.GATE,) else "others"
+        halves[name] = selection
+        return subprocess.CompletedProcess(selection, int(name == failing), stdout=f"{name}: 5 passed", stderr="")
+    monkeypatch.setattr(sync_docs, "_as_a_gate", gate)
+    assert sync_docs.whole_suite() == int(failing is not None)
+    # One half is the gate's file and the other is everything but that file, by its name:
+    # a list of the other files would leave out the next one.
+    assert halves == {"figures": (sync_docs.GATE,), "others": (f"--ignore={sync_docs.GATE}",)}
+    assert (ROOT / sync_docs.GATE).exists()
+    assert ("FAIL" in capsys.readouterr().out) == (failing is not None)
+
+
+def test_the_hook_is_started_with_an_empty_input(tmp_path):
+    """Started from a terminal, scripts/verify_m4c.py let the pre-push hook read the
+    terminal, and waited for ever (issue #72). Here the parent's input is a pipe that stays
+    open and silent, as a terminal does."""
+    hook = tmp_path / "hook"
+    hook.write_text("#!/bin/sh\nwhile read -r line; do :; done\nexit 7\n")
+    hook.chmod(0o755)
+    code = f"import sys, verify_m4c; from pathlib import Path; sys.exit(verify_m4c.hook_exit(Path({str(hook)!r})))"
+    process = subprocess.Popen([sys.executable, "-c", code], cwd=ROOT / "scripts", stdin=subprocess.PIPE)
+    try:
+        assert process.wait(timeout=20) == 7
+    finally:
+        process.kill()
+        process.stdin.close()
 
 
 #: The pages to read, with sections, tables and figures that cite each other.

@@ -29,6 +29,7 @@ import argparse
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -160,13 +161,12 @@ def run(check: bool) -> int:
     return returncode
 
 
-def figure_gate() -> int:
-    """Run the whole figure gate — tests/test_documented_numbers.py — as a subprocess.
+#: The figure gate is one file of the suite; `whole_suite` runs it beside all the others.
+GATE = "tests/test_documented_numbers.py"
 
-    One entry point, so `build.py` and `publish.py` cannot drift from what `pytest`
-    checks: the same file, the same tests, the same exit code. Zero means every figure
-    on every surface is generated, declared or excepted, no live value is typed by
-    hand, and every quantity word carries its digits.
+
+def _as_a_gate(*selection: str) -> subprocess.CompletedProcess:
+    """pytest over `selection`, under the rules of a gate, its output kept.
 
     SENSISAT_NO_SKIPS=1 makes any skipped or deselected test a failure
     (tests/conftest.py). Without it, a checkout that lacks the local build skipped the
@@ -175,19 +175,61 @@ def figure_gate() -> int:
     options cannot narrow or weaken the gate.
     """
     env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
-    proc = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-                           str(ROOT / "tests" / "test_documented_numbers.py")],
-                          cwd=ROOT, capture_output=True, text=True,
+    return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *selection],
+                          cwd=ROOT, capture_output=True, text=True, stdin=subprocess.DEVNULL,
                           env={**env, "SENSISAT_NO_SKIPS": "1"})
+
+
+def _last_lines(proc: subprocess.CompletedProcess, count: int) -> str:
+    """The end of what pytest said. When it cannot start, over a broken conftest.py or a
+    missing package, it says so on stderr and prints nothing else."""
+    return "\n".join((proc.stdout.strip() or proc.stderr.strip()).splitlines()[-count:])
+
+
+def _figures_passed(proc: subprocess.CompletedProcess) -> bool:
     if proc.returncode == 0:
         print("  figure gate: passed")
-    else:
-        tail = "\n".join(proc.stdout.strip().splitlines()[-25:])
-        print("  FAIL: the figure gate. Either a number has no accounted source, or a check")
-        print("  could not run here (a skip, refused in a gate); the lines below say which.\n")
-        print(tail)
-        print("\n  Full report: python -m pytest tests/test_documented_numbers.py")
+        return True
+    print("  FAIL: the figure gate. Either a number has no accounted source, or a check")
+    print("  could not run here (a skip, refused in a gate); the lines below say which.\n")
+    print(_last_lines(proc, 25))
+    print(f"\n  Full report: python -m pytest {GATE}")
+    return False
+
+
+def figure_gate() -> int:
+    """Run the whole figure gate — tests/test_documented_numbers.py — as a subprocess.
+
+    One entry point, so `build.py` and `publish.py` cannot drift from what `pytest`
+    checks: the same file, the same tests, the same exit code. Zero means every figure
+    on every surface is generated, declared or excepted, no live value is typed by
+    hand, and every quantity word carries its digits.
+    """
+    proc = _as_a_gate(GATE)
+    _figures_passed(proc)
     return proc.returncode
+
+
+def whole_suite() -> int:
+    """Every pytest test, the figure gate among them, for `publish.py`. Zero if all passed.
+
+    In two halves at the same time, each about 16 seconds on Luca's machine (measured
+    2026-12-26), so the whole suite takes no longer than the figure gate alone did. The
+    second half is named by what it leaves out, so a new test file is in it by itself.
+    Not the browser tests (`npm run test:browser`): they need a downloaded browser, and
+    GitHub runs them on every pull request.
+    """
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        figures, others = pool.map(_as_a_gate, (GATE, f"--ignore={GATE}"))
+    passed = _figures_passed(figures)
+    if others.returncode == 0:
+        print(f"  all the other tests: {_last_lines(others, 1)}")
+    else:
+        passed = False
+        print("  FAIL: the tests outside the figure gate, or one of them could not run here.\n")
+        print(_last_lines(others, 40))
+        print(f"\n  Full report: python -m pytest --ignore={GATE}")
+    return 0 if passed else 1
 
 
 def main() -> int:

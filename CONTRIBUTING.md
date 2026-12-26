@@ -44,9 +44,16 @@ and that no live figure is typed by hand. The documents' size figures are read f
 `data/processed/statistics/sizes.json`, which `build.py` writes beside the statistics
 and git tracks, so they need no rasters. What CI cannot run are the tests that read
 the published rasters, STAC items and runtime index themselves, since those files
-are not in git: they skip there with one stated reason, and run where the build is, in
-the pre-push hook and in `build.py` and `publish.py`, which run the gate with
-`SENSISAT_NO_SKIPS=1` and so fail, rather than pass, when a check could not run.
+are not in git: they skip there with one stated reason, and run where the build is. `publish.py` runs
+the whole `pytest` suite before it assembles the site, and `build.py` and the pre-push
+hook run the figure gate. All three set `SENSISAT_NO_SKIPS=1`, and so fail, rather than
+pass, when a check could not run.
+
+**The pre-push hook runs the figure gate and not the whole suite**, on purpose. GitHub runs
+every test on every pull request, and nothing merges until they pass, so a broken test
+cannot reach `main` by being pushed. And some tests read `index.json`, which a rebuild
+deletes until `publish.py` writes it again: in the hook they would block a push that has
+nothing wrong.
 
 **Coverage** is the share of the code the tests executed. CI prints it for Python
 (`pytest-cov`, configured under `[tool.coverage]` in `pyproject.toml`), for the viewer
@@ -54,6 +61,26 @@ the pre-push hook and in `build.py` and `publish.py`, which run the gate with
 information: there is no threshold yet. Both count lines of code, so comments and blank
 lines are not in either figure. A file left out of the measurement is listed in those
 two files with its reason.
+
+## What you need, and what a fresh copy can check
+
+- **Python 3.12**, with the packages of `constraints.txt` (the first command below).
+- **Node 26**, the version CI uses. Node runs JavaScript outside a browser: it runs the
+  map's own tests, some of which `pytest` starts too, and builds the map's one JavaScript
+  file. Without it those tests fail; they do not skip.
+- **The viewer's packages**: `npm ci` in `viewer/`, once. The map cannot be built, nor a
+  licence notice checked, without them.
+
+A fresh copy of the repository has no map files: they are not in git, because they are made
+from about 13 GiB of downloads. What that means:
+
+| | in a fresh copy |
+|---|---|
+| `ruff`, the map's own tests, whether the figure review is current | run in full |
+| `pytest` | runs, except about 20 tests that read the map files or the record of downloads. They skip, and the end of the run says how many and why |
+| the browser tests | run, once their browser is downloaded; they draw a small map of their own |
+| the map itself (`npm run build` in `viewer/`, then `python viewer/serve.py`) | opens, with a message that it cannot read the layers |
+| `scripts/publish.py`, and a push with the hook enabled | refuse: they must check the map files, so they work only after `scripts/build.py` |
 
 ## Every number is accounted for
 
@@ -69,6 +96,7 @@ owner has read the change and re-attested it with `/verify-figures`.
 
 ```bash
 pip install -e ".[zarr,dev]" -c constraints.txt   # the exact versions CI tests with
+(cd viewer && npm ci)                      # the map's packages; needs Node
 python -m pytest -q && ruff check .        # includes the figure gate
 python scripts/review_figures.py --list    # what a reviewer still judges by eye
 python -m pytest -q --cov                  # the same tests, counting the lines they ran

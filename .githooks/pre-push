@@ -9,6 +9,11 @@
 # an unrelated edit could block a good one. `git push --no-verify` bypasses all of
 # it, by design: the hook covers "you forgot", never "you decided to skip it" --
 # branch protection on GitHub is the gate that cannot be skipped.
+#
+# Only the figure gate, not the whole suite. GitHub runs every test on every pull request and
+# nothing merges until they pass, so a broken test cannot reach main by being pushed. And some
+# tests read index.json, which a rebuild deletes until publish.py writes it again: here they
+# would block a push that has nothing wrong. publish.py runs them all.
 # See docs/design/figure-provenance.md.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
