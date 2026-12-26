@@ -7,7 +7,8 @@ the dated class, and close-ups of the largest clusters.
 Run:  python docs/figures/src/undated_pixels.py [island]
 
 The committed image was drawn from an earlier release of WSF Tracker, which its producer no
-longer offers, so running this again gives slightly different numbers.
+longer offers, so running this again gives slightly different numbers. So the new image goes to
+data/interim/, and the committed one stays.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from matplotlib.colors import ListedColormap
 from scipy import ndimage
 
 from sensisat import zones
-from sensisat.config import ESRI_SATELLITE, FIGURES, ISLAND_BBOX
+from sensisat.config import ESRI_SATELLITE, ISLAND_BBOX, ROOT
 from sensisat.datasets import wsf, wsf_tracker as wt
 from sensisat.raster import area_km2, resample_to, to_web_mercator
 from sensisat.stats import zone_masks
@@ -117,7 +118,8 @@ def main(island: str = "Gran Canaria"):
     fig.suptitle("The 'pre-2016, undated' class — Tracker says built by 2016, WSF Evolution never saw it", fontsize=13)
     fig.text(0.5, 0.005, CAPTION, ha="center", va="bottom", fontsize=8)
     plt.tight_layout(rect=(0, 0.03, 1, 0.96))  # room for the two-line caption below
-    out = FIGURES / f"undated_pixels_{island.replace(' ', '_').lower()}.png"
+    out = ROOT / "data" / "interim" / f"undated_pixels_{island.replace(' ', '_').lower()}.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(out, dpi=110)
     print("saved", out)
     for lon, lat, ha in centres:

@@ -757,8 +757,11 @@ python scripts/analysis_08_cadastre.py           # WSF and Tracker vs the cadast
 python scripts/analysis_03_seam_factors.py       # per-island seam factors, greenhouse-masked
 python scripts/analysis_09_sizes.py              # published-layer sizes
 python docs/figures/src/m0_results.py            # the summary figure
-python docs/figures/src/undated_pixels.py        # the undated-class map
+python docs/figures/src/undated_pixels.py        # the undated-class map, drawn again in data/interim/
 ```
+
+The last one cannot draw the committed map again: that map shows a release of WSF Tracker which
+its producer no longer offers, so the numbers of a new one differ a little.
 
 Tables are written to `docs/figures/data/m0_*.csv`.
 

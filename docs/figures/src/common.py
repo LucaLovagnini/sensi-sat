@@ -28,8 +28,9 @@ from sensisat.tiles import basemap_window, mosaic, tile_bounds_3857, tile_xy
 
 DATA = RAW / "wsf_evolution"
 #: The box these figures were drawn with on 2026-09-19, in degrees: west, south, east,
-#: north. Not `ISLAND_BBOX`, which is wider and adds a kilometre of settled squares: the
-#: figures, and docs/concepts.md beside them, state what is inside this one.
+#: north. Not `ISLAND_BBOX`, which is wider and adds a square kilometre of settled land:
+#: the pictures state what is inside this one. The text of docs/concepts.md beside them is not
+#: computed from it, and differs in the last digit of the growth to 2015.
 GC_BBOX = (-15.87, 27.71, -15.33, 28.20)
 GRAN_CANARIA_TILES = [(-16, 26), (-16, 28)]
 
