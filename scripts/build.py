@@ -422,9 +422,10 @@ def accept_register(islands: list[str], named: list[str]) -> int:
     from sensisat.datasets import cadastre
 
     try:
-        for change in cadastre.changes(islands):
+        now = cadastre.on_disk(islands)             # once: what is shown is what is written
+        for change in cadastre.changes(islands, now):
             print(f"  {change}")
-        refused = cadastre.accept(islands, named)
+        refused = cadastre.accept(islands, named, now)
     except Exception as exc:
         print(f"  REFUSED: the building register is not complete. {type(exc).__name__}: {exc}")
         return 1
@@ -505,12 +506,12 @@ def _missing_rasters() -> list[str]:
 
 def main() -> int:
     args = arguments()
-    if args.accept_cadastre is not None:
-        return accept_register(args.island or sorted(ISLAND_BBOX), args.accept_cadastre)
     if IN_STAGING:
         return run(args)
     try:
         with staging.alone(PROCESSED) as lock:
+            if args.accept_cadastre is not None:
+                return accept_register(args.island or sorted(ISLAND_BBOX), args.accept_cadastre)
             program = code_hash()                       # before the copy, which takes a moment
             if staging.complete(PROCESSED):
                 print(f"  the last build was interrupted while its files moved into {PROCESSED}: moved the rest")
@@ -634,8 +635,12 @@ def run(args: argparse.Namespace) -> int:
         return 1
     if refuse_missing_islands(chosen_layers, chosen_islands):
         return 1
-    if "buildings-dated" in chosen_layers and refuse_changed_register(chosen_islands):
-        return 1
+    from sensisat.datasets import cadastre
+    register = {}
+    if "buildings-dated" in chosen_layers:
+        if refuse_changed_register(chosen_islands):
+            return 1
+        register = cadastre.files_read(chosen_islands)
 
     print(f"Building {len(chosen_layers)} layer(s) x {len(chosen_islands)} island(s) -> {PROCESSED}\n")
     records, all_gates, failed_builds = [], [], []
@@ -657,6 +662,11 @@ def run(args: argparse.Namespace) -> int:
     if failed_builds:
         # The others are built all the same, to name every failure at once.
         print(f"  INCOMPLETE: {len(failed_builds)} layer build(s) FAILED: {', '.join(failed_builds)}")
+        return 1
+
+    if register and cadastre.files_read(chosen_islands) != register:
+        # The check above counted one reading, and the layer read the files again.
+        print("  REFUSED: the files of the building register were replaced while the build ran. Build again")
         return 1
 
     # Outputs first, then the gates — two of them (the COG check aside) can only be

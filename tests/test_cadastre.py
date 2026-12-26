@@ -95,7 +95,9 @@ def register(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         content = online[Path(url).stem[-5:]]
         if content is None:
             raise OSError("the connection was lost")
-        if not dest.exists():
+        if isinstance(content, bytes):
+            dest.write_bytes(content)
+        elif not dest.exists():
             with zipfile.ZipFile(dest, "w") as zf:
                 zf.writestr(f"{dest.stem}.building.gml", content)
                 zf.writestr(f"{dest.stem}.buildingpart.gml", "never unpacked")
@@ -215,6 +217,44 @@ def test_an_archive_that_moved_to_another_address_is_still_found(register, monke
     cadastre._check_archive("35002")
 
 
+def test_making_the_index_does_not_accept_an_archive_copied_in_by_hand(register) -> None:
+    """The download step wrote down whatever file was there as the one that was downloaded."""
+    cadastre.build_index()
+    cadastre.INDEX.unlink()
+    recorded = json.dumps(cadastre._load_manifest())
+    cadastre._archive("35002").write_bytes(cadastre._archive("35001").read_bytes() + b"x")
+    with pytest.raises(RuntimeError, match="35002-A TOWN: .*is not the file in data/raw/manifest.json"):
+        cadastre.codes_for("Gran Canaria")
+    assert json.dumps(cadastre._load_manifest()) == recorded and not cadastre.INDEX.exists()
+
+
+def test_no_position_of_the_old_file_is_left_beside_the_new_one(register, monkeypatch) -> None:
+    """GDAL writes it down in a small file, which is read instead of the buildings."""
+    cadastre.build_index()
+    gml = cadastre._gml("35001")
+    gml.write_text("an older reading")
+    gml.with_suffix(".gfs").write_text("its position")
+    replace = cadastre.os.replace
+
+    def stopped_after(source, target):
+        replace(source, target)
+        if Path(target) == gml:
+            raise KeyboardInterrupt
+    monkeypatch.setattr(cadastre.os, "replace", stopped_after)
+    with pytest.raises(KeyboardInterrupt):
+        cadastre.unpack("35001")
+    assert gml.read_text() == register["35001"] and not gml.with_suffix(".gfs").exists()
+
+
+def test_a_replaced_file_is_another_reading_even_with_the_same_counts(register) -> None:
+    cadastre.build_index()
+    before = cadastre.files_read(["Gran Canaria"])
+    assert set(before) == set(register) and cadastre.files_read(["Gran Canaria"]) == before
+    gml = cadastre._gml("35002")
+    gml.write_text(gml.read_text().replace("1990", "1991"))
+    assert cadastre.files_read(["Gran Canaria"]) != before
+
+
 def test_a_province_that_answers_without_municipalities_stops_the_index(register, monkeypatch) -> None:
     """A maintenance page comes with status 200, and the index would have lost a province."""
     import requests
@@ -250,7 +290,7 @@ def test_unpacking_that_stops_halfway_leaves_no_file_to_trust(register, monkeypa
 
 
 def test_a_damaged_archive_is_named(register) -> None:
-    (cadastre.DEST / "A.ES.SDGC.BU.35003.zip").write_bytes(b"PK cut short")
+    register["35003"] = b"PK cut short"
     with pytest.raises(RuntimeError, match="35003-A TOWN: .*35003.zip is damaged .*delete it"):
         cadastre.build_index()
 

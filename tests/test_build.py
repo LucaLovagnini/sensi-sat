@@ -236,6 +236,7 @@ def test_the_building_layer_built_alone_is_still_held_to_the_shared_grid(
 
     _measure(monkeypatch)
     monkeypatch.setattr(build, "refuse_changed_register", lambda islands: False)     # the downloads are not in git
+    monkeypatch.setattr("sensisat.datasets.cadastre.files_read", lambda islands: {})
     assert _run_main(monkeypatch, tmp_path, argv=["--layer", "buildings-dated"], build_one=build_one) == code
     out = capsys.readouterr().out
     assert out.count("grid-alignment     buildings-dated") >= 8
@@ -499,6 +500,27 @@ def test_a_file_changed_after_an_interrupted_move_is_not_overwritten(earlier, mo
     assert _files(earlier.folder) == before
 
 
+def test_a_file_changed_after_it_was_moved_stops_the_rest_of_the_move(earlier, monkeypatch):
+    """The new content is in the list too, so that a pull over a file already moved is seen."""
+    replace, moved = staging.os.replace, []
+
+    def stopped_after_three(source, target):
+        replace(source, target)
+        moved.append(Path(target))
+        if len(moved) == 4:                                         # the list, and three files
+            raise KeyboardInterrupt
+    with monkeypatch.context() as during, pytest.raises(KeyboardInterrupt):
+        during.setattr(staging.os, "replace", stopped_after_three)
+        earlier()
+    moved[-1].write_text("from a pull")
+    before = _files(earlier.folder)
+    with pytest.raises(staging.Edited, match=str(moved[-1].relative_to(earlier.folder))):
+        staging.complete(earlier.folder)
+    assert _files(earlier.folder) == before
+    moved[-1].write_text("this build")
+    assert staging.complete(earlier.folder)
+
+
 def test_one_island_is_not_built_where_the_others_have_no_file(earlier, capsys):
     """In a new clone: the statistics of all islands are in git, and no raster is."""
     (earlier.folder / "statistics" / "layers.json").write_text(json.dumps({"density-trend": dict.fromkeys(ISLANDS, {})}))
@@ -529,7 +551,8 @@ def test_the_second_process_works_in_the_copy_and_holds_the_lock_too(tmp_path, m
     folder, script = tmp_path / "processed", tmp_path / "build.py"
     folder.mkdir()
     script.write_text("import time; from pathlib import Path; from sensisat import layers\n"
-                      "Path(__file__).with_name('says').write_text(str(layers.PROCESSED)); time.sleep(2)")
+                      "Path(__file__).with_name('says').write_text(str(layers.PROCESSED))\n"
+                      "while not Path(__file__).with_name('end').exists(): time.sleep(0.05)")
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     monkeypatch.setattr(build, "PROCESSED", folder)
     monkeypatch.setattr(build, "__file__", str(script))
@@ -539,9 +562,12 @@ def test_the_second_process_works_in_the_copy_and_holds_the_lock_too(tmp_path, m
         second.start()
         while not (tmp_path / "says").exists() and second.is_alive():
             time.sleep(0.05)
-    with pytest.raises(BlockingIOError), staging.alone(folder):
-        pass
-    second.join()
+    try:
+        with pytest.raises(BlockingIOError), staging.alone(folder):
+            pass
+    finally:
+        (tmp_path / "end").touch()                                  # it runs until it is told to end
+        second.join()
     assert (tmp_path / "says").read_text() == str(staging.folder(folder))
     with staging.alone(folder):
         pass
@@ -565,6 +591,7 @@ def _register(monkeypatch, now: dict, accepted: dict, tmp_path) -> Path:
     record.write_text(json.dumps({"Tenerife": accepted, "La Palma": {"38037": _count(10)}}))
     monkeypatch.setattr(cadastre, "RECORD", record)
     monkeypatch.setattr(cadastre, "_check_archive", lambda code: None)
+    monkeypatch.setattr(cadastre, "files_read", lambda islands: {"38023": 1})
     monkeypatch.setattr(cadastre, "unpack", lambda code: None)
     monkeypatch.setattr(cadastre, "codes_for", lambda island: sorted(now))
     monkeypatch.setattr(cadastre, "count_buildings", now.__getitem__)
@@ -614,6 +641,18 @@ def test_the_accepted_register_is_built(seam, monkeypatch, tmp_path):
     assert built == [("buildings-dated", "Tenerife")]
 
 
+def test_a_register_replaced_while_the_build_runs_stops_it(seam, monkeypatch, tmp_path, capsys):
+    """The layer reads the files again after they were checked, so it could draw another reading."""
+    _register(monkeypatch, {"38023": 5}, {"38023": 5}, tmp_path)
+    readings = iter([{"38023": 1}, {"38023": 2}])
+    monkeypatch.setattr("sensisat.datasets.cadastre.files_read", lambda islands: next(readings))
+    before = _files(tmp_path)
+    assert _run_main(monkeypatch, tmp_path, argv=["--layer", "buildings-dated", "--island", "Tenerife"],
+                     write_mosaics=_forbidden) == 1
+    assert "were replaced while the build ran" in capsys.readouterr().out
+    assert _files(tmp_path) == before
+
+
 def test_another_layer_does_not_ask_about_the_register(seam, monkeypatch, tmp_path):
     monkeypatch.setattr(build, "refuse_changed_register", _forbidden)
     _measure(monkeypatch)
@@ -647,6 +686,22 @@ def test_a_new_reading_is_accepted_on_purpose(seam, monkeypatch, tmp_path, capsy
     assert json.loads(record.read_text()) == {"Tenerife": {code: _count(n) for code, n in now.items()},
                                               "La Palma": {"38037": _count(10)}}
     assert build.refuse_changed_register(["Tenerife"]) is False
+
+
+def test_what_is_accepted_is_the_reading_that_was_shown(seam, monkeypatch, tmp_path, capsys):
+    """And two commands at the same moment do not write over each other."""
+    from sensisat.datasets import cadastre
+    record = _register(monkeypatch, {"38023": 101}, {"38023": 100}, tmp_path)
+    before = record.read_text()
+    with staging.alone(build.PROCESSED):
+        assert _accept(monkeypatch, tmp_path) == 1
+    assert record.read_text() == before
+
+    later = iter([_count(101), _count(102), _count(103)])
+    monkeypatch.setattr(cadastre, "count_buildings", lambda code: next(later))
+    assert _accept(monkeypatch, tmp_path) == 0
+    assert "has 101 buildings" in capsys.readouterr().out
+    assert json.loads(record.read_text())["Tenerife"] == {"38023": _count(101)}
 
 
 @pytest.mark.parametrize("now, code", [(1050, 0), (951, 0), (949, 1), (_count(1000, 951), 0), (_count(1000, 949), 1),
