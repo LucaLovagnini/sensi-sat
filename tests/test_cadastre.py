@@ -246,13 +246,15 @@ def test_no_position_of_the_old_file_is_left_beside_the_new_one(register, monkey
     assert gml.read_text() == register["35001"] and not gml.with_suffix(".gfs").exists()
 
 
-def test_a_replaced_file_is_another_reading_even_with_the_same_counts(register) -> None:
-    cadastre.build_index()
-    before = cadastre.files_read(["Gran Canaria"])
-    assert set(before) == set(register) and cadastre.files_read(["Gran Canaria"]) == before
+def test_a_file_replaced_after_it_was_counted_is_named_even_with_the_same_counts(register) -> None:
+    cadastre.on_disk(["Gran Canaria"])
+    assert cadastre.replaced_since_counted() == []
     gml = cadastre._gml("35002")
     gml.write_text(gml.read_text().replace("1990", "1991"))
-    assert cadastre.files_read(["Gran Canaria"]) != before
+    cadastre._gml("35003").unlink()
+    assert cadastre.replaced_since_counted() == ["35002", "35003"]
+    cadastre.on_disk(["Gran Canaria"])                              # unpacks both again, and counts those
+    assert cadastre.replaced_since_counted() == []
 
 
 def test_a_province_that_answers_without_municipalities_stops_the_index(register, monkeypatch) -> None:

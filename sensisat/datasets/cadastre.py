@@ -406,6 +406,10 @@ def _overlaps(a, b) -> bool:
 # ---------------------------------------------------------------------------
 # Is everything there? The reading compared with the last accepted one
 # ---------------------------------------------------------------------------
+#: The checksum of each file as it was counted, for `replaced_since_counted`.
+_counted: dict[str, int] = {}
+
+
 def count_buildings(code: str) -> dict[str, int]:
     """How many buildings the file of one municipality holds, and how many of them have a year.
 
@@ -414,6 +418,7 @@ def count_buildings(code: str) -> dict[str, int]:
     """
     gml = _whole_gml(code)
     text = gml.read_bytes()
+    _counted[code] = zlib.crc32(text)
     if not (buildings := text.count(b"<bu-ext2d:Building ")):
         raise ValueError(f"{gml} holds no buildings, and every municipality has some")
     return {"buildings": buildings, "dated": len(re.findall(rb":beginning>\d{4}", text))}
@@ -459,6 +464,7 @@ def on_disk(islands: list[str]) -> dict[str, dict[str, dict[str, int]]]:
     """
     codes = {island: codes_for(island) for island in islands}
     counts = {}
+    _counted.clear()
     for code in sorted(set().union(*codes.values())):
         _check_archive(code)
         unpack(code)
@@ -466,9 +472,10 @@ def on_disk(islands: list[str]) -> dict[str, dict[str, dict[str, int]]]:
     return {island: {code: counts[code] for code in codes[island]} for island in islands}
 
 
-def files_read(islands: list[str]) -> dict[str, int]:
-    """The checksum of each file the buildings of these islands are drawn from."""
-    return {code: zlib.crc32(_gml(code).read_bytes()) for island in islands for code in codes_for(island)}
+def replaced_since_counted() -> list[str]:
+    """The municipalities whose file is not the one `on_disk` counted last."""
+    return [code for code, checksum in _counted.items()
+            if not _gml(code).exists() or zlib.crc32(_gml(code).read_bytes()) != checksum]
 
 
 def changes(islands: list[str], now: dict | None = None) -> list[Change]:

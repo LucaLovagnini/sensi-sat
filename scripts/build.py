@@ -636,11 +636,8 @@ def run(args: argparse.Namespace) -> int:
     if refuse_missing_islands(chosen_layers, chosen_islands):
         return 1
     from sensisat.datasets import cadastre
-    register = {}
-    if "buildings-dated" in chosen_layers:
-        if refuse_changed_register(chosen_islands):
-            return 1
-        register = cadastre.files_read(chosen_islands)
+    if "buildings-dated" in chosen_layers and refuse_changed_register(chosen_islands):
+        return 1
 
     print(f"Building {len(chosen_layers)} layer(s) x {len(chosen_islands)} island(s) -> {PROCESSED}\n")
     records, all_gates, failed_builds = [], [], []
@@ -664,9 +661,10 @@ def run(args: argparse.Namespace) -> int:
         print(f"  INCOMPLETE: {len(failed_builds)} layer build(s) FAILED: {', '.join(failed_builds)}")
         return 1
 
-    if register and cadastre.files_read(chosen_islands) != register:
+    if "buildings-dated" in chosen_layers and (replaced := cadastre.replaced_since_counted()):
         # The check above counted one reading, and the layer read the files again.
-        print("  REFUSED: the files of the building register were replaced while the build ran. Build again")
+        print(f"  REFUSED: files of the building register were replaced while the build ran: {', '.join(replaced)}. "
+              "Build again")
         return 1
 
     # Outputs first, then the gates — two of them (the COG check aside) can only be

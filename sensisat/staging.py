@@ -91,6 +91,10 @@ def complete(processed: Path) -> bool:
     if not swap.exists():
         return False
     names = json.loads(swap.read_text())
+    if not all(isinstance(contents, list) for contents in names["moved"].values()):
+        raise Edited(f"a build of an earlier version was interrupted while its files moved into {processed}. Do not "
+                     f"delete {folder(processed)}: it holds files that are nowhere else. Move those that {swap.name} "
+                     "names from there to the same place in the real folder, then delete it and run this again")
     # A file that is no longer in the copy was moved before the interruption. Those have their
     # new content in the real folder, and those that are left the old one, or someone changed them.
     left = [name for name in names["moved"] if (folder(processed) / name).exists()]
