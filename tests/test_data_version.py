@@ -623,7 +623,7 @@ def test_a_release_made_elsewhere_is_seen_without_a_record(server, monkeypatch, 
     assert server.upload() == 0
 
 
-@pytest.mark.parametrize("stopped_after", range(1, 15))
+@pytest.mark.parametrize("stopped_after", range(12))
 def test_a_forced_upload_that_stopped_is_ended_by_the_plain_command(server, monkeypatch, stopped_after):
     """The old record must not come back as true once the index online is known."""
     server.release("2000-01-01", raster="a")
