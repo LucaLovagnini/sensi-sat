@@ -9,13 +9,15 @@ tests are about which records survive, not about the numbers in them.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 from pathlib import Path
 
 import pytest
+from rasterio.transform import Affine
 
-from sensisat import qa
+from sensisat import half_made, qa
 from sensisat.config import PROCESSED, ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -147,9 +149,10 @@ def test_a_record_for_a_name_that_is_not_an_island_is_dropped(seam, monkeypatch,
     assert "'Tenerife (old name)', which is not an island here" in capsys.readouterr().out
 
 
-def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=False,
+def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(),
               gate_passes=True, figure_gate=0, sync=lambda check: 0, argv=None,
-              layer_steps=None, missing=(), build_one=None, write_statistics=None) -> int:
+              layer_steps=None, missing=(), build_one=None, write_statistics=None,
+              write_mosaics=lambda records, stats: ([], [])) -> int:
     """`main()` for one layer on every island, with every step that needs rasters or
     rewrites documents replaced. Each step passes unless a test says otherwise, so only
     the failure under test can make the exit code non-zero. `argv` replaces the whole
@@ -159,10 +162,11 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=Fals
     layer = "density-trend"          # not on the shared 10 m grid, so no alignment gate
     assert build.layers.LAYERS[layer].resolution_m != 10
 
-    def one(name, island, *, skip_existing=False):
+    def one(name, island, replacing):
         if island in failing_builds:
             raise OSError("the satellite source is offline")
-        return None if skipped else {"layer": name, "island": island, "gates": []}
+        replacing()
+        return {"layer": name, "island": island, "gates": []}
 
     def gate(_path):
         return qa.Gate("stub", layer, "archipelago", gate_passes, 1.0, "stub")
@@ -173,7 +177,7 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(), skipped=Fals
         return sizes
 
     steps = {"build_one": build_one or one, "write_statistics": write_statistics or (lambda records: {}),
-             "write_mosaics": lambda records, stats: ([], []),
+             "write_mosaics": write_mosaics,
              "write_catalog": lambda stats: tmp_path / "catalog.json"}
     for name, step in steps.items():
         monkeypatch.setattr(build, name, layer_steps or step)
@@ -207,37 +211,25 @@ def test_a_failed_seam_measurement_makes_the_exit_code_non_zero(
 
 def test_a_failed_layer_build_makes_the_exit_code_non_zero_by_itself(
         seam, monkeypatch, tmp_path, capsys):
-    """Every gate passes, because gates only run on what was built. The run used to
-    exit 0 here, with the older island file inside a freshly assembled mosaic."""
+    """No gate fails, because gates only run on what was built. The run used to exit 0
+    here, with the older island file inside a freshly assembled mosaic."""
     _measure(monkeypatch)
-    assert _run_main(monkeypatch, tmp_path, failing_builds=["Tenerife"]) == 1
+    assert _run_main(monkeypatch, tmp_path, failing_builds=["Tenerife"], write_mosaics=_forbidden) == 1
     out = capsys.readouterr().out
-    assert "2/2 gates passed" in out
     assert "INCOMPLETE: 1 layer build(s) FAILED: density-trend / Tenerife." in out
+    assert "INCOMPLETE: density-trend is half made: Tenerife still from an earlier build" in out
 
 
-@pytest.mark.parametrize("slip, code", [(0, 0), (1, 2)], ids=["nested", "one-pixel-off"])
-def test_the_building_layer_built_alone_is_still_held_to_the_shared_grid(
-        seam, monkeypatch, tmp_path, capsys, slip, code):
-    """The alignment check used to compare the layers built together. The 5 m layer has no
-    other layer like it, and is usually built alone, so it needs a check of its own."""
-    from types import SimpleNamespace
-
-    from rasterio.transform import Affine
-
-    from sensisat.grid import for_island, split
-
-    def build_one(name, island, *, skip_existing=False):
-        transform, shape = split(*for_island(island), 2)
-        built = SimpleNamespace(transform=transform * Affine.translation(slip, 0),
-                                data=SimpleNamespace(shape=shape))
-        return {"layer": name, "island": island, "gates": [], "built": built}
-
-    _measure(monkeypatch)
-    assert _run_main(monkeypatch, tmp_path, argv=["--layer", "buildings-dated"], build_one=build_one) == code
-    out = capsys.readouterr().out
-    assert out.count("grid-alignment     buildings-dated") >= 8
-    assert "grid-alignment 8" in out
+@pytest.mark.parametrize("slip, kept", [(0, True), (1, False)], ids=["nested", "one-pixel-off"])
+def test_the_building_layer_built_alone_is_still_held_to_the_shared_grid(island_build, monkeypatch, slip, kept):
+    """The alignment check compares the layers built together. The 5 m layer has no other
+    layer like it, and is usually built alone, so it needs a check of its own."""
+    folder, built = island_build
+    moved = dataclasses.replace(built, transform=built.transform * Affine.translation(slip, 0))
+    monkeypatch.setattr(build.layers, "build", lambda layer, island: moved)
+    record = build.build_one("buildings-dated", "La Graciosa")
+    assert [g.passed for g in record["gates"] if g.gate == "grid-alignment"] == [kept]
+    assert (folder / "la-graciosa.tif").exists() == kept
 
 
 def test_an_unreadable_seam_file_does_not_stop_the_steps_after_it(seam, monkeypatch, tmp_path, capsys):
@@ -257,10 +249,9 @@ def test_an_unreadable_seam_file_does_not_stop_the_steps_after_it(seam, monkeypa
     assert "the FIGURE GATE FAILED" in out
 
 
-def test_the_statistics_are_written_once_after_every_layer(seam, monkeypatch, tmp_path):
-    """The layer to 2015 reads what it needs to know about its places from their file. It used
-    to read the record in layers.json, so that was written, and the index deleted, halfway: a
-    run that stopped there left a preview without its local data (issue #69)."""
+def test_an_islands_statistics_are_written_as_soon_as_it_is_built(seam, monkeypatch, tmp_path):
+    """And the index is a copy of the statistics, so it goes the moment they change. The layer
+    from 2016 comes first, because the one to 2015 is drawn from its files."""
     from types import SimpleNamespace
 
     from sensisat.grid import for_island
@@ -269,7 +260,8 @@ def test_the_statistics_are_written_once_after_every_layer(seam, monkeypatch, tm
     (tmp_path / "index.json").write_text("{}")
     steps = []
 
-    def build_one(name, island, *, skip_existing=False):
+    def build_one(name, island, replacing):
+        replacing()
         steps.append((name, (tmp_path / "index.json").exists()))
         transform, shape = for_island(island)
         return {"layer": name, "island": island, "gates": [],
@@ -281,9 +273,416 @@ def test_the_statistics_are_written_once_after_every_layer(seam, monkeypatch, tm
     code = _run_main(monkeypatch, tmp_path, build_one=build_one, write_statistics=written,
                      argv=["--layer", "settlement-era-a", "--layer", "settlement-era-b", "--island", "Tenerife"])
     assert code == 0
-    assert steps == [("settlement-era-b", True), ("settlement-era-a", True),
-                     ("written", {"settlement-era-a", "settlement-era-b"})]
-    assert not (tmp_path / "index.json").exists()
+    assert steps == [("settlement-era-b", True), ("written", {"settlement-era-b"}),
+                     ("settlement-era-a", False), ("written", {"settlement-era-a"})]
+
+
+# ---------------------------------------------------------------------------
+# An island file and its statistics stay together (issues #58 and #70)
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def island_build(seam, tmp_path, monkeypatch):
+    """`build_one` for the building layer of La Graciosa, on its real grid but with one block
+    of buildings. Returns the layer's folder and the array, which a test may spoil."""
+    import numpy as np
+
+    from sensisat.grid import for_island, split
+
+    transform, shape = split(*for_island("La Graciosa"), 2)
+    years = np.zeros(shape, "uint8")
+    years[400:500, 400:500] = 91                                                      # 1990
+    built = build.layers.Built(data=years, transform=transform, crs="EPSG:4326", band_descriptions=["year"],
+                               properties={"extent_by_year": build.layers.extent_by_year(years, transform)})
+    monkeypatch.setattr(build.layers, "build", lambda layer, island: built)
+    monkeypatch.setattr(build, "per_zone", lambda *a: None)
+    # It reads the protected areas, which are not in git.
+    monkeypatch.setattr(build.qa, "negative_control", lambda *a: qa.Gate("x", *a[:2], True, None, "", skipped=True))
+    return tmp_path / "buildings-dated", built
+
+
+def test_an_island_file_that_passes_takes_its_name_and_leaves_nothing_else(island_build):
+    folder, built = island_build
+    record = build.build_one("buildings-dated", "La Graciosa")
+    assert build.failures(record["gates"]) == []
+    assert [p.name for p in folder.iterdir()] == ["la-graciosa.tif"]
+    assert qa.readback(folder / "la-graciosa.tif", built.data, "x", "y", nodata=0).passed
+
+
+def test_the_record_is_written_before_the_file_is_replaced_and_only_then(island_build, monkeypatch):
+    """After it, a build killed between the two would leave a new file that no record knows."""
+    folder, _ = island_build
+    folder.mkdir()
+    (folder / "la-graciosa.tif").write_text("the earlier one")
+    seen = []
+    build.build_one("buildings-dated", "La Graciosa",
+                    lambda: seen.append((folder / "la-graciosa.tif").read_text()))
+    assert seen == ["the earlier one"]
+    monkeypatch.setattr(build.qa, "growth_only", lambda *a: qa.Gate("growth", "x", "y", False, 1.0, "none"))
+    build.build_one("buildings-dated", "La Graciosa", _forbidden)
+
+
+@pytest.mark.parametrize("trouble", ["a gate fails", "the statistics fail", "stopped by hand"])
+def test_an_island_file_that_is_not_checked_does_not_replace_the_good_one(island_build, monkeypatch, trouble):
+    folder, _ = island_build
+    folder.mkdir()
+    (folder / "la-graciosa.tif").write_text("the good one")
+    if trouble == "a gate fails":
+        monkeypatch.setattr(build.qa, "growth_only", lambda *a: qa.Gate("growth", "x", "y", False, 1.0, "none"))
+        assert len(build.failures(build.build_one("buildings-dated", "La Graciosa")["gates"])) == 1
+    else:
+        error = KeyboardInterrupt if trouble == "stopped by hand" else OSError
+
+        def fails(*args):
+            raise error
+        monkeypatch.setattr(build, "per_zone", fails)
+        with pytest.raises(error):
+            build.build_one("buildings-dated", "La Graciosa")
+    assert _files(folder) == {"la-graciosa.tif": "the good one"}
+
+
+def test_an_island_that_fails_a_gate_keeps_its_earlier_statistics(seam, monkeypatch, tmp_path, capsys):
+    """Its file is the earlier one, so the statistics must be too."""
+    _measure(monkeypatch)
+    written = []
+
+    def build_one(name, island, replacing):
+        gate = qa.Gate("read-back", name, island, island != "Tenerife", 1.0, "file == array")
+        if gate.passed:
+            replacing()
+        return {"layer": name, "island": island, "gates": [gate]}
+    assert _run_main(monkeypatch, tmp_path, build_one=build_one,
+                     write_statistics=lambda records: written.extend(r["island"] for r in records) or {}) == 1
+    assert written == ISLANDS[:-1]
+    assert "Tenerife       NOT KEPT, it failed read-back" in capsys.readouterr().out
+
+
+def _record(island, headline, properties):
+    from types import SimpleNamespace
+    return {"layer": "buildings-dated", "island": island, "headline_km2": headline, "MiB": 1.0,
+            "built": SimpleNamespace(properties=properties), "statistics": None}
+
+
+def test_a_statistics_write_that_stops_halfway_leaves_the_old_file(seam, monkeypatch):
+    path = seam.with_name("layers.json")
+    build.write_statistics([_record("Tenerife", 1.0, {})])
+    before, real = path.read_text(), Path.write_text
+
+    def interrupted(path, text, *args, **kwargs):
+        real(path, text[:20], *args, **kwargs)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(Path, "write_text", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        build.write_statistics([_record("Tenerife", 2.0, {})])
+    assert path.read_text() == before
+    assert sorted(p.name for p in seam.parent.iterdir()) == ["layers.json", "seam.json"]
+
+
+# ---------------------------------------------------------------------------
+# A layer with islands of two builds (issue #58, sensisat/half_made.py)
+# ---------------------------------------------------------------------------
+
+LAYER = "settlement-era-b"
+ONE = ["--layer", LAYER, "--no-seam"]
+
+
+@pytest.fixture
+def builds(seam, tmp_path, monkeypatch):
+    """`run(*arguments, stop=island, offline=islands)`: a build whose island files are lines of
+    text, stopped by hand when it reaches `stop`. Every file is there from an earlier build.
+    Returns the exit code (None if stopped), the islands it built and the layers it joined."""
+    from types import SimpleNamespace
+
+    from sensisat.grid import for_island
+
+    (tmp_path / "inputs").mkdir()
+    (tmp_path / "inputs" / "register.zip").write_text("the first reading")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "build.py").write_text("the code")
+    monkeypatch.setattr(half_made, "ROOT", tmp_path)
+    monkeypatch.setattr(half_made, "RAW", tmp_path / "inputs")
+    monkeypatch.setattr(half_made, "ZONES", tmp_path / "zones")
+    monkeypatch.setattr(build.qa, "fits_layer", lambda path, spec: None)
+    monkeypatch.setattr(build.qa, "grid_alignment", lambda island, grids: [])
+    (tmp_path / "statistics" / "layers.json").write_text("{}")
+    for layer in (LAYER, "settlement-era-a"):
+        for island in ISLANDS:
+            build.island_file(layer, island).parent.mkdir(exist_ok=True)
+            build.island_file(layer, island).write_text("an earlier build")
+
+    def run(*arguments, stop=None, offline=(), join_gates=()):
+        built, joined = [], []
+
+        def build_one(layer, island, replacing):
+            if island in offline:
+                raise OSError("the satellite source is offline")
+            if island == stop:
+                raise KeyboardInterrupt
+            replacing()
+            build.island_file(layer, island).write_text("this build")
+            built.append(island)
+            transform, shape = for_island(island)
+            return {"layer": layer, "island": island, "gates": [],
+                    "built": SimpleNamespace(transform=transform, data=SimpleNamespace(shape=shape))}
+
+        def join(records, stats):
+            if stop == "the mosaics":
+                raise KeyboardInterrupt
+            joined.extend(r["layer"] for r in records)
+            return [], list(join_gates)
+        try:
+            code = _run_main(monkeypatch, tmp_path, argv=list(arguments), build_one=build_one, write_mosaics=join)
+        except KeyboardInterrupt:
+            code = None
+        return code, built, joined
+    return run
+
+
+def test_a_stopped_build_is_finished_and_nothing_of_the_one_before_is_left(builds, capsys):
+    """The islands it had not reached hold an earlier file that agrees with its own earlier
+    statistics, so they used to be passed over: two readings in one map, and exit 0."""
+    assert builds(*ONE, stop="Lanzarote") == (None, ISLANDS[:6], [])
+    assert builds(*ONE, "--skip-existing") == (0, ISLANDS[6:], [LAYER])
+    assert {build.island_file(LAYER, i).read_text() for i in ISLANDS} == {"this build"}
+    assert half_made.recorded(build.PROCESSED) == {}
+
+
+@pytest.mark.parametrize("again", [ONE, [*ONE, "--skip-existing"]], ids=["in full", "finishing"])
+def test_a_layer_stays_half_made_when_the_next_try_fails(builds, capsys, again):
+    """Stopped after El Hierro and tried again with the source offline: the record went, and
+    `--catalog-only` joined one new island and seven old ones, with every gate passing."""
+    builds(*ONE, stop="Fuerteventura")
+    assert builds(*again, offline=ISLANDS) == (1, [], [])
+    capsys.readouterr()
+    assert builds("--catalog-only") == (1, [], [])
+    assert (f"REFUSED: {LAYER} is half made: {', '.join(ISLANDS[1:])} still from an earlier build. Finish it with "
+            f"python scripts/build.py --layer {LAYER} --no-seam --skip-existing\n") in capsys.readouterr().out
+    assert builds(*ONE, "--skip-existing") == (0, ISLANDS[1:], [LAYER])
+
+
+def test_a_build_that_replaced_nothing_leaves_no_record(builds):
+    """`--all` stopped at 0 of 56 files used to block every other build."""
+    assert builds(*ONE, stop=ISLANDS[0]) == (None, [], [])
+    assert half_made.recorded(build.PROCESSED) == {}
+
+
+def test_another_layer_is_built_and_joined_but_not_the_catalogue(builds, monkeypatch, capsys):
+    builds(*ONE, stop="Lanzarote")
+    other = ["--layer", "settlement-era-a", "--no-seam"]
+    assert builds(*other) == (1, ISLANDS, ["settlement-era-a"])
+    assert f"INCOMPLETE: {LAYER} is half made: Lanzarote, Tenerife still" in capsys.readouterr().out
+    # Finishing the first one puts both in the catalogue.
+    assert builds(*ONE, "--skip-existing") == (0, ISLANDS[6:], ["settlement-era-a", LAYER])
+    assert half_made.recorded(build.PROCESSED) == {}
+
+
+def test_a_build_stopped_before_its_mosaics_is_joined_later(builds):
+    """Its islands are whole, so any run that joins may do it."""
+    assert builds(*ONE, stop="the mosaics") == (None, ISLANDS, [])
+    assert half_made.recorded(build.PROCESSED) == {LAYER: []}
+    assert builds(*ONE, "--skip-existing") == (0, [], [LAYER])
+    builds(*ONE, stop="the mosaics")
+    assert builds("--catalog-only")[0] == 0
+    assert half_made.recorded(build.PROCESSED) == {}
+
+
+def test_a_map_that_fails_its_checks_is_not_ready_until_the_layer_is_built_again(builds):
+    """Old statistics put back by git, say: the check of the map against them sees it."""
+    bad = [qa.Gate("statistics", LAYER, "archipelago", False, 1.0, "mosaic areas == summed statistics")]
+    assert builds(*ONE, join_gates=bad)[0] == 2
+    assert half_made.recorded(build.PROCESSED) == {LAYER: []}
+    assert builds(*ONE) == (0, ISLANDS, [LAYER])
+    assert half_made.recorded(build.PROCESSED) == {}
+
+
+@pytest.mark.parametrize("change, said", [("inputs/register.zip", "inputs/register.zip"), ("scripts/build.py", "the code"),
+                                          (f"{LAYER}/half-made.json~", "which cannot be read")])
+def test_a_build_is_not_finished_from_other_inputs_or_code(builds, tmp_path, capsys, change, said):
+    """Or when its record is cut short. All of it is made again, and the reason is said."""
+    builds(*ONE, stop="Lanzarote")
+    (tmp_path / change).write_text("")
+    assert builds(*ONE, "--skip-existing", stop="La Palma")[1] == ISLANDS[:5]
+    out = capsys.readouterr().out
+    assert said in out and "Building all of it again" in out
+    # And what the first build made no longer counts.
+    assert half_made.recorded(build.PROCESSED) == {LAYER: ISLANDS[5:]}
+
+
+def test_an_input_the_build_downloads_does_not_stop_it_from_being_finished(builds, tmp_path):
+    builds(*ONE, stop="Lanzarote")
+    (tmp_path / "inputs" / "another.tif").write_text("downloaded")
+    assert builds(*ONE, "--skip-existing")[1] == ISLANDS[6:]
+
+
+def test_building_some_islands_does_not_finish_the_others(builds, capsys):
+    builds(*ONE, stop="Fuerteventura")
+    assert builds(*ONE, "--island", "Tenerife") == (1, ["Tenerife"], [])
+    assert half_made.recorded(build.PROCESSED) == {LAYER: ISLANDS[1:-1]}
+
+
+def test_without_a_stopped_build_everything_asked_for_is_built(builds):
+    assert builds(*ONE, "--skip-existing") == (0, ISLANDS, [LAYER])
+
+
+def test_the_command_to_finish_names_the_islands_that_were_asked_for(builds):
+    builds(*ONE, "--island", "La Palma", "--island", "Tenerife", stop="Tenerife")
+    assert half_made.unfinished(build.PROCESSED)[LAYER].endswith(
+        f"--layer {LAYER} --island 'La Palma' --island 'Tenerife' --no-seam --skip-existing")
+
+
+def test_two_builds_do_not_run_at_the_same_time(builds, capsys):
+    import fcntl
+    import os
+    other = os.open(build.PROCESSED, os.O_RDONLY)
+    fcntl.flock(other, fcntl.LOCK_EX)
+    assert builds(*ONE) == (1, [], [])
+    assert "another build is running here" in capsys.readouterr().out
+    os.close(other)                                 # as when that process ends, however it does
+    assert builds(*ONE)[0] == 0
+
+
+@pytest.mark.parametrize("missing, said", [(ISLANDS[1:], "is half made"), ([], "is built and not joined")])
+def test_nothing_is_published_while_a_layer_waits(builds, monkeypatch, tmp_path, capsys, missing, said):
+    import publish
+    (tmp_path / "catalog.json").write_text("{}")
+    half_made.begin(tmp_path, LAYER, ISLANDS, half_made.made_from())
+    for island in set(ISLANDS) - set(missing):
+        half_made.done(tmp_path, LAYER, island)
+    monkeypatch.setattr(publish, "PROCESSED", tmp_path)
+    monkeypatch.setattr(publish, "build_bundle", _forbidden)
+    monkeypatch.setattr(sys, "argv", ["publish.py"])
+    assert publish.main() == 3
+    assert f"{LAYER} {said}" in capsys.readouterr().out
+    assert build.catalog.is_local_clutter(half_made.path(tmp_path, LAYER).name)
+
+
+# ---------------------------------------------------------------------------
+# The building register has to be the accepted one (issue #70)
+# ---------------------------------------------------------------------------
+
+def _count(buildings: int, dated: int | None = None) -> dict:
+    return {"buildings": buildings, "dated": buildings if dated is None else dated}
+
+
+def _register(monkeypatch, now: dict, accepted: dict, tmp_path) -> Path:
+    """The cadastre on disk and the accepted record, for Tenerife, as {municipality: counts}."""
+    from sensisat.datasets import cadastre
+
+    now = {code: n if isinstance(n, dict) else _count(n) for code, n in now.items()}
+    accepted = {code: _count(n) for code, n in accepted.items()}
+    record = tmp_path / "cadastre_buildings.json"
+    record.write_text(json.dumps({"Tenerife": accepted, "La Palma": {"38037": _count(10)}}))
+    monkeypatch.setattr(cadastre, "RECORD", record)
+    monkeypatch.setattr(cadastre, "build_index", dict)
+    monkeypatch.setattr(cadastre, "unpack", lambda code: None)
+    monkeypatch.setattr(cadastre, "codes_for", lambda island: sorted(now))
+    monkeypatch.setattr(cadastre, "count_buildings", now.__getitem__)
+    return record
+
+
+def _forbidden(*args, **kwargs):
+    raise AssertionError("the run went on")
+
+
+def _built(monkeypatch, tmp_path, arguments) -> tuple[int, list]:
+    """The exit code and every island file the run tried to build. Recorded, because the run
+    catches an error raised in a layer build and goes on."""
+    tried = []
+
+    def build_one(layer, island, replacing):
+        tried.append((layer, island))
+        raise OSError("not built in this test")
+    return _run_main(monkeypatch, tmp_path, argv=arguments, build_one=build_one), tried
+
+
+def test_a_missing_town_stops_the_build_before_it_writes_anything(seam, monkeypatch, tmp_path, capsys):
+    _register(monkeypatch, {"38023": 30_000}, {"38023": 30_000, "38038": 33_000}, tmp_path)
+    before = _files(tmp_path)
+    arguments = ["--layer", "loss-events", "--layer", "buildings-dated", "--island", "Tenerife"]
+    assert _built(monkeypatch, tmp_path, arguments) == (1, [])
+    out = capsys.readouterr().out
+    assert "REFUSED: Tenerife: 38038 is GONE, with its 33,000 buildings" in out
+    assert "build.py --accept-cadastre 38038 --island Tenerife\n" in out
+    assert _files(tmp_path) == before
+
+
+def test_a_register_that_cannot_be_read_stops_the_build(seam, monkeypatch, tmp_path, capsys):
+    _register(monkeypatch, {"38023": 1}, {"38023": 1}, tmp_path)
+
+    def broken(code):
+        raise FileNotFoundError("38023 is cut short")
+    monkeypatch.setattr("sensisat.datasets.cadastre.count_buildings", broken)
+    assert _built(monkeypatch, tmp_path, ["--layer", "buildings-dated"]) == (1, [])
+    assert "REFUSED: the building register is not complete" in capsys.readouterr().out
+
+
+def test_the_accepted_register_is_built(seam, monkeypatch, tmp_path):
+    """The control for the two tests above: they see a build when there is one."""
+    _register(monkeypatch, {"38023": 5}, {"38023": 5}, tmp_path)
+    _, built = _built(monkeypatch, tmp_path, ["--layer", "buildings-dated", "--island", "Tenerife"])
+    assert built == [("buildings-dated", "Tenerife")]
+
+
+def test_another_layer_does_not_ask_about_the_register(seam, monkeypatch, tmp_path):
+    monkeypatch.setattr(build, "refuse_changed_register", _forbidden)
+    _measure(monkeypatch)
+    assert _run_main(monkeypatch, tmp_path) == 0
+
+
+def _accept(monkeypatch, tmp_path, *codes: str) -> int:
+    return _run_main(monkeypatch, tmp_path, layer_steps=_forbidden,
+                     argv=["--accept-cadastre", *codes, "--island", "Tenerife"])
+
+
+def test_a_new_reading_is_accepted_on_purpose(seam, monkeypatch, tmp_path, capsys):
+    """The ordinary changes together, and each town that lost many buildings by its own code."""
+    now = {"38023": 30_100, "38038": 20_000, "38001": 90, "38002": 7}
+    record = _register(monkeypatch, now, {"38023": 30_000, "38038": 33_000, "38001": 100}, tmp_path)
+    before = record.read_text()
+    assert _accept(monkeypatch, tmp_path) == 1
+    out = capsys.readouterr().out
+    assert "38038 had 33,000 buildings, 33,000 with a year, and has 20,000 buildings, 20,000 with a year" in out
+    assert "38002 is new, with 7 buildings" in out
+    assert "--accept-cadastre 38001 38038 --island Tenerife\n" in out
+
+    # Naming one does not accept the other, and what it prints then is enough.
+    assert _accept(monkeypatch, tmp_path, "38038") == 1
+    assert record.read_text() == before
+    assert "--accept-cadastre 38001 38038 --island Tenerife\n" in capsys.readouterr().out
+
+    assert _accept(monkeypatch, tmp_path, "38001", "38038") == 0
+    assert json.loads(record.read_text()) == {"Tenerife": {code: _count(n) for code, n in now.items()},
+                                              "La Palma": {"38037": _count(10)}}
+    assert build.refuse_changed_register(["Tenerife"]) is False
+
+
+@pytest.mark.parametrize("now, code", [(1050, 0), (951, 0), (949, 1), (_count(1000, 951), 0), (_count(1000, 949), 1),
+                                       (_count(1000, 0), 1)],
+                         ids=["more", "4.9 % fewer", "5.1 % fewer", "4.9 % of the years lost", "5.1 %", "every year lost"])
+def test_a_fall_of_more_than_five_percent_must_be_named(seam, monkeypatch, tmp_path, now, code):
+    """In the buildings, or in those with a year: a register that lost its years has as many
+    buildings as before, and no other check would see it."""
+    _register(monkeypatch, {"38023": now}, {"38023": 1000}, tmp_path)
+    assert build.refuse_changed_register(["Tenerife"]) is True, "any difference stops the build"
+    assert _accept(monkeypatch, tmp_path) == code
+
+
+def test_a_new_municipality_is_a_difference_too(seam, monkeypatch, tmp_path, capsys):
+    _register(monkeypatch, {"38023": 5, "38099": 5}, {"38023": 5}, tmp_path)
+    assert build.refuse_changed_register(["Tenerife"]) is True
+    assert "changed: Tenerife: 38099 is new" in capsys.readouterr().out
+    assert _accept(monkeypatch, tmp_path) == 0
+
+
+def test_the_command_names_only_the_islands_that_were_shown_and_can_be_pasted():
+    assert build._accept_command({"35017"}, {"Gran Canaria", "Tenerife"}) == (
+        "python scripts/build.py --accept-cadastre 35017 --island 'Gran Canaria' --island Tenerife")
+
+
+def test_accepting_builds_nothing(seam, monkeypatch, tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        _run_main(monkeypatch, tmp_path, argv=["--accept-cadastre", "--all"], layer_steps=_forbidden)
+    assert "--accept-cadastre builds nothing, so it cannot be combined with --all" in capsys.readouterr().err
 
 
 def test_when_every_layer_build_fails_the_run_says_so(seam, monkeypatch, tmp_path, capsys):
@@ -292,13 +691,9 @@ def test_when_every_layer_build_fails_the_run_says_so(seam, monkeypatch, tmp_pat
     assert "INCOMPLETE: 8 layer build(s) FAILED: density-trend / El Hierro, " in capsys.readouterr().out
 
 
-def test_when_nothing_is_built_the_run_fails_even_if_the_seam_would_not(
-        seam, monkeypatch, tmp_path, capsys):
-    """A run killed after its last raster leaves every raster on disk beside the old
-    statistics, mosaics and catalogue. `--skip-existing` then builds nothing, and must
-    not report success over that."""
+def test_when_nothing_is_built_the_rest_is_not_touched(seam, monkeypatch, tmp_path, capsys):
     _measure(monkeypatch, evo30=999.0)
-    assert _run_main(monkeypatch, tmp_path, "--skip-existing", skipped=True) == 1
+    assert _run_main(monkeypatch, tmp_path, failing_builds=ISLANDS, write_mosaics=_forbidden) == 1
     assert seam.read_text() == TRACKED
     out = capsys.readouterr().out
     assert "nothing built" in out and "were not updated" in out and "--seam-only" in out
@@ -383,7 +778,7 @@ def _building_files(folder: Path, *, old: tuple[str, ...]) -> None:
 
 
 @pytest.mark.parametrize("arguments", [["--catalog-only"], ["--layer", "buildings-dated", "--island", "Tenerife"],
-                                       ["--layer", "buildings-dated", "--skip-existing"], ["--layer", "loss-events"]],
+                                       ["--layer", "loss-events"]],
                          ids=lambda a: " ".join(a))
 def test_files_of_an_earlier_version_stop_the_run_before_it_writes(seam, monkeypatch, tmp_path, capsys, arguments):
     """The island files are not in git, so a checkout can hold the 10 m ones beside the 5 m

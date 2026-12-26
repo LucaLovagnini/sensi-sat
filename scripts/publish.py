@@ -539,6 +539,16 @@ def main() -> int:
         print("data/processed/ has no catalogue — build the layers first, see scripts/build.py")
         return 1
 
+    # A record means a layer with islands of two builds, or one not joined yet.
+    from sensisat import half_made
+    if waiting := half_made.recorded(PROCESSED):
+        told = half_made.unfinished(PROCESSED)
+        for layer in waiting:
+            print("  " + told.get(layer, f"{layer} is built and not joined, or failed a check then. Join it with "
+                                         "python scripts/build.py --catalog-only; if a check fails, build it again"))
+        print("\n  refusing to assemble dist/ until every layer is whole")
+        return 3
+
     # A stale figure only does harm once it is public, and this is the last moment
     # to stop it. Checked before anything is copied, so a failure costs nothing.
     sys.path.insert(0, str(Path(__file__).resolve().parent))

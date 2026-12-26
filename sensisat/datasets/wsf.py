@@ -63,28 +63,35 @@ def tile_url(product: str, lon: int, lat: int) -> str:
 
 def available_tiles(product: str, bbox=CANARIES_BBOX) -> list[tuple[int, int]]:
     """Tiles that actually exist on the server. DLR omits all-ocean tiles."""
-    found = []
-    for lon, lat in tiles_for_bbox(bbox):
-        status, _ = head(tile_url(product, lon, lat))
-        if status == 200:
-            found.append((lon, lat))
-    return found
+    return [(lon, lat) for lon, lat in tiles_for_bbox(bbox) if _is_published(tile_url(product, lon, lat))]
+
+
+def _is_published(url: str) -> bool:
+    """Does the server have this tile? Only its "404 not found" means no, which is how it
+    answers for a tile that is all ocean. No answer, or an error, says nothing about the
+    land there: taken for "no", it would leave a hole in a layer (issue #58)."""
+    status, _ = head(url)
+    if status not in (200, 404):
+        raise ConnectionError(f"{url}: {f'HTTP {status}' if status else 'no answer'}, so nothing says whether "
+                              "this tile exists. Run again later")
+    return status == 200
 
 
 def fetch_tiles(product: str, bbox=CANARIES_BBOX, *, tiles=None, quiet: bool = False) -> list[Path]:
-    """Download every tile covering bbox. Missing tiles are skipped, not an error."""
+    """Every tile covering bbox. One already on disk needs no server; one the producer does not
+    publish is left out; any other failure stops."""
     if product not in PRODUCTS:
         raise ValueError(f"unknown product {product!r}; expected one of {sorted(PRODUCTS)}")
     dest_dir = RAW / product
     out: list[Path] = []
     for lon, lat in (tiles if tiles is not None else tiles_for_bbox(bbox)):
         url = tile_url(product, lon, lat)
-        status, _ = head(url)
-        if status != 200:
+        path = dest_dir / Path(url).name
+        if not path.exists() and not _is_published(url):
             if not quiet:
-                print(f"  skip {product} tile {lon},{lat} (HTTP {status})")
+                print(f"  skip {product} tile {lon},{lat}: the producer has none")
             continue
-        out.append(fetch(url, dest_dir / Path(url).name, quiet=quiet).path)
+        out.append(fetch(url, path, quiet=quiet).path)
     return out
 
 

@@ -309,7 +309,9 @@ number with a confidence interval. These catch the failures that are knowable
 | **loss rate** | loss faster than anything physical could produce — which is how a method change disguises itself |
 | **agreement** | our footprint disagreeing with an unrelated producer's beyond what different definitions explain |
 | **same places** | one settlement layer rebuilt without the other: the layer to 2015 must stand exactly on the first map of the layer from 2016 |
+| **labels** | a published file that does not name its layer, its measure or all eight islands. All seven called themselves "El Hierro" until December 2026 (issue #77) |
 | **grid alignment** | two layers of one island silently half a pixel apart, and a 5 m layer that does not cut the shared pixels exactly in four |
+| **nothing missing** | a municipality absent from the building register, or with another number of buildings, or of buildings with a year, than last time. It runs before the build and stops it (section 6) |
 | **valid COG / valid STAC** | a file a browser or another person's tools cannot read |
 
 A **COG** (Cloud-Optimised GeoTIFF) is an ordinary GeoTIFF raster whose bytes are laid
@@ -352,8 +354,9 @@ implementation, that test fails.
 ```bash
 python scripts/build.py --all                              # everything
 python scripts/build.py --layer buildings-dated --island "Gran Canaria"
-python scripts/build.py --all --skip-existing               # resume
+python scripts/build.py --all --skip-existing               # finish a build that was stopped
 python scripts/build.py --seam-only                         # measure only the seam again
+python scripts/build.py --accept-cadastre                   # accept a new reading of the register
 python scripts/build.py --layer settlement-era-a --no-seam  # draw only the years to 2015 again
 pytest                                                      # the unit tests
 ```
@@ -370,15 +373,71 @@ files are older than that mark, any build that would keep one of them is refused
 of another layer. Since the data update of December 2026 four more layers carry one, so in an
 older checkout only `build.py --all` runs, once.
 
-**A build that stops halfway** can leave statistics that do not match the files, and a survey
-year from the build before. `publish.py` refuses a map whose areas are not those of its
-statistics, but it cannot see a wrong survey year. Repeat the same command for the layers it was
-building (`--layer`), without `--skip-existing`; not `--all`, while issue #58 is open.
+**Each island file replaces the earlier one only when its checks pass.** It is written under a
+temporary name (`tenerife.tif~`), checked there, and renamed; one that fails is deleted. Its
+statistics are written straight after, so an island whose build failed keeps the earlier file
+and the earlier statistics together. The archipelago file and the catalogue are still written
+in place, and checked afterwards.
+
+**A build that is stopped halfway**, or in which an island fails, leaves islands of two builds side
+by side, and nothing in an old file says that it is old: it agrees with its own old statistics. So
+a layer has a record, `half-made.json~` in its folder, from its first replaced file until every
+island asked for is made and joined. It says which islands are made, and from which code and input
+files. It is never published. While a layer misses islands:
+
+- its archipelago file, the catalogue, the seam, the sizes and the documents are not written, and
+  `--catalog-only` and `publish.py` refuse. The message names the layer, the islands and the
+  command that finishes it. Other layers are built and joined as usual, but the run counts as
+  incomplete, because the catalogue describes every layer;
+- `--skip-existing` passes over the islands already made, if the code and the inputs are the same.
+  If not, or if the record cannot be read, it makes all of them again and says why. A new input
+  file is not noticed, because the build itself downloads what it does not find;
+- building the layer again without the flag always works too.
+
+To give up instead: put back the island files and `statistics/layers.json` as they were before the
+build, then delete `half-made.json~` by hand. Two builds cannot run in one folder at the same time:
+the second one refuses.
 
 The first run of anything cadastral downloads 88 municipality archives from the
 Spanish Catastro. That is the one slow step, it is cached, and only the building
 files are unpacked — the building-part files are three times the size and nothing
 uses them.
+
+### A municipality that is missing stops the build
+<!-- figures: measured:Gran Canaria's building layer without its largest municipality, for issue #70; sensisat/datasets/cadastre.py; tests/test_cadastre.py @ 2026-12-26 -->
+
+The buildings come from one download per municipality, and a town left out is hard to see
+afterwards: without its largest municipality, 28.8 % of Gran Canaria's built area, the check on
+the island's total still passed (issue #70). So the build asks first, before it writes
+anything, and stops when:
+
+- a municipality cannot be downloaded or unpacked, holds no buildings, has no position, or lies on
+  none of the islands. No such failure is ever stored in the index of municipalities, so the next
+  run tries again;
+- a municipality is gone, is new, or has another number of buildings, or of buildings with a year,
+  than in the last accepted reading.
+
+A file that is not the one in its archive, by length and checksum, is unpacked again first. That
+covers one cut short and one left from an older archive. An archive that is missing is downloaded
+again.
+
+**Where the accepted reading lives:** `sensisat/datasets/cadastre_buildings.json`: how many
+buildings each municipality of each island has, and how many of them have a year. It is in git
+because the downloads are not, so a new computer compares with it too. It is not among the
+published statistics.
+
+**How to accept a change.** A new reading of the register moves nearly every number, and that is
+right. The build prints each difference, the largest falls first, and stops. Read them, then run
+the command it prints:
+
+```bash
+python scripts/build.py --accept-cadastre --island Tenerife          # the ordinary changes
+python scripts/build.py --accept-cadastre 38023 --island Tenerife    # and this town's large fall
+```
+
+The first form is refused while any municipality is gone, or has lost more than 5 % of its
+buildings or of those with a year: each of those has to be named, so that accepting a new
+reading cannot accept a missing town with it. Commit the changed file with the reason, and build.
 
 ---
 
