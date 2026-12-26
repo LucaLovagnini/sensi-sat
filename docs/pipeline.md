@@ -300,7 +300,7 @@ implementation, that test fails.
 ```bash
 python scripts/build.py --all                              # everything
 python scripts/build.py --layer buildings-dated --island "Gran Canaria"
-python scripts/build.py --all --skip-existing               # finish a run of --all that was stopped
+python scripts/build.py --all --skip-existing               # finish a build that was stopped
 python scripts/build.py --seam-only                         # measure only the seam again
 python scripts/build.py --accept-cadastre                   # accept a new reading of the register
 python scripts/build.py --layer settlement-era-a --no-seam  # draw only the years to 2015 again
@@ -329,21 +329,24 @@ statistics are written straight after, so an island whose build failed keeps the
 and the earlier statistics together. The archipelago file and the catalogue are still written
 in place, and checked afterwards.
 
-**A build that is stopped halfway** leaves islands of two builds side by side, and nothing in an
-old file says that it is old: it agrees with its own old statistics. So a run keeps a record while
-it works, `data/processed/run-in-progress.json~`: the command, the code and the input files it is
-made from, and the island files it has finished. The record goes when the run ends, whatever its
-exit code, and it is never published. While it is there:
+**A build that is stopped halfway**, or in which an island fails, leaves islands of two builds side
+by side, and nothing in an old file says that it is old: it agrees with its own old statistics. So
+a layer has a record, `half-made.json~` in its folder, from its first replaced file until every
+island asked for is made and joined. It says which islands are made, and from which code and input
+files. It is never published. While a layer misses islands:
 
-- the same command with `--skip-existing` finishes the run. It passes over only what that run had
-  finished, and then writes the archipelago files and the catalogue;
-- if the code or an input file has changed since, it refuses, and the same command without the flag
-  builds everything again;
-- `--catalog-only`, and any build that would not make all of that run's files again, are refused,
-  because they would join the islands of two builds into one map.
+- its archipelago file, the catalogue, the seam, the sizes and the documents are not written, and
+  `--catalog-only` and `publish.py` refuse. The message names the layer, the islands and the
+  command that finishes it. Other layers are built and joined as usual, but the run counts as
+  incomplete, because the catalogue describes every layer;
+- `--skip-existing` passes over the islands already made, if the code and the inputs are the same.
+  If not, or if the record cannot be read, it makes all of them again and says why. A new input
+  file is not noticed, because the build itself downloads what it does not find;
+- building the layer again without the flag always works too.
 
-Without a record, `--skip-existing` refuses: there is nothing to finish. A new input file that was
-not there before is not noticed, because the build itself downloads what it does not find.
+To give up instead: put back the island files and `statistics/layers.json` as they were before the
+build, then delete `half-made.json~` by hand. Two builds cannot run in one folder at the same time:
+the second one refuses.
 
 The first run of anything cadastral downloads 88 municipality archives from the
 Spanish Catastro. That is the one slow step, it is cached, and only the building
@@ -365,7 +368,8 @@ anything, and stops when:
   than in the last accepted reading.
 
 A file that is not the one in its archive, by length and checksum, is unpacked again first. That
-covers one cut short and one left from an older archive.
+covers one cut short and one left from an older archive. An archive that is missing is downloaded
+again.
 
 **Where the accepted reading lives:** `sensisat/datasets/cadastre_buildings.json`: how many
 buildings each municipality of each island has, and how many of them have a year. It is in git
@@ -378,7 +382,7 @@ the command it prints:
 
 ```bash
 python scripts/build.py --accept-cadastre --island Tenerife          # the ordinary changes
-python scripts/build.py --accept-cadastre 38038 --island Tenerife    # and this town's large fall
+python scripts/build.py --accept-cadastre 38023 --island Tenerife    # and this town's large fall
 ```
 
 The first form is refused while any municipality is gone, or has lost more than 5 % of its

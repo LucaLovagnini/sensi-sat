@@ -155,6 +155,17 @@ def test_a_newer_archive_is_unpacked_again(register, monkeypatch) -> None:
     assert cadastre._gml("35001").read_text() == newer
 
 
+def test_an_archive_that_is_missing_is_downloaded_again(register, monkeypatch) -> None:
+    """A damaged archive is to be deleted, says the error, and then it is downloaded again."""
+    monkeypatch.setattr(cadastre, "RECORD", cadastre.DEST / "accepted.json")
+    cadastre.build_index()
+    cadastre.accept(["Gran Canaria"], [])
+    register["35001"] = _gml(*GRAN_CANARIA, (452_000.0, 3_092_000.0))
+    cadastre._archive("35001").unlink()
+    [change] = cadastre.changes(["Gran Canaria"])
+    assert (change.code, change.now["buildings"]) == ("35001", 3)
+
+
 def test_a_register_without_the_field_of_the_year_is_an_error(register) -> None:
     cadastre.build_index()
     gml = cadastre._gml("35001")

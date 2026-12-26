@@ -2,7 +2,7 @@
 
     python scripts/build.py --layer buildings-dated --island "Gran Canaria"
     python scripts/build.py --all
-    python scripts/build.py --all --skip-existing        # finish a run that was stopped: the same command
+    python scripts/build.py --all --skip-existing        # finish a build that was stopped
     python scripts/build.py --seam-only                  # measure only the 2015/2016 seam again
     python scripts/build.py --layer settlement-era-a --no-seam   # only the years to 2015: their
                                                          # places come from settlement-era-b's
@@ -29,10 +29,10 @@ only the one that chose the code:
   0  everything asked for was produced, and no gate failed
   1  something asked for was not produced: an island file on disk is from an earlier
      version of its layer, the building register is not complete or not the accepted one,
-     or a run that was stopped has to be finished first or cannot be (nothing is written
-     in any of these cases), a layer build or a seam measurement failed, or
-     nothing was built. What is on disk for a failed layer is the earlier file, with
-     its own statistics
+     or another build is running (nothing is written in any of these cases), a layer build or a seam measurement failed, or
+     nothing was built. What is on disk for a failed island is the earlier file, with
+     its own statistics. While a layer has islands of two builds, neither its archipelago
+     file nor the catalogue is written (`sensisat/half_made.py`)
   2  a QA gate failed. An island file that failed one was not kept: the earlier one is
      still there, with its own statistics
   4  the figure gate failed (a document holds a number with no accounted source), or
@@ -42,13 +42,14 @@ only the one that chose the code:
 from __future__ import annotations
 
 import argparse
-import hashlib
+import fcntl
 import json
 import os
 import shlex
 import sys
 import time
 import warnings
+from functools import partial
 from pathlib import Path
 
 warnings.filterwarnings("ignore")
@@ -57,8 +58,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd  # noqa: E402
 
-from sensisat import catalog, derive, layers, qa  # noqa: E402
-from sensisat.config import ISLAND_BBOX, PROCESSED, RAW, ROOT, ZONES  # noqa: E402
+from sensisat import catalog, derive, half_made, layers, qa  # noqa: E402
+from sensisat.config import ISLAND_BBOX, PROCESSED  # noqa: E402
 from sensisat.grid import for_island  # noqa: E402
 from sensisat.mosaic import DRAWING_TAG  # noqa: E402
 from sensisat.raster import area_km2, weighted_km2, write_cog  # noqa: E402
@@ -96,11 +97,12 @@ def failures(gates: list[qa.Gate]) -> list[qa.Gate]:
     return [g for g in gates if not g.passed and not g.skipped]
 
 
-def build_one(layer: str, island: str) -> dict:
+def build_one(layer: str, island: str, replacing=lambda: None) -> dict:
     """Build one island of one layer. Its file is on disk afterwards only if every gate passed.
 
     It is written beside its final name and checked there. One that fails is deleted, and
-    whatever stood under that name stays (issue #70).
+    whatever stood under that name stays (issue #70). `replacing` is called just before the
+    new file takes that name.
     """
     spec = layers.LAYERS[layer]
     out_path = island_file(layer, island)
@@ -110,12 +112,13 @@ def build_one(layer: str, island: str) -> dict:
     t0 = time.time()
     built = layers.build(layer, island)
     try:
-        return _write_and_check(spec, island, built, pending, out_path, t0)
+        return _write_and_check(spec, island, built, pending, out_path, t0, replacing)
     finally:
         pending.unlink(missing_ok=True)
 
 
-def _write_and_check(spec, island: str, built, pending: Path, out_path: Path, t0: float) -> dict:
+def _write_and_check(spec, island: str, built, pending: Path, out_path: Path, t0: float,
+                     replacing) -> dict:
     write_cog(
         pending, built.data, built.transform, built.crs,
         nodata=built.nodata, band_descriptions=built.band_descriptions,
@@ -131,6 +134,7 @@ def _write_and_check(spec, island: str, built, pending: Path, out_path: Path, t0
     gates = run_gates(spec, island, built, pending, total)
     stats = per_zone(spec, island, built)
     if not failures(gates):
+        replacing()
         os.replace(pending, out_path)
     return {"layer": spec.name, "island": island, "path": out_path, "built": built,
             "gates": gates, "statistics": stats, "MiB": round(size_mib, 3),
@@ -413,67 +417,17 @@ def refuse_old_files(rebuilding: set[tuple[str, str]]) -> bool:
     return bool(old)
 
 
-# ---------------------------------------------------------------------------
-# A run that is stopped halfway, and finishing it
-# ---------------------------------------------------------------------------
-class CannotRun(Exception):
-    """Why this run must not start, in words for the person who asked for it."""
-
-
-def _run_record() -> Path:
-    """The record of the run in progress: what was asked, what it is made from, what is done.
-
-    It is there only while a build runs, so one found by the next build belongs to a run that
-    was stopped. The "~" ending keeps it out of the published files (`catalog.is_local_clutter`).
-    """
-    return PROCESSED / "run-in-progress.json~"
-
-
-def _made_from() -> dict:
-    """The code, and the size and time of every input file."""
-    code = hashlib.sha256()
-    for path in [Path(__file__), *sorted((ROOT / "sensisat").rglob("*.py")), *sorted((ROOT / "sensisat").rglob("*.json"))]:
-        code.update(path.read_bytes())
-    # Left out: what the build itself writes there about the inputs, and what a computer does.
-    notes = {"manifest.json", "municipality_index.json"}
-    files = {str(p.relative_to(ROOT)): p.stat() for folder in (RAW, ZONES) for p in sorted(folder.rglob("*"))
-             if p.is_file() and p.name not in notes and p.suffix not in (".gfs", ".part")
-             and not catalog.is_local_clutter(p.name)}
-    return {"code": code.hexdigest(), "inputs": {name: [st.st_size, st.st_mtime_ns] for name, st in files.items()}}
-
-
-def stopped_run(chosen: list[tuple[str, str]], *, resume: bool) -> set[tuple[str, str]]:
-    """What a stopped run already finished, for `--skip-existing` to pass over.
-
-    Only that run's own files count. One it had not reached is from an earlier build and
-    agrees with its earlier statistics, so nothing in the file says that it is old.
-
-    Any other build is refused until the stopped one is finished or made again in full:
-    it would join the islands of two readings into one map.
-    """
-    path = _run_record()
-    if not path.exists():
-        if resume:
-            raise CannotRun("no build was stopped here, so --skip-existing has nothing to finish. "
-                            "Build without it")
-        return set()
-    run = json.loads(path.read_text())
-    asked, done = ({tuple(pair) for pair in run[key]} for key in ("asked", "done"))
-    command = shlex.join(["python", "scripts/build.py", *(a for a in run["command"] if a != "--skip-existing")])
-    if not resume:
-        if asked <= set(chosen):
-            return set()                                    # everything it left is made again
-        raise CannotRun(f"an earlier build was stopped after {len(done)} of its {len(asked)} island files, "
-                        f"or is still running. Finish it first: {command} --skip-existing")
-    if asked != set(chosen):
-        raise CannotRun(f"the build that was stopped was another one. To finish it: {command} --skip-existing")
-    now = _made_from()
-    # A new input file is no reason to stop: the build downloads what it does not find.
-    changed = [name for name, seen in run["made_from"]["inputs"].items() if now["inputs"].get(name) != seen]
-    if now["code"] != run["made_from"]["code"] or changed:
-        raise CannotRun(f"since that build was stopped, {changed[0] if changed else 'the code'} has changed, so the "
-                        f"files it finished cannot stand beside new ones. Build it all again: {command}")
-    return {pair for pair in done if island_file(*pair).exists()}
+def finished(chosen_layers: list[str], now: dict) -> set[tuple[str, str]]:
+    """The island files `--skip-existing` passes over: those that a stopped build of the layer
+    made from the same code and inputs."""
+    pairs = set()
+    for layer in chosen_layers:
+        state = half_made.read(PROCESSED, layer)
+        if state and (why := half_made.changed(state["made_from"], now)):
+            print(f"  {layer}: since its build was stopped, this has changed: {why}. Building all of it again")
+        elif state:
+            pairs |= {(layer, island) for island in state["done"] if island_file(layer, island).exists()}
+    return pairs
 
 
 def refuse_changed_register(islands: list[str]) -> bool:
@@ -603,13 +557,28 @@ def refresh_sizes() -> str | None:
 
 
 def main() -> int:
+    # Two builds at once would write over each other. The system frees this lock when the
+    # process ends, however it ends, so none is ever left behind.
+    folder = os.open(PROCESSED, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("  REFUSED: another build is running here. Nothing was written.")
+        return 1
+    else:
+        return run()
+    finally:
+        os.close(folder)
+
+
+def run() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--layer", action="append", choices=sorted(layers.LAYERS), help="repeatable")
     ap.add_argument("--island", action="append", choices=sorted(ISLAND_BBOX), help="repeatable")
     ap.add_argument("--all", action="store_true", help="every layer on every island")
     ap.add_argument("--skip-existing", action="store_true",
-                    help="finish a build that was stopped: the same command again with this flag "
-                         "passes over the island files that build had finished")
+                    help="finish a build that was stopped: pass over the island files it had made, if "
+                         "the code and the inputs are still the same")
     ap.add_argument("--no-seam", action="store_true")
     ap.add_argument("--catalog-only", action="store_true",
                     help="rewrite the STAC catalogue from what is on disk (metadata changes such "
@@ -647,9 +616,8 @@ def main() -> int:
     if args.catalog_only:
         # The catalogue is assembled from disk anyway (CLAUDE.md #15); this is that
         # step alone, for changes to what the catalogue SAYS about unchanged files.
-        if _run_record().exists():
-            print("  REFUSED: a build was stopped halfway, and the files on disk are of two builds. "
-                  "Finish it first. Nothing was written.")
+        if half := half_made.unfinished(PROCESSED):
+            print("".join(f"  REFUSED: {why}\n" for why in half.values()) + "  Nothing was written.")
             return 1
         if refuse_old_files(set()):
             return 1
@@ -660,6 +628,7 @@ def main() -> int:
         print("Archipelago mosaics:")
         _, gates = write_mosaics([], stats)
         catalog_path = write_catalog(stats)
+        joined(gates)
         # The mosaics and the catalogue were just rewritten, so what they weigh may
         # have moved. This is also how to refresh the tracked sizes without a rebuild.
         sizes_problem = refresh_sizes()
@@ -674,28 +643,13 @@ def main() -> int:
     chosen_layers = layers.build_order(layers.LAYERS if args.all else set(args.layer))
     chosen_islands = args.island or sorted(ISLAND_BBOX)
     chosen = [(a, b) for a in chosen_layers for b in chosen_islands]
-    try:
-        skipped = stopped_run(chosen, resume=args.skip_existing)
-    except CannotRun as why:
-        print(f"  REFUSED: {why}. Nothing was written.")
-        return 1
-    if refuse_old_files(set(chosen) - skipped):
+    if refuse_old_files(set(chosen)):
         return 1
     if "buildings-dated" in chosen_layers and refuse_changed_register(chosen_islands):
         return 1
 
-    # After the register, which may have been unpacked again.
-    run = {"command": sys.argv[1:], "asked": chosen, "made_from": _made_from(), "done": sorted(skipped)}
-    _replace_text(_run_record(), json.dumps(run))
-    code = build_all(chosen, skipped, run, seam=not args.no_seam)
-    # Whatever the code is: this run has said what it did and what it did not.
-    _run_record().unlink(missing_ok=True)
-    return code
-
-
-def build_all(chosen: list[tuple[str, str]], skipped: set[tuple[str, str]], run: dict, *, seam: bool) -> int:
-    """The build itself, once nothing stands against it. Returns the exit code."""
-    chosen_layers, chosen_islands = (list(dict.fromkeys(names)) for names in zip(*chosen, strict=True))
+    now = half_made.made_from()         # after the register, which may have been unpacked again
+    skipped = finished(chosen_layers, now) if args.skip_existing else set()
     print(f"Building {len(chosen_layers)} layer(s) x {len(chosen_islands)} island(s) -> {PROCESSED}\n")
     records, all_gates, failed_builds = [], [], []
     path = STATS_DIR / "layers.json"
@@ -705,7 +659,7 @@ def build_all(chosen: list[tuple[str, str]], skipped: set[tuple[str, str]], run:
             print(f"  {layer:20s} {island:14s} finished before, skipped")
             continue
         try:
-            record = build_one(layer, island)
+            record = build_one(layer, island, partial(half_made.begin, PROCESSED, layer, chosen_islands, now))
         except Exception as exc:
             print(f"  {layer:20s} {island:14s} FAILED {type(exc).__name__}: {exc}")
             failed_builds.append(f"{layer} / {island}")
@@ -729,14 +683,14 @@ def build_all(chosen: list[tuple[str, str]], skipped: set[tuple[str, str]], run:
         # right, until publish.py regenerates the index. The documents synced at the end
         # do count an index, but at the size publish.py will write it (`write_sizes`).
         remove_index()
-        # Last, so a file counts as finished only with its statistics. One drawn from a
-        # file that this run failed to make does not: it has to be drawn again after it.
-        source = (layers.LAYERS[layer].drawn_from, island)
-        if source not in chosen or source in run["done"]:
-            run["done"].append((layer, island))
-            _replace_text(_run_record(), json.dumps(run))
+        # Last, so an island counts as made only with its statistics.
+        half_made.done(PROCESSED, layer, island)
 
-    if not records and not skipped:
+    half = half_made.unfinished(PROCESSED)
+    # With what an earlier build made and did not join: it was stopped before that, or
+    # another layer was half made then.
+    names = sorted(({r["layer"] for r in records} | set(half_made.recorded(PROCESSED))) - set(half))
+    if not names and not half:
         print("nothing built")
         if failed_builds:
             print(f"  INCOMPLETE: {_builds_failed(failed_builds)}")
@@ -754,11 +708,20 @@ def build_all(chosen: list[tuple[str, str]], skipped: set[tuple[str, str]], run:
     # Before the catalogue: every item's asset href points at the mosaic, so the
     # assets-resolve gate would fail against a file that does not exist yet.
     print("\nArchipelago mosaics:")
-    # With the layers this run passed over: the run it completes may have been stopped after
-    # their last island and before their mosaic.
-    _, mosaic_gates = write_mosaics([*records, *({"layer": name} for name, _ in skipped)], stats)
+    mosaic_gates = write_mosaics([{"layer": name} for name in names], stats)[1] if names else []
     all_gates.extend(mosaic_gates)
+    if half:
+        # The catalogue, the sizes and the documents describe every layer, this one too.
+        for g in failures(all_gates):
+            print(f"   {g}")
+        if failed_builds:
+            print(f"  INCOMPLETE: {_builds_failed(failed_builds)}")
+        for why in half.values():
+            print(f"  INCOMPLETE: {why}")
+        print("  Until then the catalogue, the seam, the sizes and the documents are not written.")
+        return 1
     catalog_path = write_catalog(stats)
+    joined(mosaic_gates)
 
     grids: dict[str, dict] = {}
     for r in records:
@@ -779,7 +742,14 @@ def build_all(chosen: list[tuple[str, str]], skipped: set[tuple[str, str]], run:
         for g in failures(all_gates):
             print(f"   {g}")
 
-    return finish(chosen_islands, all_gates, failed_builds, seam=seam)
+    return finish(chosen_islands, all_gates, failed_builds, seam=not args.no_seam)
+
+
+def joined(mosaic_gates: list[qa.Gate]) -> None:
+    """The layers on disk are whole, joined and in the catalogue: their records can go."""
+    if not failures(mosaic_gates):
+        for layer in half_made.recorded(PROCESSED):
+            half_made.path(PROCESSED, layer).unlink()
 
 
 #: How to retry the seam without building a layer.
