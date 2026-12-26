@@ -405,6 +405,22 @@ const listen = (page) => page.evaluate(() => {
 });
 const heard = (page) => page.evaluate(() => window.said);
 
+/** Take WebGL away from the map, as the browser can. */
+const lose = (page) => page.evaluate(() => {
+  const gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find(Boolean);
+  window.taken = gl.getExtension('WEBGL_lose_context');
+  window.taken.loseContext();
+}).then(() => page.waitForTimeout(200));
+/** What Safari's engine writes of the one frame between a loss and the return. */
+const WEBGL_FRAME = /^console: WebGL: INVALID_OPERATION: glDrawElements: Insufficient buffer size/;
+/** A tab out of sight gets no frames: they come when it is shown again. */
+const outOfSight = (page) => page.evaluate(() => {
+  const {requestAnimationFrame: frames} = window, waiting = [];
+  window.requestAnimationFrame = (draw) => waiting.push(draw);
+  window.show = () => { window.requestAnimationFrame = frames; for (const draw of waiting) frames(draw); };
+});
+const inSight = (page) => page.evaluate(() => window.show());
+
 /** With the browser's own cache, and a server that leaves requests without an answer. */
 function visitCached(use) {
   Object.assign(wire, {asked: [], rule: () => 'pass'});
@@ -500,17 +516,11 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     }));
 
   test(`${name}: when the browser takes WebGL away the map says so, unless it comes back`, () =>
-    // Safari's engine writes this of the one frame between the loss and the return.
-    visit({...screen, also: [/^console: WebGL: INVALID_OPERATION: glDrawElements: Insufficient buffer size/]}, RASTER, 'pass', async (page, files, {problems}) => {
+    visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
       await drawn(page, 'buildings-dated');
       await paintedAgain(page);
-      const lose = () => page.evaluate(() => {
-        const gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find(Boolean);
-        window.taken = gl.getExtension('WEBGL_lose_context');
-        window.taken.loseContext();
-      });
       await listen(page);
-      await lose();
+      await lose(page);
       await page.waitForTimeout(200);
       await page.evaluate(() => window.taken.restoreContext());
       await page.waitForTimeout(200);
@@ -519,7 +529,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       assert.deepEqual(await heard(page), [], 'it was back at once');
 
       // Taken away just before another layer is chosen: the message would be of the one before.
-      await lose();
+      await lose(page);
       await page.waitForTimeout(200);
       await page.selectOption('#layer', 'covered-agriculture');
       await drawn(page, 'covered-agriculture');
@@ -534,7 +544,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await page.clock.fastForward(4000);
       assert.deepEqual(await heard(page), [], 'the canvas works');
 
-      await lose();
+      await lose(page);
       await page.waitForTimeout(200);
       await page.clock.fastForward(4000);
       await says(page, problems.lost);
@@ -543,7 +553,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await says(page, null);
       await paintedAgain(page);
 
-      await lose();
+      await lose(page);
       await page.waitForTimeout(200);
       await page.clock.fastForward(4000);
       await says(page, problems.lost);
@@ -556,6 +566,135 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await page.waitForTimeout(200);
       await page.clock.fastForward(4000);
       await says(page, null);
+    }));
+
+  test(`${name}: a loss is over when the map is drawn again, and a layer that is replaced is none`, () =>
+    visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems, caption, layers}) => {
+      await drawn(page, 'buildings-dated');
+      await listen(page);
+      // Another layer, and then the tab out of sight: the old canvas stays in the page.
+      await outOfSight(page);
+      await page.selectOption('#layer', 'density-trend');
+      await page.waitForFunction(() => window.sensisat.layer.get('ready'));
+      await page.clock.fastForward(4000);
+      await inSight(page);
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      // Or a step of the slider, as Play does.
+      await outOfSight(page);
+      await setYear(page, 3);
+      await page.waitForFunction(() => window.sensisat.layer.get('ready'));
+      await page.clock.fastForward(4000);
+      await inSight(page);
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      assert.deepEqual(await heard(page), [], 'nothing was lost');
+
+      // A real loss, and then a step: it draws on a new canvas.
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await setYear(page, 5);
+      await drawn(page, 'density-trend');
+      await says(page, null);
+      await paintedAgain(page);
+
+      // While there is no picture there is no warning about it, and then there is again.
+      const warning = (words) => page.waitForFunction((wanted) => document.querySelector('#caption').textContent === wanted, words);
+      const full = caption.zoomedOut(layers['buildings-dated'].landShare);
+      await page.selectOption('#layer', 'buildings-dated');
+      await drawn(page, 'buildings-dated');
+      await warning(full);
+      await paintedAgain(page);
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await warning('');
+      await page.evaluate(() => window.taken.restoreContext());
+      await says(page, null);
+      await warning(full);
+
+      // While it tries again, the layer before is still drawn, and can be lost.
+      await page.evaluate(() => window.sensisat.layer.getSource()
+        .dispatchEvent({type: 'tileloaderror', tile: {getError: () => null}}));
+      await says(page, problems.part);
+      files.now = 'hold';
+      await press(page, screen);
+      await says(page, problems.again);
+      await paintedAgain(page);
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+    }));
+
+  test(`${name}: WebGL refused when it is tried again: the button stays, and the map comes back with WebGL`, () =>
+    visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await page.evaluate(() => {
+        const {getContext} = HTMLCanvasElement.prototype, had = new WeakSet(document.querySelectorAll('canvas'));
+        window.refused = false;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+          if (window.refused && /webgl|3d/.test(kind) && !had.has(this)) return null;
+          had.add(this);                      // a canvas keeps the one it has, lost or not
+          return getContext.call(this, kind, ...options);
+        };
+      });
+      const refuse = (now) => page.evaluate((value) => { window.refused = value; }, now);
+      const without = async () => {
+        await says(page, problems.lost);
+        assert.equal(await retry(page).count(), 1, 'the button is gone');
+        await paintedAgain(page, false);
+        assert.equal(await page.locator('#caption').textContent(), '', 'a warning about a picture that is not there');
+      };
+      await refuse(true);
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await without();
+      await press(page, screen);
+      await without();
+      await page.selectOption('#layer', 'density-trend');
+      await without();
+      const before = await number(page);
+      await setYear(page, 1);
+      await without();
+      assert.notEqual(await number(page), before, 'the number does not follow the slider');
+
+      await refuse(false);                    // by another layer...
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await says(page, null);
+      await paintedAgain(page);
+      await lose(page);
+      await refuse(true);
+      await page.clock.fastForward(4000);
+      await without();
+      await press(page, screen);
+      await without();
+      await refuse(false);                    // ...or by the button
+      await press(page, screen);
+      await drawn(page, 'covered-agriculture');
+      await says(page, null);
+      await paintedAgain(page);
+      // A step of the slider right after the loss, before anything was said of it.
+      await page.selectOption('#layer', 'density-trend');
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      await refuse(true);
+      await lose(page);
+      await setYear(page, 2);
+      await without();
+      // And after it was said: it stays.
+      await refuse(false);
+      await press(page, screen);
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      await refuse(true);
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await without();
+      await setYear(page, 3);
+      await page.waitForTimeout(300);
+      await without();
     }));
 
   test(`${name}: trying again without a connection keeps what is drawn, and it follows the slider`, () =>

@@ -776,6 +776,10 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
 - **The message stands over the map on a large screen, and at the top of the panel on a small
   one**, where the map has no room beside its buttons and credits. It is a live region (an element
   whose changes a screen reader reads out), so it is in the page, empty, from the start.
+- **Only a canvas in use can be lost.** OpenLayers gives up the WebGL of a layer that is replaced,
+  and in a tab out of sight its canvas stays in the page. Such canvases are marked. The message goes
+  as soon as the map is drawn again. If WebGL is refused, the button stays, and each new layer asks
+  for it again.
 - **A count that fails** still shows the sum of the islands in view, as before. The file it failed
   to read is now opened again at the next move of the map.
 

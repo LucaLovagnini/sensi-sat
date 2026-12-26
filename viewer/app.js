@@ -169,7 +169,7 @@ function tell(problem, retry) {
   // The button goes when all is well again. A keyboard that was on it goes on from the layer's menu.
   if (!retry && document.activeElement === button) el('layer').focus({preventScroll: true});
   button.hidden = !retry;
-  button.onclick = retry ?? null;
+  button.onclick = retry || null;
   notice.classList.toggle('on', Boolean(problem));
 }
 
@@ -650,6 +650,8 @@ function hasWebGL() {
   return able;
 }
 let canDraw = hasWebGL();
+/** If not, there is nothing to try again; what was taken away can come back. */
+const HAD_WEBGL = canDraw;
 
 /**
  * The browser can take WebGL away from a page that is running, for instance when the graphics
@@ -658,20 +660,30 @@ let canDraw = hasWebGL();
  */
 const GIVEN_BACK_WITHIN = 3000;
 let lost = false;
+
+/**
+ * The canvases of layers that were taken off the map (showLayer). OpenLayers gives their WebGL
+ * back itself, which looks like a loss, and they stay in the page until the next frame: in a tab
+ * out of sight, for hours.
+ */
+const givenUp = new WeakSet();
+const canvases = () => [...map.getViewport().querySelectorAll('canvas')];
+const pictureLost = () => canvases().some((canvas) =>
+  !givenUp.has(canvas) && canvas.getContext('webgl')?.isContextLost());
+
+function setLost(now) {
+  lost = now;
+  if (lost) tell('lost', retryLayer);
+  else tell(reading.problem, reading.problem && retryLayer);      // what stood before
+  el('caption').textContent = caption();
+}
 // On their way down (`true`): these two events do not go up from the canvas to the map.
-map.getViewport().addEventListener('webglcontextlost', ({target}) => {
-  setTimeout(() => {
-    // OpenLayers itself gives up the canvas of a layer that is replaced: that one is gone.
-    if (!map.getViewport().contains(target) || !target.getContext('webgl')?.isContextLost()) return;
-    lost = true;
-    tell('lost', retryLayer);
-  }, GIVEN_BACK_WITHIN);
+map.getViewport().addEventListener('webglcontextlost', () => {
+  setTimeout(() => { if (!lost && pictureLost()) setLost(true); }, GIVEN_BACK_WITHIN);
 }, true);
-map.getViewport().addEventListener('webglcontextrestored', () => {
-  if (lost) tell(reading.problem, reading.problem && retryLayer);     // what stood before
-  lost = false;
-  map.render();
-}, true);
+map.getViewport().addEventListener('webglcontextrestored', () => map.render(), true);
+// However the picture came back: given back, or drawn on a new canvas.
+map.on('postrender', () => { if (lost && !pictureLost()) setLost(false); });
 
 // OpenLayers writes an error in the console for each request that we stop ourselves
 // (beginReading). The errors that are errors are written by showLayer().
@@ -708,10 +720,7 @@ function beginReading() {
 }
 
 /** The button of the message: read the file again, from nothing. */
-function retryLayer() {
-  canDraw = hasWebGL();                // it can have been taken away for good
-  showLayer(true);
-}
+function retryLayer() { showLayer(true); }
 
 /**
  * The layer before "Try again". It stays on the map until the new one is complete: without a
@@ -728,16 +737,20 @@ async function showLayer(again = false) {
   const entry = state.catalog[state.layer];
   // A step of the trend's slider is a new source of the same layer: its message stays, and so
   // does the time it has waited. Any other message was of the layer before.
+  const fresh = again || reading?.layer !== state.layer;
+  // It can have been taken away for good, or be back.
+  if (fresh || pictureLost()) canDraw = hasWebGL();
   const drawn = again && !lost && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
-  if (again || reading?.layer !== state.layer) {
-    beginReading();
-    tell(!canDraw ? 'noWebGL' : again ? 'again' : null, canDraw && again ? retryLayer : null);
-  }
+  if (fresh || !canDraw) beginReading();
+  if (!canDraw) tell(HAD_WEBGL ? 'lost' : 'noWebGL', HAD_WEBGL && retryLayer);
+  else if (fresh) tell(again ? 'again' : null, again && retryLayer);
+  if (!drawn) for (const canvas of canvases()) givenUp.add(canvas);
   for (const old of [dataLayer, kept]) if (old && old !== drawn) map.removeLayer(old);
   kept = drawn;
   dataLayer = null;
   if (!entry?.asset) { status(T.status.notPublished(state.layer), true); return; }
   status(T.status.loading);
+  if (!canDraw) entry.pixelDeg = undefined;     // no picture, so no warning about it either
   // Before the raster: the figures come from index.json, which is already in memory,
   // so they never needed to wait for it. Leaving them alone until the COG resolved
   // meant the PREVIOUS layer's number sat under the new layer's name for about a
@@ -791,7 +804,7 @@ async function showLayer(again = false) {
       kept = null;
       status(readyText());
     } else {
-      entry.pixelDeg = undefined;               // no picture, so no warning about it either
+      entry.pixelDeg = undefined;
       status(T.status.rasterUnreadable(err.message), true);
     }
   }
@@ -894,6 +907,7 @@ const zoomedOut = () => map.getView().getResolution() >= 4 * (state.catalog?.[st
 
 /** What the picture on screen can make a reader believe, and is not so. One at a time. */
 function caption() {
+  if (lost) return '';
   const {landShare} = T.layers[state.layer];
   if (landShare && zoomedOut()) return T.caption.zoomedOut(landShare);
   if (LAYERS[state.layer].kind === 'change' && zoomedOut()) return T.caption.zoomedOutChange;
