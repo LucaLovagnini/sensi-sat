@@ -63,7 +63,7 @@ from rasterio.features import rasterize
 from rasterio.transform import Affine
 
 from ..config import ISLAND_BBOX, RAW
-from ..download import fetch
+from ..download import _load_manifest, _sha256, fetch
 from ..encoding import UNDATED, YEAR_MAX, YEAR_MIN, YEAR_OFFSET, decode_year  # noqa: F401
 from ..encoding import built_by as _built_by
 from ..encoding import merge_oldest as _merge_oldest
@@ -108,6 +108,9 @@ def municipalities(province: str) -> list[tuple[str, str]]:
     seen: dict[str, str] = {}
     for url, code in _ENTRY.findall(r.text):
         seen.setdefault(code, url)
+    if not seen:
+        # A maintenance page, say. Taken for an empty list, it would leave out the whole province.
+        raise ConnectionError(f"{r.url} answered without a single municipality: try again later")
     return sorted(seen.items())
 
 
@@ -151,6 +154,48 @@ def _archive(code: str) -> Path:
     return DEST / f"A.ES.SDGC.BU.{code}.zip"
 
 
+def _downloaded(code: str) -> tuple[str | None, dict]:
+    """The address of a municipality's archive and its entry in the manifest of downloads: the
+    latest one, because the register can move an archive to another address."""
+    return max(((url, entry) for url, entry in _load_manifest().items() if url.endswith(f"/{_archive(code).name}")),
+               key=lambda found: found[1]["downloaded_at"], default=(None, {}))
+
+
+def _named(code: str) -> str:
+    """The municipality as the register's addresses name it: "35001-AGAETE"."""
+    url, _ = _downloaded(code)
+    return url.split("/")[-2] if url else code
+
+
+def _check_archive(code: str) -> None:
+    """What is built is what the manifest says was downloaded. A missing archive is downloaded
+    again; one that is another file, copied in by hand say, is refused."""
+    zip_path = _archive(code)
+    url, entry = _downloaded(code)
+    if zip_path.exists():
+        if _sha256(zip_path) != entry.get("sha256"):
+            raise ValueError(f"{_named(code)}: {zip_path} is not the file in data/raw/manifest.json: delete it, "
+                             "and it is downloaded again")
+    elif url is None:
+        raise FileNotFoundError(f"{code}: {zip_path} was never downloaded: run cadastre.build_index(rebuild=True)")
+    else:
+        try:
+            try:
+                fetch(url, zip_path, quiet=True)
+            except Exception:                                   # it may have another address now
+                if not (current := dict(all_municipalities()).get(code)):
+                    raise LookupError(f"{_named(code)}: {zip_path} is missing, and the register's list no longer holds "
+                                      "this municipality: run cadastre.build_index(rebuild=True). If it was merged "
+                                      "into another, delete that one's archive too, so that it is downloaded "
+                                      "again") from None
+                fetch(current, zip_path, quiet=True)
+        except LookupError:
+            raise
+        except Exception as exc:
+            raise ConnectionError(f"{_named(code)}: {zip_path} is missing and could not be downloaded "
+                                  f"({type(exc).__name__}: {exc}): build again when the server answers") from exc
+
+
 def fetch_municipality(code: str, url: str, *, quiet: bool = True) -> Path:
     """Download one municipality and unzip the parts we use. Returns its directory."""
     fetch(url, _archive(code), quiet=quiet)
@@ -184,8 +229,8 @@ def unpack(code: str) -> Path:
                 os.replace(part, target)
                 # GDAL's notes on the file it replaces, which `_bounds_of` would believe.
                 target.with_suffix(".gfs").unlink(missing_ok=True)
-    except zipfile.BadZipFile as exc:
-        raise ValueError(f"{zip_path} is damaged ({exc}): delete it, and it is downloaded again") from exc
+    except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
+        raise ValueError(f"{_named(code)}: {zip_path} is damaged ({exc}): delete it, and it is downloaded again") from exc
     return gml.parent
 
 
@@ -407,14 +452,12 @@ def _recorded() -> dict[str, dict[str, dict[str, int]]]:
 def _on_disk(islands: list[str]) -> dict[str, dict[str, dict[str, int]]]:
     """{island: {municipality: its counts}}. One that reaches two islands counts in full on both.
 
-    Counts what the archives hold, unpacking them again where the files on disk are others. An
-    archive that is not there is downloaded, and the register's list of municipalities read again.
+    Counts what the archives hold, unpacking them again where the files on disk are others.
     """
-    if not all(_archive(code).exists() for code in build_index()):
-        build_index(rebuild=True)
     codes = {island: codes_for(island) for island in islands}
     counts = {}
     for code in sorted(set().union(*codes.values())):
+        _check_archive(code)
         unpack(code)
         counts[code] = count_buildings(code)
     return {island: {code: counts[code] for code in codes[island]} for island in islands}

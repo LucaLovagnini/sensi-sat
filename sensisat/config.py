@@ -7,6 +7,7 @@ Nothing here talks to the network. Keeping it import-light means notebooks can
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -17,7 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 RAW = DATA / "raw"              # untouched downloads, one folder per dataset
 INTERIM = DATA / "interim"      # clipped/reprojected working copies
-PROCESSED = DATA / "processed"  # outputs we would publish (M2 onward)
+# Outputs we would publish (M2 onward). A build sets the variable for its own process, to work
+# in a copy (sensisat/staging.py).
+PROCESSED = Path(os.environ.get("SENSISAT_PROCESSED", DATA / "processed"))
 ZONES = DATA / "zones"          # island / protected-area polygons
 DOCS = ROOT / "docs"
 FIGURES = DOCS / "figures"

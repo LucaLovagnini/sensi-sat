@@ -1,8 +1,8 @@
 """Build the published layers, check them, and catalogue them. M2's entry point.
 
-    python scripts/build.py --layer buildings-dated --island "Gran Canaria"
+    python scripts/build.py --layer buildings-dated
+    python scripts/build.py --layer buildings-dated --island "Gran Canaria"   # the others must be on disk
     python scripts/build.py --all
-    python scripts/build.py --all --skip-existing        # finish a build that was stopped
     python scripts/build.py --seam-only                  # measure only the 2015/2016 seam again
     python scripts/build.py --layer settlement-era-a --no-seam   # only the years to 2015: their
                                                          # places come from settlement-era-b's
@@ -14,10 +14,13 @@ Everything lands in data/processed/ and is verified locally. There is no cloud a
 no server in M2: the output is exactly the set of files M4 would upload, so the
 deployment step later has nothing left to decide.
 
+**All or nothing.** A build works in a copy, data/processed-staging/, and data/processed/
+changes only at the end, if everything asked for was made and every gate passed
+(sensisat/staging.py). Until then it is exactly as it was, whatever happens to the build.
+
 What one build does, per layer per island:
   1. builds the array from the adapters (sensisat/layers.py)
-  2. writes it as a Cloud-Optimized GeoTIFF (dense, not sparse: see raster.write_cog),
-     under a temporary name: it takes the place of the earlier file only if step 3 passes
+  2. writes it as a Cloud-Optimized GeoTIFF (dense, not sparse: see raster.write_cog)
   3. runs the Level-1 QA gates and prints their measured values, including a
      read-back that reopens the written file and compares it with the array
   4. computes per-zone statistics through the same stats.zonal() a web API
@@ -28,28 +31,28 @@ Exit codes, the first that applies. The end of the output names every problem, n
 only the one that chose the code:
   0  everything asked for was produced, and no gate failed
   1  something asked for was not produced: an island file on disk is from an earlier
-     version of its layer, the building register is not complete or not the accepted one,
-     or another build is running (nothing is written in any of these cases), a layer build or a seam measurement failed, or
-     nothing was built. What is on disk for a failed island is the earlier file, with
-     its own statistics. While a layer has islands of two builds, neither its archipelago
-     file nor the catalogue is written (`sensisat/half_made.py`)
-  2  a QA gate failed. An island file that failed one was not kept: the earlier one is
-     still there, with its own statistics
+     version of its layer, the building register is not complete or not the accepted
+     one, a layer build or a seam measurement failed, or another build is running.
+     data/processed is as it was. Only one case comes after the change: the sizes could
+     not be recorded, because this folder does not hold every published raster
+  2  a QA gate failed; data/processed is as it was
   4  the figure gate failed (a document holds a number with no accounted source), or
-     the documents could not be synced
+     the documents could not be synced. The layers are in place
 """
 
 from __future__ import annotations
 
 import argparse
-import fcntl
+import hashlib
+import importlib
 import json
 import os
+import pkgutil
 import shlex
+import subprocess
 import sys
 import time
 import warnings
-from functools import partial
 from pathlib import Path
 
 warnings.filterwarnings("ignore")
@@ -58,7 +61,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd  # noqa: E402
 
-from sensisat import catalog, derive, half_made, layers, qa  # noqa: E402
+import sensisat  # noqa: E402
+from sensisat import catalog, derive, layers, qa, staging  # noqa: E402
 from sensisat.config import ISLAND_BBOX, PROCESSED  # noqa: E402
 from sensisat.grid import for_island  # noqa: E402
 from sensisat.raster import area_km2, weighted_km2, write_cog  # noqa: E402
@@ -88,52 +92,25 @@ def headline_km2(spec, built) -> float:
     return area_km2(data > 0, built.transform)
 
 
-def island_file(layer: str, island: str) -> Path:
-    return PROCESSED / layer / f"{catalog._slug(island)}.tif"
-
-
-def failures(gates: list[qa.Gate]) -> list[qa.Gate]:
-    return [g for g in gates if not g.passed and not g.skipped]
-
-
-def build_one(layer: str, island: str, replacing=lambda: None) -> dict:
-    """Build one island of one layer. Its file is on disk afterwards only if every gate passed.
-
-    It is written beside its final name and checked there. One that fails is deleted, and
-    whatever stood under that name stays (issue #70). `replacing` is called just before the
-    new file takes that name.
-    """
+def build_one(layer: str, island: str) -> dict:
     spec = layers.LAYERS[layer]
-    out_path = island_file(layer, island)
-    # The "~" ending keeps a copy left by a killed run out of the published files, and out of
-    # reach of everything that looks for a .tif (`catalog.is_local_clutter`).
-    pending = out_path.with_name(out_path.name + "~")
+    out_path = PROCESSED / layer / f"{catalog._slug(island)}.tif"
     t0 = time.time()
+
     built = layers.build(layer, island)
-    try:
-        return _write_and_check(spec, island, built, pending, out_path, t0, replacing)
-    finally:
-        pending.unlink(missing_ok=True)
-
-
-def _write_and_check(spec, island: str, built, pending: Path, out_path: Path, t0: float,
-                     replacing) -> dict:
     write_cog(
-        pending, built.data, built.transform, built.crs,
+        out_path, built.data, built.transform, built.crs,
         nodata=built.nodata, band_descriptions=built.band_descriptions,
         resampling=built.resampling,
-        tags=layers.file_labels(spec.name, island, built.properties),
+        tags=layers.file_labels(layer, island, built.properties),
     )
-    size_mib = pending.stat().st_size / 1048576
+    size_mib = out_path.stat().st_size / 1048576
     total = headline_km2(spec, built)
-    print(f"  {spec.name:20s} {island:14s} {size_mib:6.2f} MiB  {total:8.2f} km2  {time.time()-t0:5.1f}s")
+    print(f"  {layer:20s} {island:14s} {size_mib:6.2f} MiB  {total:8.2f} km2  {time.time()-t0:5.1f}s")
 
-    gates = run_gates(spec, island, built, pending, total)
+    gates = run_gates(spec, island, built, out_path, total)
     stats = per_zone(spec, island, built)
-    if not failures(gates):
-        replacing()
-        os.replace(pending, out_path)
-    return {"layer": spec.name, "island": island, "path": out_path, "built": built,
+    return {"layer": layer, "island": island, "path": out_path, "built": built,
             "gates": gates, "statistics": stats, "MiB": round(size_mib, 3),
             "headline_km2": round(total, 3)}
 
@@ -144,10 +121,6 @@ def run_gates(spec, island, built, path, total) -> list[qa.Gate]:
              # This one reopens the file the array was written to and compares every
              # value, because a writer once changed them on the way out (issue #32).
              qa.readback(path, built.data, spec.name, island, nodata=built.nodata)]
-    if spec.parts and spec.parts > 1:
-        # The layers on the shared grid are compared with each other once all are built.
-        gates.append(qa.grid_nesting(spec.name, island, (built.transform, built.data.shape[-2:]),
-                                     for_island(island), spec.parts))
     data = built.data if built.data.ndim == 2 else built.data[0]
 
     if spec.says_built_or_not and spec.commission_risk:
@@ -219,7 +192,7 @@ def write_statistics(records: list[dict]) -> dict:
             "properties": catalog._jsonable(r["built"].properties),
             "zones": json.loads(r["statistics"].to_json(orient="records")) if r["statistics"] is not None else None,
         }
-    _replace_text(path, json.dumps(payload, indent=2, sort_keys=True))
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True))
     return payload
 
 
@@ -229,23 +202,6 @@ def remove_index() -> None:
     if index.exists():
         index.unlink()
         print("  removed index.json (now stale) — run scripts/publish.py to rebuild it")
-
-
-def _replace_text(path: Path, text: str) -> None:
-    """Write a file so that a reader finds the old content or the new, never half.
-
-    `write_text` empties the file first, so a run stopped at that moment leaves it cut
-    short. Here the text goes to a second file in the same folder, which then takes the
-    name in one step (a rename inside one folder cannot be half done).
-    """
-    # The "~" ending is one `catalog.is_local_clutter` knows, so a copy left by a killed
-    # process is never published or counted.
-    temporary = path.with_name(path.name + "~")
-    try:
-        temporary.write_text(text)
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)       # still there only if the write failed
 
 
 def _seam_on_disk() -> dict[str, dict] | None:
@@ -289,8 +245,8 @@ def write_seam(islands: list[str]) -> list[str]:
     Records are sorted by island name, so measuring the same values again gives the
     same bytes whatever order the islands were asked for in.
 
-    Returns what went wrong, one sentence each. `main` prints them and exits non-zero:
-    a kept record is an old one, and the run must not look complete.
+    Returns what went wrong, one sentence each. `finish` prints them and the
+    build changes nothing: a kept record is an old one, and the run must not look complete.
     """
     STATS_DIR.mkdir(parents=True, exist_ok=True)
     on_disk = _seam_on_disk()
@@ -317,7 +273,7 @@ def write_seam(islands: list[str]) -> list[str]:
     if measured:
         merged = {**(on_disk or {}), **measured}
         records = [merged[island] for island in sorted(merged)]
-        _replace_text(SEAM_PATH, json.dumps(records, indent=2))
+        SEAM_PATH.write_text(json.dumps(records, indent=2))
         print("\nSeam at 2015/2016 — the join is declared, never blended:")
         print(pd.DataFrame(records).to_string(index=False))
         print(f"wrote {SEAM_PATH}: {len(measured)} measured in this run")
@@ -349,10 +305,8 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
     catches island files left on disk by an older build. Before issue #32 none of
     this happened: the only file check ran on the island files.
 
-    A mosaic that cannot be written is a failed gate, not a crash. The statistics
-    are already rewritten by then, so a traceback here would skip the catalogue,
-    the documents and the removal of the now-stale `index.json` (CLAUDE.md #20).
-    It happens after a partial rebuild that changed what a layer declares: the
+    A mosaic that cannot be written is a failed gate, not a crash, so that the other
+    layers are still checked and named. It happens after a partial rebuild that changed what a layer declares: the
     islands then disagree on nodata, and the fix is to rebuild every island.
     """
     from sensisat.mosaic import mosaic
@@ -416,17 +370,20 @@ def refuse_old_files(rebuilding: set[tuple[str, str]]) -> bool:
     return bool(old)
 
 
-def finished(chosen_layers: list[str], now: dict) -> set[tuple[str, str]]:
-    """The island files `--skip-existing` passes over: those that a stopped build of the layer
-    made from the same code and inputs."""
-    pairs = set()
+def refuse_missing_islands(chosen_layers: list[str], islands: list[str]) -> bool:
+    """True if a layer has statistics for islands with no file here and not being built. The
+    statistics are in git and the files are not, so in a new clone the map of one island could
+    never agree with them."""
+    path = STATS_DIR / "layers.json"
+    stats = json.loads(path.read_text()) if path.exists() else {}
+    refused = False
     for layer in chosen_layers:
-        state = half_made.read(PROCESSED, layer)
-        if state and (why := half_made.changed(state["made_from"], now)):
-            print(f"  {layer}: since its build was stopped, this has changed: {why}. Building all of it again")
-        elif state:
-            pairs |= {(layer, island) for island in state["done"] if island_file(layer, island).exists()}
-    return pairs
+        if absent := [i for i in stats.get(layer, {}) if i not in islands
+                      and not (PROCESSED / layer / f"{catalog._slug(i)}.tif").exists()]:
+            print(f"  REFUSED: {layer} is one map of all its islands, and these have no file here: "
+                  f"{', '.join(absent)}. Build the whole layer: python scripts/build.py --layer {layer} --no-seam")
+            refused = True
+    return refused
 
 
 def refuse_changed_register(islands: list[str]) -> bool:
@@ -476,7 +433,11 @@ def accept_register(islands: list[str], named: list[str]) -> int:
               f"or of those with a year. Nothing was accepted.\n"
               f"  If that is right, name them: {_accept_command(codes | set(named), set(islands))}")
         return 1
-    print(f"wrote {cadastre.RECORD}: commit it with the reason. No layer was built")
+    print(f"wrote {cadastre.RECORD}. No layer was built. Next:\n"
+          "  1. in sensisat/layers.py, buildings-dated: set `read` to the day of this reading, and give\n"
+          "     `mosaic_name` a new name, because browsers keep the old file under the old one\n"
+          "  2. python scripts/build.py --layer buildings-dated --no-seam\n"
+          "  3. commit all of it with the reason")
     return 0
 
 
@@ -527,7 +488,7 @@ def write_sizes(processed: Path = PROCESSED, index_bytes: int | None = None) -> 
     path = Path(processed) / "statistics" / catalog.SIZES
     before = path.read_text() if path.exists() else None
     path.parent.mkdir(parents=True, exist_ok=True)
-    _replace_text(path, json.dumps(record, indent=2, sort_keys=True) + "\n")
+    path.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
     print(f"wrote {path}: {record['published_bytes'] / 1048576:.1f} MiB published")
     if before is not None and before != path.read_text():
         print("  the published sizes moved: the documents quoting them are synced by a full "
@@ -541,43 +502,79 @@ def _missing_rasters() -> list[str]:
     return [str(path.relative_to(PROCESSED)) for path in wanted if not path.exists()]
 
 
-def refresh_sizes() -> str | None:
-    """`write_sizes`, but only where every published raster is on disk.
-
-    sizes.json is tracked and the rasters are not. In a clone that holds only some of
-    them, measuring the folder would replace the release's sizes with the weight of
-    whatever happens to be there. Returns what went wrong, or None.
-    """
-    if missing := _missing_rasters():
-        return (f"{catalog.SIZES} was left alone, because {len(missing)} published raster(s) are not "
-                f"on disk to be measured: {', '.join(missing)}")
-    write_sizes()
-    return None
-
-
 def main() -> int:
-    # Two builds at once would write over each other. The system frees this lock when the
-    # process ends, however it ends, so none is ever left behind.
-    folder = os.open(PROCESSED, os.O_RDONLY)
+    args = arguments()
+    if args.accept_cadastre is not None:
+        return accept_register(args.island or sorted(ISLAND_BBOX), args.accept_cadastre)
+    if IN_STAGING:
+        return run(args)
     try:
-        fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with staging.alone(PROCESSED) as lock:
+            program = code_hash()                       # before the copy, which takes a moment
+            if staging.complete(PROCESSED):
+                print(f"  the last build was interrupted while its files moved into {PROCESSED}: moved the rest")
+            before = staging.start(PROCESSED)
+            code = work(lock)
+            if not code and code_hash() != program:
+                print("  REFUSED: the code changed while the build ran (another branch, or an edit), so its "
+                      "layers may not be of one version. Build again")
+                code = 1
+            if not code:
+                staging.land(PROCESSED, before)
+                return update_documents()
+            print(f"  {PROCESSED} is as it was. The files of this build are in "
+                  f"{staging.folder(PROCESSED)}, until the next one")
+            return code
     except BlockingIOError:
-        print("  REFUSED: another build is running here. Nothing was written.")
+        print("  REFUSED: another build is running, or a release is being prepared")
         return 1
-    else:
-        return run()
-    finally:
-        os.close(folder)
+    except staging.Edited as why:
+        print(f"  REFUSED: {why}")
+        return 1
+    except OSError as why:
+        if staging.to_move(PROCESSED).exists():
+            print(f"  INCOMPLETE: {why}\n  Not every new file is in {PROCESSED}. {staging.folder(PROCESSED)} holds the "
+                  "rest: do not delete it. The next build or release moves them, once this is solved")
+            return 1
+        if "No space left on device" not in str(why):
+            raise
+        print("  the disk is full: a build needs room for a copy of data/processed. Free some and build again")
+        return 1
 
 
-def run() -> int:
+def code_hash() -> str:
+    """The program that makes the layers, and the accepted reading of the register beside it."""
+    root = Path(__file__).resolve().parents[1]
+    files = [*(root / "sensisat").rglob("*.py"), *(root / "sensisat").rglob("*.json"),
+             root / "scripts" / "build.py", root / "scripts" / "publish.py"]
+    return hashlib.sha1(b"".join(f.read_bytes() for f in sorted(files))).hexdigest()
+
+
+def load_everything() -> None:
+    """Python reads a module when it is first used: a dataset's, when its layer starts. Read
+    then, it could be another branch's, even if the first branch is back by the end."""
+    for module in pkgutil.walk_packages(sensisat.__path__, "sensisat."):
+        importlib.import_module(module.name)
+
+
+#: Set for the process that does the work, where PROCESSED is the copy (`config.PROCESSED`).
+IN_STAGING = "SENSISAT_PROCESSED" in os.environ
+
+
+def work(lock: int) -> int:
+    """Run this same command on the copy, in a process of its own, because every module takes
+    the folder from `config` once. That process holds the lock too, so if only this one is
+    killed no other build starts beside it."""
+    sys.stdout.flush()
+    return subprocess.run([sys.executable, __file__, *sys.argv[1:]], pass_fds=[lock],
+                          env={**os.environ, "SENSISAT_PROCESSED": str(staging.folder(PROCESSED))}).returncode
+
+
+def arguments() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--layer", action="append", choices=sorted(layers.LAYERS), help="repeatable")
     ap.add_argument("--island", action="append", choices=sorted(ISLAND_BBOX), help="repeatable")
     ap.add_argument("--all", action="store_true", help="every layer on every island")
-    ap.add_argument("--skip-existing", action="store_true",
-                    help="finish a build that was stopped: pass over the island files it had made, if "
-                         "the code and the inputs are still the same")
     ap.add_argument("--no-seam", action="store_true")
     ap.add_argument("--catalog-only", action="store_true",
                     help="rewrite the STAC catalogue from what is on disk (metadata changes such "
@@ -596,28 +593,28 @@ def run() -> int:
     accepting = args.accept_cadastre is not None
     if args.seam_only or accepting:
         refused = [flag for flag, given in (
-            ("--all", args.all), ("--layer", args.layer), ("--skip-existing", args.skip_existing),
-            ("--no-seam", args.no_seam), ("--catalog-only", args.catalog_only),
-            ("--accept-cadastre", args.seam_only and accepting)) if given]
+            ("--all", args.all), ("--layer", args.layer), ("--no-seam", args.no_seam),
+            ("--catalog-only", args.catalog_only), ("--accept-cadastre", args.seam_only and accepting)) if given]
         if refused:
             ap.error(f"{'--seam-only' if args.seam_only else '--accept-cadastre'} builds nothing, "
                      f"so it cannot be combined with {', '.join(refused)}")
-    if accepting:
-        return accept_register(args.island or sorted(ISLAND_BBOX), args.accept_cadastre)
+    elif not (args.all or args.layer or args.catalog_only):
+        ap.error("give --layer/--island or --all")
+    return args
+
+
+def run(args: argparse.Namespace) -> int:
+    """The build itself, on the copy. 0 only if all of it may go into data/processed."""
+    load_everything()
     if args.seam_only:
         # index.json stays. It is a copy of layers.json and the mosaics' sizes, neither
         # of which changes here, and it holds nothing from seam.json
         # (`publish.runtime_index`). So the seam cannot make it stale (CLAUDE.md #20).
         print("Measuring the seam only: no layer is built, so no QA gate runs")
-        return finish(args.island or sorted(ISLAND_BBOX), [], [])
-    if not (args.all or args.layer or args.catalog_only):
-        ap.error("give --layer/--island or --all")
+        return finish(args.island or sorted(ISLAND_BBOX))
     if args.catalog_only:
         # The catalogue is assembled from disk anyway (CLAUDE.md #15); this is that
         # step alone, for changes to what the catalogue SAYS about unchanged files.
-        if half := half_made.unfinished(PROCESSED):
-            print("".join(f"  REFUSED: {why}\n" for why in half.values()) + "  Nothing was written.")
-            return 1
         if refuse_old_files(set()):
             return 1
         stats = json.loads((STATS_DIR / "layers.json").read_text())
@@ -627,165 +624,114 @@ def run() -> int:
         print("Archipelago mosaics:")
         _, gates = write_mosaics([], stats)
         catalog_path = write_catalog(stats)
-        joined(gates)
-        # The mosaics and the catalogue were just rewritten, so what they weigh may
-        # have moved. This is also how to refresh the tracked sizes without a rebuild.
-        sizes_problem = refresh_sizes()
         gates += [qa.stac_valid(catalog_path), qa.assets_resolve(catalog_path)]
-        passed, measured, skipped = qa.summarise(gates)
-        print(f"\n  {passed}/{measured} catalogue and mosaic gates passed")
-        if sizes_problem:
-            print(f"  INCOMPLETE: {sizes_problem}")
-            return 1
-        return 0 if passed == measured else 2
+        return report(gates) or finish([])
 
     chosen_layers = layers.build_order(layers.LAYERS if args.all else set(args.layer))
     chosen_islands = args.island or sorted(ISLAND_BBOX)
-    chosen = [(a, b) for a in chosen_layers for b in chosen_islands]
-    if refuse_old_files(set(chosen)):
+    if refuse_old_files({(a, b) for a in chosen_layers for b in chosen_islands}):
+        return 1
+    if refuse_missing_islands(chosen_layers, chosen_islands):
         return 1
     if "buildings-dated" in chosen_layers and refuse_changed_register(chosen_islands):
         return 1
 
-    now = half_made.made_from()         # after the register, which may have been unpacked again
-    skipped = finished(chosen_layers, now) if args.skip_existing else set()
     print(f"Building {len(chosen_layers)} layer(s) x {len(chosen_islands)} island(s) -> {PROCESSED}\n")
     records, all_gates, failed_builds = [], [], []
-    path = STATS_DIR / "layers.json"
-    stats = json.loads(path.read_text()) if path.exists() else {}
-    for layer, island in chosen:
-        if (layer, island) in skipped:
-            print(f"  {layer:20s} {island:14s} finished before, skipped")
-            continue
-        try:
-            record = build_one(layer, island, partial(half_made.begin, PROCESSED, layer, chosen_islands, now))
-        except Exception as exc:
-            print(f"  {layer:20s} {island:14s} FAILED {type(exc).__name__}: {exc}")
-            failed_builds.append(f"{layer} / {island}")
-            continue
-        all_gates.extend(record["gates"])
-        if bad := failures(record["gates"]):
-            print(f"  {layer:20s} {island:14s} NOT KEPT, it failed {', '.join(g.gate for g in bad)}")
-            continue
-        records.append(record)
-        # At once, and not after the last island: a run killed in between would leave new
-        # files beside old statistics.
-        stats = write_statistics([record])
-        # The viewer does not read the STAC items. It reads data/processed/index.json,
-        # a flattened runtime index written by scripts/publish.py so a cold page load
-        # costs one request instead of a 64-file STAC walk. That index is a COPY of the
-        # statistics, so a rebuild leaves it stale — and stale is worse than absent
-        # here, because every gate still passes, every STAC item is correct, and the
-        # only symptom is a viewer quietly showing yesterday's numbers. Deleting it is
-        # self-healing: loadCatalog() falls back to the STAC walk, which is slower and
-        # right, until publish.py regenerates the index. The documents synced at the end
-        # do count an index, but at the size publish.py will write it (`write_sizes`).
-        remove_index()
-        # Last, so an island counts as made only with its statistics.
-        half_made.done(PROCESSED, layer, island)
+    for layer in chosen_layers:
+        for island in chosen_islands:
+            try:
+                record = build_one(layer, island)
+            except Exception as exc:
+                print(f"  {layer:20s} {island:14s} FAILED {type(exc).__name__}: {exc}")
+                failed_builds.append(f"{layer} / {island}")
+                continue
+            records.append(record)
+            all_gates.extend(record["gates"])
 
-    half = half_made.unfinished(PROCESSED)
-    # With what an earlier build made and did not join: it was stopped before that, or
-    # another layer was half made then.
-    names = sorted(({r["layer"] for r in records} | set(half_made.recorded(PROCESSED))) - set(half))
-    if not names and not half:
-        print("nothing built")
-        if failed_builds:
-            print(f"  INCOMPLETE: {_builds_failed(failed_builds)}")
-        for g in failures(all_gates):
-            print(f"   {g}")
-        print("  The statistics, the mosaics, the catalogue and the seam were not updated.\n"
-              "  To write only the mosaics and the catalogue again: python scripts/build.py --catalog-only\n"
-              f"  To measure only the seam: {SEAM_COMMAND}")
+    if failed_builds:
+        # The others are built all the same, to name every failure at once.
+        print(f"  INCOMPLETE: {len(failed_builds)} layer build(s) FAILED: {', '.join(failed_builds)}")
         return 1
 
-    print(f"\nwrote {STATS_DIR / 'layers.json'}")
+    # Outputs first, then the gates — two of them (the COG check aside) can only be
+    # run against what was actually written, and a gate that runs before the file
+    # exists is a gate that never fails.
+    stats = write_statistics(records)
 
-    # Outputs first, then the gates: these can only be run against what was actually
-    # written, and a gate that runs before the file exists is a gate that never fails.
+    # The viewer does not read the STAC items. It reads data/processed/index.json,
+    # a flattened runtime index written by scripts/publish.py so a cold page load
+    # costs one request instead of a 64-file STAC walk. That index is a COPY of the
+    # statistics, so a rebuild leaves it stale — and stale is worse than absent
+    # here, because every gate still passes, every STAC item is correct, and the
+    # only symptom is a viewer quietly showing yesterday's numbers. Deleting it is
+    # self-healing: loadCatalog() falls back to the STAC walk, which is slower and
+    # right, until publish.py regenerates the index. The documents do count an index, but
+    # at the size publish.py will write it, which write_sizes() computes.
+    remove_index()
+
     # Before the catalogue: every item's asset href points at the mosaic, so the
     # assets-resolve gate would fail against a file that does not exist yet.
     print("\nArchipelago mosaics:")
-    mosaic_gates = write_mosaics([{"layer": name} for name in names], stats)[1] if names else []
+    _, mosaic_gates = write_mosaics(records, stats)
     all_gates.extend(mosaic_gates)
-    if half:
-        # The catalogue, the sizes and the documents describe every layer, this one too.
-        for g in failures(all_gates):
-            print(f"   {g}")
-        if failed_builds:
-            print(f"  INCOMPLETE: {_builds_failed(failed_builds)}")
-        for why in half.values():
-            print(f"  INCOMPLETE: {why}")
-        print("  Until then the catalogue, the seam, the sizes and the documents are not written.")
-        return 1
     catalog_path = write_catalog(stats)
-    joined(mosaic_gates)
 
     grids: dict[str, dict] = {}
     for r in records:
-        # The others are not on the shared grid (GHSL, 20 m), or are checked alone in `run_gates`.
-        if layers.LAYERS[r["layer"]].parts == 1:
-            grids.setdefault(r["island"], {})[r["layer"]] = (r["built"].transform, r["built"].data.shape[-2:])
+        parts = layers.LAYERS[r["layer"]].parts
+        if not parts:                                   # not on the shared grid: GHSL, or 20 m
+            continue
+        its_grid = (r["built"].transform, r["built"].data.shape[-2:])
+        if parts == 1:
+            grids.setdefault(r["island"], {})[r["layer"]] = its_grid
+        else:
+            all_gates.append(qa.grid_nesting(r["layer"], r["island"], its_grid, for_island(r["island"]), parts))
     for island, g in grids.items():
         all_gates.extend(qa.grid_alignment(island, g))
     all_gates.append(qa.stac_valid(catalog_path))
     all_gates.append(qa.assets_resolve(catalog_path))
 
+    return report(all_gates) or finish(chosen_islands if not args.no_seam else [])
+
+
+def report(gates: list[qa.Gate]) -> int:
+    """Print what the gates measured. 2 if one failed, else 0."""
     print("\nQA gates (plan section 7, level 1):")
-    passed, measured, skipped = qa.summarise(all_gates)
-    print(f"\n  {passed}/{measured} gates passed; {skipped} did not apply "
-          f"({len(all_gates)} checks attempted)")
-    if passed < measured:
-        print("  failures:")
-        for g in failures(all_gates):
-            print(f"   {g}")
-
-    return finish(chosen_islands, all_gates, failed_builds, seam=not args.no_seam)
-
-
-def joined(mosaic_gates: list[qa.Gate]) -> None:
-    """The layers on disk are whole, joined and in the catalogue: their records can go."""
-    if not failures(mosaic_gates):
-        for layer in half_made.recorded(PROCESSED):
-            half_made.path(PROCESSED, layer).unlink()
-
-
-#: How to retry the seam without building a layer.
-SEAM_COMMAND = "python scripts/build.py --seam-only"
-
-
-def _builds_failed(failed: list[str]) -> str:
-    return (f"{len(failed)} layer build(s) FAILED: {', '.join(failed)}.\n"
-            f"  Build them again by name (--layer, --island).")
-
-
-def finish(islands: list[str], all_gates: list[qa.Gate], failed_builds: list[str],
-           *, seam: bool = True) -> int:
-    """Everything after the layers: the seam, the sizes, the documents, the exit code."""
-    problems: list[tuple[int, str]] = []         # (exit code, what to say)
-    if failed_builds:
-        # A failed build has no gate to fail: gates only run on what was produced, so
-        # all of them can pass while an island is missing or out of date.
-        problems.append((1, f"INCOMPLETE: {_builds_failed(failed_builds)}\n"
-                            f"  Until then the mosaics, the catalogue and the statistics use what is on "
-                            f"disk for them,\n  which is from an earlier build."))
-    if seam:
-        problems += [(1, f"INCOMPLETE: {text}.\n  To measure the seam again: {SEAM_COMMAND}")
-                     for text in write_seam(islands)]
-    # Last of the published files, so it measures all of them, and before the
-    # documents are synced, because their size figures are read from it.
-    sizes_problem = refresh_sizes()
-    if sizes_problem:
-        problems.append((1, f"INCOMPLETE: {sizes_problem}"))
-
+    passed, measured, skipped = qa.summarise(gates)
+    print(f"\n  {passed}/{measured} gates passed; {skipped} did not apply ({len(gates)} checks attempted)")
     by_gate: dict[str, list[int]] = {}
-    for g in all_gates:
+    for g in gates:
         row = by_gate.setdefault(g.gate, [0, 0])
         row[1 if g.skipped else 0] += 1
-    if by_gate:
-        print("\n  by gate:  " + " | ".join(
-            f"{name} {m}" + (f" (+{s} n/a)" if s else "") for name, (m, s) in sorted(by_gate.items())))
+    print("  by gate:  " + " | ".join(
+        f"{name} {m}" + (f" (+{s} n/a)" if s else "") for name, (m, s) in sorted(by_gate.items())))
+    for g in gates:
+        if not g.passed and not g.skipped:
+            print(f"   {g}")
+    return 0 if passed == measured else 2
 
+
+def finish(islands: list[str]) -> int:
+    """The last of the published files: the seam of these islands, and then the sizes, which
+    measure all the others."""
+    if islands and (problems := write_seam(islands)):
+        for text in problems:
+            print(f"  INCOMPLETE: {text}. Build again, or leave the seam out with --no-seam")
+        return 1
+    # sizes.json is tracked and the rasters are not. In a clone that holds only some of them,
+    # measuring the folder would replace the release's sizes with the weight of those.
+    if not _missing_rasters():
+        write_sizes()
+    return 0
+
+
+def update_documents() -> int:
+    """With the new files in place: the figures in the documents, and the check on all of them."""
+    problems: list[tuple[int, str]] = []         # (exit code, what to say)
+    if missing := _missing_rasters():
+        problems.append((1, f"INCOMPLETE: {catalog.SIZES} was left alone, because {len(missing)} published "
+                            f"raster(s) are not on disk to be measured: {', '.join(missing)}"))
     # A rebuild is what makes the documents stale, so it is what fixes them. The
     # change then arrives as a reviewable git diff rather than as silent drift.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -810,25 +756,17 @@ def finish(islands: list[str], all_gates: list[qa.Gate], failed_builds: list[str
         gate_ok = False
     if not gate_ok:
         problems.append((4, "the FIGURE GATE FAILED, see above"))
-
-    # The published total, as the documents state it: not everything under PROCESSED,
-    # which also holds the per-island intermediates publish.py does not ship.
-    if sizes_problem:
-        print(f"\nBuilt into {PROCESSED}")
-    else:
+    print(f"\nBuilt into {PROCESSED}")
+    if not missing:
+        # The published total, as the documents state it: not everything in the folder.
         published = json.loads((STATS_DIR / catalog.SIZES).read_text())["published_bytes"] / 1048576
-        print(f"\nBuilt into {PROCESSED}: {published:.1f} MiB of it is published (statistics/{catalog.SIZES})")
-    if failed_gates := failures(all_gates):
-        problems.append((2, f"{len(failed_gates)} QA gate(s) FAILED, listed above"))
-    # Every problem is printed, and the lowest code wins: 1 says the most about what is
-    # now on disk, and a later failure is often only its consequence.
-    problems.sort(key=lambda p: p[0])
+        print(f"  {published:.1f} MiB of it is published (statistics/{catalog.SIZES})")
+    # Every problem is printed, and the lowest code wins.
     for _, text in problems:
         print(f"  {text}")
-    code = problems[0][0] if problems else 0
-    if code:
-        print(f"  exit {code}")
-    return code
+    if problems:
+        print(f"  exit {problems[0][0]}")
+    return problems[0][0] if problems else 0
 
 
 if __name__ == "__main__":

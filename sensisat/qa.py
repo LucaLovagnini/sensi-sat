@@ -411,7 +411,8 @@ def same_places(era_a: Path, era_b: Path, *, rows: int = 1024) -> Gate:
                     f"{type(exc).__name__}: {exc}")
     return Gate("same-places", "settlement-era-a", "archipelago", n == 0, n, criterion,
                 f"{n:,d} squares differ: rebuild it with python scripts/build.py "
-                "--layer settlement-era-a --no-seam" if n else "")
+                "--layer settlement-era-a --no-seam (with --layer settlement-era-b too, if that is what "
+                "you are building)" if n else "")
 
 
 def mosaic_statistics(path: Path, layer: str, encoding: str, per_island: dict) -> Gate:

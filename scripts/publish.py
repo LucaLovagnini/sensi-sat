@@ -1,7 +1,7 @@
 """Assemble the deployable site into dist/ — everything a static host needs, nothing else.
 
     python scripts/publish.py            # build dist/
-    python scripts/upload_r2.py          # dist/data/ -> R2   (only when the data changed)
+    python scripts/upload_r2.py --allow-index   # dist/data/ -> R2   (sends only what changed)
     npx wrangler deploy                  # dist/site/ -> Workers Assets  (you run this)
 
 Three things happen here that do not happen in `build.py`, and each exists for a
@@ -33,11 +33,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import numpy as np
 
@@ -73,14 +76,24 @@ def viewer_files() -> list[str]:
     return VIEWER_FILES + sorted(p.relative_to(VIEWER).as_posix() for p in (VIEWER / "es").rglob("*.html"))
 
 
-def build_bundle() -> None:
-    """Rebuild the JavaScript bundle (guardrail G3) so dist/ is never stale."""
-    # Refuse rather than warn: carrying on would ship whatever app.bundle.js is on
-    # disk, which may predate the last edit to app.js, and nothing downstream checks.
+def require_node() -> None:
+    """Refuse before anything slow when Node or the viewer's packages are missing.
+
+    Refuse rather than warn: carrying on would ship whatever app.bundle.js is on disk,
+    which may predate the last edit to app.js. The tests of the map and the third-party
+    notices need them too.
+    """
+    if shutil.which("node") is None:
+        raise SystemExit("  refusing to assemble dist/: Node is not installed (or not on PATH), and the "
+                         "map is built and tested with it. CONTRIBUTING.md says which version.")
     if not (VIEWER / "node_modules").exists():
         raise SystemExit("  refusing to assemble dist/: viewer/node_modules is missing, so the "
                          "bundle cannot be rebuilt and app.bundle.js may be stale.\n"
-                         "  run `npm install` in viewer/; the third-party notices need it too")
+                         "  run `npm ci` in viewer/")
+
+
+def build_bundle() -> None:
+    """Rebuild the JavaScript bundle (guardrail G3) so dist/ is never stale."""
     print("  bundling javascript…")
     subprocess.run(["npm", "run", "build", "--silent"], cwd=VIEWER, check=True,
                    capture_output=True)
@@ -395,6 +408,12 @@ def _not_published(directory: str, names: list[str]) -> set[str]:
 #: file gathered from each package's own licence file.
 NOTICES = "THIRD-PARTY-NOTICES.txt"
 _LICENCE_FILE = re.compile(r"(?i)^(licen[cs]e|copying|notice)(\.(md|txt))?$")
+#: The full text of a licence, by its SPDX name (the short standard name in package.json),
+#: for a package that declares it and ships no copy. Apache-2.0 asks whoever passes the
+#: code on to include the licence, and lerc's package has none (issue #41). Only for a
+#: licence whose text is the same for everybody: MIT and BSD name the author in it. A list,
+#: and not a file name made from what the package says: a package is somebody else's text.
+LICENCE_TEXTS = {"Apache-2.0": ROOT / "scripts" / "licences" / "Apache-2.0.txt"}
 
 
 def runtime_packages(lock: Path = VIEWER / "package-lock.json") -> list[str]:
@@ -418,8 +437,8 @@ def third_party_notices(modules: Path = VIEWER / "node_modules",
                         lock: Path = VIEWER / "package-lock.json") -> str:
     """The text of THIRD-PARTY-NOTICES.txt: per package, its name, version, declared
     licence and the full text of its licence file. A package that ships no licence
-    file (lerc, today) is listed with its declared licence and its repository, so it
-    is visible rather than silently left out."""
+    file (lerc, today) gets the text of the licence it declares, from LICENCE_TEXTS.
+    One whose licence is not there stops the publication: its text has to be found."""
     modules = Path(modules)
     if not modules.exists():
         # Refuse rather than ship the site without the notices its code requires.
@@ -429,7 +448,8 @@ def third_party_notices(modules: Path = VIEWER / "node_modules",
            "=" * 56, "",
            "The map's JavaScript bundles the open-source packages below. Each is listed",
            "with its version, its declared licence and that licence's full text, as",
-           "shipped in the package. Written by scripts/publish.py.", ""]
+           "shipped in the package or, where it ships none, as published by the licence's",
+           "author. Written by scripts/publish.py.", ""]
     for path in runtime_packages(lock):
         root = modules / path
         name = path.split("node_modules/")[-1]
@@ -441,8 +461,14 @@ def third_party_notices(modules: Path = VIEWER / "node_modules",
         if not files:
             repo = meta.get("repository")
             repo = repo.get("url") if isinstance(repo, dict) else repo
-            out += ["(no licence file in the package; declared licence above"
-                    + (f"; source: {repo}" if repo else "") + ")"]
+            declared = meta.get("license")
+            text = LICENCE_TEXTS.get(declared) if isinstance(declared, str) else None
+            if text is None:
+                raise SystemExit(f"  refusing to assemble dist/: the package {path} ships no licence file, and we "
+                                 f"have no text for the licence it declares, {declared!r}. Find the text that "
+                                 f"licence asks us to include, and add it to LICENCE_TEXTS in scripts/publish.py.")
+            out += ["(the package ships no licence file; the text of its declared licence follows"
+                    + (f"; source: {repo}" if repo else "") + ")", "", text.read_text().strip("\n")]
         for f in files:
             out += ["", f.read_text(errors="replace").strip()]
         out.append("")
@@ -529,31 +555,92 @@ def broken_published_links(data_dir: Path) -> list[str]:
     return broken
 
 
+class _Page(HTMLParser):
+    """The addresses in a page's href, src and poster attributes, and its ids. Comments are not
+    read: on a Spanish page they hold the English, whose addresses are one folder out."""
+
+    def __init__(self, page: str) -> None:
+        super().__init__()
+        self.links: set[str] = set()
+        self.ids: set[str] = set()
+        self.feed(page)
+
+    def handle_starttag(self, tag, attrs):
+        self.links |= {value for name, value in attrs if name in ("href", "src", "poster") and value}
+        self.ids |= {value for name, value in attrs if name == "id" and value}
+
+
+def broken_page_links(site_dir: Path) -> list[str]:
+    """Every link from one published page to another file of the site, or to a place in a page,
+    that is not there.
+
+    Read from dist/site/ once it is assembled, because one target exists nowhere else:
+    THIRD-PARTY-NOTICES.txt is written by `copy_tree`, and a new name for it would leave
+    the pages with a link that answers 404 (issue #41). The map's own sentences have
+    links too, in the bundle, and a browser reads those from the page the map is on.
+
+    Names are compared letter by letter with the list of files. The disk of a Mac would say
+    that `Pictures/a.png` is there when `pictures/a.png` is; the site's host does not.
+
+    Links to other sites are checked by scripts/verify_m4b.py, which needs the network.
+    """
+    site_dir = Path(site_dir)
+    files = {f.relative_to(site_dir).as_posix() for f in site_dir.rglob("*") if f.is_file()}
+    pages = {name: _Page((site_dir / name).read_text()) for name in sorted(files) if name.endswith(".html")}
+    in_the_map = set(re.findall(r"""href=\\?["']([^"'\\]+)""", (site_dir / "app.bundle.js").read_text()))
+    broken = []
+    for name, page in pages.items():
+        with_the_map = any(posixpath.basename(urlsplit(link).path) == "app.bundle.js" for link in page.links)
+        for link in sorted(page.links | (in_the_map if with_the_map else set())):
+            url = urlsplit(link)
+            if (url.scheme or url.netloc) and (url.scheme, url.netloc) != ("https", "sensisat.org"):
+                continue                                    # another site, or mailto:, data:
+            path = unquote(url.path)
+            target = name
+            if path or url.netloc:
+                # From the folder of the page, as a browser does, unless it starts at the root.
+                folder = "" if url.netloc or path.startswith("/") else posixpath.dirname(name)
+                wanted = posixpath.normpath(posixpath.join(folder, path.lstrip("/")))
+                # The host serves es/ from es/index.html, and /how-it-works from how-it-works.html.
+                served = [posixpath.normpath(posixpath.join(wanted, "index.html"))]
+                if path and not path.endswith("/"):
+                    served = [wanted, f"{wanted}.html", *served]
+                target = next((f for f in served if f in files), None)
+            place = unquote(url.fragment)
+            if target is None or (place and target in pages and place not in pages[target].ids):
+                broken.append(f"  {name} -> {link}")
+    return broken
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--budget-mib", type=float, default=SIZE_BUDGET_MIB)
     args = ap.parse_args()
+    from sensisat import staging
+    try:
+        with staging.alone(PROCESSED):          # no build changes the folder while it is copied
+            if staging.complete(PROCESSED):
+                print("  the last build was interrupted while its files moved into place: moved the rest")
+            return assemble(args.budget_mib)
+    except BlockingIOError:
+        print("  a build is running: prepare the release when it has ended")
+        return 1
+    except staging.Edited as why:
+        print(f"  refusing to assemble dist/: {why}")
+        return 3
 
+
+def assemble(budget_mib: float) -> int:
     if not (PROCESSED / "catalog.json").exists():
         print("data/processed/ has no catalogue — build the layers first, see scripts/build.py")
         return 1
 
-    # A record means a layer with islands of two builds, or one not joined yet.
-    from sensisat import half_made
-    if waiting := half_made.recorded(PROCESSED):
-        told = half_made.unfinished(PROCESSED)
-        for layer in waiting:
-            print("  " + told.get(layer, f"{layer} is built and not joined, or failed a check then. Join it with "
-                                         "python scripts/build.py --catalog-only; if a check fails, build it again"))
-        print("\n  refusing to assemble dist/ until every layer is whole")
-        return 3
-
     # A stale figure only does harm once it is public, and this is the last moment
     # to stop it. Checked before anything is copied, so a failure costs nothing.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from sync_docs import figure_gate
     from sync_docs import run as sync_documents
+    from sync_docs import whole_suite
     if sync_documents(check=True) != 0:
         print("\n  refusing to assemble dist/ — run `python scripts/sync_docs.py` first")
         return 3
@@ -565,19 +652,7 @@ def main() -> int:
         print("\n  refusing to assemble dist/ while a Spanish text is not current "
               "(docs/viewer.md says how to update one)")
         return 3
-    # Then the whole gate: every figure accounted for, no live value typed by hand,
-    # every quantity word carrying its digits. dist/ is what the public reads.
-    if figure_gate() != 0:
-        print("\n  refusing to assemble dist/ while a figure is unaccounted for")
-        return 3
-    # And the judgement the gate cannot make: a named reviewer has read the generated
-    # figures against their facts, the registry against the layers, the declarations
-    # against their sources — for THIS set of figures (scripts/review_figures.py).
-    review = subprocess.run([sys.executable, str(ROOT / "scripts" / "review_figures.py"), "--check"])
-    if review.returncode != 0:
-        print("\n  refusing to assemble dist/ until the figure review is current (/verify-figures)")
-        return 3
-    # And the maps must hold what the statistics say. The rasters are not in git: a
+    # The maps must hold what the statistics say. The rasters are not in git: a
     # merge brings new statistics and leaves the rasters as the last local build
     # made them, so a checkout that was not rebuilt would ship old maps under new
     # numbers with every check above green (issue #32: a loss map painting 92.9 km2
@@ -598,22 +673,39 @@ def main() -> int:
               f"rebuild it first: python scripts/build.py {wrong} --no-seam")
         return 3
 
+    # Written into data/ so the path is identical locally and deployed: the viewer asks
+    # for `<data>/index.json` in both, with no build-time path rewriting. Before the
+    # tests, because some of them read it and a rebuild deletes it.
+    require_node()
+    index = runtime_index()
+    payload = index_json(index)
+    (PROCESSED / "index.json").write_text(payload)
+    # Then every test. The figure gate is one half: every figure accounted for, no live
+    # value typed by hand, every quantity word carrying its digits. The other half is the
+    # arithmetic behind the figures, the map and the files it reads. GitHub runs them on
+    # every pull request, but without the rasters, and never on what was not pushed.
+    print("Every test, with what this machine built (about 20 seconds):")
+    if whole_suite() != 0:
+        print("\n  refusing to assemble dist/ while a test fails or cannot run")
+        return 3
+    # And the judgement the gate cannot make: a named reviewer has read the generated
+    # figures against their facts, the registry against the layers, the declarations
+    # against their sources — for THIS set of figures (scripts/review_figures.py).
+    review = subprocess.run([sys.executable, str(ROOT / "scripts" / "review_figures.py"), "--check"])
+    if review.returncode != 0:
+        print("\n  refusing to assemble dist/ until the figure review is current (/verify-figures)")
+        return 3
     print(f"Assembling {DIST}")
     build_bundle()
     copy_tree()
 
-    index = runtime_index()
-    # Written into data/ so the path is identical locally and deployed: the viewer
-    # asks for `<data>/index.json` in both, with no build-time path rewriting.
-    payload = index_json(index)
-    (PROCESSED / "index.json").write_text(payload)
     (DATA / "index.json").write_text(payload)
     n_islands = sum(len(v["islands"]) for v in index["layers"].values())
     print(f"  index.json: {len(index['layers'])} layers, {n_islands} island entries, "
           f"{(DATA / 'index.json').stat().st_size / 1024:.1f} KiB "
           f"(replaces a 64-request STAC walk)")
 
-    broken = broken_published_links(DATA)
+    broken = broken_published_links(DATA) + broken_page_links(SITE)
     if broken:
         print(f"\n  FAIL: {len(broken)} published links point at nothing a reader can fetch:")
         print("\n".join(broken[:12]))
@@ -621,12 +713,13 @@ def main() -> int:
         return 4
 
     total = report()
-    if total > args.budget_mib:
-        print(f"\n  FAIL: {total:.1f} MiB exceeds the {args.budget_mib:.0f} MiB budget (G6)")
+    if total > budget_mib:
+        print(f"\n  FAIL: {total:.1f} MiB exceeds the {budget_mib:.0f} MiB budget (G6)")
         return 2
-    print(f"\n  within the {args.budget_mib:.0f} MiB budget (G6)")
-    print("\nDeploy in two steps, one straight after the other. The first is skipped unless")
-    print("the layers themselves changed — the rasters are immutable and rarely move:")
+    print(f"\n  within the {budget_mib:.0f} MiB budget (G6)")
+    print("\nDeploy in two steps, one straight after the other. The first sends only the files that")
+    print("changed. Do not skip it because no map did: the catalogue (collection.json, the items)")
+    print("and the statistics are published there too.")
     print("  python scripts/upload_r2.py --allow-index   # dist/data/  -> R2, index.json last")
     print("  npx wrangler deploy                         # dist/site/  -> Workers Assets")
     print("Delete nothing from R2 for a release: pages already open, and copies of index.json")

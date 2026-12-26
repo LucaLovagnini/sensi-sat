@@ -100,19 +100,19 @@
     <div class="year-row">
       <output id="year-out"></output>
       <!-- en@title 3843f2b4 b9a3df58: Play through the years -->
-      <button id="play" title="Reproducir los años">&#9658;</button>
+      <button id="play" title="Reproducir los años"><span aria-hidden="true">&#9658;</span></button>
       <div class="slider">
         <!-- en@aria-label 89f68325 9100502b: Year -->
         <input type="range" id="year" aria-label="Año" min="1900" max="2020" value="2020" step="1">
         <div class="ticks"><span id="tick-min"></span><span id="tick-max"></span></div>
       </div>
     </div>
-    <p id="precision-note" class="warn"></p>
-    <p id="seam-note" class="seam"></p>
   </div>
 
-  <div id="legend"></div>
   <div id="readout"></div>
+  <p id="precision-note" class="warn"></p>
+  <div id="legend"></div>
+  <p id="seam-note" class="seam"></p>
   <p id="caption" class="warn"></p>
   <!-- app.js fills it, and shows it when the layer has a chart and there is something to draw. -->
   <section id="growth" aria-labelledby="growth-title" hidden>

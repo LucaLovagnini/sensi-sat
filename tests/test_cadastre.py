@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import zipfile
+import zlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import geopandas as gpd
 import pytest
@@ -73,6 +75,7 @@ def _gml(*corners: tuple[float, float]) -> str:
 """
 
 
+ALL_MUNICIPALITIES = cadastre.all_municipalities           # the fixture below replaces it
 GRAN_CANARIA = [(450_000.0, 3_090_000.0), (451_000.0, 3_091_000.0)]
 MADEIRA = [(320_000.0, 3_620_000.0)]
 
@@ -83,16 +86,20 @@ def register(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     online = {code: _gml(*GRAN_CANARIA) for code in ("35001", "35002", "35003")}
     monkeypatch.setattr(cadastre, "DEST", tmp_path)
     monkeypatch.setattr(cadastre, "INDEX", tmp_path / "index.json")
-    monkeypatch.setattr(cadastre, "all_municipalities", lambda: [(code, f"https://x/{code}.zip") for code in online])
+    addresses = {code: f"https://x/{code}-A TOWN/A.ES.SDGC.BU.{code}.zip" for code in online}
+    monkeypatch.setattr(cadastre, "all_municipalities", lambda: list(addresses.items()))
+    manifest: dict[str, dict] = {}
+    monkeypatch.setattr(cadastre, "_load_manifest", lambda: manifest)
 
     def fetch(url, dest, quiet=True):
-        content = online[Path(url).stem]
+        content = online[Path(url).stem[-5:]]
         if content is None:
             raise OSError("the connection was lost")
         if not dest.exists():
             with zipfile.ZipFile(dest, "w") as zf:
                 zf.writestr(f"{dest.stem}.building.gml", content)
                 zf.writestr(f"{dest.stem}.buildingpart.gml", "never unpacked")
+        manifest[url] = {"sha256": cadastre._sha256(dest), "downloaded_at": "2026-09-19T23:06:14+0100"}
         return type("Asset", (), {"path": dest})
     monkeypatch.setattr(cadastre, "fetch", fetch)
     return online
@@ -140,30 +147,87 @@ def test_a_file_cut_short_is_an_error_and_is_unpacked_again(register) -> None:
 
 
 def test_a_newer_archive_is_unpacked_again(register, monkeypatch) -> None:
-    """The old file is whole, so nothing in it says that it is old. The build looks at the
-    archives each time, without making the index again."""
+    """The old file is whole, so nothing in it says that it is old. A missing archive is
+    downloaded, and only for the island asked for."""
     monkeypatch.setattr(cadastre, "RECORD", cadastre.DEST / "accepted.json")
     cadastre.build_index()
     assert cadastre.accept(["Gran Canaria"], []) == [] and cadastre.changes(["Gran Canaria"]) == []
     # Same length, other content: one of the two buildings has lost its year.
-    newer = register["35001"].replace("1990-01-01", "--01-01---", 1)
-    assert len(newer) == len(register["35001"])
-    with zipfile.ZipFile(cadastre._archive("35001"), "w") as zf:
-        zf.writestr("A.ES.SDGC.BU.35001.building.gml", newer)
+    register["35001"] = newer = register["35001"].replace("1990-01-01", "--01-01---", 1)
+    assert len(newer) == len(register["35002"])
+    cadastre._archive("35001").unlink()
+    assert cadastre.changes(["Tenerife"]) == [] and not cadastre._archive("35001").exists()
     [change] = cadastre.changes(["Gran Canaria"])
     assert (change.code, change.now) == ("35001", {"buildings": 2, "dated": 1})
     assert cadastre._gml("35001").read_text() == newer
 
 
-def test_an_archive_that_is_missing_is_downloaded_again(register, monkeypatch) -> None:
-    """A damaged archive is to be deleted, says the error, and then it is downloaded again."""
-    monkeypatch.setattr(cadastre, "RECORD", cadastre.DEST / "accepted.json")
+@pytest.mark.parametrize("trouble, said", [
+    ("no connection", "is missing and could not be downloaded .*build again when"),
+    ("off the list", "list no longer holds this municipality: run cadastre.build_index.*delete that one's archive too"),
+    ("copied in by hand", "is not the file in data/raw/manifest.json: delete it"),
+    ("never downloaded", "was never downloaded: run cadastre.build_index")])
+def test_only_the_archive_that_was_downloaded_is_built(register, monkeypatch, trouble, said) -> None:
+    """Whole files unpacked before are there each time, and are not used instead."""
     cadastre.build_index()
-    cadastre.accept(["Gran Canaria"], [])
-    register["35001"] = _gml(*GRAN_CANARIA, (452_000.0, 3_092_000.0))
-    cadastre._archive("35001").unlink()
-    [change] = cadastre.changes(["Gran Canaria"])
-    assert (change.code, change.now["buildings"]) == ("35001", 3)
+    if trouble == "copied in by hand":
+        cadastre._archive("35002").write_bytes(cadastre._archive("35002").read_bytes() + b"x")
+    else:
+        cadastre._archive("35002").unlink()
+        register["35002"] = None
+    if trouble == "off the list":
+        monkeypatch.setattr(cadastre, "all_municipalities", lambda: [("35001", "https://x/35001.zip")])
+    if trouble == "never downloaded":
+        cadastre._load_manifest().clear()
+        cadastre._load_manifest()["https://x/A.ES.SDGC.BU.35001.zip"] = {
+            "sha256": cadastre._sha256(cadastre._archive("35001")), "downloaded_at": "2026-09-19T23:06:14+0100"}
+    name = "35002" if trouble == "never downloaded" else "35002-A TOWN"
+    with pytest.raises((ConnectionError, ValueError, FileNotFoundError, LookupError), match=f"^{name}: .*{said}"):
+        cadastre.changes(["Gran Canaria"])
+
+
+@pytest.mark.parametrize("known", ["the old address", "both"])
+def test_an_archive_that_moved_to_another_address_is_still_found(register, monkeypatch, known) -> None:
+    """The manifest keeps the old address too, and first: its entry was taken for the archive on
+    disk, so "delete it, and it is downloaded again" could be repeated for ever."""
+    cadastre.build_index()
+    manifest, archive = cadastre._load_manifest(), cadastre._archive("35002")
+    new = "https://x/35002-A TOWN/A.ES.SDGC.BU.35002.zip"
+    old = {"https://x/35002-OLD NAME/A.ES.SDGC.BU.35002.zip": {"sha256": "another", "downloaded_at": "2026-01-01T00:00:00+0000"}}
+    recorded = {**old, **manifest}
+    manifest.clear()
+    manifest.update(recorded)
+    cadastre._check_archive("35002")                                     # the one on disk is the latest
+
+    if known == "the old address":
+        del manifest[new]
+    archive.unlink()
+    download, asked = cadastre.fetch, []
+
+    def fetch(url, dest, quiet=True):
+        asked.append(url)
+        if "OLD" in url:
+            raise OSError("404 not found")
+        return download(url, dest, quiet)
+    monkeypatch.setattr(cadastre, "fetch", fetch)
+    cadastre._check_archive("35002")
+    assert archive.exists() and asked == ([*old, new] if known == "the old address" else [new])
+    cadastre._check_archive("35002")
+
+
+def test_a_province_that_answers_without_municipalities_stops_the_index(register, monkeypatch) -> None:
+    """A maintenance page comes with status 200, and the index would have lost a province."""
+    import requests
+
+    def get(url, **kwargs):
+        text = "<html>En mantenimiento</html>" if "_38" in url else 'href="https://x/35001-A TOWN/A.ES.SDGC.BU.35001.zip"'
+        return SimpleNamespace(url=url, text=text, raise_for_status=lambda: None)
+    monkeypatch.setattr(requests, "get", get)
+    assert [code for code, _ in cadastre.municipalities("35")] == ["35001"]
+    monkeypatch.setattr(cadastre, "all_municipalities", ALL_MUNICIPALITIES)
+    with pytest.raises(ConnectionError, match="atom_38.xml answered without a single municipality"):
+        cadastre.build_index()
+    assert not cadastre.INDEX.exists()
 
 
 def test_a_register_without_the_field_of_the_year_is_an_error(register) -> None:
@@ -187,7 +251,17 @@ def test_unpacking_that_stops_halfway_leaves_no_file_to_trust(register, monkeypa
 
 def test_a_damaged_archive_is_named(register) -> None:
     (cadastre.DEST / "A.ES.SDGC.BU.35003.zip").write_bytes(b"PK cut short")
-    with pytest.raises(RuntimeError, match="35003.zip is damaged"):
+    with pytest.raises(RuntimeError, match="35003-A TOWN: .*35003.zip is damaged .*delete it"):
+        cadastre.build_index()
+
+
+@pytest.mark.parametrize("error", [zlib.error("invalid block type"), EOFError()], ids=["bad data", "too short"])
+def test_an_archive_damaged_inside_is_named_too(register, monkeypatch, error) -> None:
+    """Its list of files can be read, and the error comes while a file is unpacked."""
+    def broken(src, dst):
+        raise error
+    monkeypatch.setattr(cadastre.shutil, "copyfileobj", broken)
+    with pytest.raises(RuntimeError, match="35001-A TOWN: .*35001.zip is damaged .*delete it"):
         cadastre.build_index()
 
 

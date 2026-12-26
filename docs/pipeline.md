@@ -353,8 +353,8 @@ implementation, that test fails.
 
 ```bash
 python scripts/build.py --all                              # everything
-python scripts/build.py --layer buildings-dated --island "Gran Canaria"
-python scripts/build.py --all --skip-existing               # finish a build that was stopped
+python scripts/build.py --layer buildings-dated             # one layer
+python scripts/build.py --layer buildings-dated --island "Gran Canaria"   # the other islands must be on disk
 python scripts/build.py --seam-only                         # measure only the seam again
 python scripts/build.py --accept-cadastre                   # accept a new reading of the register
 python scripts/build.py --layer settlement-era-a --no-seam  # draw only the years to 2015 again
@@ -373,30 +373,21 @@ files are older than that mark, any build that would keep one of them is refused
 of another layer. Since the data update of December 2026 four more layers carry one, so in an
 older checkout only `build.py --all` runs, once.
 
-**Each island file replaces the earlier one only when its checks pass.** It is written under a
-temporary name (`tenerife.tif~`), checked there, and renamed; one that fails is deleted. Its
-statistics are written straight after, so an island whose build failed keeps the earlier file
-and the earlier statistics together. The archipelago file and the catalogue are still written
-in place, and checked afterwards.
+**All or nothing.** A build works in a copy, `data/processed-staging/`, and moves the changed
+files into `data/processed/` only when everything asked for is made and every check has passed.
+Whatever stops it before that, a failed island, a failed check, a closed laptop, `data/processed/`
+is exactly as it was, and the next build starts again from a new copy. After a failure the copy
+stays until then, to look at. The documents are updated after the move.
 
-**A build that is stopped halfway**, or in which an island fails, leaves islands of two builds side
-by side, and nothing in an old file says that it is old: it agrees with its own old statistics. So
-a layer has a record, `half-made.json~` in its folder, from its first replaced file until every
-island asked for is made and joined. It says which islands are made, and from which code and input
-files. It is never published. While a layer misses islands:
+The move takes a moment. If it is interrupted, the next `build.py` or `publish.py` says so and
+moves the rest. Two builds, or a build and `publish.py`, do not run at the same time: the second
+one refuses. If a file the build made was meanwhile changed in `data/processed/` too, by a git
+merge for example, nothing is moved, and the message names the file. The same if the code changed
+(`sensisat/`, `build.py` or `publish.py`): do not switch branch or edit them during a build.
 
-- its archipelago file, the catalogue, the seam, the sizes and the documents are not written, and
-  `--catalog-only` and `publish.py` refuse. The message names the layer, the islands and the
-  command that finishes it. Other layers are built and joined as usual, but the run counts as
-  incomplete, because the catalogue describes every layer;
-- `--skip-existing` passes over the islands already made, if the code and the inputs are the same.
-  If not, or if the record cannot be read, it makes all of them again and says why. A new input
-  file is not noticed, because the build itself downloads what it does not find;
-- building the layer again without the flag always works too.
-
-To give up instead: put back the island files and `statistics/layers.json` as they were before the
-build, then delete `half-made.json~` by hand. Two builds cannot run in one folder at the same time:
-the second one refuses.
+One consequence: the two settlement layers must stand on the same places, so when the places
+change they have to be built in one run:
+`python scripts/build.py --layer settlement-era-a --layer settlement-era-b`.
 
 The first run of anything cadastral downloads 88 municipality archives from the
 Spanish Catastro. That is the one slow step, it is cached, and only the building
@@ -418,8 +409,9 @@ anything, and stops when:
   than in the last accepted reading.
 
 A file that is not the one in its archive, by length and checksum, is unpacked again first. That
-covers one cut short and one left from an older archive. An archive that is missing is downloaded
-again.
+covers one cut short and one left from an older archive. The archive itself must be the one that
+`data/raw/manifest.json` says was downloaded: a missing one is downloaded again, and the build
+stops if that fails or if the file is another one.
 
 **Where the accepted reading lives:** `sensisat/datasets/cadastre_buildings.json`: how many
 buildings each municipality of each island has, and how many of them have a year. It is in git
@@ -437,7 +429,8 @@ python scripts/build.py --accept-cadastre 38023 --island Tenerife    # and this 
 
 The first form is refused while any municipality is gone, or has lost more than 5 % of its
 buildings or of those with a year: each of those has to be named, so that accepting a new
-reading cannot accept a missing town with it. Commit the changed file with the reason, and build.
+reading cannot accept a missing town with it. Then set the new reading date and a new file name for the layer in
+`sensisat/layers.py` (the command says which fields), build, and commit all of it with the reason.
 
 ---
 
@@ -664,10 +657,11 @@ the same incomplete tree. The order matters for the fix as much as for the diagn
 no amount of care *within* one build closes it, because the run that writes the wrong
 figure is not the run that removed the file.
 
-Running `publish.py` restores both the file and the figure. If `publish.py` is
-refusing — it exits 3 at the figure checks, which it reaches *before* the code that
-writes any file — then nothing has been written and the index must be restored by
-hand. `runtime_index()` only builds the dictionary; `publish.py` serialises it to two
+Running `publish.py` restores both the file and the figure. It writes the index before it
+runs the tests, because some of them read it, so the file is there even when a test then
+stops it (issue #72). If it refuses earlier — a stale document, an outdated Spanish text, a
+map that disagrees with its statistics — nothing has been written and the index must be
+restored by hand. `runtime_index()` only builds the dictionary; `publish.py` serialises it to two
 paths, `data/processed/index.json` (which `size_published()` counts) and the copy
 inside `dist/`. Restoring the first and re-running `sync_docs.py` is what returns the
 figure to 67.9:
@@ -676,7 +670,7 @@ figure to 67.9:
 import json, sys; sys.path.insert(0, "scripts")
 from publish import runtime_index
 from sensisat.config import PROCESSED
-# Compact, exactly as publish.py:353 writes it. The serialisation is not cosmetic:
+# Compact, exactly as `index_json` in publish.py writes it. The serialisation is not cosmetic:
 # size_published() counts these bytes, and indent=1 would write 79.2 KiB where
 # publish.py writes 52.0 — a 27.2 KiB difference, enough to move the figure this
 # whole paragraph is about.
