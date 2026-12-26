@@ -534,12 +534,16 @@ const projectionOf = (source) => source.getProjection() ?? get(VIEW);
 
 function watched(source) {
   missing.set(source, new Map());
+  // The photographs of another year are the same source with another key, and OpenLayers writes on
+  // each square the key it was asked for with. One that comes late says nothing about this year.
+  const late = (tile) => tile.key !== source.getKey();
   source.on('tileloaderror', ({tile}) => {
+    if (late(tile)) return;
     const {tileCoord} = tile, grid = source.getTileGridForProjection(projectionOf(source));
     missing.get(source).set(String(tileCoord), {level: tileCoord[0], grid, extent: grid.getTileCoordExtent(tileCoord)});
     syncBackground();
   });
-  source.on('tileloadend', ({tile}) => { if (missing.get(source).delete(String(tile.tileCoord))) syncBackground(); });
+  source.on('tileloadend', ({tile}) => { if (!late(tile) && missing.get(source).delete(String(tile.tileCoord))) syncBackground(); });
   return source;
 }
 

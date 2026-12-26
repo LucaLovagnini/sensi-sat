@@ -834,18 +834,25 @@ for (const [name, screen] of both(SCREENS)) {
 
 test('what is asked of IGN, and how it is drawn', () => visitWithout(DESKTOP, () => false, async (page, ign) => {
   await drawn(page, 'buildings-dated');
-  const near = (colour, wanted) => assert.ok(colour.every((v, i) => Math.abs(v - wanted[i]) <= 2), `${colour}, not ${wanted}`);
+  /** The sea gets this colour once the squares have come and are drawn. */
+  const turns = async (wanted) => {
+    let colour;
+    for (let i = 0; i < 40; i++) {
+      colour = await cornerOf(page);
+      if (colour.every((v, k) => Math.abs(v - wanted[k]) <= 2)) return;
+      await page.waitForTimeout(100);
+    }
+    assert.fail(`the sea is ${colour}, not ${wanted}`);
+  };
   const asks = async (wanted) => {
     for (let i = 0; i < 100 && !ign.asked.some(wanted); i++) await page.waitForTimeout(50);
     assert.ok(ign.asked.some(wanted), `not asked: ${ign.asked.slice(-3).join('  ')}`);
   };
-  await page.waitForTimeout(500);
   // The test's squares are (200, 200, 205). The map is at 65 % over white, a photograph is as it is.
-  near(await cornerOf(page), [219, 219, 222]);
+  await turns([219, 219, 222]);
   await chooseBackground(page, 'pnoa');
   await asks((url) => url.pathname === '/wms-inspire/pnoa-ma' && url.searchParams.get('LAYERS') === 'fondo,OI.OrthoimageCoverage');
-  await page.waitForTimeout(500);
-  near(await cornerOf(page), [200, 200, 205]);
+  await turns([200, 200, 205]);
   await chooseBackground(page, 'light');
   await page.evaluate(() => {
     const view = window.sensisat.map.getView();
@@ -873,6 +880,57 @@ test('photographs that do not come are said like the map, and only while they ar
     await setYear(page, 2009);
     await says(page, null);
   }));
+
+test('late squares of the year before say nothing about the year on the map', () => {
+  const held = [], year = (url) => url.searchParams.get('LAYERS');
+  let gone = () => false;
+  return visitWithout(DESKTOP, (url) => gone(url), async (page, ign, {problems}) => {
+    const has = async (wanted) => {
+      for (let i = 0; i < 100 && !wanted(); i++) await page.waitForTimeout(50);
+      assert.ok(wanted(), 'the squares are not held, so this test sees nothing');
+    };
+    const answered = (number) => page.waitForFunction((n) => window.answered >= n, number);
+    await drawn(page, 'buildings-dated');
+    await page.evaluate(() => {
+      window.answered = 0;
+      window.sensisat.map.getLayers().item(0).on('change:source', ({target}) =>
+        target.getSource().on(['tileloadend', 'tileloaderror'], () => { window.answered += 1; }));
+    });
+    // Asked for before visitWithout's own rule: a square of the year in `hold` waits for the test.
+    let hold = 'PNOA2015';
+    await page.route(/^https:\/\/www\.ign\.es\/wms\/pnoa-historico/, (route) => {
+      if (year(new URL(route.request().url())) !== hold) return route.fallback();
+      held.push(route);
+      return undefined;
+    });
+    await setYear(page, 2015);
+    await chooseBackground(page, 'pnoaYear');
+    await has(() => held.length >= 4);
+    await setYear(page, 2012);
+    await has(() => ign.asked.filter((url) => year(url) === 'PNOA2012').length >= 4);
+    // Those of 2015 fail now, and 2012 is complete.
+    await listen(page);
+    const before = await page.evaluate(() => window.answered);
+    const lost = held.splice(0);
+    await Promise.all(lost.map((route) => route.abort()));
+    await answered(before + lost.length);
+    await says(page, null);
+    assert.deepEqual(await heard(page), []);
+
+    // The other way round: those of 2009 arrive, and squares of 2018 are missing.
+    hold = 'PNOA2009';
+    await setYear(page, 2009);
+    await has(() => held.length >= 4);
+    gone = (url) => year(url) === 'PNOA2018';
+    await setYear(page, 2018);
+    await says(page, problems.background);
+    const then = await page.evaluate(() => window.answered);
+    const late = held.splice(0);
+    await Promise.all(late.map((route) => route.fallback()));
+    await answered(then + late.length);
+    await says(page, problems.background);
+  });
+});
 
 test('one square that did not come is said where it is missing, and nowhere else', () => {
   const at = ({searchParams: s}) => ['TILEMATRIX', 'TILEROW', 'TILECOL'].map((k) => s.get(k)).join();
