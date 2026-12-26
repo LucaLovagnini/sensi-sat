@@ -1140,8 +1140,14 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
   Africa.
 - **When squares do not come**, the grey map has white in their place and a photograph has near-black,
   so the layer is still readable, and the map says so in the place of its other messages (§9), where a
-  phone shows it too. A message about the layer comes first. OpenLayers does not ask again for a square that failed, so the message is
-  there whenever that square is in the view, and only then. The button asks for all of them again.
+  phone shows it too. A message about the layer comes first. OpenLayers does not ask again for a
+  square that failed, so the message is there whenever that square is in the view, and only then. The
+  button asks for all of them again, and so does going to another year of "Aerial by year" and back.
+- **A photograph never stands under the name of another year.** Each year is a source of its own
+  (`changePhotograph` in `viewer/app.js`). With one source for all, OpenLayers drew the squares of the
+  year before where those of the new one had failed. The photograph before stays behind the new one
+  until its squares come, so that Play does not flash, but it goes at the first failure, and after 1 s
+  at the latest.
 - **A server that never answers does not hold the layer back.** OpenLayers lets 16 squares be on
   their way at once, over all the layers, and the background can take every place. The limit is
   1024 here (`maxTilesLoading`), and a screen of 3840 × 2160 can ask for some 250. IGN does not get

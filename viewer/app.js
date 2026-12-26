@@ -544,7 +544,8 @@ function basemapSource(key) {
     attributions: useCurrent ? BASEMAPS.pnoa.attributions : b.attributions,
     crossOrigin: 'anonymous',
     params: {LAYERS: layers, FORMAT: 'image/jpeg'},
-    transition: 250, ratio: 1,
+    // One year takes the place of another at once: fading in, it would show the dark behind both.
+    transition: b.kind === 'wms-year' ? 0 : 250, ratio: 1,
   });
   return watched(source);
 }
@@ -556,16 +557,12 @@ const projectionOf = (source) => source.getProjection() ?? get(VIEW);
 
 function watched(source) {
   missing.set(source, new Map());
-  // The photographs of another year are the same source with another key, and OpenLayers writes on
-  // each square the key it was asked for with. One that comes late says nothing about this year.
-  const late = (tile) => tile.key !== source.getKey();
   source.on('tileloaderror', ({tile}) => {
-    if (late(tile)) return;
     const {tileCoord} = tile, grid = source.getTileGridForProjection(projectionOf(source));
     missing.get(source).set(String(tileCoord), {level: tileCoord[0], grid, extent: grid.getTileCoordExtent(tileCoord)});
     syncBackground();
   });
-  source.on('tileloadend', ({tile}) => { if (!late(tile) && missing.get(source).delete(String(tile.tileCoord))) syncBackground(); });
+  source.on('tileloadend', ({tile}) => { if (missing.get(source).delete(String(tile.tileCoord))) syncBackground(); });
   return source;
 }
 
@@ -576,7 +573,7 @@ function watched(source) {
  * whenever the map comes back to it, and not elsewhere, nor at another level of detail.
  */
 function syncBackground() {
-  const source = baseLayer().getSource(), projection = projectionOf(source), view = map.getView();
+  const source = base.getSource(), projection = projectionOf(source), view = map.getView();
   const size = map.getSize();
   if (!size) return;
   const seen = transformExtent(view.calculateExtent(size), VIEW, projection);
@@ -588,11 +585,6 @@ function syncBackground() {
 
 /** A new source asks for every square again. */
 function retryBackground() { setBasemap(activeBasemap()); }
-
-/** The basemap layer, looked up from the map rather than held in a variable. */
-function baseLayer() {
-  return map.getLayers().item(0);
-}
 
 /** Which basemap is selected — read from the lit button, the thing the user can see. */
 function activeBasemap() {
@@ -606,21 +598,49 @@ function activeYear() {
   return sliderYear();
 }
 
+/** The photograph of the year before, still behind the one that is on its way. */
+let leaving = null, leavingTimer = null;
+/** How long at most, in milliseconds: the note already names the new year. */
+const LEAVES_WITHIN = 1000;
+
+function forgetPhotograph() {
+  clearTimeout(leavingTimer);
+  if (leaving) map.removeLayer(leaving);
+  leaving = null;
+}
+
+/**
+ * Put the photograph of another year on the map, as a layer and a source of its own.
+ *
+ * As one source whose year was changed, OpenLayers went on drawing the squares of the year before
+ * wherever one of the new year had failed: 2012 stood under the name of 2015. The one before stays
+ * only until the new one is there, so that Play does not flash, and goes at the first failure.
+ */
+function changePhotograph(source) {
+  const next = new TileLayer({source});
+  let coming = 0;
+  source.on('tileloadstart', () => { coming += 1; });
+  source.on(['tileloadend', 'tileloaderror'], ({type}) => {
+    coming -= 1;
+    if (base === next && (!coming || type === 'tileloaderror')) forgetPhotograph();
+  });
+  map.getLayers().insertAt(0, next);
+  // If one is still leaving, the one after it has not come either, and is of no use.
+  if (leaving) map.removeLayer(base);
+  else {
+    leaving = base;
+    leaving.setZIndex(-1);
+    leavingTimer = setTimeout(forgetPhotograph, LEAVES_WITHIN);
+  }
+  base = next;
+}
+
 /** Keep the year-following aerial in step with the slider. */
 function syncBasemapYear() {
   if (activeBasemap() !== 'pnoaYear') return;
-  // The newest slot and the older ones are two different services (see
-  // basemapSource), so a change of LAYERS alone is not enough: crossing that line
-  // needs a new source, or `pnoa-ma` is asked for a layer it does not have — or
-  // `pnoa-historico` serves the offset PNOA2024 the comment there rejects.
+  const photograph = (source) => `${source.getUrls()[0]} ${source.getParams().LAYERS}`;
   const wanted = basemapSource('pnoaYear');
-  const source = baseLayer().getSource();
-  if (source?.getUrls?.()?.[0] !== wanted.getUrls()[0]) {
-    baseLayer().setSource(wanted);
-  } else if (source.getParams().LAYERS !== wanted.getParams().LAYERS) {
-    missing.get(source).clear();       // what was missing was of another year
-    source.updateParams({LAYERS: wanted.getParams().LAYERS});
-  }
+  if (photograph(base.getSource()) !== photograph(wanted)) changePhotograph(wanted);
   const asked = Math.round(activeYear());
   const shown = pnoaYearFor(asked);
   el('basemap-note').textContent = shown === asked
@@ -658,9 +678,10 @@ function syncBasemapNote() {
       ? T.basemapNotes.stretched({title: T.basemaps[key], deeper}) : '';
 }
 
-const base = new TileLayer();
+let base = new TileLayer();
 
 function drawBasemap(key) {
+  forgetPhotograph();
   base.setSource(basemapSource(key));
   base.setOpacity(BASEMAPS[key].opacity ?? 1);
   // White under the grey map, which also keeps the layer readable where the map did not load.
@@ -1699,21 +1720,23 @@ function noteView() {
 
 /** Open the view an address asks for: all of it, some of it, or the one the map opens on. */
 function openView(hash) {
-  // Opening draws the map, and that calls noteView() too. The address stays as it was given, with
-  // what is wrong in it, so that the page says so again when it is loaded again.
-  opening = true;
   const published = Object.fromEntries(Object.entries(LAYERS).filter(([id]) => state.catalog[id]));
   const link = readLink(hash, {layers: published, basemaps: BASEMAPS, maxZoom: map.getView().getMaxZoom(),
                                periodsOf: (id) => periodsOf(state.catalog[id])});
   const goHome = findHome();
-  if (link.place) {
-    map.getView().setCenter([link.place.lon, link.place.lat]);
-    map.getView().setZoom(link.place.zoom);
-  } else goHome();
-  el('layer').value = link.layer;
-  setLayer(link.layer, link);
-  if (link.basemap !== activeBasemap()) setBasemap(link.basemap);
-  opening = false;
+  // Opening draws the map, and that calls noteView() too. The address stays as it was given, with
+  // what is wrong in it, so that the page says so again when it is loaded again. In a browser that
+  // cannot draw the layer a frame throws: the address must follow the map after that too.
+  opening = true;
+  try {
+    if (link.place) {
+      map.getView().setCenter([link.place.lon, link.place.lat]);
+      map.getView().setZoom(link.place.zoom);
+    } else goHome();
+    el('layer').value = link.layer;
+    setLayer(link.layer, link);
+    if (link.basemap !== activeBasemap()) setBasemap(link.basemap);
+  } finally { opening = false; }
   clearTimeout(addressTimer);
   addressTimer = null;
   addressIsOld = false;

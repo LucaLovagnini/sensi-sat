@@ -1121,7 +1121,7 @@ test('the photograph that follows the year is that of the layer and of the view'
   await moveTo(page, TENERIFE, 0.05, 'near');
   await page.click('#basemaps [data-base=pnoaYear]');
   const flight = () => page.evaluate(() => window.sensisat.map.getLayers().item(0).getSource().getParams().LAYERS);
-  assert.equal(await flight(), 'OI.OrthoimageCoverage');
+  assert.equal(await flight(), 'fondo,OI.OrthoimageCoverage');
   await page.selectOption('#layer', 'settlement-era-a');      // it opens on 2015
   assert.equal(await flight(), 'PNOA2015');
   await page.click('#viewmodes [data-mode=since]');           // and this on 2000
