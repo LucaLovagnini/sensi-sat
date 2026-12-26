@@ -607,8 +607,8 @@ function hasWebGL() {
   return able;
 }
 let canDraw = hasWebGL();
-/** If not, there is nothing to try again; what was taken away can come back. */
-const HAD_WEBGL = canDraw;
+/** If it never could, there is nothing to try again; what was taken away can come back. */
+let couldDraw = canDraw;
 
 /**
  * The browser can take WebGL away from a page that is running, for instance when the graphics
@@ -625,8 +625,15 @@ let lost = false;
  */
 const givenUp = new WeakSet();
 const canvases = () => [...map.getViewport().querySelectorAll('canvas')];
-const pictureLost = () => canvases().some((canvas) =>
-  !givenUp.has(canvas) && canvas.getContext('webgl')?.isContextLost());
+/**
+ * 'lost', 'live', or neither: while the islands are out of view OpenLayers takes the canvas off
+ * the page, and then nothing can be said of it, nor is an event of it heard.
+ */
+function picture() {
+  const drawing = canvases().filter((canvas) => !givenUp.has(canvas))
+    .map((canvas) => canvas.getContext('webgl')).filter(Boolean);
+  return drawing.some((gl) => gl.isContextLost()) ? 'lost' : drawing.length ? 'live' : '';
+}
 
 function setLost(now) {
   lost = now;
@@ -634,13 +641,23 @@ function setLost(now) {
   else tell(reading.problem, reading.problem && retryLayer);      // what stood before
   el('caption').textContent = caption();
 }
+let lookingAgain = null;
+function lookAgain() {
+  clearTimeout(lookingAgain);
+  lookingAgain = setTimeout(() => {
+    lookingAgain = null;
+    if (!lost && picture() === 'lost') setLost(true);
+  }, GIVEN_BACK_WITHIN);
+}
 // On their way down (`true`): these two events do not go up from the canvas to the map.
-map.getViewport().addEventListener('webglcontextlost', () => {
-  setTimeout(() => { if (!lost && pictureLost()) setLost(true); }, GIVEN_BACK_WITHIN);
-}, true);
+map.getViewport().addEventListener('webglcontextlost', lookAgain, true);
 map.getViewport().addEventListener('webglcontextrestored', () => map.render(), true);
-// However the picture came back: given back, or drawn on a new canvas.
-map.on('postrender', () => { if (lost && !pictureLost()) setLost(false); });
+map.on('postrender', () => {
+  // However the picture came back: given back, or drawn on a new canvas.
+  if (lost && picture() === 'live') setLost(false);
+  // Lost while the islands were out of view.
+  else if (!lost && !lookingAgain && picture() === 'lost') lookAgain();
+});
 
 // OpenLayers writes an error in the console for each request that we stop ourselves
 // (beginReading). The errors that are errors are written by showLayer().
@@ -696,10 +713,11 @@ async function showLayer(again = false) {
   // does the time it has waited. Any other message was of the layer before.
   const fresh = again || reading?.layer !== state.layer;
   // It can have been taken away for good, or be back.
-  if (fresh || pictureLost()) canDraw = hasWebGL();
+  if (fresh || lost || picture() === 'lost') canDraw = hasWebGL();
+  if (canDraw) couldDraw = true;
   const drawn = again && !lost && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
   if (fresh || !canDraw) beginReading();
-  if (!canDraw) tell(HAD_WEBGL ? 'lost' : 'noWebGL', HAD_WEBGL && retryLayer);
+  if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);
   else if (fresh) tell(again ? 'again' : null, again && retryLayer);
   if (!drawn) for (const canvas of canvases()) givenUp.add(canvas);
   for (const old of [dataLayer, kept]) if (old && old !== drawn) map.removeLayer(old);

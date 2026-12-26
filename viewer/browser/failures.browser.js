@@ -356,6 +356,16 @@ const lose = (page) => page.evaluate(() => {
   window.taken = gl.getExtension('WEBGL_lose_context');
   window.taken.loseContext();
 }).then(() => page.waitForTimeout(200));
+/** In the page: a browser that gives no new WebGL while `refused` is true. */
+const refusable = (refused) => {
+  const {getContext} = HTMLCanvasElement.prototype, had = new WeakSet(document.querySelectorAll('canvas'));
+  window.refused = refused;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+    if (window.refused && /webgl|3d/.test(kind) && !had.has(this)) return null;
+    had.add(this);                      // a canvas keeps the one it has, lost or not
+    return getContext.call(this, kind, ...options);
+  };
+};
 /** What Safari's engine writes of the one frame between a loss and the return. */
 const WEBGL_FRAME = /^console: WebGL: INVALID_OPERATION: glDrawElements: Insufficient buffer size/;
 /** A tab out of sight gets no frames: they come when it is shown again. */
@@ -572,18 +582,49 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await says(page, problems.lost);
     }));
 
+  test(`${name}: a loss is still one when the islands go out of view and come back`, () =>
+    visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      const layerCanvases = (some) => page.waitForFunction((wanted) =>
+        [...document.querySelectorAll('#map canvas')].some((canvas) => canvas.getContext('webgl')) === wanted, some);
+      const away = async () => { await moveTo(page, [-10, 20], 0.05); await layerCanvases(false); };
+      const back = async () => { await moveTo(page, TENERIFE, 1); await layerCanvases(true); };
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await listen(page);
+      await away();
+      await back();
+      await page.clock.fastForward(4000);
+      await page.waitForTimeout(200);
+      assert.deepEqual(await heard(page), [], 'the map is still empty');
+      await page.evaluate(() => window.taken.restoreContext());
+      await says(page, null);
+      await paintedAgain(page);
+
+      // Lost while it is out of view.
+      await page.evaluate(() => {
+        const gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find(Boolean);
+        window.taken = gl.getExtension('WEBGL_lose_context');
+      });
+      await away();
+      await page.evaluate(() => window.taken.loseContext());
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await back();
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await press(page, screen);
+      await says(page, null);
+      await paintedAgain(page);
+    }));
+
   test(`${name}: WebGL refused when it is tried again: the button stays, and the map comes back with WebGL`, () =>
     visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
       await drawn(page, 'buildings-dated');
-      await page.evaluate(() => {
-        const {getContext} = HTMLCanvasElement.prototype, had = new WeakSet(document.querySelectorAll('canvas'));
-        window.refused = false;
-        HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
-          if (window.refused && /webgl|3d/.test(kind) && !had.has(this)) return null;
-          had.add(this);                      // a canvas keeps the one it has, lost or not
-          return getContext.call(this, kind, ...options);
-        };
-      });
+      await page.evaluate(refusable, false);
       const refuse = (now) => page.evaluate((value) => { window.refused = value; }, now);
       const without = async () => {
         await says(page, problems.lost);
@@ -689,6 +730,27 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await paintedAgain(page);
     }));
 }
+
+test('WebGL that comes only later counts from then on: once it is lost, there is a button', () => {
+  const {problems} = textsOf('en');
+  return open('/', {...DESKTOP, expected: [WEBGL_FRAME], prepare: async (page) => {
+    await page.clock.install();
+    await page.addInitScript(refusable, true);
+  }}, async (page) => {
+    await says(page, problems.noWebGL);
+    assert.equal(await retry(page).count(), 0);
+    await page.evaluate(() => { window.refused = false; });
+    await page.selectOption('#layer', 'covered-agriculture');
+    await drawn(page, 'covered-agriculture');
+    await says(page, null);
+    await paintedAgain(page);
+    await page.evaluate(() => { window.refused = true; });
+    await lose(page);
+    await page.selectOption('#layer', 'density-trend');
+    await says(page, problems.lost);
+    assert.equal(await retry(page).count(), 1);
+  });
+});
 
 test('the year and the message are each said when they change, and never because of the other', () =>
   visit(DESKTOP, only('density-trend'), 'fail', async (page, files, {problems}) => {
