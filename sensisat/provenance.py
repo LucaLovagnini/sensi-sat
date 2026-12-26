@@ -205,7 +205,8 @@ HOW_IT_WORKS: dict[str, str] = {
             "gave for our own layer until 2026-09-21",
     "0.13 MiB": "what the browser read of settlement-era-b/archipelago.tif to draw all the islands: 2 range "
                 "requests, 128.6 KiB (Chrome's resource timings, local copy, 2026-12-25), the same at "
-                "1280x800 and at 390x844 with 3 device pixels per CSS pixel",
+                "1280x800 and at 390x844 with 3 device pixels per CSS pixel. Again two requests, of 64 KiB each, "
+                "on the file of the data update (Chromium, 1280x800, 2026-12-26)",
     "22 %": "how much larger the layer files became when the islands were joined, 33.9 to 41.5 MiB on "
             "2026-09-24 (docs/pipeline.md §7)",
     "5 %": "bytes saved by a sparse file, 1.435 against 1.513 MiB: Gran Canaria's building layer at 10 m, "

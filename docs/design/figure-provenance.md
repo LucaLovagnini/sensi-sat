@@ -106,7 +106,7 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 |---|---|---|
 | `viewer/about-the-data.html` — the public page | every token | 87 declared tokens, plus generated regions |
 | `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |
-| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 88 declared tokens, plus 42 generated regions |
+| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 87 declared tokens, plus 42 generated regions |
 | `viewer/es/index.html` — in Spanish, against the same registry | every token | 0 declared tokens, plus 0 generated regions |
 | `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |

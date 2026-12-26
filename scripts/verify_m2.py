@@ -60,14 +60,17 @@ def main() -> int:
     # our readers (analysis 28). M0's own numbers belong to a release that no longer exists.
     seam = pd.DataFrame(json.loads((PROCESSED / "statistics" / "seam.json").read_text())).set_index("island")
     again = pd.read_csv(FIGURES / "data" / "seam_2607.csv").set_index("island")
-    # seam_record rounds its areas to two decimals before it divides them. On La Graciosa, with 0.14
-    # km2, that alone moves a factor by 0.02, so the same is done here.
-    again = again.round(2)
-    ratios = {"definition_factor_raw": again["trk_e1"] / again["wsf15"],
-              "definition_factor_masked": again["trk_e1_nogh"] / again["wsf15"]}
-    worst = {name: (seam[name] - want).abs().max() for name, want in ratios.items()}
-    check("definition factors, before and after the greenhouse mask", max(worst.values()) <= 0.011,
-          "; ".join(f"{name} within {gap:.3f}" for name, gap in worst.items()))
+    # seam_record rounds its areas to two decimals before it divides them, and the factor too. Each
+    # island is allowed what that can do and no more: 0.01 on Tenerife, 0.08 on La Graciosa, where
+    # there are only 0.14 km2 to divide by.
+    off = []
+    for name, top in (("definition_factor_raw", "trk_e1"), ("definition_factor_masked", "trk_e1_nogh")):
+        want = again[top] / again["wsf15"]
+        allowed = 0.0051 + want * (0.0051 / again[top] + 0.0051 / again["wsf15"])
+        off += [f"{island}.{name}" for island in ISLAND_BBOX
+                if abs(seam.loc[island, name] - want[island]) > allowed[island]]
+    check("definition factors, before and after the greenhouse mask", not off,
+          f"{len(ISLAND_BBOX)} islands within the rounding" + (f"; differs {off}" if off else ""))
     cols = ["evo30", "wsf15", "trk_e1", "trk_e1_nogh"]
     diffs = [f"{island}.{col}" for island in ISLAND_BBOX for col in cols
              if abs(seam.loc[island, col] - again.loc[island, col]) > 0.011]
