@@ -305,8 +305,8 @@ let lastEpoch = 1;
 /**
  * Take the newest map's date from the published statistics, and end the slider there.
  *
- * Not a number typed here. A browser or the CDN can hand this script the index.json of the
- * release before for a few hours, and a slider that ends after its data shows "undefined".
+ * Not a number typed here. A browser can hand this script a copy of the index.json of the
+ * release before, and a slider that ends after its data shows "undefined".
  */
 function followTracker(catalog) {
   const name = 'settlement-era-b', entry = catalog[name] || {};

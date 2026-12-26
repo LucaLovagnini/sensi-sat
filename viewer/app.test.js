@@ -187,7 +187,7 @@ test('the settlement layer from 2016 opens on its newest map, whichever release 
   const upTo = (n) => ({extent_by_epoch: Object.fromEntries(Array.from({length: n}, (_, i) => [i + 1, i]))});
   // A year rounded down would open the layer up to July 2026 on January 2026.
   assert.deepEqual(openTracker({stats: upTo(21)}), {max: 2026.5, opens: 21, since: 10});
-  // The index.json of the release before, still in a cache: the slider ends where its data does.
+  // The index.json of the release before, kept by the browser: the slider ends where its data does.
   assert.deepEqual(openTracker({stats: upTo(20)}), {max: 2026, opens: 20, since: 10});
   // Without index.json the statistics are only on the islands.
   assert.equal(openTracker({stats: {}, islands: {a: {stats: upTo(21)}, b: {stats: upTo(21)}}}).opens, 21);
