@@ -103,10 +103,67 @@ test('Play: the start of the file comes from the cache, and its pieces never', a
   const first = follow();
   await first.open();
   first.starts('a');
-  for (let i = 0; i < 20; i++) { await follow().open(); seconds(1); }
+  // Some steps are over before they ask for anything.
+  for (let i = 0; i < 14; i++) {
+    const step = follow();
+    await step.open();
+    if (i % 3) step.starts('a');
+    seconds(1);
+  }
+  assert.deepEqual(said, [null]);
+  const last = follow();
+  await last.open();
+  last.starts('a');
+  seconds(1);
   assert.deepEqual(said, [null, 'slow']);
-  first.arrives('a');
+  last.arrives('a');
   assert.deepEqual(said, [null, 'slow', null]);
+});
+
+test('a piece of the year before that never comes says nothing of a year that is drawn', async (t) => {
+  const {said, follow, seconds} = setup(t);
+  let times = 0;
+  const first = follow();
+  await first.open();
+  first.starts('a');
+  const next = follow({complete: () => { times += 1; }});
+  await next.open();
+  next.starts('b'); next.arrives('b');
+  assert.equal(times, 1, 'the year is complete');
+  seconds(1000);
+  assert.deepEqual(said, [null]);
+});
+
+test('"slow" goes when the next year is drawn, or has nothing to draw', async (t) => {
+  for (const pieces of [['b', 'c'], []]) {
+    await t.test(`${pieces.length} pieces`, async (inner) => {
+      const {said, follow, seconds} = setup(inner);
+      const first = follow();
+      await first.open();
+      first.starts('a');
+      seconds(16);
+      const next = follow();
+      await next.open();
+      assert.deepEqual(said, [null, 'slow'], 'nothing has arrived yet');
+      for (const tile of pieces) next.starts(tile);
+      for (const tile of pieces) next.arrives(tile);
+      seconds(1000);
+      assert.deepEqual(said, [null, 'slow', null]);
+    });
+  }
+});
+
+test('a piece of the year before does not mend the picture of this one', async (t) => {
+  const {said, follow} = setup(t);
+  const first = follow();
+  await first.open();
+  first.starts('a'); first.starts('b'); first.breaks('a');
+  const next = follow();
+  await next.open();
+  first.arrives('b');
+  assert.deepEqual(said, [null, 'part']);
+  next.starts('a'); next.arrives('a');
+  assert.deepEqual(said, [null, 'part', null]);
 });
 
 test('Play: a file that fails at every step is said once, and opens the day it opens', async (t) => {
