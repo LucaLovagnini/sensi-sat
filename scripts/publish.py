@@ -534,20 +534,21 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--budget-mib", type=float, default=SIZE_BUDGET_MIB)
     args = ap.parse_args()
+    from sensisat import staging
+    try:
+        with staging.alone(PROCESSED):          # no build changes the folder while it is copied
+            if staging.complete(PROCESSED):
+                print("  the last build was interrupted while its files moved into place: moved the rest")
+            return assemble(args.budget_mib)
+    except BlockingIOError:
+        print("  a build is running: prepare the release when it has ended")
+        return 1
 
+
+def assemble(budget_mib: float) -> int:
     if not (PROCESSED / "catalog.json").exists():
         print("data/processed/ has no catalogue — build the layers first, see scripts/build.py")
         return 1
-
-    # A record means a layer with islands of two builds, or one not joined yet.
-    from sensisat import half_made
-    if waiting := half_made.recorded(PROCESSED):
-        told = half_made.unfinished(PROCESSED)
-        for layer in waiting:
-            print("  " + told.get(layer, f"{layer} is built and not joined, or failed a check then. Join it with "
-                                         "python scripts/build.py --catalog-only; if a check fails, build it again"))
-        print("\n  refusing to assemble dist/ until every layer is whole")
-        return 3
 
     # A stale figure only does harm once it is public, and this is the last moment
     # to stop it. Checked before anything is copied, so a failure costs nothing.
@@ -622,10 +623,10 @@ def main() -> int:
         return 4
 
     total = report()
-    if total > args.budget_mib:
-        print(f"\n  FAIL: {total:.1f} MiB exceeds the {args.budget_mib:.0f} MiB budget (G6)")
+    if total > budget_mib:
+        print(f"\n  FAIL: {total:.1f} MiB exceeds the {budget_mib:.0f} MiB budget (G6)")
         return 2
-    print(f"\n  within the {args.budget_mib:.0f} MiB budget (G6)")
+    print(f"\n  within the {budget_mib:.0f} MiB budget (G6)")
     print("\nDeploy in two steps, one straight after the other. The first is skipped unless")
     print("the layers themselves changed — the rasters are immutable and rarely move:")
     print("  python scripts/upload_r2.py --allow-index   # dist/data/  -> R2, index.json last")

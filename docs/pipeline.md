@@ -300,7 +300,6 @@ implementation, that test fails.
 ```bash
 python scripts/build.py --all                              # everything
 python scripts/build.py --layer buildings-dated --island "Gran Canaria"
-python scripts/build.py --all --skip-existing               # finish a build that was stopped
 python scripts/build.py --seam-only                         # measure only the seam again
 python scripts/build.py --accept-cadastre                   # accept a new reading of the register
 python scripts/build.py --layer settlement-era-a --no-seam  # draw only the years to 2015 again
@@ -323,30 +322,20 @@ stops it there: the warning above still holds. If the years in the files were al
 corrected ones, the command marks the files and changes no published byte. If they were the
 old ones, it draws them again, and the map and its statistics change.
 
-**Each island file replaces the earlier one only when its checks pass.** It is written under a
-temporary name (`tenerife.tif~`), checked there, and renamed; one that fails is deleted. Its
-statistics are written straight after, so an island whose build failed keeps the earlier file
-and the earlier statistics together. The archipelago file and the catalogue are still written
-in place, and checked afterwards.
+**All or nothing.** A build works in a copy, `data/processed-staging/`, and moves the changed
+files into `data/processed/` only when everything asked for is made and every check has passed.
+Whatever stops it before that, a failed island, a failed check, a closed laptop, `data/processed/`
+is exactly as it was, and the next build starts again from a new copy. After a failure the copy
+stays until then, to look at. The documents are updated after the move.
 
-**A build that is stopped halfway**, or in which an island fails, leaves islands of two builds side
-by side, and nothing in an old file says that it is old: it agrees with its own old statistics. So
-a layer has a record, `half-made.json~` in its folder, from its first replaced file until every
-island asked for is made and joined. It says which islands are made, and from which code and input
-files. It is never published. While a layer misses islands:
+The move takes a moment. If it is interrupted, the next `build.py` or `publish.py` says so and
+moves the rest. Two builds, or a build and `publish.py`, do not run at the same time: the second
+one refuses. If a file the build made was meanwhile changed in `data/processed/` too, by a git
+merge for example, nothing is moved.
 
-- its archipelago file, the catalogue, the seam, the sizes and the documents are not written, and
-  `--catalog-only` and `publish.py` refuse. The message names the layer, the islands and the
-  command that finishes it. Other layers are built and joined as usual, but the run counts as
-  incomplete, because the catalogue describes every layer;
-- `--skip-existing` passes over the islands already made, if the code and the inputs are the same.
-  If not, or if the record cannot be read, it makes all of them again and says why. A new input
-  file is not noticed, because the build itself downloads what it does not find;
-- building the layer again without the flag always works too.
-
-To give up instead: put back the island files and `statistics/layers.json` as they were before the
-build, then delete `half-made.json~` by hand. Two builds cannot run in one folder at the same time:
-the second one refuses.
+One consequence: the two settlement layers must stand on the same places, so when the places
+change they have to be built in one run:
+`python scripts/build.py --layer settlement-era-a --layer settlement-era-b`.
 
 The first run of anything cadastral downloads 88 municipality archives from the
 Spanish Catastro. That is the one slow step, it is cached, and only the building
@@ -369,7 +358,7 @@ anything, and stops when:
 
 A file that is not the one in its archive, by length and checksum, is unpacked again first. That
 covers one cut short and one left from an older archive. An archive that is missing is downloaded
-again.
+again; if that fails, a whole file unpacked from it before is used, and the build says so.
 
 **Where the accepted reading lives:** `sensisat/datasets/cadastre_buildings.json`: how many
 buildings each municipality of each island has, and how many of them have a year. It is in git

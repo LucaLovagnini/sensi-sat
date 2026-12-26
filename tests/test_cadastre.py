@@ -155,15 +155,26 @@ def test_a_newer_archive_is_unpacked_again(register, monkeypatch) -> None:
     assert cadastre._gml("35001").read_text() == newer
 
 
-def test_an_archive_that_is_missing_is_downloaded_again(register, monkeypatch) -> None:
-    """A damaged archive is to be deleted, says the error, and then it is downloaded again."""
+def test_an_archive_that_is_missing_is_downloaded_again(register, monkeypatch, capsys) -> None:
+    """Or, if it cannot be, the whole file unpacked from it before is used, and that is said.
+    Only for the island asked for."""
     monkeypatch.setattr(cadastre, "RECORD", cadastre.DEST / "accepted.json")
     cadastre.build_index()
     cadastre.accept(["Gran Canaria"], [])
+    for code in register:
+        cadastre._archive(code).unlink()
+    assert cadastre.changes(["Tenerife"]) == []
+    assert not any(cadastre._archive(code).exists() for code in register)
+
     register["35001"] = _gml(*GRAN_CANARIA, (452_000.0, 3_092_000.0))
-    cadastre._archive("35001").unlink()
+    register["35002"] = None                                                          # no connection
     [change] = cadastre.changes(["Gran Canaria"])
     assert (change.code, change.now["buildings"]) == ("35001", 3)
+    assert "WARNING: A.ES.SDGC.BU.35002.zip is missing and could not be downloaded" in capsys.readouterr().out
+
+    cadastre._gml("35002").write_text("cut short")
+    with pytest.raises(FileNotFoundError, match="cut short"):
+        cadastre.changes(["Gran Canaria"])
 
 
 def test_a_register_without_the_field_of_the_year_is_an_error(register) -> None:

@@ -408,14 +408,21 @@ def _on_disk(islands: list[str]) -> dict[str, dict[str, dict[str, int]]]:
     """{island: {municipality: its counts}}. One that reaches two islands counts in full on both.
 
     Counts what the archives hold, unpacking them again where the files on disk are others. An
-    archive that is not there is downloaded, and the register's list of municipalities read again.
+    archive that is not there is downloaded. If that fails, whole unpacked files still do.
     """
-    if not all(_archive(code).exists() for code in build_index()):
-        build_index(rebuild=True)
     codes = {island: codes_for(island) for island in islands}
-    counts = {}
+    counts, urls = {}, None
     for code in sorted(set().union(*codes.values())):
-        unpack(code)
+        if _archive(code).exists():
+            unpack(code)
+        else:
+            try:
+                urls = urls or dict(all_municipalities())
+                fetch_municipality(code, urls[code])
+            except Exception as exc:
+                # A file that is not whole is an error in the count below.
+                print(f"  WARNING: {_archive(code).name} is missing and could not be downloaded "
+                      f"({type(exc).__name__}: {exc}). Using the file unpacked from it before")
         counts[code] = count_buildings(code)
     return {island: {code: counts[code] for code in codes[island]} for island in islands}
 
