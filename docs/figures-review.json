@@ -2880,7 +2880,6 @@
      "33.9",
      "35",
      "35 %",
-     "353",
      "39.5",
      "4.3",
      "404",
@@ -3809,12 +3808,12 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "7ffce18fb15da3a9be222d5ebdbdead560d28ff968d0dfde316b86d0e8eee2d2",
+ "fingerprint": "aaf5883619a1798222f1963741fe85607dafb991861a51811fbb91859c208930",
  "judgements": {
-  "declarations_plausible": "Read the two sections of spanish-glossary.md that carry figures: they are articles and rules of the laws linked there, and the form of a range after the RAE. Read the changes in sections 8, 9 and 10 of viewer.md, where section 10 now also names the measurement at 1440 x 900, and in section 7 of figure-provenance.md.",
-  "generated_from_right_fact": "Read the 39 generated regions of es/about-the-data.html in their Spanish sentences. A program confirms that they use the same code in the same order as the English page, whose review of 2026-12-25 covers the facts; the sentences keep the conditions (greenhouses taken out, first detected by, of the area with a year). The map's Spanish texts use the same facts as the English ones, entry by entry.",
-  "registry_holds_no_live_claim": "The two lists have not changed. The Spanish page states exactly the 91 declared numbers of the English page, so it can hold no live claim that the English page does not. The outside prices were not read again."
+  "declarations_plausible": "One section changed: section 7 of pipeline.md lost the number 353, which was a line of publish.py and not a measurement; what the section declares still fits the figures left in it.",
+  "generated_from_right_fact": "No generated region differs from the review of 2026-12-25. The gate was run on this branch and passes.",
+  "registry_holds_no_live_claim": "No entry differs. The new links in the table of sources carry years of publication and DOIs, not measurements."
  },
- "reviewed": "2026-12-25",
- "reviewer": "Claude Opus 5.6 (session lead; not the translator; read each generated number in its Spanish sentence and every other item that differs from main; two separate sessions read the Spanish and its checks; the owner has not read it yet)"
+ "reviewed": "2026-12-26",
+ "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from main; a separate session reviewed the branch twice; the owner has not read it yet)"
 }
