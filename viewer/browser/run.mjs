@@ -8,10 +8,12 @@
 import {run} from 'node:test';
 import {spec} from 'node:test/reporters';
 import {fileURLToPath} from 'node:url';
+import {newRun} from './coverage.mjs';
 
 /** How many tests there are. Raise it with every new one; lower it only on purpose. */
 const AT_LEAST = 224;
 
+const countsForCoverage = newRun();
 const seen = {passed: 0, failed: 0, 'not run': []};
 const tests = run({files: [fileURLToPath(new URL('layout.browser.js', import.meta.url))]});
 tests.on('test:fail', () => { seen.failed += 1; });
@@ -24,5 +26,6 @@ tests.on('end', () => {
   const missing = seen.passed + seen.failed + seen['not run'].length < AT_LEAST;
   if (missing) console.error(`fewer than ${AT_LEAST} browser tests ran, which counts as a failure`);
   process.exitCode = seen.failed || seen['not run'].length || missing ? 1 : 0;
+  if (process.exitCode === 0) countsForCoverage();
 });
 tests.compose(spec).pipe(process.stdout);

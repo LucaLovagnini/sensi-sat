@@ -18,6 +18,7 @@ import {fileURLToPath} from 'node:url';
 import * as playwright from 'playwright-core';
 import {writeArrayBuffer} from 'geotiff';
 import {textsOf} from '../text.js';
+import * as coverage from './coverage.mjs';
 
 const viewer = new URL('../', import.meta.url);
 const read = (url) => readFileSync(fileURLToPath(url));
@@ -234,10 +235,12 @@ export async function open(path, {width, height, touch = false, wide = false, wi
                           (route) => route.fulfill({headers: headersFor(name), body}));
     }
     const page = await context.newPage();
+    await coverage.start(page);
     page.on('console', (m) => { if (m.type() === 'error') note(`console: ${m.text()} (${m.location().url})`); });
     page.on('pageerror', (error) => note(`uncaught: ${error.message}`));
     await page.goto(origin + path);
     await use(page);
+    await coverage.stop(page);
   } catch (error) {
     // What the page said is usually the cause, and the failure only what followed from it.
     if (!problems.length) throw error;
