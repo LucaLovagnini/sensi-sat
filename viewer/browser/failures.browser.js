@@ -13,7 +13,10 @@ import {textsOf} from '../text.js';
 const PHONE = {width: 390, height: 844, touch: true}, DESKTOP = {width: 1280, height: 800};
 const SCREENS = {
   'a phone': PHONE, 'a phone with wide letters': {...PHONE, wide: true},
-  'a small phone': {width: 360, height: 640, touch: true}, 'a phone on its side': {width: 844, height: 390, touch: true},
+  'a small phone': {width: 360, height: 640, touch: true},
+  'a small phone with wide letters': {width: 360, height: 640, touch: true, wide: true},
+  'a very small phone': {width: 320, height: 568, touch: true},
+  'a phone on its side': {width: 844, height: 390, touch: true},
   'an enlarged page': {width: 195, height: 422, touch: true},
   'an enlarged page on its side': {width: 422, height: 195, touch: true},
   'an enlarged desktop': {width: 640, height: 400}, 'a narrow desktop': {width: 800, height: 700},
@@ -108,17 +111,32 @@ async function readable(page, {width, height, touch}) {
   assert.ok(Math.round(100 * tall) >= 4400, `the button is too low for a finger: ${tall} px`);
 }
 
+/**
+ * That the year and the number are still in sight, although on a phone the message comes first:
+ * under every message, because the longest is not the same in each language.
+ */
+async function numberInSight(page, {retry: button, ...messages}) {
+  const below = await page.evaluate((all) => {
+    const [region, press] = document.querySelector('#map-message').children, said = region.textContent;
+    const out = Object.entries(all).filter(([name, words]) => {
+      region.textContent = words;
+      press.hidden = name === 'noWebGL';
+      const [edge, last] = ['#panel', '#readout .big'].map((q) => document.querySelector(q).getBoundingClientRect().bottom);
+      return last > edge;
+    }).map(([name]) => name);
+    region.textContent = said;
+    press.hidden = false;
+    return out;
+  }, messages);
+  assert.deepEqual(below, [], 'under these messages the number is out of sight');
+}
+
 for (const [name, screen] of both(SCREENS)) {
   test(`${name}: a layer that cannot be loaded says so, and trying again brings it back`, () =>
     visit(screen, RASTER, 'fail', async (page, files, {problems, where}) => {
       await says(page, problems.layer);
       await readable(page, screen);
-      if (screen.width >= 360 && !screen.wide && screen.height >= 390) {
-        // The year and the number are still in sight, although on a phone the message comes first.
-        const [edge, last] = await page.evaluate(() => ['#panel', '#readout .big']
-          .map((q) => document.querySelector(q).getBoundingClientRect().bottom));
-        assert.ok(last <= edge, `the number ends at ${last}, and the panel at ${edge}`);
-      }
+      if (screen.width >= 320 && screen.height >= 390) await numberInSight(page, problems);
       assert.equal(await page.locator('#status.error').count(), 1);
       assert.match(await number(page), /^[\d., ]+ km²$/);
       assert.equal(await page.locator('#caption').innerText(), '', 'a warning about a picture that is not there');
@@ -137,10 +155,10 @@ for (const [name, screen] of both(SCREENS)) {
       await says(page, null);
       assert.equal(await page.locator('#status.error').count(), 0);
       // The visitor has gone to a town meanwhile, and stays there, with its number.
-      // A slow machine shows the sum of the island first.
+      // While it is counted again, a slow machine shows the sum of the island for a moment.
       await page.waitForTimeout(500);
-      await regime(page, 'near');
-      assert.equal(await number(page), counted);
+      await page.waitForFunction((wanted) => window.sensisat.state.scope?.regime === 'near'
+        && document.querySelector('#readout .big').innerText === wanted, counted);
     }));
 
   test(`${name}: without WebGL one sentence says so, and the numbers, the years and the links work`, () =>
@@ -205,11 +223,11 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: trying again does not wait for the answer that never comes, nor listen to it later`, () =>
     visit(screen, RASTER, 'hold', async (page, files, {problems}) => {
       await page.waitForFunction(() => window.sensisat);
-      // The map is moved meanwhile, so the count opens the file too, and waits as well.
-      const before = files.asked;
+      // The count opens the file too, and waits as well: two requests, the picture's and its own. It
+      // can have asked before the map is moved.
       await moveTo(page, TENERIFE, 0.05);
-      for (let k = 0; files.asked === before && k < 100; k++) await page.waitForTimeout(50);
-      assert.ok(files.asked > before, 'the count did not ask for the file, so this test sees nothing');
+      for (let k = 0; files.asked < 2 && k < 100; k++) await page.waitForTimeout(50);
+      assert.ok(files.asked >= 2, 'the count did not ask for the file, so this test sees nothing');
       await page.clock.fastForward(16_000);
       await says(page, problems.slow);
       await press(page, screen);
@@ -221,7 +239,9 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await drawn(page, 'buildings-dated');
       await says(page, null);
       // The number of a town is counted, and not that of its whole island.
-      await moveTo(page, TENERIFE, 0.05);
+      // Not the same place as before: back on it in the frame that ends the opening move, the map
+      // has not moved for OpenLayers, and nothing would be counted.
+      await moveTo(page, [-15.6, 28], 0.05);
       await regime(page, 'near');
       await files.release();
       await page.waitForTimeout(300);
@@ -330,6 +350,51 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       assert.deepEqual((await view()).place, gone);
     });
   });
+
+  test(`${name}: a link to the layer on the map keeps the picture that is drawn, also without a connection`, () =>
+    visit(screen, RASTER, 'pass', async (page, files, {layers}) => {
+      const go = (link) => page.evaluate((to) => { location.hash = to; }, link);
+      const year = (wanted) => page.waitForFunction((text) => document.querySelector('#year-out').innerText === text, wanted);
+      await drawn(page, 'buildings-dated');
+      for (const [id, first, second, shows] of [
+        ['buildings-dated', 'year=2000', 'since=1987&basemap=pnoa', () => year('1987')],
+        ['loss-events', 'period=2021-2024', 'period=2018-2021', () => page.waitForFunction(() => /^2018/.test(document.querySelector('#periods .on').innerText))],
+        // A year of its slider is another part of the file, and another place is not.
+        ['density-trend', 'year=1990', 'year=1990&basemap=pnoa', () => page.waitForFunction(() => document.querySelector('#basemaps .on').dataset.base === 'pnoa')],
+      ]) {
+        files.now = 'pass';
+        await go(`#layer=${id}&${first}`);
+        await drawn(page, id);
+        await page.waitForFunction(() => !window.sensisat.map.getLoadingOrNotReady() && window.sensisat.state.scope);
+        await page.evaluate(() => { window.picture = window.sensisat.layer; });
+        files.now = 'fail';
+        const {asked} = files;
+        await go(`#layer=${id}&${second}`);
+        await shows();
+        await page.waitForTimeout(700);
+        assert.equal(files.asked, asked, `${id}: something was read again`);
+        assert.ok(await page.evaluate(() => window.sensisat.layer === window.picture), `${id}: the picture was thrown away`);
+        await says(page, null);
+        assert.equal(await page.locator('#status.error').count(), 0, id);
+        assert.ok((await page.locator('#status').textContent()).startsWith(layers[id].title), id);
+      }
+    }));
+
+  test(`${name}: a link to a layer that never came reads it from the start`, () =>
+    visit(screen, RASTER, 'hold', async (page, files, {problems}) => {
+      await page.waitForFunction(() => window.sensisat);
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      await page.evaluate(() => { location.hash = '#layer=buildings-dated&year=1950'; });
+      await says(page, null);
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      files.now = 'pass';
+      await page.evaluate(() => { location.hash = '#layer=buildings-dated&year=1960'; });
+      await drawn(page, 'buildings-dated');
+      await says(page, null);
+      assert.equal(await page.locator('#year-out').innerText(), '1960');
+    }));
 
   test(`${name}: while another layer is on its way, the number is that of the place on screen`, () =>
     visit(screen, only('covered-agriculture'), 'hold', async (page, files) => {
@@ -480,6 +545,22 @@ test('pieces that are never answered: trying again draws the map, and leaves no 
   assert.equal(openRequests(), 0);
 }));
 
+test('a count that is no longer needed is stopped, even if the layer changes at that very moment', () => visitCached(async (page) => {
+  await drawn(page, 'buildings-dated');
+  const greenhouses = ({path}) => path === '/data/covered-agriculture.tif';
+  wire.rule = (request) => (greenhouses(request) ? 'hold' : 'pass');
+  await page.evaluate(() => {
+    const menu = document.querySelector('#layer');
+    const choose = (id) => { menu.value = id; menu.dispatchEvent(new Event('change')); };
+    choose('covered-agriculture');
+    window.sensisat.updateScope();                   // the count of this layer begins...
+    choose('buildings-dated');                       // ...and is over
+  });
+  await drawn(page, 'buildings-dated');
+  await page.waitForTimeout(500);
+  assert.equal(wire.asked.filter((request) => greenhouses(request) && request.open).length, 0, 'a request goes on for nothing');
+}));
+
 test('an address that is never answered does not hold back the next try', () => visitCached(async (page) => {
   const {problems} = textsOf('en');
   await drawn(page, 'buildings-dated');
@@ -536,6 +617,24 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await setYear(page, 5);
       await drawn(page, 'density-trend');
       await says(page, null);
+    }));
+
+  test(`${name}: a year that is drawn is not called slow for a piece of the year before`, () =>
+    visit({...screen, opens: true}, only('density-trend'), 'pass', async (page, files) => {
+      await drawn(page, 'buildings-dated');
+      files.now = 'hold';
+      await page.selectOption('#layer', 'density-trend');
+      await drawn(page, 'density-trend');
+      for (let k = 0; !files.asked && k < 100; k++) await page.waitForTimeout(50);
+      assert.ok(files.asked, 'the map asked for no piece, so this test holds nothing back');
+      files.now = 'pass';
+      await setYear(page, 3);
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      await page.clock.fastForward(16_000);
+      await page.waitForTimeout(200);
+      await says(page, null);
+      await paintedAgain(page);
     }));
 
   test(`${name}: when the browser takes WebGL away the map says so, unless it comes back`, () =>

@@ -800,7 +800,10 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
 - **Why 15 s.** A file opens with one request of 64 KiB. At 400 kbit/s, with 2 s before each
   answer, the first layer was open 3.3 s after `index.json` was read. The wait starts again each
   time something arrives. A step of the GHSL slider is a new source of the same layer, so the
-  message and the time go on: with Play they would start again at every step.
+  message and the time go on: with Play they would start again at every step. Only the pieces of the
+  year on screen count, so one of the year before that never comes says nothing. The list of the
+  layers (`index.json`) is different: there the message comes 15 s after the start, whatever has
+  arrived.
 - **What is not needed any more is stopped, not only forgotten** (`beginReading` in `viewer/app.js`).
   Chrome lets no second request for an address through while the first one is filling its cache: with
   a first request that was never answered, the second waited 20 s. Stopping the first frees the
@@ -963,16 +966,19 @@ https://sensisat.org/#layer=buildings-dated&year=1990&lat=28.1235&lon=-15.4363&z
 | `basemap` | the background | `light`, `pnoa`, `pnoaYear`, `satellite` |
 
 **These names are a promise.** People keep links for years. A name or a value is never given another
-meaning, and never removed: if a layer changes its id, `viewer/link.js` goes on reading the old one. The
-list of kept links in `viewer/link.test.js` must open the same views for ever; new forms are added to it,
-and no line of it is changed. Names were chosen over one letter each because a citation is read by people
+meaning, and never refused. If a layer changes its id, `viewer/link.js` goes on reading the old one. If a
+background goes, its links open the closest one, without a warning: the number is the same on every
+background. The kept links in `viewer/link.test.js` must open for ever; new forms are added to the list,
+and no link in it is changed or taken out. Names were chosen over one letter each because a citation is read by people
 too, and ids over the words on the buttons because those change and are translated.
 
 **After a "#", not after a "?".** What follows a "#" stays in the browser. So the server sends one page
 for every view: nothing to keep in a cache per view, no redirect that could drop it, one copy in a web
 archive serves every link, and nobody's place on the map is in a log. For the same reason the canonical
 address and the `hreflang` links (which tell a search engine that the page exists in another language) are right as they are. The price is
-that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. And a
+that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. A
+link to the layer that is on the map already keeps its picture and reads nothing, so it works without a
+connection too. And a
 program that keeps the canonical address of a page, instead of the one in the bar, keeps the map without
 the view. The button gives the right one.
 
