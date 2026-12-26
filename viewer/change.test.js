@@ -135,7 +135,7 @@ test('the period control belongs to the change layer, and opens on the newest pe
             'another layer can get period buttons');
   assert.ok(/state\.period = lastOf\(periods\)/.test(build), 'it no longer opens on the newest');
   assert.ok(/hidden = periods\.length < 2/.test(build), 'it is not hidden where there is no choice');
-  assert.ok(/buildPeriodControl\(\)/.test(body('setLayer')), 'a layer switch leaves it as it was');
+  assert.ok(/buildPeriodControl\(period\)/.test(body('setLayer')), 'a layer switch leaves it as it was');
   assert.ok(/aria-pressed/.test(body('markPeriod')), 'a screen reader cannot tell which one is on');
 });
 
@@ -185,7 +185,7 @@ test('a layer has its period before anything draws or describes it', () => {
     state, LAYERS, scopeToken: 0, moveTimer: null,
     el: () => ({querySelectorAll: () => []}),
     buildPeriodControl: () => { state.period = state.layer === 'loss-events' ? '2021-2024' : null; },
-    syncTimeControls: () => seen.push(['panel', state.period]),
+    syncTimeControls: () => seen.push(['panel', state.period]), syncBasemapNote: () => {},
     showLayer: () => seen.push(['map', state.period]),
   });
   setLayer('loss-events');

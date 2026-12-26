@@ -166,6 +166,19 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   .bar i.rounded { background: Canvas; }
 }
 
+/* The link to the view. The note takes its room only when it says something, but is never
+   hidden: a screen reader says a change only in a place that it knew before. */
+#copy-link {
+  width: 100%; background: #0e141a; color: var(--text); border: 1px solid var(--line);
+  border-radius: 7px; padding: 7px 6px; font: inherit; font-size: 12.5px; cursor: pointer;
+}
+#copy-note:empty { display: block; }
+#copy-note:not(:empty) { margin-top: 6px; }
+#copied-link {
+  width: 100%; margin-top: 6px; padding: 8px 9px; background: #0e141a; color: var(--text);
+  border: 1px solid var(--line); border-radius: 7px; font: inherit;
+}
+
 footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; }
 #status { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
 #status.error { color: #ff8f7a; }
@@ -182,9 +195,9 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
 /* A finger needs about 44 px. For small screens, and for any screen that can be touched. On a
    low laptop that has a mouse too, the room goes to the warning about the picture instead. */
 @media (max-width: 760px), (max-height: 500px), (pointer: coarse), (any-pointer: coarse) and (min-height: 800px) {
-  select, .modes button, #notes-toggle:not([hidden]) { min-height: 44px; }
+  select, .modes button, #notes-toggle:not([hidden]), #copy-link, #copied-link { min-height: 44px; }
   .language a { display: inline-block; padding: 13px 8px; margin: -13px -8px; }
-  select { font-size: 16px; }      /* under 16 px an iPhone zooms the page in when it is touched */
+  select, #copied-link { font-size: 16px; }      /* under 16 px an iPhone zooms the page in when it is touched */
   #play { width: 44px; height: 44px; }
   #map .ol-zoom button, #map .ol-rotate button { width: 44px; height: 44px; }
 
@@ -262,8 +275,9 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #growth { order: 11; }
   #mode-note { order: 12; }
   #seam-note { order: 13; }
-  #basemap-field { order: 14; }
-  footer { order: 15; }
+  #share { order: 14; margin-top: 12px; }      /* clear of the link before it, which is touched around its words too */
+  #basemap-field { order: 15; }
+  footer { order: 16; }
 
   /* The name of a control beside it, not above. */
   #layer-field, #period-control, #view-field { flex-direction: row; align-items: center; }

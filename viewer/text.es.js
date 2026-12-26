@@ -288,6 +288,15 @@ export default {
     attributions: 'Créditos',
   },
 
+  link: {
+    // en 0e6c33d7 1fa9134a: 'Link copied. A smaller or larger screen shows less or more ground, so the number there can be different.'
+    copied: 'Enlace copiado. En una pantalla más pequeña o más grande se ve menos o más terreno, así que allí la cifra puede ser otra.',
+    // en c0a7de25 0417a152: 'The browser did not let us copy the link. Here it is, for you to copy.'
+    refused: 'El navegador no ha dejado copiar el enlace. Aquí está, para que lo copie.',
+    // en e7913925 daf831ed: '⚠ A part of this link could not be read, so this may not be the view it was made for.'
+    unreadable: '⚠ No se ha podido leer una parte de este enlace, así que puede que esta no sea la vista para la que se hizo.',
+  },
+
   status: {
     // en 2c9cccd2 905c81e6: 'loading raster…'
     loading: 'cargando la capa…',
