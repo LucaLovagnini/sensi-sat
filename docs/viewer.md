@@ -146,6 +146,11 @@ it colours is renovation: its year means "built or comprehensively rebuilt". The
 mode is not offered on the GHSL trend layer, whose map does not draw it, and every
 layer opens in "State at year".
 
+**The round button plays the years**, and goes round again after the last one. While they play it
+is called "Stop", and its picture and its name change in one step (`setPlaying` in `app.js`).
+Moving the slider does not stop it: the years play on from there. Another layer does, because it
+opens on a year of its own, and some layers have no button to stop it with.
+
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented
 date. In the "added since" view it is **hidden**, with the legend saying so,

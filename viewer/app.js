@@ -1201,8 +1201,26 @@ function arrangePanel() {
   }
 }
 
+/** What the play button is called at rest: the page says it, in its own language. */
+const playName = el('play').title;
+
+/**
+ * Show whether the years play, and stop them if not. The picture and the name of the button
+ * change in one step. The focus stays on it, so a screen reader says the new name.
+ */
+function setPlaying(on) {
+  clearTimeout(state.playing);
+  state.playing = null;
+  const button = el('play');
+  button.classList.toggle('on', on);
+  button.innerHTML = `<span aria-hidden="true">${on ? '&#10073;&#10073;' : '&#9658;'}</span>`;
+  button.title = on ? T.controls.stop : playName;
+}
+
 /* ------------------------------------------------------------------- wiring */
 function setLayer(name) {
+  // It would go on under a layer without a slider, where the button to stop it is not shown.
+  setPlaying(false);
   state.layer = name;
   // The previous layer's measurement describes the previous layer. Clearing it makes
   // scope() fall back to the sum of this layer's published island figures — true, instant,
@@ -1298,9 +1316,8 @@ function init(catalog) {
   };
 
   el('play').onclick = () => {
-    const btn = el('play');
-    if (state.playing) { clearTimeout(state.playing); state.playing = null; btn.classList.remove('on'); btn.innerHTML = '&#9658;'; return; }
-    btn.classList.add('on'); btn.innerHTML = '&#10073;&#10073;';
+    if (state.playing) { setPlaying(false); return; }
+    setPlaying(true);
     const slider = el('year');
     // A year the register uses for "date unknown" looks like a building boom when it goes
     // by in a flash, so Play stops on it long enough to read the warning beside it.

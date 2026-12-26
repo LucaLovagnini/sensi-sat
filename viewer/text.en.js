@@ -244,11 +244,13 @@ export default {
     },
   },
 
-  /** The tooltips of the map's own buttons, which a screen reader says too. */
+  /** The names of the buttons that have only a picture: a tooltip, and what a screen reader says. */
   controls: {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     attributions: 'Attributions',
+    // The round button beside the year, while the years play. The page has its other name.
+    stop: 'Stop',
   },
 
   /** The line at the foot of the panel. `reason` is the browser's own message. */

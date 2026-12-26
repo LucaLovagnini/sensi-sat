@@ -284,6 +284,8 @@ export default {
     zoomOut: 'Alejar',
     // en b918d4de a8525c38: 'Attributions'
     attributions: 'Créditos',
+    // en 04586175 53345721: 'Stop'
+    stop: 'Detener',
   },
 
   status: {

@@ -747,6 +747,50 @@ test('the mouse with Alt and Shift does not turn the map, and no button is there
   assert.equal(await page.evaluate(() => window.sensisat.map.getView().getRotation()), 0);
   assert.equal(await page.locator('.ol-rotate').count(), 0);
 }));
+for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  const [play, stopIt] = screen.language ? ['Reproducir los años', 'Detener'] : ['Play through the years', 'Stop'];
+  test(`${name}: the round button is called "${stopIt}" while the years play`, () => openMap(screen, async (page) => {
+    // By its role and name, as a screen reader finds it, and by its tooltip and its picture.
+    const is = async (label, picture) => {
+      const button = page.getByRole('button', {name: label, exact: true});
+      assert.equal(await button.count(), 1, `no button is called "${label}"`);
+      assert.deepEqual(await button.evaluate((b) => [b.id, b.title, b.textContent]), ['play', label, picture]);
+    };
+    const year = () => page.locator('#year-out').innerText();
+    const moves = async () => { const now = await year(); await page.waitForFunction((was) => document.querySelector('#year-out').innerText !== was, now); };
+    const rests = async () => { const now = await year(); await page.waitForTimeout(500); assert.equal(await year(), now, 'it plays on'); };
+    await is(play, '►');
+
+    // By keyboard. The focus stays, which is what makes a screen reader say the new name.
+    await page.focus('#play');
+    await page.keyboard.press('Enter');
+    await is(stopIt, '❙❙');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'play');
+    await moves();
+    // The visitor moves the slider: the years play on from there, and the button still stops them.
+    await page.locator('#year').evaluate((slider) => { slider.value = 1990; slider.dispatchEvent(new Event('input')); });
+    await moves();
+    await is(stopIt, '❙❙');
+    // Past the last year they begin again.
+    await page.locator('#year').evaluate((slider) => { slider.value = slider.max; slider.dispatchEvent(new Event('input')); });
+    await page.waitForFunction(() => Number(document.querySelector('#year').value) < 1950);
+    await is(stopIt, '❙❙');
+    await page.keyboard.press('Enter');
+    await is(play, '►');
+    await rests();
+
+    // Another layer opens on its own year, at rest, also when there was no button in between.
+    for (const id of ['settlement-era-a', 'covered-agriculture']) {
+      await page.click('#play');
+      await is(stopIt, '❙❙');
+      await chooseLayer(page, id);
+      await chooseLayer(page, 'buildings-dated');
+      await is(play, '►');
+      await rests();
+    }
+  }));
+}
+
 
 test('the Spanish map says nothing in English, and calls each layer what its page calls it', () =>
   openMap({...LARGE_DESKTOP, language: 'es'}, async (page) => {
