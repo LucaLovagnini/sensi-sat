@@ -897,7 +897,7 @@ without a browser. Compressed, the bundle grew by 1.6 KB, chart and texts togeth
 - **Greenhouses** and **sealed surface** have one date each, so there is nothing to draw.
 
 ## 11. The background map
-<!-- figures: measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26 @ 2026-12-26 -->
+<!-- figures: measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); measured:the requests open at once in quick panning and in Play against an invented server, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26 @ 2026-12-26 -->
 
 The grey map under the layers is IGN's: layer `IGNBase-gris` of the service `ign-base`, under
 CC BY 4.0. It was Esri's World Light Gray. Esri's page calls that one deprecated, says that it
@@ -926,10 +926,13 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
   and in Tejeda, it was the same photograph as "Aerial", which is IGN's. Zoomed out, "Aerial" is made of
   Sentinel-2 satellite pictures, and its service adds a world picture by NASA for the sea and
   Africa.
-- **When squares do not come**, the background is white, so the layer is still readable, and the
-  map says so in the place of its other messages (§9), where a phone shows it too. A message about
+- **When squares do not come**, the grey map has white in their place and a photograph has near-black,
+  so the layer is still readable, and the map says so in the place of its other messages (§9), where a phone shows it too. A message about
   the layer comes first. OpenLayers does not ask again for a square that failed, so the message is
   there whenever that square is in the view, and only then. The button asks for all of them again.
 - **A server that never answers does not hold the layer back.** OpenLayers lets 16 squares be on
   their way at once, over all the layers, and the background can take every place. The limit is
-  1024 here (`maxTilesLoading`), and a screen of 3840 × 2160 can ask for some 250.
+  1024 here (`maxTilesLoading`), and a screen of 3840 × 2160 can ask for some 250. IGN does not get
+  more requests for it, only more at once: 48 in quick panning at 2560 px, and 140 in the worst case,
+  Play on "Aerial by year" with answers of 3 s. The map gives no message then, because the layer and
+  its numbers are right without a background.
