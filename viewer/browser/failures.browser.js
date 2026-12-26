@@ -137,10 +137,10 @@ for (const [name, screen] of both(SCREENS)) {
       await says(page, null);
       assert.equal(await page.locator('#status.error').count(), 0);
       // The visitor has gone to a town meanwhile, and stays there, with its number.
-      // A slow machine shows the sum of the island first.
+      // While it is counted again, a slow machine shows the sum of the island for a moment.
       await page.waitForTimeout(500);
-      await regime(page, 'near');
-      assert.equal(await number(page), counted);
+      await page.waitForFunction((wanted) => window.sensisat.state.scope?.regime === 'near'
+        && document.querySelector('#readout .big').innerText === wanted, counted);
     }));
 
   test(`${name}: without WebGL one sentence says so, and the numbers, the years and the links work`, () =>
