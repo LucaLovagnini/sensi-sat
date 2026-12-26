@@ -751,6 +751,16 @@ def _missing_from_stylesheet(css: str) -> set[str]:
             if not n.lower().startswith(("data:", "#"))} - set(VIEWER_FILES)
 
 
+def test_every_shipped_file_that_is_not_in_git_is_made_by_the_build():
+    """OpenLayers' stylesheet was once copied by hand: publish.py worked on the machine that
+    had the copy and on no other, and told the others to run a build that does not make it."""
+    tracked = subprocess.run(["git", "ls-files", "."], cwd=VIEWER, capture_output=True, text=True, check=True)
+    build = json.loads((VIEWER / "package.json").read_text())["scripts"]["build"]
+    made = set(VIEWER_FILES) - set(tracked.stdout.splitlines())
+    assert made == {"app.bundle.js", "ol.css"}
+    assert all(re.search(rf"[ =]{re.escape(name)}( |$)", build) for name in made), build
+
+
 def test_the_check_above_would_see_a_missing_file(monkeypatch):
     import publish
     monkeypatch.setattr(publish, "VIEWER_FILES",
