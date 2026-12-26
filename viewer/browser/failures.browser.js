@@ -795,32 +795,98 @@ test('by keyboard: when the button goes, the focus is on the menu of the layers'
 
 /* ------------------------------------------------------------------ the background */
 
-for (const [name, {language, ...screen}] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
-  test(`${name}: without the background the layer is over white, and the map says how to try again`, async () => {
-    let blocked = true;
-    const map = /^https:\/\/www\.ign\.es\/wmts\//;
-    // Each browser says in its own way that the square did not come.
-    const expected = [/^console: [^]*(Failed to load resource|Cross-Origin Request Blocked)[^]*www\.ign\.es[^]*$/];
-    await open(language === 'en' ? '/' : `/${language}/`, {...screen, expected, prepare: (page) =>
-      page.route(map, (route) => (blocked ? route.abort() : route.fallback()))}, async (page) => {
-      const {basemaps, basemapNotes} = textsOf(language);
-      const note = (words) => page.waitForFunction((wanted) => document.querySelector('#basemap-note').textContent === wanted, words);
-      await note(basemapNotes.failed({title: basemaps.light}));
-      await drawn(page, 'buildings-dated');
-      const png = (await page.locator('#map').screenshot()).toString('base64');
-      const corner = await page.evaluate(async (data) => {
-        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-        const context = new OffscreenCanvas(1, 1).getContext('2d');
-        context.drawImage(image, 0, 0);
-        return [...context.getImageData(0, 0, 1, 1).data];
-      }, png);
-      assert.deepEqual(corner, [255, 255, 255, 255], 'the map is not white where the background is missing');
-      blocked = false;
-      await page.click('#basemaps [data-base=light]');
-      await note('');
-    });
-  });
+/** The map with IGN in the hands of the test: `lost(url)` says which squares do not come. */
+function visitWithout({language = 'en', ...screen}, lost, use, also = []) {
+  const ign = {lost, asked: []};
+  // Each browser says in its own way that a square did not come.
+  const expected = [/^console: [^]*(Failed to load resource|Cross-Origin Request Blocked)[^]*www\.ign\.es[^]*$/, ...FAILED, ...also];
+  return open(language === 'en' ? '/' : `/${language}/`, {...screen, expected, prepare: (page) =>
+    page.route(/^https:\/\/www\.ign\.es\//, (route) => {
+      const url = new URL(route.request().url());
+      ign.asked.push(url);
+      return ign.lost(url) ? route.abort() : route.fallback();
+    })}, (page) => use(page, ign, textsOf(language)));
 }
+/** The colour of the map's corner, where there is sea and no layer. */
+const cornerOf = async (page) => {
+  const png = (await page.locator('#map').screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const context = new OffscreenCanvas(1, 1).getContext('2d');
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }, png);
+};
+const chooseBackground = (page, id) => page.locator(`#basemaps [data-base=${id}]`).click();
+
+for (const [name, screen] of both(SCREENS)) {
+  test(`${name}: without the background the layer is over white, and the map says so where it is seen`, () =>
+    visitWithout(screen, () => true, async (page, ign, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await says(page, problems.background);
+      await readable(page, screen);
+      assert.deepEqual(await cornerOf(page), [255, 255, 255], 'the map is not white where the background is missing');
+      ign.lost = () => false;
+      await press(page, screen);
+      await says(page, null);
+    }));
+}
+
+test('photographs that do not come are said like the map, and only while they are on it', () =>
+  visitWithout(DESKTOP, (url) => !url.pathname.startsWith('/wmts/'), async (page, ign, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    for (const id of ['pnoa', 'pnoaYear']) {
+      await chooseBackground(page, id);
+      await says(page, problems.background);
+      await chooseBackground(page, 'light');
+      await says(page, null);
+    }
+    // The photograph of another year is another photograph.
+    await chooseBackground(page, 'pnoaYear');
+    await says(page, problems.background);
+    ign.lost = () => false;
+    await setYear(page, 2009);
+    await says(page, null);
+  }));
+
+test('one square that did not come is said where it is missing, and nowhere else', () => {
+  const at = ({searchParams: s}) => ['TILEMATRIX', 'TILEROW', 'TILECOL'].map((k) => s.get(k)).join();
+  let gone;
+  return visitWithout(DESKTOP, (url) => at(url) === gone, async (page, ign, {problems, basemaps, basemapNotes}) => {
+    await drawn(page, 'buildings-dated');
+    // Straight over the squares of one level of IGN's grid, where the map asks for that level.
+    const over = (center, level) => page.evaluate(([to, resolution]) => {
+      const view = window.sensisat.map.getView();
+      view.setCenter(to);
+      view.setResolution(resolution);
+    }, [center, 180 / 256 / 2 ** level]);
+    const [lon, lat] = [-15.42, 28.14], wide = 180 / 2 ** 14;
+    gone = [14, Math.floor((90 - lat) / wide), Math.floor((lon + 180) / wide)].join();
+    await over([lon, lat], 14);
+    await says(page, problems.background);
+    await over([-16.6, 28.3], 14);
+    await says(page, null);
+    await over([lon, lat], 14);                          // it is not asked for again
+    await says(page, problems.background);
+    // Closer, on other squares: nothing is missing, and the other note has its place.
+    await over([lon, lat], 17);
+    await says(page, null);
+    const note = await page.locator('#basemap-note').textContent();
+    assert.ok(note.startsWith(basemapNotes.stretched({title: basemaps.light, deeper: []})), note);
+  });
+});
+
+test('a message about the layer comes before one about the background', () =>
+  visitWithout(DESKTOP, () => true, async (page, ign, {problems}) => {
+    await says(page, problems.background);
+    await page.route(only('covered-agriculture'), (route) => route.abort());
+    await page.selectOption('#layer', 'covered-agriculture');
+    await says(page, problems.layer);
+    await page.waitForTimeout(300);
+    await says(page, problems.layer);
+    await page.selectOption('#layer', 'buildings-dated');
+    await says(page, problems.background);
+  }));
 
 test('a background server that never answers does not hold the layer back', () => {
   let held = 0;

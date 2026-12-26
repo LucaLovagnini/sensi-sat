@@ -260,10 +260,6 @@ export default {
     satellite: 'Satélite',
   },
   basemapNotes: {
-    // en 8fc1c1b7 c825f62a: 'Aerial imagery unavailable here — PNOA covers Spain only.'
-    unavailable: 'Aquí no hay fotografías aéreas: el PNOA solo cubre España.',
-    // en 69621a11 1e15de4c: ({title}) => `Part of the background did not load. The layer over it is not affected. Press “${title}” to try again.`
-    failed: ({title}) => `Una parte del fondo no se ha cargado. A la capa no le afecta. Pulse «${title}» para volver a intentarlo.`,
     // en a7b4f52a c6b5c4e0: (year) => `Aerial photograph from ${year}.`
     photograph: (year) => `Fotografía aérea de ${year}.`,
     // en a9acf07e 1c68a2ad: ({year, flights}) => `Aerial photograph from ${year} — the nearest PNOA flight. The Canaries are ` + `photographed about every three years (${flights.join(', ')}), not annually.`
@@ -305,6 +301,8 @@ export default {
     noWebGL: 'Este navegador no puede dibujar las capas: necesitan WebGL, que falta o está desactivado. Los números y los enlaces sí funcionan.',
     // en 3fe94268 ac86f74e: 'The browser has stopped drawing the layers. The numbers are still right.'
     lost: 'El navegador ha dejado de dibujar las capas. Los números siguen siendo correctos.',
+    // en e50fd437 5dc5100b: 'Part of the background did not load. The layer over it is not affected.'
+    background: 'Una parte del fondo no se ha cargado. A la capa no le afecta.',
     // en d37e1116 d4ab6b70: 'Try again'
     retry: 'Volver a intentarlo',
   },

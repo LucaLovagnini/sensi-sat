@@ -231,8 +231,6 @@ export default {
     light: 'Map', pnoa: 'Aerial', pnoaYear: 'Aerial by year', satellite: 'Satellite',
   },
   basemapNotes: {
-    unavailable: 'Aerial imagery unavailable here — PNOA covers Spain only.',
-    failed: ({title}) => `Part of the background did not load. The layer over it is not affected. Press “${title}” to try again.`,
     photograph: (year) => `Aerial photograph from ${year}.`,
     nearestPhotograph: ({year, flights}) => `Aerial photograph from ${year} — the nearest PNOA flight. The Canaries are `
       + `photographed about every three years (${flights.join(', ')}), not annually.`,
@@ -263,6 +261,7 @@ export default {
     again: 'Trying again…',
     noWebGL: 'This browser cannot draw the layers: WebGL, which they need, is missing or switched off. The numbers and the links still work.',
     lost: 'The browser has stopped drawing the layers. The numbers are still right.',
+    background: 'Part of the background did not load. The layer over it is not affected.',
     retry: 'Try again',
   },
 

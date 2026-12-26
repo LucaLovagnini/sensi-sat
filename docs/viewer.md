@@ -778,6 +778,7 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
 | `index.json` and the catalogue both fail | the data could not be loaded | yes |
 | no WebGL (the feature that draws with the graphics card) | the layers cannot be drawn, the numbers still work | no |
 | the browser takes WebGL away from the running page, and it is not back after 3 s | it has stopped drawing the layers | yes |
+| a square of the background does not come, and is missing from the view | part of the background is missing, and the layer is not affected | yes |
 
 - **Why 15 s.** A file opens with one request of 64 KiB. At 400 kbit/s, with 2 s before each
   answer, the first layer was open 3.3 s after `index.json` was read. The wait starts again each
@@ -921,9 +922,10 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
   view.
 - **The first view loads less**: 40 squares and 92 KiB on a laptop, where Esri's took 55 and
   145 KiB; on a phone 17 and 47 KiB, against 21 and 59.
-- **When squares do not come**, the background is white, so the layer is still readable, and a
-  note under the buttons says so. Pressing the button asks for them again. The browser test
-  blocks them.
+- **When squares do not come**, the background is white, so the layer is still readable, and the
+  map says so in the place of its other messages (§9), where a phone shows it too. A message about
+  the layer comes first. OpenLayers does not ask again for a square that failed, so the message is
+  there whenever that square is in the view, and only then. The button asks for all of them again.
 - **A server that never answers does not hold the layer back.** OpenLayers lets 16 squares be on
   their way at once, over all the layers, and the background can take every place. The limit is
   1024 here (`maxTilesLoading`), and a screen of 3840 × 2160 can ask for some 250.

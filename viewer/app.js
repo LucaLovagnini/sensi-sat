@@ -27,7 +27,8 @@ import XYZ from 'ol/source/XYZ.js';
 import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
 import { setLevel as setLogLevel } from 'ol/console.js';
-import { createEmpty, extend } from 'ol/extent.js';
+import { createEmpty, extend, intersects } from 'ol/extent.js';
+import { get, transformExtent } from 'ol/proj.js';
 import { getContext as webglContext } from 'ol/webgl.js';
 // geotiff.js directly, for COUNTING rather than drawing. It is already here as
 // OpenLayers' own dependency, so this costs no bundle weight. OL's GeoTIFF source
@@ -160,8 +161,17 @@ notice.id = 'map-message';
 notice.innerHTML = '<div role="status"></div><button type="button" hidden></button>';
 el('panel').prepend(notice);
 
-/** Show one of T.problems, with a button if there is something to `retry`; null takes it away. */
-function tell(problem, retry) {
+/** What is wrong with the layer, and with the background: [one of T.problems, what tries again]. */
+const problems = {layer: [null, null], background: [null, null]};
+
+/** Say one of T.problems, with a button if there is something to `retry`; null takes it away. */
+function tell(problem, retry, about = 'layer') {
+  problems[about] = [problem, retry];
+  // One place for both. The layer comes first: the background only helps to find one's way.
+  showProblem(...(problems.layer[0] ? problems.layer : problems.background));
+}
+
+function showProblem(problem, retry) {
   const [words, button] = notice.children;
   const said = problem ? T.problems[problem] : '';
   if (words.textContent !== said) words.textContent = said;       // written again, it is read out again
@@ -439,6 +449,7 @@ const PNOA_LAST_YEAR = PNOA_YEARS[PNOA_YEARS.length - 1];
  * when they are asked for, and take 4 to 7 s each (measured 2026-12-26; the others, 0.2 s).
  * The deepest one that is ready is stretched instead, and the note under the buttons says so.
  */
+const VIEW = 'EPSG:4326';
 const IGN_DEGREES = new TileGrid({
   origin: [-180, 90], tileSize: 256,
   resolutions: Array.from({length: 16}, (_, z) => 180 / 256 / 2 ** z),
@@ -496,10 +507,8 @@ function basemapSource(key) {
   const b = BASEMAPS[key];
   if (b.kind === 'xyz') {
     const source = new XYZ({url: b.url, attributions: b.attributions, maxZoom: b.maxZoom, crossOrigin: 'anonymous',
-                            ...(b.degrees && {projection: 'EPSG:4326', tileGrid: IGN_DEGREES})});
-    // A square that failed is not asked for again. The button makes a new source, which does.
-    source.on('tileloaderror', () => { source.set('failed', true); syncBasemapNote(); });
-    return source;
+                            ...(b.degrees && {projection: VIEW, tileGrid: IGN_DEGREES})});
+    return watched(source);
   }
   // The most recent slot uses the CURRENT mosaic, not the historical PNOA2024
   // layer: measured, that layer sits 20 m east and 10 m north of every other year,
@@ -520,10 +529,46 @@ function basemapSource(key) {
     params: {LAYERS: layers, FORMAT: 'image/jpeg'},
     transition: 250, ratio: 1,
   });
-  source.on('tileloaderror', () => {
-    el('basemap-note').textContent = T.basemapNotes.unavailable;
+  return watched(source);
+}
+
+/** The squares that did not come, of each background's source: where they are, and their level. */
+const missing = new WeakMap();
+/** The photographs name no projection: they are asked for in that of the view. */
+const projectionOf = (source) => source.getProjection() ?? get(VIEW);
+
+function watched(source) {
+  missing.set(source, new Map());
+  source.on('tileloaderror', ({tile}) => {
+    const {tileCoord} = tile, grid = source.getTileGridForProjection(projectionOf(source));
+    missing.get(source).set(String(tileCoord), {level: tileCoord[0], grid, extent: grid.getTileCoordExtent(tileCoord)});
+    syncBackground();
   });
+  source.on('tileloadend', ({tile}) => { if (missing.get(source).delete(String(tile.tileCoord))) syncBackground(); });
   return source;
+}
+
+/**
+ * Say so when a square of the background is missing from what is on the screen now.
+ *
+ * Every time the map stops, because a square that failed is not asked for again: it is missing
+ * whenever the map comes back to it, and not elsewhere, nor at another level of detail.
+ */
+function syncBackground() {
+  const source = baseLayer().getSource(), projection = projectionOf(source), view = map.getView();
+  const size = map.getSize();
+  if (!size) return;
+  const seen = transformExtent(view.calculateExtent(size), VIEW, projection);
+  const resolution = view.getResolution() * get(VIEW).getMetersPerUnit() / projection.getMetersPerUnit();
+  const gone = [...missing.get(source).values()].some(({level, grid, extent}) =>
+    level === grid.getZForResolution(resolution) && intersects(extent, seen));
+  tell(gone ? 'background' : null, gone ? retryBackground : null, 'background');
+}
+
+/** A new source asks for every square again. */
+function retryBackground() {
+  setBasemap(activeBasemap());
+  syncBackground();
 }
 
 /** The basemap layer, looked up from the map rather than held in a variable. */
@@ -555,6 +600,7 @@ function syncBasemapYear() {
   if (source?.getUrls?.()?.[0] !== wanted.getUrls()[0]) {
     baseLayer().setSource(wanted);
   } else if (source.getParams().LAYERS !== wanted.getParams().LAYERS) {
+    missing.get(source).clear();       // what was missing was of another year
     source.updateParams({LAYERS: wanted.getParams().LAYERS});
   }
   const asked = Math.round(activeYear());
@@ -562,6 +608,7 @@ function syncBasemapYear() {
   el('basemap-note').textContent = shown === asked
     ? T.basemapNotes.photograph(shown)
     : T.basemapNotes.nearestPhotograph({year: shown, flights: PNOA_YEARS});
+  syncBackground();
 }
 
 /**
@@ -575,10 +622,6 @@ function syncBasemapYear() {
 function syncBasemapNote() {
   if (activeBasemap() === 'pnoaYear') { syncBasemapYear(); return; }
   const key = activeBasemap(), b = BASEMAPS[key];
-  if (baseLayer().getSource().get('failed')) {
-    el('basemap-note').textContent = T.basemapNotes.failed({title: T.basemaps[key]});
-    return;
-  }
   const deeper = Object.keys(BASEMAPS)
     .filter((k) => k !== key && (BASEMAPS[k].maxZoom ?? 99) > (b?.maxZoom ?? 99))
     .map((k) => T.basemaps[k]);
@@ -623,7 +666,7 @@ const map = new OLMap({
     attributionOptions: {collapsible: false, tipLabel: T.controls.attributions},
   }),
   // North is always up: neither two fingers nor Alt, Shift and the mouse can turn the map.
-  view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19, enableRotation: false}),
+  view: new View({projection: VIEW, center: [-15.6, 28.0], zoom: 9, maxZoom: 19, enableRotation: false}),
 });
 let dataLayer = null;
 /** The layer that the view was last moved to show. Trying again must not move it once more. */
@@ -1488,7 +1531,7 @@ function init(catalog) {
   // The readout follows the map. `moveend` rather than `change:center` because a
   // pan fires hundreds of the latter, and the only view worth measuring is the one
   // the user stops on; the debounce then absorbs a flick of the wheel.
-  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); el('caption').textContent = caption(); });
+  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); syncBackground(); el('caption').textContent = caption(); });
 
   layerSel.innerHTML = Object.keys(LAYERS)
     .filter((id) => catalog[id])
@@ -1506,6 +1549,7 @@ function init(catalog) {
       el('basemap-note').textContent = '';
       setBasemap(b.dataset.base);
       syncBasemapNote();
+      syncBackground();
       map.renderSync();
     };
   });

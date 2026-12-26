@@ -462,7 +462,7 @@ function holes(language, original) {
   Object.assign(said, {
     where: [where.inView, where.nowhere, where.all(8), where.all(12), where.count(5),
             ...[1, 2, 3].map((n) => where.these(['A', 'B', 'C'].slice(0, n)))].join('\n'),
-    basemaps: [b.unavailable, b.failed({title: 'Map'}), b.photograph(2015), b.nearestPhotograph({year: 2015, flights: [2015, 2018]}),
+    basemaps: [b.photograph(2015), b.nearestPhotograph({year: 2015, flights: [2015, 2018]}),
                ...[0, 1, 3].map((n) => b.stretched({title: 'Map', deeper: ['A', 'B', 'C'].slice(0, n)}))].join('\n'),
     status: [status.loading, status.catalogueNotFound(['here', 'there']),
              ...['notPublished', 'rasterUnreadable', 'catalogueUnreadable']
