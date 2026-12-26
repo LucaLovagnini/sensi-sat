@@ -26,7 +26,7 @@ import XYZ from 'ol/source/XYZ.js';
 import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
 import TileState from 'ol/TileState.js';
-import { createEmpty, extend, getForViewAndSize, isEmpty } from 'ol/extent.js';
+import { createEmpty, extend, getCenter, getForViewAndSize, isEmpty } from 'ol/extent.js';
 import { getContext as webglContext } from 'ol/webgl.js';
 // geotiff.js directly, for COUNTING rather than drawing. It is already here as
 // OpenLayers' own dependency, so this costs no bundle weight. OL's GeoTIFF source
@@ -617,14 +617,19 @@ const placeNow = () => Object.fromEntries([...new URLSearchParams(here())].map((
 /** Where the whole archipelago is, in the same words, on a screen of this size. */
 let home = null;
 
-/** Show the whole archipelago: the islands of the published index, before any raster is open. */
-function goHome() {
-  const all = createEmpty();
+/** Work out `home` for the map as large as it is now. Returns the function that goes there. */
+function findHome() {
+  const all = createEmpty(), view = map.getView(), [width, height] = map.getSize();
   for (const {islands} of Object.values(state.catalog)) {
+    // From the published index, so it is known before any raster is open.
     for (const {bbox} of Object.values(islands)) if (bbox) extend(all, bbox);
   }
-  if (!isEmpty(all)) map.getView().fit(all, {size: map.getSize(), padding: [30, 30, 30, 30]});
-  home = here();
+  // 30 px free on every side. A map smaller than that has no size for them: as near as it goes.
+  const room = [width - 60, height - 60];
+  const [center, resolution] = isEmpty(all) ? [view.getCenter(), view.getResolution()]
+    : [getCenter(all), Math.min(...room) > 0 ? view.getResolutionForExtent(all, room) : view.getMinResolution()];
+  home = placeText({lat: center[1], lon: center[0], zoom: view.getZoomForResolution(resolution)});
+  return () => { view.setCenter(center); view.setResolution(resolution); };
 }
 
 /**
@@ -1386,6 +1391,8 @@ function viewLink() {
 }
 
 let shownLink = null, addressTimer = null;
+/** The "#" part as this page last read or wrote it. */
+let knownHash = null;
 const hashNow = () => (shownLink === OPENING ? '' : `#${shownLink}`);
 
 /** The page in the other language opens on the same view. */
@@ -1416,22 +1423,26 @@ function noteView() {
   syncLanguageLink();
   addressTimer ??= setTimeout(() => {
     addressTimer = null;
+    // Another link was opened a moment ago, and its `hashchange` is on its way: do not write over it.
+    if (location.hash !== knownHash) return;
     try {
       history.replaceState(history.state, '', location.pathname + location.search + hashNow());
+      knownHash = location.hash;
     } catch (err) { console.warn(err); }
   }, 500);
 }
 
 /** Open the view an address asks for: all of it, some of it, or the one the map opens on. */
 function openView(hash) {
+  stopPlay();      // or the next year would take the place of the link's
   const published = Object.fromEntries(Object.entries(LAYERS).filter(([id]) => state.catalog[id]));
   const link = readLink(hash, {layers: published, basemaps: BASEMAPS, maxZoom: map.getView().getMaxZoom(),
                                periodsOf: (id) => periodsOf(state.catalog[id])});
-  goHome();
+  const goHome = findHome();
   if (link.place) {
     map.getView().setCenter([link.place.lon, link.place.lat]);
     map.getView().setZoom(link.place.zoom);
-  }
+  } else goHome();
   el('layer').value = link.layer;
   setLayer(link.layer, link);
   if (link.basemap !== activeBasemap()) setBasemap(link.basemap);
@@ -1439,16 +1450,19 @@ function openView(hash) {
   // what is wrong in it, so that the page says so again when it is loaded again.
   clearTimeout(addressTimer);
   addressTimer = null;
+  knownHash = location.hash;
   shownLink = viewLink();
   clearLinkNotes();
   syncLanguageLink();
   if (!link.readable && el('link-warning')) el('link-warning').textContent = T.link.unreadable;
 }
 
+const stopPlay = () => { if (state.playing) el('play').click(); };
+
 async function copyLink() {
   const field = el('copied-link'), note = el('copy-note');
   // The next year would take the answer away at once, and it is this year that is wanted.
-  if (state.playing) el('play').click();
+  stopPlay();
   // Always the whole link, also where the address is clean: the map opens on another year after
   // the next update of the data.
   const link = `${pageAddress(location, document.querySelector('link[rel=canonical]')?.href)}#${viewLink()}`;
@@ -1475,8 +1489,12 @@ function init(catalog) {
   // the user stops on; the debounce then absorbs a flick of the wheel.
   map.on('moveend', () => { scheduleScope(); syncBasemapNote(); el('caption').textContent = caption(); noteView(); });
   // A window that changes its size, or a phone that is turned, goes on showing the whole
-  // archipelago if it did, and otherwise stays where it is.
-  map.on('change:size', () => { if (here() === home) goHome(); });
+  // archipelago if it did, and otherwise stays where it is. `home` is another place on the new
+  // size either way: kept, it would call a map that cuts islands off the whole archipelago.
+  map.on('change:size', () => {
+    const wasHome = here() === home, goHome = findHome();
+    if (wasHome) goHome();
+  });
 
   layerSel.innerHTML = Object.keys(LAYERS)
     .filter((id) => catalog[id])

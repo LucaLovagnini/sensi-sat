@@ -886,7 +886,7 @@ too, and ids over the words on the buttons because those change and are translat
 for every view: nothing to keep in a cache per view, no redirect that could drop it, one copy in a web
 archive serves every link, and nobody's place on the map is in a log. For the same reason the canonical
 address and the `hreflang` links (which tell a search engine that the page exists in another language) are right as they are. The price is
-that another link opened in the same tab does not load the page again, so the map listens for it. And a
+that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. And a
 program that keeps the canonical address of a page, instead of the one in the bar, keeps the map without
 the view. The button gives the right one.
 
@@ -923,6 +923,9 @@ than 100 changes in 30 seconds, and Play alone makes over 200. The link to the o
 layer, so comparing two layers of one town meant finding the town again. Now another layer is shown where
 the map is. The size of the archipelago comes from the index, so the map is in place before the first
 raster is open. When the window changes its size, a map that showed all the islands goes on doing so.
+What "all the islands" is depends on the size, so it is worked out again at each change, also when the
+map is somewhere else: a phone that is turned would otherwise call a view with islands cut off the whole
+archipelago.
 
 **The button** is under the chart and says in words what happened, to a screen reader too. Where the browser
 does not let a page copy, the link appears in a field, selected. On the site it gives the canonical address,

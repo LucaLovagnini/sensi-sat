@@ -775,7 +775,13 @@ const viewOf = (page) => page.evaluate(() => {
   };
 });
 /** The address, once it has caught up with the map: it is written at most twice a second. */
-const addressOf = async (page) => { await page.waitForTimeout(700); return new URL(page.url()).hash; };
+const addressOf = async (page) => {
+  await page.waitForTimeout(700);
+  // A slow machine needs longer. The link to the other language has the new view at once. Of a
+  // link that is wrong the two differ, because the address is left as it was given.
+  await page.waitForFunction(() => document.querySelector('.language a').hash === location.hash, null, {timeout: 1500}).catch(() => {});
+  return page.evaluate(() => location.hash);
+};
 /** Wait until the number is that of the view, after a page is loaded or a link is opened. */
 const settled = async (page, id, regime) => {
   await drawn(page, id);
@@ -988,4 +994,72 @@ test('the slider and Play leave the map where it is, on every layer that has the
   await page.click('#play');
   const now = await viewOf(page);
   assert.deepEqual([now.centre, now.zoom], [centre, zoom], 'Play');
+}));
+
+test('a link opened while the years are playing stays on its year', () => openMap(DESKTOP, async (page) => {
+  await page.click('#play');
+  await page.waitForFunction(() => Number(document.querySelector('#year-out').innerText) < 2026);
+  const hash = '#layer=buildings-dated&year=1987&basemap=light';
+  await page.evaluate((to) => { location.hash = to; }, hash);
+  await settled(page, 'buildings-dated', 'far');
+  await page.waitForTimeout(1000);
+  assert.equal(await page.locator('#year-out').innerText(), '1987');
+  assert.equal(await page.locator('#play.on').count(), 0, 'the button still says that it plays');
+  assert.equal(await addressOf(page), hash);
+}));
+
+test('a phone turned while zoomed in: what was the whole archipelago is not called so on the new screen', () =>
+  openMap(ON_ITS_SIDE, async (page) => {
+    const all = textsOf('en').where.all(8), opened = (await viewOf(page)).zoom;
+    const press = async (control) => {
+      await page.locator(`.ol-zoom-${control}`).tap();
+      await page.waitForTimeout(500);
+      await page.waitForFunction(() => !window.sensisat.map.getView().getAnimating());
+      await page.waitForTimeout(500);
+    };
+    await press('in');
+    await page.setViewportSize({width: PHONE.width, height: PHONE.height});
+    await page.waitForTimeout(600);
+    await press('out');
+    const seen = await viewOf(page);
+    assert.equal(seen.zoom, opened, 'the place is not the one it opened on, so this test sees nothing');
+    assert.ok(!seen.readout.includes(all), 'no island is cut off, so this test sees nothing');
+    assert.match(await addressOf(page), /&lat=.*&lon=.*&zoom=/);
+    await clipboard(page, 'says yes');
+    await page.locator('#copy-link').tap();
+    await page.waitForFunction(() => window.copied);
+    assert.equal(new URL(await page.evaluate(() => window.copied)).hash, new URL(page.url()).hash);
+    await page.reload();
+    await settled(page, 'buildings-dated', 'far');
+    // Zoomed out this far, a pixel of the screen is a hundredth of a degree.
+    const {centre, ...now} = await viewOf(page), {centre: was, ...before} = seen;
+    assert.deepEqual(now, before);
+    assert.ok(centre.every((v, i) => Math.abs(v - was[i]) <= 0.0061), `${centre}, and it was ${was}`);
+    // And the place that is the whole archipelago here is known as that, without having opened on it.
+    await page.setViewportSize({width: ON_ITS_SIDE.width, height: ON_ITS_SIDE.height});
+    await page.waitForTimeout(600);
+    assert.ok((await page.locator('#readout').innerText()).includes(all));
+    assert.equal(await addressOf(page), '');
+  }));
+
+test('a link opened just after a change of the view is not written over by that change', () => openMap({...DESKTOP,
+  // A browser that is busy says late that the address has changed: here, always after the address
+  // of the view before was due.
+  prepare: (page) => page.addInitScript(() => {
+    let late = false;
+    addEventListener('hashchange', (event) => {
+      if (late) { late = false; return; }
+      event.stopImmediatePropagation();
+      setTimeout(() => { late = true; dispatchEvent(new HashChangeEvent('hashchange')); }, 700);
+    });
+  })}, async (page) => {
+  const hash = '#layer=buildings-dated&year=1950&basemap=light';
+  await slideTo(page, 2001);
+  await page.evaluate((to) => { location.hash = to; }, hash);
+  await page.waitForFunction(() => document.querySelector('#year-out').innerText !== '2001');
+  assert.equal(await page.locator('#year-out').innerText(), '1950');
+  assert.equal(await addressOf(page), hash);
+  // And the address goes on following the view.
+  await slideTo(page, 1955);
+  assert.match(await addressOf(page), /year=1955&/);
 }));
