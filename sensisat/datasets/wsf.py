@@ -106,9 +106,8 @@ def load(product: str, bbox=CANARIES_BBOX, *, paths=None):
 def evolution_on_grid(transform, shape):
     """WSF Evolution's years on one of our grids (0 = never settled), every tile in its true place.
 
-    The layer `settlement-era-a` takes its years from here and not from `load`, which can
-    put a tile up to one of its 30 m pixels away (`raster.place_tiles`, issue #69). The
-    30 m pixels fit our 10 m grid exactly, three by three, so no rounding is involved:
+    The layer `settlement-era-a` takes its years from here and not from `load`, which
+    answers in the dataset's own 30 m pixels. Those fit our 10 m grid exactly, three by three, so no rounding is involved:
     each 10 m pixel lies inside one 30 m pixel.
 
     The producer's server is asked only for a tile that is not on disk, and a tile that

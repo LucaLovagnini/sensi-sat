@@ -58,7 +58,7 @@ from rasterio.warp import Resampling, transform_bounds
 
 from ..config import ISLAND_BBOX, RAW
 from ..grid import for_island
-from ..raster import resample_to
+from ..raster import read_window, resample_to
 
 NAME = "Copernicus Land Monitoring Service (EEA)"
 LICENSE = "Copernicus / EEA, free reuse with attribution"
@@ -193,10 +193,14 @@ def load(product: str, bbox=None, *, island: str | None = None):
     if bbox is None:
         bbox = ISLAND_BBOX[island] if island else None
     paths = tiles(product)
+    # `read_window` widens the box to whole pixels of the product. A box in degrees never
+    # starts at one, and the picture was drawn up to 17 m away because of it (issue #69).
+    if bbox:
+        return read_window(paths, transform_bounds("EPSG:4326", NATIVE_CRS, *bbox, densify_pts=21),
+                           nodata=spec["nodata"])
     srcs = [rasterio.open(p) for p in paths]
     try:
-        bounds = transform_bounds("EPSG:4326", srcs[0].crs, *bbox, densify_pts=21) if bbox else None
-        arr, transform = merge(srcs, bounds=bounds, nodata=spec["nodata"])
+        arr, transform = merge(srcs, nodata=spec["nodata"])
         return arr[0], transform, srcs[0].crs
     finally:
         for s in srcs:

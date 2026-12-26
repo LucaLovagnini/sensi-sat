@@ -277,6 +277,64 @@ def test_the_density_layers_declare_no_nodata(monkeypatch, tiny_transform):
             assert "nodata" not in inspect.getsource(spec.build), name
 
 
+def test_the_ghsl_layer_stands_on_the_producers_own_cells(tmp_path, monkeypatch):
+    """Issue #69. Every published cell was half a cell north and east of its place, because
+    the island's box starts inside a GHSL cell and its corner was taken for the cell's."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from sensisat import derive
+    from sensisat.datasets import ghsl
+
+    step = 1 / 1200
+    first_col, first_row = 197_000, 73_000                 # cells from the corner of GHSL's world grid
+    corner = from_origin(ghsl.GRID_LON0 + first_col * step, ghsl.GRID_LAT0 - first_row * step, step, step)
+    values = np.random.default_rng(3).integers(0, 8000, (400, 500)).astype("uint16")
+    tile = tmp_path / "tile.tif"
+    with rasterio.open(tile, "w", driver="GTiff", height=400, width=500, count=1, dtype="uint16",
+                       crs="EPSG:4326", transform=corner) as dst:
+        dst.write(values, 1)
+    west, north = corner.c + 100.4 * step, corner.f - 50.6 * step
+    monkeypatch.setitem(layers.ISLAND_BBOX, "Gran Canaria", (west, north - 60 * step, west + 80 * step, north))
+    monkeypatch.setattr(ghsl, "fetch_tiles", lambda *a, **kw: [tile])
+    monkeypatch.setattr(derive, "island_mask", lambda island, t, shape, crs=None: np.ones(shape, bool))
+    built = layers.build("density-trend", "Gran Canaria")
+
+    cols = (built.transform.c - ghsl.GRID_LON0) / step
+    rows = (ghsl.GRID_LAT0 - built.transform.f) / step
+    assert abs(cols - round(cols)) < 1e-3 and abs(rows - round(rows)) < 1e-3
+    c, r = round(cols) - first_col, round(rows) - first_row
+    height, width = built.data.shape[1:]
+    assert (built.data == values[r:r + height, c:c + width]).all()
+
+
+def test_copernicus_is_read_in_its_own_place(tmp_path, monkeypatch):
+    """Issue #69. Its squares were up to 8 m away in the layer of sealed ground and up to
+    17 m in the one of built-up gained and lost, by another amount on each island."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.warp import transform_bounds
+
+    from sensisat.datasets import copernicus as cop
+
+    box = (-15.60, 28.00, -15.57, 28.02)
+    west, _, _, north = transform_bounds("EPSG:4326", "EPSG:3035", *box, densify_pts=21)
+    corner = from_origin(20 * round(west / 20) - 1000, 20 * round(north / 20) + 1000, 20, 20)
+    values = np.random.default_rng(5).integers(0, 250, (300, 400)).astype("uint8")
+    tile = tmp_path / "tile.tif"
+    with rasterio.open(tile, "w", driver="GTiff", height=300, width=400, count=1, dtype="uint8",
+                       crs="EPSG:3035", transform=corner) as dst:
+        dst.write(values, 1)
+    monkeypatch.setattr(cop, "tiles", lambda product: [tile])
+    arr, transform, _ = cop.load("ibuc_2018_2021", box)
+    c, r = (transform.c - corner.c) / 20, (corner.f - transform.f) / 20
+    assert (c, r) == (round(c), round(r)), "the picture starts inside a square of the product"
+    c, r = int(c), int(r)
+    assert (arr == values[r:r + arr.shape[0], c:c + arr.shape[1]]).all()
+
+
 @pytest.fixture
 def two_tiles(tmp_path, monkeypatch):
     """A small island over the edge between two WSF Evolution tiles, with nothing on disk but
