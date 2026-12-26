@@ -74,7 +74,7 @@ def land(processed: Path, before: dict[str, str]) -> None:
     moved.sort(key=lambda name: (name.startswith("statistics/") or name == "catalog.json", name))
     swap = to_move(processed)
     part = swap.with_suffix(".part")
-    part.write_text(json.dumps({"gone": sorted(set(before) - set(after)), "moved": {name: before.get(name) for name in moved}}))
+    part.write_text(json.dumps({"gone": sorted(set(before) - set(after)), "moved": {name: [before.get(name), after[name]] for name in moved}}))
     os.sync()                                       # the files themselves, before the list that trusts them
     os.replace(part, swap)
     complete(processed)
@@ -91,9 +91,16 @@ def complete(processed: Path) -> bool:
     if not swap.exists():
         return False
     names = json.loads(swap.read_text())
-    # A file that is no longer in the copy was moved before the interruption.
-    left = {name: old for name, old in names["moved"].items() if (folder(processed) / name).exists()}
-    if edited := [name for name, old in left.items() if _digest(processed / name) != old]:
+    if not all(isinstance(contents, list) for contents in names["moved"].values()):
+        layers = sorted({name.split("/")[0] for name in names["moved"] if "/" in name} - {"statistics"})
+        raise Edited(f"{folder(processed)} is from a build of an older version, interrupted while its files moved: "
+                     f"{', '.join(layers) or 'the statistics'}. Move that folder somewhere else and build the same "
+                     "again. Keep it until that has worked: a layer whose source is gone cannot be built")
+    # A file that is no longer in the copy was moved before the interruption. Those have their
+    # new content in the real folder, and those that are left the old one, or someone changed them.
+    left = [name for name in names["moved"] if (folder(processed) / name).exists()]
+    if edited := [name for name, (old, new) in names["moved"].items()
+                  if _digest(processed / name) != (old if name in left else new)]:
         raise Edited(f"a build was interrupted while its files moved into {processed}, and {', '.join(edited)} "
                      f"changed there since. Delete {folder(processed)} and build the same layers again")
     for name in names["gone"]:
