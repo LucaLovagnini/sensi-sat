@@ -50,7 +50,7 @@ export default {
   /**
    * One entry per layer of LAYERS in app.js, under the same name.
    *   title       the menu, the status line
-   *   note, seam  under the menu; under the slider
+   *   note, seam  under the menu; under the legend
    *   legendBy, legendAfter   the legend, in "State at year" and in "Added since"
    *   legendUndated   the legend for ground without a year, where `legend.undated` is not true
    *   landShare   how much of the land the layer really covers, for `caption.zoomedOut`
@@ -244,12 +244,13 @@ export default {
     },
   },
 
-  /** The tooltips of the map's own buttons, which a screen reader says too. */
+  /** The names of the buttons that have only a picture: a tooltip, and what a screen reader says. */
   controls: {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
-    resetRotation: 'Reset rotation',
     attributions: 'Attributions',
+    // The round button beside the year, while the years play. The page has its other name.
+    stop: 'Stop',
   },
 
   /** The message over the map when it cannot do its work (`tell` in app.js), and its button. */

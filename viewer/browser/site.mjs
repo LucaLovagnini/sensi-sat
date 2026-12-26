@@ -92,7 +92,7 @@ const headersFor = (path) => ({'Content-Type': TYPES[extname(path)], 'Content-Se
 
 function find(path) {
   if (files.has(path)) return files.get(path);
-  // OpenLayers' own stylesheet, copied beside the page only when the site is assembled.
+  // OpenLayers' own stylesheet, copied beside the page by `npm run build`.
   const url = path === '/ol.css' ? new URL('node_modules/ol/ol.css', viewer) : new URL('.' + path, viewer);
   return url.href.startsWith(viewer.href) && existsSync(url) ? read(url) : null;
 }

@@ -69,9 +69,14 @@ Tell us.
 
 ```bash
 pip install -e ".[zarr,dev]"
+(cd viewer && npm ci)              # the map's packages; needs Node
 python scripts/build.py --all      # seven layers x eight islands -> data/processed/
-pytest                             # the unit tests
+pytest                             # the tests, the map's own among them
 ```
+
+[Node](https://nodejs.org/) runs the map's tests and builds its JavaScript file. The tests also
+run in a fresh copy, without the build: the ones that read the map files skip and say so.
+`CONTRIBUTING.md` says which versions, and what a fresh copy can and cannot check.
 
 Downloads are cached under `data/` with a manifest recording each file's size and
 SHA-256. `data/` is not tracked in git.

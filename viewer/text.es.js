@@ -282,10 +282,10 @@ export default {
     zoomIn: 'Acercar',
     // en 90b09fac bb861e59: 'Zoom out'
     zoomOut: 'Alejar',
-    // en 0418cbae 314dc388: 'Reset rotation'
-    resetRotation: 'Restablecer la rotación',
     // en b918d4de a8525c38: 'Attributions'
     attributions: 'Créditos',
+    // en 04586175 53345721: 'Stop'
+    stop: 'Detener',
   },
 
   problems: {

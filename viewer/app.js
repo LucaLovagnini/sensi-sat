@@ -585,10 +585,11 @@ const map = new OLMap({
   // OpenLayers has English words of its own for these buttons, so ours are passed in.
   controls: defaultControls({
     zoomOptions: {zoomInTipLabel: T.controls.zoomIn, zoomOutTipLabel: T.controls.zoomOut},
-    rotateOptions: {tipLabel: T.controls.resetRotation},
+    rotate: false,
     attributionOptions: {collapsible: false, tipLabel: T.controls.attributions},
   }),
-  view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19}),
+  // North is always up: neither two fingers nor Alt, Shift and the mouse can turn the map.
+  view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19, enableRotation: false}),
 });
 let dataLayer = null;
 /** The layer that the view was last moved to show. Trying again must not move it once more. */
@@ -1296,8 +1297,9 @@ function syncTimeControls() {
   // shader ignores the mode, so offering it there printed "Showing only what
   // appeared after 1960" over a map, legend and readout that did not change.
   el('viewmodes').parentElement.style.display = def.kind === 'trend' ? 'none' : '';
-  // The number's caption keeps the same height wherever the map goes, or the chart jumps.
-  el('readout').className = def.growth ? 'steady' : '';
+  // How much room style.css keeps for the caption: always the most under a chart, or the chart
+  // jumps, and a line more for the two longest.
+  el('readout').className = def.growth ? 'steady' : ['epoch', 'trend'].includes(def.kind) ? 'long' : '';
   el('layer-note').textContent = words.note;
   el('layer-about').hash = def.about;      // the page itself is index.html's, per language
   el('seam-note').textContent = words.seam ?? '';
@@ -1334,26 +1336,30 @@ function syncTimeControls() {
 }
 
 /* ------------------------------------------------------------- small screens */
-/** Whether style.css draws the panel in its order for small screens. Only it knows the sizes. */
-const smallScreen = () => getComputedStyle(el('panel')).getPropertyValue('--small-screen').trim() === 'yes';
-let arrangedForSmall = false;
+/** Which order the panel has: 'small', 'low' or neither, ''. Only style.css knows the sizes. */
+const screenKind = () => {
+  const style = getComputedStyle(el('panel'));
+  return ['small', 'low'].find((kind) => style.getPropertyValue(`--${kind}-screen`).trim() === 'yes') ?? '';
+};
+let arrangedFor = '';
 
 /**
  * Put the blocks of the panel in the order they are seen in, for the keyboard and for screen
  * readers.
  *
- * style.css alone decides where each block is drawn. But `order` moves only the picture: the
- * Tab key would still go to the basemap first, which a small screen shows last, and a screen
- * reader would reach the number after the warnings about it. The notes that leave
- * #time-controls are empty on a layer without a slider, so they need not be hidden with it.
+ * On a small screen style.css decides where each block is drawn. But `order` moves only the
+ * picture: the Tab key would still go to the basemap first, which a small screen shows last, and
+ * a screen reader would reach the note about "Added since" before the year and the number. On a
+ * low laptop that note comes after the legend, so that the number and its warning are in sight.
+ * It is empty on a layer without a slider, so it need not be hidden with #time-controls.
  * Not on every resize, because a control that moves loses the keyboard focus. When it does
  * move, it gets the focus back, and the panel scrolls to it if it is out of sight.
  */
 function arrangePanel() {
   // For a moment after a release, a visitor can have the new script and the page before it,
   // where the blocks have no names. They stay where they are.
-  if (!el('basemap-field') || smallScreen() === arrangedForSmall) return;
-  arrangedForSmall = !arrangedForSmall;
+  if (!el('basemap-field') || screenKind() === arrangedFor) return;
+  arrangedFor = screenKind();
   // An older page can lack one of them, such as the chart.
   const blocks = (...ids) => ids.map(el).filter(Boolean);
   const footer = el('panel').querySelector('footer'), yearRow = document.querySelector('.year-row');
@@ -1361,14 +1367,14 @@ function arrangePanel() {
   // A tap or a click leaves the focus on a button too. Only the keyboard needs it in sight.
   // An older browser does not know the selector, and `matches` would throw.
   const byKeyboard = CSS.supports('selector(:focus-visible)') && Boolean(focused?.matches(':focus-visible'));
-  if (arrangedForSmall) {
+  if (arrangedFor === 'small') {
     footer.before(...blocks('readout', 'precision-note', 'legend', 'caption', 'growth', 'mode-note',
                             'seam-note', 'basemap-field'));
   } else {
     el('layer-field').before(el('basemap-field'));
     yearRow.before(el('mode-note'));
-    yearRow.after(el('precision-note'), el('seam-note'));
-    footer.before(...blocks('legend', 'readout', 'caption', 'growth'));
+    footer.before(...blocks('readout', 'precision-note', 'legend', 'seam-note',
+                            ...(arrangedFor === 'low' ? ['mode-note'] : []), 'caption', 'growth'));
   }
   if (document.activeElement !== focused && focused?.getClientRects().length) {
     focused.focus({preventScroll: !byKeyboard, focusVisible: byKeyboard});
@@ -1376,8 +1382,28 @@ function arrangePanel() {
 }
 
 /* ------------------------------------------------------------------- wiring */
+/** What the play button is called at rest: the page says it, in its own language. */
+const playName = el('play').title;
+
+/**
+ * Show whether the years play, and stop them if not. The picture and the name of the button
+ * change in one step. The focus stays on it, so a screen reader says the new name.
+ */
+function setPlaying(on) {
+  clearTimeout(state.playing);
+  state.playing = null;
+  const button = el('play');
+  button.classList.toggle('on', on);
+  button.innerHTML = `<span aria-hidden="true">${on ? '&#10073;&#10073;' : '&#9658;'}</span>`;
+  button.title = on ? T.controls.stop : playName;
+  // A screen reader says the year when it changes. Not eight times a second.
+  el('year-out').setAttribute('aria-live', on ? 'off' : 'polite');
+}
+
 function setLayer(name) {
   state.layer = name;
+  // It would go on under a layer without a slider, where the button to stop it is not shown.
+  setPlaying(false);
   // The previous layer's measurement describes the previous layer. Clearing it makes
   // scope() fall back to the sum of this layer's published island figures — true, instant,
   // and replaced as soon as the view is measured. Keeping it would put one layer's
@@ -1472,9 +1498,13 @@ function init(catalog) {
   };
 
   el('play').onclick = () => {
-    const btn = el('play');
-    if (state.playing) { clearTimeout(state.playing); state.playing = null; btn.classList.remove('on'); btn.innerHTML = '&#9658;'; return; }
-    btn.classList.add('on'); btn.innerHTML = '&#10073;&#10073;';
+    if (state.playing) {
+      setPlaying(false);
+      // Written again, a moment after it may be said again: where it stopped is said once.
+      setTimeout(() => { el('year-out').textContent = el('year-out').textContent; }, 100);
+      return;
+    }
+    setPlaying(true);
     const slider = el('year');
     // A year the register uses for "date unknown" looks like a building boom when it goes
     // by in a flash, so Play stops on it long enough to read the warning beside it.

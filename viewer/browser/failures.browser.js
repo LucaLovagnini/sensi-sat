@@ -17,7 +17,7 @@ const SCREENS = {
   'an enlarged page': {width: 195, height: 422, touch: true},
   'an enlarged page on its side': {width: 422, height: 195, touch: true},
   'an enlarged desktop': {width: 640, height: 400}, 'a narrow desktop': {width: 800, height: 700},
-  'a desktop': DESKTOP, 'a desktop with wide letters': {...DESKTOP, wide: true},
+  'a low laptop': {width: 1280, height: 720}, 'a desktop': DESKTOP, 'a desktop with wide letters': {...DESKTOP, wide: true},
 };
 const both = (screens) => Object.entries(screens).flatMap(([name, screen]) =>
   [[name, {...screen, language: 'en'}], [`${name}, in Spanish`, {...screen, language: 'es'}]]);
@@ -91,7 +91,7 @@ async function readable(page, {width, height, touch}) {
       if (e.scrollWidth > e.clientWidth + 1) out.push(`${e.textContent}: cut`);
     }
     const mine = box.getBoundingClientRect();
-    for (const other of document.querySelectorAll('.ol-zoom button, .ol-rotate button, .language a, .ol-attribution, #layer, #basemaps button')) {
+    for (const other of document.querySelectorAll('.ol-zoom button, .language a, .ol-attribution, #layer, #basemaps button')) {
       const r = other.getBoundingClientRect();
       if (r.width && r.left < mine.right && mine.left < r.right && r.top < mine.bottom && mine.top < r.bottom) out.push(`it lies over ${other.className || other.id || other.textContent}`);
     }
@@ -101,18 +101,23 @@ async function readable(page, {width, height, touch}) {
     return out;
   }, {width, height});
   assert.deepEqual(problems, []);
-  if (touch && await retry(page).count()) assert.ok((await retry(page).boundingBox()).height >= 44, 'the button is too low for a finger');
+  if (!touch || !await retry(page).count()) return;
+  const {height: tall} = await retry(page).boundingBox();
+  // Firefox measures 43.999999 of a button of 44.
+  assert.ok(Math.round(100 * tall) >= 4400, `the button is too low for a finger: ${tall} px`);
 }
 
 for (const [name, screen] of both(SCREENS)) {
   test(`${name}: a layer that cannot be loaded says so, and trying again brings it back`, () =>
     visit(screen, RASTER, 'fail', async (page, files, {problems, where}) => {
       await says(page, problems.layer);
-      // With the map turned, there is one more button to leave free.
-      await page.evaluate(() => window.sensisat.map.getView().setRotation(0.5));
-      await page.locator('.ol-rotate:not(.ol-hidden)').waitFor();
       await readable(page, screen);
-      await page.evaluate(() => window.sensisat.map.getView().setRotation(0));
+      if (screen.width >= 360 && !screen.wide && screen.height >= 390) {
+        // The year and the number are still in sight, although on a phone the message comes first.
+        const [edge, last] = await page.evaluate(() => ['#panel', '#readout .big']
+          .map((q) => document.querySelector(q).getBoundingClientRect().bottom));
+        assert.ok(last <= edge, `the number ends at ${last}, and the panel at ${edge}`);
+      }
       assert.equal(await page.locator('#status.error').count(), 1);
       assert.match(await number(page), /^[\d., ]+ km²$/);
       assert.equal(await page.locator('#caption').innerText(), '', 'a warning about a picture that is not there');
@@ -684,6 +689,35 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await paintedAgain(page);
     }));
 }
+
+test('the year and the message are each said when they change, and never because of the other', () =>
+  visit(DESKTOP, only('density-trend'), 'fail', async (page, files, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    await page.selectOption('#layer', 'density-trend');
+    await says(page, problems.layer);
+    // What a screen reader would say: every change of a region that is not switched off.
+    await page.evaluate(() => {
+      window.voice = [];
+      const regions = {year: document.querySelector('#year-out'), message: document.querySelector('#map-message [role=status]')};
+      for (const [name, region] of Object.entries(regions)) {
+        new MutationObserver(() => { if (region.getAttribute('aria-live') !== 'off') window.voice.push(name); })
+          .observe(region, {childList: true, characterData: true, subtree: true});
+      }
+    });
+    const voice = () => page.evaluate(() => window.voice.splice(0));
+    await setYear(page, 3);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await voice(), ['year'], 'a step of the slider');
+    await page.click('#play');
+    await page.waitForTimeout(1000);
+    assert.deepEqual(await voice(), [], 'while the years play');
+    await page.click('#play');
+    await page.waitForTimeout(500);
+    assert.deepEqual(await voice(), ['year'], 'where they stopped');
+    await retry(page).click();
+    await says(page, problems.layer);
+    assert.deepEqual(new Set(await voice()), new Set(['message']), 'trying again');
+  }));
 
 test('by keyboard: when the button goes, the focus is on the menu of the layers', () =>
   visit(DESKTOP, RASTER, 'fail', async (page, files, {problems}) => {

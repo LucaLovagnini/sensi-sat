@@ -46,6 +46,13 @@ def run(*cmd: str, env: dict | None = None, unset: tuple[str, ...] = ()) -> subp
                           env={**inherited, **(env or {})})
 
 
+def hook_exit(hook: Path) -> int:
+    """The hook's exit code, with an empty input. git gives a pre-push hook the refs being
+    pushed on its standard input; started from here it would read the terminal instead, and
+    wait for ever for somebody to type them."""
+    return subprocess.run([str(hook)], cwd=ROOT, capture_output=True, stdin=subprocess.DEVNULL).returncode
+
+
 def main() -> int:
     print("M4c — figure provenance: acceptance criteria\n")
     page = PAGE.read_text()
@@ -176,8 +183,8 @@ def main() -> int:
     report("16", not orphans, f"every file in docs/figures/data is named by code or in the manifest ({len(manifest)} manifest entries)")
 
     build_src, pub_src = (ROOT / "scripts/build.py").read_text(), (ROOT / "scripts/publish.py").read_text()
-    wired = "figure_gate()" in build_src and '(4, "the FIGURE GATE FAILED' in build_src and "figure_gate()" in pub_src and "review_figures.py" in pub_src
-    report("17", wired, "build.py runs the gate and exits 4 on failure; publish.py runs the gate and the review check and returns 3 "
+    wired = "figure_gate()" in build_src and '(4, "the FIGURE GATE FAILED' in build_src and "whole_suite()" in pub_src and "review_figures.py" in pub_src
+    report("17", wired, "build.py runs the gate and exits 4 on failure; publish.py runs every test, the gate included, and the review check, and returns 3 "
                         "(structural; tests/test_build.py runs the exit-4 path; the exit-3 refusal with an untouched dist/ was demonstrated by hand on 2026-09-21)")
 
     base = g.fingerprint()
@@ -189,11 +196,11 @@ def main() -> int:
            "attestation hash: unchanged by rewording, changed by one figure, changed by one declaration")
 
     hook = ROOT / ".githooks" / "pre-push"
-    ok_now = subprocess.run([str(hook)], cwd=ROOT, capture_output=True).returncode
+    ok_now = hook_exit(hook)
     backup = page
     try:
         PAGE.write_text(page.replace("</p>", " Another 42.7 km² here.</p>", 1))
-        blocked = subprocess.run([str(hook)], cwd=ROOT, capture_output=True).returncode
+        blocked = hook_exit(hook)
     finally:
         PAGE.write_text(backup)
     report("19", ok_now == 0 and blocked != 0,

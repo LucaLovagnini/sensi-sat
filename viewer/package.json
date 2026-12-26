@@ -5,7 +5,7 @@
   "description": "SensiSat map viewer \u2014 bundled so a cold load does not depend on a third-party CDN",
   "type": "module",
   "scripts": {
-    "build": "esbuild app.js --bundle --minify --format=esm --target=es2022 --outfile=app.bundle.js --legal-comments=none",
+    "build": "esbuild app.js --bundle --minify --format=esm --target=es2022 --outfile=app.bundle.js --legal-comments=none && cp node_modules/ol/ol.css ol.css",
     "watch": "esbuild app.js --bundle --format=esm --target=es2022 --outfile=app.bundle.js --sourcemap --watch",
     "test": "node --test",
     "test:browser": "npm run build && node browser/run.mjs",

@@ -84,9 +84,9 @@ select {
 input[type=range] { width: 100%; accent-color: var(--accent); }
 .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
 
-.warn { margin: 7px 0 0; font-size: 12px; color: #ffcf6b; line-height: 1.45; }
+.warn { margin: 0; font-size: 12px; color: #ffcf6b; line-height: 1.45; }
 .warn:empty { display: none; }
-.seam { margin: 6px 0 0; font-size: 12px; color: var(--seam); }
+.seam { margin: 0; font-size: 12px; color: var(--seam); }
 .seam:empty { display: none; }
 
 #legend { display: flex; flex-direction: column; gap: 6px; }
@@ -100,18 +100,25 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 #readout .big { font-size: 21px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
 #readout .cap { color: var(--muted); font-size: 11.5px; }
 
-/* The most lines they need: with one line less over the next view, all that follows would
-   jump. A narrow panel needs one more for each. */
-#readout.steady .cap { min-height: 3lh; }
+/* The most lines they need, on every layer: with one line less over the next view, all that
+   follows would jump. A narrow panel needs one more for each. */
+#readout .cap { min-height: 3lh; }
+/* The layer of what was gained and lost has two of them, and no number above: the place, then
+   the two amounts. */
+#readout .cap:first-child { min-height: 2lh; }
+#readout .cap + .cap { min-height: 0; }
+/* The longest two in Spanish. Not on a low phone, where the legend would go out of sight. */
+@media (min-width: 761px) and (min-height: 501px), (min-height: 700px) { :lang(es) #readout.long .cap { min-height: 4lh; } }
 #growth-half { min-height: 2lh; }
 @media (max-width: 350px), (max-height: 500px) {
-  #readout.steady .cap { min-height: 4lh; }
+  #readout .big + .cap { min-height: 4lh; }
   #growth-half { min-height: 3lh; }
 }
+/* On such a screen the legend needs that room more, except over the chart. */
+@media (max-width: 350px), (max-height: 500px) { #readout:not(.steady) .cap { min-height: 0; } }
 
 /* The chart of the area on screen. The numbers and years are HTML, so that they keep their
    shape in a picture that is stretched to the width of the panel. */
-#caption { margin-top: 0; }
 #growth { font-size: 12px; }
 #growth[hidden] { display: none; }
 #growth h2 { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; }
@@ -202,7 +209,7 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   .language a { display: inline-block; padding: 13px 8px; margin: -13px -8px; }
   select { font-size: 16px; }      /* under 16 px an iPhone zooms the page in when it is touched */
   #play { width: 44px; height: 44px; }
-  #map .ol-zoom button, #map .ol-rotate button { width: 44px; height: 44px; }
+  #map .ol-zoom button { width: 44px; height: 44px; }
 
   /* The box that answers the finger is 44 px high, the line drawn in it is thin. */
   input[type=range] { display: block; height: 44px; margin: 0; }
@@ -229,14 +236,19 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #growth summary { padding: 13px 0; }
   .attrib { font-size: 12px; }
   .attrib a { display: inline-block; padding: 13px 0; font-size: 13px; }
-  /* Inside a sentence: more room to touch, without moving the lines apart. */
-  .note a { padding: 15px 6px; margin: 0 -6px; }
+  /* Inside a sentence: more room to touch, without moving the lines apart. Safari scrolls to the
+     words alone, unless told of that room. */
+  .note a { padding: 15px 6px; margin: 0 -6px; scroll-margin: 15px 0; }
 }
+
+/* A low laptop, or a tablet on its side: app.js puts the note about "Added since" after the
+   legend. */
+@media (max-height: 799px) { #panel { --low-screen: yes; } }
 
 /* A small screen: a phone, upright or on its side. --small-screen tells app.js.
    First what a visitor came for, in this order: the layer, the year, the number, the
-   legend. #time-controls gives up its box so that the number can stand between the slider
-   and the warnings. */
+   legend. #time-controls gives up its box so that the note about "Added since", which is in
+   it, can come after them. */
 @media (max-width: 760px), (max-height: 500px) {
   #panel {
     --small-screen: yes;
@@ -258,15 +270,13 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
     display: flex; align-items: center; min-height: 44px; padding: 0 12px; margin: 0; border-radius: 7px;
     background: var(--panel); border: 1px solid var(--line);
   }
-  /* OpenLayers shows a button in this corner while the map is turned (two fingers): under the
-     link, whose width grows with enlarged text, and over the credits, which on an enlarged page
-     reach up here. */
-  #map .ol-rotate { top: 60px; right: 8px; z-index: 1; }
   header .sub { margin: 0; font-size: 12px; }
 
   /* The map has no room for a message beside its buttons and credits, so it opens the panel. */
   #map-message.on { position: static; width: auto; max-width: none; margin: 4px 0; padding: 8px 10px; }
   #map-message [role=status] { flex-basis: 150px; }
+  /* Lower, so that the number stays in sight on a phone on its side. */
+  @media (max-height: 500px) { #map-message.on { margin: 0; padding: 5px 9px; font-size: 12px; line-height: 1.35; } }
 
   #time-controls { display: contents; }
   #layer-field { order: 1; }
@@ -300,7 +310,6 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #readout { border-top: none; padding-top: 0; }
   #legend { gap: 4px; }
   #readout .cap { font-size: 12px; }
-  .warn, .seam { margin-top: 0; }
   footer { margin-top: 0; }
 }
 
@@ -315,10 +324,6 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   /* Never less than what the slider and the number need on a short phone, and never so much
      that no map is left. The first height is for a browser that does not know dvh. */
   #panel { width: 100%; height: min(max(60vh, 360px), 75vh); height: min(max(60dvh, 360px), 75dvh); border-left: none; border-top: 1px solid var(--line); }
-}
-/* An enlarged page on a small phone: the map is too low for the button under the link. */
-@media (max-width: 760px) and (max-height: 421px) and (orientation: portrait) {
-  #map .ol-rotate { top: 8px; right: 90px; }
 }
 
 /* A page enlarged on a phone: "2018-2021" does not break at its hyphen in every browser, so the

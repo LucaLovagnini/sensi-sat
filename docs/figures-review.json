@@ -329,8 +329,8 @@
     "viewer/count.js; scripts/publish.py; sensisat/raster.py; measured:browser decode timings and a slider sweep in Chrome against the published layers on 2026-09-25; measured:browser-versus-rasterio parity on identical windows over HTTP on 2026-09-25; measured:overview inflation read off the published buildings-dated mosaic at 8x and 32x, and per island, on 2026-09-25 — pinned in tests/test_coverage.py; tests/test_coverage.py; measured:the same overview inflation, the bytes of every 1024-pixel block and the phone measurements below, on the 5 m building layer and the 10 m one it replaced, 2026-12-25 (issue #86) @ 2026-12-25",
     "viewer/count.js @ 2026-09-25",
     "scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-25",
-    "viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25",
-    "viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80) @ 2026-12-25"
+    "viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84); measured:the panel in Chromium at 1366 × 650, 1536 × 730, 1133 × 744 and 1280 × 800, in both languages and at every year of the slider, with the usual letters, 2026-12-26 @ 2026-12-26",
+    "viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80); measured:the lines of every layer's caption in Chromium, on panels of 1280, 844, 390, 360, 320 and 195 px screens, in both languages, with usual and wide letters, 2026-12-26; measured:the legend in Chromium at 844 × 340, 844 × 390 and 320 × 568, on every layer, 2026-12-26 @ 2026-12-26"
    ]
   },
   "generated": {
@@ -2880,7 +2880,6 @@
      "33.9",
      "35",
      "35 %",
-     "353",
      "39.5",
      "4.3",
      "404",
@@ -3399,9 +3398,19 @@
      "1 km²",
      "1.6",
      "1440",
+     "195",
      "3.96",
+     "320 ×",
+     "340,",
+     "350",
+     "360 ×",
      "45 %",
+     "500",
+     "568,",
+     "640",
      "70",
+     "700",
+     "844 ×",
      "900,"
     ],
     "## 3. Things that had to be got right, and were not obvious": [
@@ -3531,8 +3540,11 @@
     "## 9. On a phone, and the test in a real browser": [
      "1",
      "1080",
+     "1133 ×",
      "1280 ×",
+     "1366 ×",
      "144",
+     "1536 ×",
      "2",
      "360",
      "40 %",
@@ -3540,6 +3552,10 @@
      "500",
      "60 %",
      "640",
+     "650",
+     "650.",
+     "730",
+     "744",
      "75 %",
      "760",
      "800",
@@ -3809,12 +3825,12 @@
    "viewer/text.js": []
   }
  },
- "fingerprint": "7ffce18fb15da3a9be222d5ebdbdead560d28ff968d0dfde316b86d0e8eee2d2",
+ "fingerprint": "77e84f7e21e8909ed4d5dafb56f0fa2d8586f1b1f6af97c9de46cc14cab87e42",
  "judgements": {
-  "declarations_plausible": "Read the two sections of spanish-glossary.md that carry figures: they are articles and rules of the laws linked there, and the form of a range after the RAE. Read the changes in sections 8, 9 and 10 of viewer.md, where section 10 now also names the measurement at 1440 x 900, and in section 7 of figure-provenance.md.",
-  "generated_from_right_fact": "Read the 39 generated regions of es/about-the-data.html in their Spanish sentences. A program confirms that they use the same code in the same order as the English page, whose review of 2026-12-25 covers the facts; the sentences keep the conditions (greenhouses taken out, first detected by, of the area with a year). The map's Spanish texts use the same facts as the English ones, entry by entry.",
-  "registry_holds_no_live_claim": "The two lists have not changed. The Spanish page states exactly the 91 declared numbers of the English page, so it can hold no live claim that the English page does not. The outside prices were not read again."
+  "declarations_plausible": "Two sections of docs/viewer.md changed. Section 9 names the panel measured at 1366 x 650, 1536 x 730, 1133 x 744 and 1280 x 800, and section 10 the caption's lines and the legend on small screens, all on 2026-12-26. Read both against the text: the new figures are screen sizes, each named in the declaration, and a second session measured the same sizes and agreed.",
+  "generated_from_right_fact": "No generated region differs from main. The gate passes on this branch.",
+  "registry_holds_no_live_claim": "No entry differs. The change adds no measurement to a page: only the order of the panel, the name of a button, and a map that cannot be turned."
  },
- "reviewed": "2026-12-25",
- "reviewer": "Claude Opus 5.6 (session lead; not the translator; read each generated number in its Spanish sentence and every other item that differs from main; two separate sessions read the Spanish and its checks; the owner has not read it yet)"
+ "reviewed": "2026-12-26",
+ "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from main; a separate session reviewed the branch in five rounds; the owner has not read it yet)"
 }
