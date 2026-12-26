@@ -335,6 +335,35 @@ def test_copernicus_is_read_in_its_own_place(tmp_path, monkeypatch):
     assert (arr == values[r:r + arr.shape[0], c:c + arr.shape[1]]).all()
 
 
+def test_a_sealed_percentage_blends_the_four_nearest_squares(monkeypatch):
+    """What the layer's own comment says bilinear does, worked out by hand. GDAL blended a
+    wider area, because it guesses a scale from the sizes of the two pictures and one is
+    turned against the other."""
+    import numpy as np
+    from rasterio.transform import from_origin
+    from rasterio.warp import transform as reproject_points
+
+    from sensisat.datasets import copernicus as cop
+    from sensisat.grid import snap
+
+    ours, shape = snap((-18.02, 27.70, -17.98, 27.73))
+    cols, rows = np.meshgrid(np.arange(shape[1]) + .5, np.arange(shape[0]) + .5)
+    x, y = map(np.array, reproject_points("EPSG:4326", "EPSG:3035", (ours.c + cols * ours.a).ravel(),
+                                          (ours.f + rows * ours.e).ravel()))
+    source = from_origin(x.min() - 100, y.max() + 100, 10, 10)
+    size = (int((y.max() - y.min()) / 10) + 24, int((x.max() - x.min()) / 10) + 24)
+    values = np.random.default_rng(33).integers(0, 101, size).astype("uint8")
+    monkeypatch.setattr(cop, "load", lambda *a, **kw: (values, source, "EPSG:3035"))
+    got, _, _ = cop.on_grid("imd_2024", "El Hierro", transform=ours, shape=shape)
+
+    across, down = (x - source.c) / 10 - .5, (source.f - y) / 10 - .5
+    c, r = np.floor(across).astype(int), np.floor(down).astype(int)
+    u, v = across - c, down - r
+    v00, v01, v10, v11 = (values[r + i, c + j].astype(float) for i in (0, 1) for j in (0, 1))
+    by_hand = (v00 * (1 - u) + v01 * u) * (1 - v) + (v10 * (1 - u) + v11 * u) * v
+    assert np.abs(got.ravel() - by_hand).mean() < .01
+
+
 @pytest.fixture
 def two_tiles(tmp_path, monkeypatch):
     """A small island over the edge between two WSF Evolution tiles, with nothing on disk but

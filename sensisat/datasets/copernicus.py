@@ -233,8 +233,13 @@ def on_grid(product: str, island: str, *, transform: Affine | None = None,
     if resampling is None:
         resampling = Resampling.bilinear if spec["kind"] == "density" else Resampling.nearest
     dtype = "float32" if spec["kind"] == "density" else arr.dtype.name
+    # Bilinear blends the four nearest squares. GDAL widens that blend when it thinks the new
+    # pixels are larger than the old ones, and it judges by the size of the two pictures. Ours
+    # is turned against the source's, so the source picture is larger for the same ground, and
+    # each percentage was blurred by 1 to 3 points on average. The scale is 1: both are 10 m.
+    options = {"XSCALE": 1, "YSCALE": 1} if resampling == Resampling.bilinear else {}
     out = resample_to(arr.astype(dtype), src_transform, src_crs, transform, shape, "EPSG:4326",
-                      nodata=spec["nodata"], resampling=resampling)
+                      nodata=spec["nodata"], resampling=resampling, **options)
     return out, transform, "EPSG:4326"
 
 

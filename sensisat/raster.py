@@ -170,8 +170,9 @@ def to_web_mercator(arr: np.ndarray, transform: Affine, crs, bounds_3857, width:
 
 def resample_to(arr: np.ndarray, transform: Affine, crs,
                 ref_transform: Affine, ref_shape: tuple[int, int], ref_crs,
-                nodata=0, resampling: Resampling = Resampling.nearest) -> np.ndarray:
+                nodata=0, resampling: Resampling = Resampling.nearest, **gdal_options) -> np.ndarray:
     """Put `arr` onto the grid of another raster, so the two can be compared pixel by pixel.
+    `gdal_options` go to GDAL's warper as they are.
 
     `tolerance=0` makes GDAL work out the position of every pixel. By default it works out a
     few in each row and draws straight lines between them, allowing an error of an eighth of
@@ -184,6 +185,7 @@ def resample_to(arr: np.ndarray, transform: Affine, crs,
         src_transform=transform, src_crs=crs,
         dst_transform=ref_transform, dst_crs=ref_crs,
         resampling=resampling, src_nodata=nodata, dst_nodata=nodata, tolerance=0,
+        **gdal_options,
     )
     return dst
 
