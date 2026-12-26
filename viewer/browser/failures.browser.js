@@ -498,6 +498,13 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await page.clock.fastForward(4000);
       await says(page, problems.lost);
       assert.equal(await painted(page), 0);
+      // It says that the numbers are still right: they, and the address, follow the map.
+      const [figure, address] = [await number(page), page.url()];
+      await moveTo(page, [-15.6, 28], 0.2);
+      await page.waitForFunction((old) => document.querySelector('#readout .big').innerText !== old, figure);
+      await page.clock.fastForward(1000);
+      await page.waitForFunction((old) => location.href !== old, address);
+      await says(page, problems.lost);
       await page.evaluate(() => { window.broken = false; });
       await press(page, screen);
       await drawn(page, 'covered-agriculture');
