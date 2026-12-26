@@ -783,7 +783,10 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
 - **Why 15 s.** A file opens with one request of 64 KiB. At 400 kbit/s, with 2 s before each
   answer, the first layer was open 3.3 s after `index.json` was read. The wait starts again each
   time something arrives. A step of the GHSL slider is a new source of the same layer, so the
-  message and the time go on: with Play they would start again at every step.
+  message and the time go on: with Play they would start again at every step. Only the pieces of the
+  year on screen count, so one of the year before that never comes says nothing. The list of the
+  layers (`index.json`) is different: there the message comes 15 s after the start, whatever has
+  arrived.
 - **What is not needed any more is stopped, not only forgotten** (`beginReading` in `viewer/app.js`).
   Chrome lets no second request for an address through while the first one is filling its cache: with
   a first request that was never answered, the second waited 20 s. Stopping the first frees the

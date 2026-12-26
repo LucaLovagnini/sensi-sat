@@ -545,6 +545,22 @@ test('pieces that are never answered: trying again draws the map, and leaves no 
   assert.equal(openRequests(), 0);
 }));
 
+test('a count that is no longer needed is stopped, even if the layer changes at that very moment', () => visitCached(async (page) => {
+  await drawn(page, 'buildings-dated');
+  const greenhouses = ({path}) => path === '/data/covered-agriculture.tif';
+  wire.rule = (request) => (greenhouses(request) ? 'hold' : 'pass');
+  await page.evaluate(() => {
+    const menu = document.querySelector('#layer');
+    const choose = (id) => { menu.value = id; menu.dispatchEvent(new Event('change')); };
+    choose('covered-agriculture');
+    window.sensisat.updateScope();                   // the count of this layer begins...
+    choose('buildings-dated');                       // ...and is over
+  });
+  await drawn(page, 'buildings-dated');
+  await page.waitForTimeout(500);
+  assert.equal(wire.asked.filter((request) => greenhouses(request) && request.open).length, 0, 'a request goes on for nothing');
+}));
+
 test('an address that is never answered does not hold back the next try', () => visitCached(async (page) => {
   const {problems} = textsOf('en');
   await drawn(page, 'buildings-dated');
@@ -601,6 +617,24 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await setYear(page, 5);
       await drawn(page, 'density-trend');
       await says(page, null);
+    }));
+
+  test(`${name}: a year that is drawn is not called slow for a piece of the year before`, () =>
+    visit({...screen, opens: true}, only('density-trend'), 'pass', async (page, files) => {
+      await drawn(page, 'buildings-dated');
+      files.now = 'hold';
+      await page.selectOption('#layer', 'density-trend');
+      await drawn(page, 'density-trend');
+      for (let k = 0; !files.asked && k < 100; k++) await page.waitForTimeout(50);
+      assert.ok(files.asked, 'the map asked for no piece, so this test holds nothing back');
+      files.now = 'pass';
+      await setYear(page, 3);
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      await page.clock.fastForward(16_000);
+      await page.waitForTimeout(200);
+      await says(page, null);
+      await paintedAgain(page);
     }));
 
   test(`${name}: when the browser takes WebGL away the map says so, unless it comes back`, () =>

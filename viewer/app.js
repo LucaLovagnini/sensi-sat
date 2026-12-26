@@ -796,6 +796,9 @@ async function showLayer(again = false) {
                loader: (url, headers) => fetch(url, {headers, signal})}],
     normalize: false, interpolate: false, convertToRGB: false,
   });
+  // The years of the trend are bands of one file. OpenLayers knows a piece by the name of its
+  // source, and would not ask for one while the year before is waiting for the same.
+  source.setKey(`${entry.asset}#${bands}`);
   const layer = new WebGLTileLayer({
     source, style: {color: colourFor(state.layer), variables: variables()}, opacity: 0.92,
   });
@@ -949,15 +952,23 @@ function caption() {
  * count.js for the 104.3 -> 3,463.3 km2 this avoids).
  */
 const images = new Map();
-/** Each request can be stopped, with the others of the layer it is for (beginReading). */
-const client = (url) => ({url, request: async ({headers}) => {
-  const response = await fetch(url, {headers, signal: reading.stop.signal});
+/**
+ * Each request can be stopped, with the others of the layer it is for (beginReading). `opened`
+ * holds the signal of the last count that wanted this file: geotiff.js asks a moment later, when
+ * another layer can be on the map already.
+ */
+const client = (url, opened) => ({url, request: async ({headers}) => {
+  const response = await fetch(url, {headers, signal: opened.signal});
   return {ok: response.ok, status: response.status, getHeader: (name) => response.headers.get(name),
           getData: () => response.arrayBuffer()};
 }});
-const fullResImage = (url) => {
-  if (!images.has(url)) images.set(url, fromCustomClient(client(url)).then((t) => t.getImage(0)));
-  return images.get(url);
+const fullResImage = (url, signal) => {
+  if (!images.has(url)) {
+    const opened = {signal};
+    opened.image = fromCustomClient(client(url, opened)).then((t) => t.getImage(0));
+    images.set(url, opened);
+  }
+  return Object.assign(images.get(url), {signal});
 };
 
 /**
@@ -1073,9 +1084,9 @@ async function updateScope() {
   // the PREVIOUS view's number sitting there — it is correct, merely coarser, and
   // its caption says which islands it covers. The counted answer then replaces it.
   const slow = setTimeout(() => settle(far()), 250);
-  const file = fullResImage(entry.asset);
+  const opened = fullResImage(entry.asset, reading.stop.signal);
   try {
-    const image = await file;
+    const image = await opened.image;
     if (token !== scopeToken) { clearTimeout(slow); return; }
     const win = windowFor(image, extent);
     if (!win) {
@@ -1110,7 +1121,7 @@ async function updateScope() {
     // the caption then names the islands rather than claiming to describe the screen.
     clearTimeout(slow);
     // Or this file would stay unread until a reload. Not the one of a later try, though.
-    if (images.get(entry.asset) === file) images.delete(entry.asset);
+    if (images.get(entry.asset) === opened) images.delete(entry.asset);
     if (token !== scopeToken) return;      // stopped with its layer, or no longer asked for
     console.error(err);
     settle(far());
