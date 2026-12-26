@@ -55,7 +55,6 @@ import pandas as pd  # noqa: E402
 from sensisat import catalog, derive, layers, qa  # noqa: E402
 from sensisat.config import ISLAND_BBOX, PROCESSED  # noqa: E402
 from sensisat.grid import for_island  # noqa: E402
-from sensisat.mosaic import DRAWING_TAG  # noqa: E402
 from sensisat.raster import area_km2, weighted_km2, write_cog  # noqa: E402
 from sensisat.stats import zonal  # noqa: E402
 
@@ -97,9 +96,7 @@ def build_one(layer: str, island: str, *, skip_existing: bool = False) -> dict |
         out_path, built.data, built.transform, built.crs,
         nodata=built.nodata, band_descriptions=built.band_descriptions,
         resampling=built.resampling,
-        tags={"sensisat_layer": layer, "sensisat_island": island,
-              "sensisat_measure": spec.measure, "sensisat_encoding": spec.encoding,
-              **({DRAWING_TAG: spec.drawing} if spec.drawing else {})},
+        tags=layers.file_labels(layer, island, built.properties),
     )
     size_mib = out_path.stat().st_size / 1048576
     total = headline_km2(spec, built)
@@ -353,7 +350,9 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
         written.append(out)
         print(f"  {name:22s} {len(paths)} islands -> {out.name} "
               f"{out.stat().st_size / 1048576:6.2f} MiB  ({time.time() - t0:.0f}s)")
+        spec, covered = layers.LAYERS[name], [i for i in ISLAND_BBOX if folder / f"{catalog._slug(i)}.tif" in paths]
         gates += [qa.cog_valid(out, name, "archipelago"), qa.mosaic_readback(out, paths, name),
+                  qa.mosaic_labels(out, name, spec.measure, spec.encoding, covered),
                   qa.mosaic_statistics(out, name, layers.LAYERS[name].encoding,
                                        stats.get(name, {}))]
     settled = [catalog.mosaic_path(PROCESSED, name) for name in ("settlement-era-a", "settlement-era-b")]
@@ -535,11 +534,6 @@ def main() -> int:
             if record:
                 records.append(record)
                 all_gates.extend(record["gates"])
-        # A layer drawn from this one reads its record too (`layers.first_map_survey_year`).
-        done = [r for r in records if r["layer"] == layer]
-        if done and any(layers.LAYERS[name].drawn_from == layer for name in chosen_layers):
-            write_statistics(done)
-            remove_index()
 
     if not records:
         # Never a success, even when --skip-existing found every raster on disk: a run

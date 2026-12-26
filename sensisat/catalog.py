@@ -187,7 +187,7 @@ UNITS = {
 #: GeoTIFF sources into one layer, and nothing is lost: a COG is read in slices
 #: whatever its extent. `LayerSpec.mosaic_name` says what the file is called.
 def mosaic_file(layer: str) -> str:
-    """The file name of a layer's published raster, `archipelago.tif` for most."""
+    """The file name of a layer's published raster, `archipelago-2026-12.tif` for one that last changed then."""
     return f"{LAYERS[layer].mosaic_name}.tif"
 
 

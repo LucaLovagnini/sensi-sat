@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from sensisat import translation
+from sensisat import catalog, translation
 from sensisat.config import PROCESSED, ROOT
 from sensisat.facts import cadastre_read_date
 from sensisat.layers import LAYERS
@@ -455,7 +455,7 @@ def test_publish_refuses_links_a_reader_cannot_follow(tmp_path):
     arr = np.zeros((2, 64, 64), "uint8")
     t = from_origin(-15.5, 28.1, PIXEL_DEG, PIXEL_DEG)
     island = write_cog(layer_dir / "gran-canaria.tif", arr, t, "EPSG:4326")
-    mosaic = write_cog(layer_dir / "archipelago-5m.tif", arr, t, "EPSG:4326")
+    mosaic = write_cog(layer_dir / catalog.mosaic_file("buildings-dated"), arr, t, "EPSG:4326")
 
     # A year series, because the cadastre's time span ends where it does.
     item = catalog.item_for(layers.LAYERS["buildings-dated"], "Gran Canaria",
@@ -463,7 +463,7 @@ def test_publish_refuses_links_a_reader_cannot_follow(tmp_path):
     catalog.save(catalog.build_catalog(
         [catalog.collection_for(layers.LAYERS["buildings-dated"], [item])]), data)
     (data / "index.json").write_text(json.dumps(
-        {"layers": {"buildings-dated": {"asset": "buildings-dated/archipelago-5m.tif"}}}))
+        {"layers": {"buildings-dated": {"asset": f"buildings-dated/{mosaic.name}"}}}))
     island.unlink()                         # what publish.py does: intermediates stay behind
     assert broken_published_links(data) == [], "a correct published tree was refused"
 
@@ -541,9 +541,8 @@ def test_prune_refuses_what_the_live_site_still_links_to():
         "a key the live index still links to was called free")
 
     # And a published file is never an orphan, whatever links to it.
-    assert "published" in refusals(["covered-agriculture/archipelago.tif"],
-                                   {"covered-agriculture/archipelago.tif"}, set(), set())[
-        "covered-agriculture/archipelago.tif"]
+    now = f"covered-agriculture/{catalog.mosaic_file('covered-agriculture')}"
+    assert "published" in refusals([now], {now}, set(), set())[now]
 
 
 def test_the_ten_metre_file_stays_on_the_server_when_nothing_links_to_it():
@@ -569,6 +568,22 @@ def test_the_file_with_the_years_out_of_place_stays_on_the_server():
     old = "settlement-era-a/archipelago.tif"
     assert mosaic_file("settlement-era-a") != "archipelago.tif"
     assert "out of place" in refusals([old], set(), set(), set())[old]
+
+
+def test_the_files_of_the_release_before_stay_on_the_server():
+    """All seven files took a new name in the data update of December 2026, so every map and
+    every index.json from before it asks for a file under its old one."""
+    from prune_r2 import refusals
+
+    from sensisat.catalog import mosaic_file
+    from sensisat.layers import LAYERS
+
+    before = {name: "archipelago.tif" for name in LAYERS} | {
+        "buildings-dated": "archipelago-5m.tif", "settlement-era-a": "archipelago-aligned.tif"}
+    keys = [f"{name}/{file}" for name, file in before.items()]
+    assert not set(keys) & {f"{name}/{mosaic_file(name)}" for name in LAYERS}, "a new file took an old name"
+    kept = refusals(keys, set(), set(), set())
+    assert all("KEPT" in kept[key] for key in keys)
 
 
 def test_prune_does_not_read_a_failed_check_as_absence(monkeypatch):

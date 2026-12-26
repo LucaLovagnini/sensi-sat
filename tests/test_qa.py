@@ -471,8 +471,8 @@ def test_an_island_file_drawn_the_old_way_is_not_joined(tmp_path, tiny_transform
     assert qa.fits_layer(new, spec) is None
     other = _island_file(tmp_path / "other.tif", years, tiny_transform, **{DRAWING_TAG: "some other way"})
     assert "drawn in another way (some other way)" in qa.fits_layer(other, spec)
-    later = _island_file(tmp_path / "later.tif", years[:1], tiny_transform)
-    assert qa.fits_layer(later, LAYERS["settlement-era-b"]) is None, "a layer that names no drawing needs no mark"
+    crops = _island_file(tmp_path / "crops.tif", years[:1], tiny_transform)
+    assert qa.fits_layer(crops, LAYERS["covered-agriculture"]) is None, "a layer that names no drawing needs no mark"
 
 
 def test_the_mark_of_the_island_files_is_not_published(tmp_path, tiny_transform):

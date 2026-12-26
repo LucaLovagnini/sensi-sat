@@ -392,16 +392,15 @@ def two_tiles(tmp_path, monkeypatch):
             dst.write(values, 1)
         tiles[lat] = (corner, values)
     epochs = rng.integers(0, 4, shape).astype("uint8")
-    write_cog(processed / "settlement-era-b" / "gran-canaria.tif", epochs, transform, "EPSG:4326")
+    write_cog(processed / "settlement-era-b" / "gran-canaria.tif", epochs, transform, "EPSG:4326",
+              tags=layers.file_labels("settlement-era-b", "Gran Canaria",
+                                      {"greenhouse_survey_year": 2019, "source_release": "World_WSF_2607"}))
 
     monkeypatch.setattr(layers, "PROCESSED", processed)
     monkeypatch.setattr(layers, "for_island", lambda island: (transform, shape))
     monkeypatch.setattr(wsf, "RAW", raw)
     monkeypatch.setattr(wsf, "head", lambda url: pytest.fail("the producer's server was asked"))
     monkeypatch.setattr(crops, "fetch_island", lambda key, **kw: pytest.fail("the crop map was asked for"))
-    (processed / "statistics").mkdir()
-    (processed / "statistics" / "layers.json").write_text(json.dumps(
-        {"settlement-era-b": {"Gran Canaria": {"properties": {"greenhouse_survey_year": 2019}}}}))
 
     def true_years():
         out = np.zeros(shape, int)
@@ -434,9 +433,18 @@ def test_the_settlement_years_come_from_the_ground_they_belong_to(two_tiles):
 
 def test_the_survey_year_is_the_one_of_the_places_it_reuses(two_tiles):
     """It asked the crop maps again, which name the newest survey, and downloaded one if there
-    was none. The places come from the later layer's build, so its record says which it was."""
-    assert layers.build("settlement-era-a", "Gran Canaria").properties["greenhouse_survey_year"] == 2019
-    (layers.PROCESSED / "statistics" / "layers.json").write_text("{}")
+    was none. Then it read the later layer's record, and nothing proved that the record was
+    that of the file (issue #69). Now the file itself says it, with the release of its places."""
+    import rasterio
+
+    from sensisat.raster import write_cog
+
+    properties = layers.build("settlement-era-a", "Gran Canaria").properties
+    assert properties["greenhouse_survey_year"] == 2019 and properties["source_release"] == "World_WSF_2607"
+    path = layers.PROCESSED / "settlement-era-b" / "gran-canaria.tif"
+    with rasterio.open(path) as src:
+        data, transform = src.read(1), src.transform
+    write_cog(path, data, transform, "EPSG:4326")
     assert "greenhouse_survey_year" not in layers.build("settlement-era-a", "Gran Canaria").properties
 
 
