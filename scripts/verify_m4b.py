@@ -30,6 +30,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -193,27 +194,42 @@ def registered(doi: str, timeout: float = 20) -> tuple[Publication | None, str]:
     return None, "in neither Crossref nor DataCite"
 
 
+def _says(text: str, words: str, flags: int = 0) -> bool:
+    """Whole words: "He" is not in "the", nor 2009 in 120093."""
+    return re.search(rf"(?<!\w){re.escape(words)}(?!\w)", text, flags) is not None
+
+
+def _citations(html: str, url: str) -> Iterator[str]:
+    """What the page says of this DOI: its row, reference or paragraph, from the DOI before it,
+    if there is one, to the end of its own link."""
+    for block in re.finditer(r"(?s)<(tr|li|p)\b.*?</\1>", re.sub(r"(?s)<!--.*?-->", " ", html)):
+        start = 0
+        for link in re.finditer(r"(?is)<a\b.*?</a>", block.group()):
+            dois = set(filter(DOI.fullmatch, external_links(link.group())))
+            if url in dois:
+                yield block.group()[start:link.end()]
+            start = link.end() if dois else start
+
+
 def cites(html: str, url: str, found: Publication) -> bool:
     """Is this the publication that the page means? A mistyped DOI can be somebody else's, or
     another paper by the same author.
 
-    Asked of every row, reference or paragraph with the link, and of nothing else on the page.
-    One that gives a title (in <cite>) must give this one. The others must name the first
-    author and the year. What stays unseen is another paper of the same author and year, in a
-    row that gives no title.
+    Asked of each citation of this DOI, and of nothing else on the page. One that gives a
+    title (in <cite>, the last one before the link) must give this one. The others must name
+    the first author and the year. What stays unseen is another paper of the same author and
+    year, in a citation that gives no title.
     """
-    html = re.sub(r"(?s)<!--.*?-->", " ", html)
-    around = [m.group() for m in re.finditer(r"(?s)<(tr|li|p)\b.*?</\1>", html) if url in external_links(m.group())]
-
-    def meant(block: str) -> bool:
-        text = page_text(block).lower()
+    def meant(citation: str) -> bool:
+        text, titles = page_text(citation), re.findall(r"(?is)<cite\b[^>]*>(.*?)</cite>", citation)
         words, title = EXPECTED.get(DOI.fullmatch(url).group(1), (None, None))
         if words:
-            return words.lower() in text and found.title == title
-        if "<cite" in block:
-            return found.title.lower() in text
-        return found.author.lower() in text and found.year in text
-    return bool(around) and all(map(meant, around))
+            return _says(text, words) and found.title == title
+        if titles:
+            return _says(page_text(titles[-1]), found.title, re.I)
+        return _says(text, found.author) and _says(text, found.year)
+    citations = list(_citations(html, url))
+    return bool(citations) and all(map(meant, citations))
 
 
 def check_doi(url: str, pages: list[str]) -> tuple[bool, str]:

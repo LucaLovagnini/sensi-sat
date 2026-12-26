@@ -103,6 +103,34 @@ def test_a_link_counts_however_it_is_quoted(quoted, monkeypatch):
     assert verify_m4b.external_links(f"<!-- {row} -->") == set()
 
 
+OTHER = "https://doi.org/10.1/other"
+FIRST, SECOND = ("Olofsson", "2014", "Good practices"), ("Stehman", "2014", "Estimating area")
+
+
+@pytest.mark.parametrize("block", [
+    '<li>Olofsson (2014), <cite>Good practices</cite>, <a href="{}">doi</a>, and Stehman (2014), '
+    '<cite>Estimating area</cite>, <a href="{}">doi</a>.</li>',
+    '<p>See <a href="{}">Olofsson (2014)</a> and <a href="{}">Stehman (2014)</a>.</p>'])
+def test_two_publications_in_one_reference_are_told_apart(block):
+    first, second = verify_m4b.Publication(*FIRST), verify_m4b.Publication(*SECOND)
+    right, swapped = block.format(URL, OTHER), block.format(OTHER, URL)
+    assert verify_m4b.cites(right, URL, first) and verify_m4b.cites(right, OTHER, second)
+    assert not verify_m4b.cites(swapped, URL, first) and not verify_m4b.cites(swapped, OTHER, second)
+
+
+def test_a_link_that_is_no_doi_does_not_cut_a_citation():
+    page = f'<tr><td>Uhl (2023): <a href="https://example.org/">article</a>, data at <a href="{URL}">doi:10.1/abc</a></td></tr>'
+    assert verify_m4b.cites(page, URL, verify_m4b.Publication("Uhl", "2023", "HISDAC-ES"))
+
+
+@pytest.mark.parametrize("author, year, says, meant", [
+    ("He", "2009", "He (2009)", True), ("He", "2009", "The data (2009)", False), ("He", "2009", "he (2009)", False),
+    ("He", "2009", "He, no. 120093", False), ("O.Neil", "2009", "O-Neil (2009)", False), ("Royé", "2009", "Royé, 2009", True)])
+def test_a_name_and_a_year_are_whole_words(author, year, says, meant):
+    page = f'<p>{says}: <a href="{URL}">doi</a></p>'
+    assert verify_m4b.cites(page, URL, verify_m4b.Publication(author, year, "A title")) == meant
+
+
 def test_the_tracker_has_an_expectation_of_its_own():
     """Its row says "WSF Tracker" and the registry "World Settlement Footprint"."""
     (doi, (words, title)), = verify_m4b.EXPECTED.items()
