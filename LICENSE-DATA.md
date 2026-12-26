@@ -68,9 +68,10 @@ Credit SensiSat and the sources. A complete attribution:
 > the Dirección General del Catastro (Spain), INSPIRE Buildings, accessed
 > 2026-09-19 — derived from the cadastre, a transformation, not cadastral
 > cartography or cadastral information; the World Settlement Footprint Evolution
-> and WSF 2019 (DLR) and the WSF Tracker (DLR and MindEarth), CC BY 4.0;
+> and WSF 2019 (DLR; Marconcini et al. 2021, doi:10.1553/giscience2021_01_s33) and the
+> WSF Tracker (DLR and MindEarth, doi:10.5281/zenodo.20424536), CC BY 4.0;
 > GHS-BUILT-S R2023A (Pesaresi & Politis 2023, European Commission, Joint Research
-> Centre), CC BY 4.0; Copernicus Land Monitoring Service products (Imperviousness
+> Centre, doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA), CC BY 4.0; Copernicus Land Monitoring Service products (Imperviousness
 > Density, Impervious Built-Up and its Change layers, CORINE Land Cover), © European
 > Union, modified — not endorsed by the Union; Mapa de Cultivos and the Red Canaria
 > de Espacios Naturales Protegidos, Gobierno de Canarias, CC BY 4.0. Island
