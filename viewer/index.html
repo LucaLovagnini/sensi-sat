@@ -45,6 +45,9 @@
   <noscript><p class="note">This map needs JavaScript, which is switched off or blocked in
     your browser. The page about the data, linked below, works without it.</p></noscript>
 
+  <!-- Said when the address asks for a view and a part of it is wrong. -->
+  <p id="link-warning" class="warn" role="alert"></p>
+
   <!-- On a small screen style.css puts these blocks in another order: the layer, the year
        and the number first, the basemap last. app.js moves the controls to match. -->
   <div class="field" id="basemap-field">
@@ -117,6 +120,13 @@
       </ul>
     </details>
   </section>
+
+  <!-- The button is shown by app.js, and the field only where the browser does not let it copy. -->
+  <div id="share">
+    <button type="button" id="copy-link" hidden>Copy link to this view</button>
+    <p id="copy-note" class="note" role="status"></p>
+    <input id="copied-link" aria-label="Link to this view" readonly hidden>
+  </div>
 
   <footer>
     <!-- Shown by style.css after a wait, and removed by app.js as soon as it runs: the

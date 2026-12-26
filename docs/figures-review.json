@@ -1,9 +1,9 @@
 {
  "counts": {
-  "declarations": 95,
+  "declarations": 96,
   "generated_regions": 118,
   "registry_entries": 125,
-  "sections_with_figures": 87,
+  "sections_with_figures": 88,
   "token_level_figures": 240
  },
  "figures": {
@@ -332,7 +332,8 @@
     "scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-25",
     "viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84); measured:the panel in Chromium at 1366 × 650, 1536 × 730, 1133 × 744 and 1280 × 800, in both languages and at every year of the slider, with the usual letters, 2026-12-26 @ 2026-12-26",
     "viewer/app.js; measured:the built map against a server on this machine, with Chrome's network emulation and with a server that never answers the first request, 2026-12-26 (issue #65) @ 2026-12-26",
-    "viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80); measured:the lines of every layer's caption in Chromium, on panels of 1280, 844, 390, 360, 320 and 195 px screens, in both languages, with usual and wide letters, 2026-12-26; measured:the legend in Chromium at 844 × 340, 844 × 390 and 320 × 568, on every layer, 2026-12-26 @ 2026-12-26"
+    "viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80); measured:the lines of every layer's caption in Chromium, on panels of 1280, 844, 390, 360, 320 and 195 px screens, in both languages, with usual and wide letters, 2026-12-26; measured:the legend in Chromium at 844 × 340, 844 × 390 and 320 × 568, on every layer, 2026-12-26 @ 2026-12-26",
+    "viewer/link.js; measured:ten views of the published building layer opened again from their address in Chromium, at 1280 × 800 and 390 × 844, 2026-12-26 (issue #67); measured:history.replaceState called until it refused, in WebKit 27.2, 2026-12-26: 100 calls in 10 seconds; measured:the place of the map as it opens at 1280 × 800, on a map of 390 × 338, with the published boxes of the islands, 2026-12-26 @ 2026-12-26"
    ]
   },
   "generated": {
@@ -359,7 +360,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\nfor _rel, _what in zip(g.PAGES, (\"the public page\", \"how SensiSat works, for engineers\"), strict=True):\n    cog.outl(f\"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |\")\nfor _rel in g.spanish_pages():\n    cog.outl(f\"| `{_rel}` — in Spanish, against the same registry | every token | {len(tok[_rel])} declared tokens, plus {len(fs['generated'].get(_rel, []))} generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\nfor _rel, _own in fs[\"page_registries\"].items():\n    cog.outl(f\"| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `{_rel}` alone | {len(_own)} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 91 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 91 declared tokens, plus 39 generated regions |\n| `viewer/es/index.html` — in Spanish, against the same registry | every token | 0 declared tokens, plus 0 generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/growth.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.es.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/watch.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 10 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 87 sections carrying figures, 95 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 118 |\n| `sensisat/provenance.HISTORICAL` | the registry | 93 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 53 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 91 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 91 declared tokens, plus 39 generated regions |\n| `viewer/es/index.html` — in Spanish, against the same registry | every token | 0 declared tokens, plus 0 generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/growth.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/link.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.es.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/watch.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 10 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 88 sections carrying figures, 96 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 118 |\n| `sensisat/provenance.HISTORICAL` | the registry | 93 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 53 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -3418,6 +3419,21 @@
      "844 ×",
      "900,"
     ],
+    "## 11. The link to a view": [
+     "1",
+     "1 m",
+     "10",
+     "10 m",
+     "100",
+     "100 m",
+     "1280",
+     "2",
+     "26",
+     "3",
+     "4",
+     "5",
+     "6"
+    ],
     "## 3. Things that had to be got right, and were not obvious": [
      "0",
      "0.47 %",
@@ -3551,6 +3567,7 @@
      "144",
      "15",
      "1536 ×",
+     "16",
      "2",
      "20",
      "3",
@@ -3812,6 +3829,7 @@
     "64",
     "8×"
    ],
+   "viewer/link.js": [],
    "viewer/number.js": [],
    "viewer/text.en.js": [
     "1 %",
@@ -3837,12 +3855,12 @@
    "viewer/watch.js": []
   }
  },
- "fingerprint": "49da84f8cea74fa6b529510aa04be990ff1b1a7c64451d37cfaaf1f11c36bbf9",
+ "fingerprint": "75d0554050aa2d4e5e0443b2a3476869270f3b5cc675a0b14250fc20d25df708",
  "judgements": {
-  "declarations_plausible": "One new declaration, in section 9 of docs/viewer.md, on a file that does not come. 15 s and 3 s are PATIENCE and GIVEN_BACK_WITHIN in app.js, read in the code; 64 KiB, 400 kbit/s, 2 s, 3.3 s, 20 s and 2 ms were measured on 2026-12-26 against a local server, as the declaration says.",
-  "generated_from_right_fact": "One region differs, the table of figure-provenance.md: one more section declaration, and a row for the new file viewer/watch.js, which holds no figure. Both counts are right. No page or map text gained a figure.",
-  "registry_holds_no_live_claim": "No entry differs."
+  "declarations_plausible": "docs/viewer.md section 11: the decimals of a degree checked by hand against viewer/link.js (0.001 degree is about 111 m, 0.01 about 1.1 km); the ten views, the 100 changes in 10 seconds of WebKit and the two islands on a phone name how and when they were measured. Section 9: 15 seconds is patience in viewer/app.js, and 16 pieces is OpenLayers' own maxTilesLoading.",
+  "generated_from_right_fact": "Only figure-provenance.md's own table changed: viewer/link.js is a new line with 0 declared tokens, and the count of sections and declarations grew by one each (88 and 96), which is the new section 11 of docs/viewer.md.",
+  "registry_holds_no_live_claim": "No entry added or changed. viewer/link.js shows no figure to a reader: its digits are the example link, decimals of a degree and codes of an address."
  },
  "reviewed": "2026-12-26",
- "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from the last review; a separate session reviewed the branch in five rounds; the owner has not read it yet)"
+ "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from the last review; the owner has not read it yet)"
 }

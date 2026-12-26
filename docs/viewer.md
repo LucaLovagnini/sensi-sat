@@ -404,7 +404,7 @@ built-in.
 <!-- figures: viewer/count.js @ 2026-09-25 -->
 
 **A per-zone panel beyond what the view implies** — statistics for a named
-municipality or protected area (M5) — and deep-linking of view state into the URL.
+municipality or protected area (M5).
 Views up to about most of an island are counted exactly; above that the answer is
 whole islands, and a reader looking at two islands at once has no way to ask about
 the ground between them. The options
@@ -678,7 +678,8 @@ who reviews the pull request.
 On a phone the panel used to open on the basemap buttons, the layer menu and a long note. The
 slider, the number and the legend came after them, so nobody saw them without scrolling. On a
 small screen the order is now: layer, year, number, the warning about the year if there is one,
-legend, the warning about a zoomed-out picture, chart, the other notes, basemap, links. A small
+legend, the warning about a zoomed-out picture, chart, the other notes, the button that copies the link
+(§11), basemap, links. A small
 screen is one up to 760 px wide or 500 px high, so a phone on its side counts too. A larger
 screen keeps the old order, with three changes:
 
@@ -782,18 +783,31 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
 - **Why 15 s.** A file opens with one request of 64 KiB. At 400 kbit/s, with 2 s before each
   answer, the first layer was open 3.3 s after `index.json` was read. The wait starts again each
   time something arrives. A step of the GHSL slider is a new source of the same layer, so the
-  message and the time go on: with Play they would start again at every step.
+  message and the time go on: with Play they would start again at every step. Only the pieces of the
+  year on screen count, so one of the year before that never comes says nothing. The list of the
+  layers (`index.json`) is different: there the message comes 15 s after the start, whatever has
+  arrived.
 - **What is not needed any more is stopped, not only forgotten** (`beginReading` in `viewer/app.js`).
   Chrome lets no second request for an address through while the first one is filling its cache: with
   a first request that was never answered, the second waited 20 s. Stopping the first frees the
   place at once (2 ms). OpenLayers, too, does not ask for a piece while an older source is waiting
   for the same one. With either, "Try again" did nothing. Some of the browser tests therefore run
   without interception (`cached` in `site.mjs`), because Playwright's switches the cache off.
-- **Trying again does not move the map**, unless the layer had never opened. What was drawn stays
-  until the new picture is complete, so trying without a connection takes nothing away.
+- **The years of the GHSL layer are not stopped when the slider goes on.** What they bring stays in the
+  browser's cache, so Play has something to draw the next time round. So each file that is opened has a
+  name of its own for OpenLayers: a year left before it came, and chosen again, is asked for again. And
+  OpenLayers has no more than 16 pieces on their way at a time. If those of the years before never come,
+  the year on the map asks for nothing. That is said as slow too, and trying again stops them all.
+- **Trying again does not move the map.** A view opened from a link (§11) is there before any file is,
+  and is still there when the file comes at last. What was drawn stays until the new picture is
+  complete, so trying without a connection takes nothing away.
 - **The message stands over the map on a large screen, and at the top of the panel on a small
   one**, where the map has no room beside its buttons and credits. It is a live region (an element
   whose changes a screen reader reads out), so it is in the page, empty, from the start.
+- **A browser can say that it has WebGL and not draw with it.** Then OpenLayers draws no frame with the
+  layer, and nobody would hear of it. So 3 s after a layer opens the map asks for one frame. If that fails,
+  the layer is taken off, so that the number and the address still follow the map, and the map says that
+  the browser has stopped drawing.
 - **Only a canvas in use can be lost.** OpenLayers gives up the WebGL of a layer that is replaced,
   and in a tab out of sight its canvas stays in the page. Such canvases are marked. The message goes
   as soon as the map is drawn again. If WebGL is refused, the button stays, and each new layer asks
@@ -894,3 +908,95 @@ without a browser. Compressed, the bundle grew by 1.6 KB, chart and texts togeth
   gives both amounts, and two bars side by side would invite the comparison the legend warns
   against.
 - **Greenhouses** and **sealed surface** have one date each, so there is nothing to draw.
+
+## 11. The link to a view
+<!-- figures: viewer/link.js; measured:ten views of the published building layer opened again from their address in Chromium, at 1280 × 800 and 390 × 844, 2026-12-26 (issue #67); measured:history.replaceState called until it refused, in WebKit 27.2, 2026-12-26: 100 calls in 10 seconds; measured:the place of the map as it opens at 1280 × 800, on a map of 390 × 338, with the published boxes of the islands, 2026-12-26 @ 2026-12-26 -->
+
+The address follows the map, so that "this town, this layer, this year" can be sent, kept and cited:
+
+```
+https://sensisat.org/#layer=buildings-dated&year=1990&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=pnoa
+```
+
+| name | what it says | values |
+|---|---|---|
+| `layer` | the layer | its published id, such as `settlement-era-a` |
+| `year` | "State at year" | a year. On `settlement-era-b` a half-year, `2019-01` or `2019-07` |
+| `since` | "Added since", instead of `year` | the same |
+| `period` | the period of `loss-events` | as the index names it, `2021-2024` |
+| `lat`, `lon`, `zoom` | the middle of the map, in degrees, and the zoom as other web maps count it | all three, or none for the whole archipelago |
+| `basemap` | the background | `light`, `pnoa`, `pnoaYear`, `satellite` |
+
+**These names are a promise.** People keep links for years. A name or a value is never given another
+meaning, and never refused. If a layer changes its id, `viewer/link.js` goes on reading the old one. If a
+background goes, its links open the closest one, without a warning: the number is the same on every
+background. The kept links in `viewer/link.test.js` must open for ever; new forms are added to the list,
+and no link in it is changed or taken out. Names were chosen over one letter each because a citation is read by people
+too, and ids over the words on the buttons because those change and are translated.
+
+**After a "#", not after a "?".** What follows a "#" stays in the browser. So the server sends one page
+for every view: nothing to keep in a cache per view, no redirect that could drop it, one copy in a web
+archive serves every link, and nobody's place on the map is in a log. For the same reason the canonical
+address and the `hreflang` links (which tell a search engine that the page exists in another language) are right as they are. The price is
+that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. A
+link to another year or place of the layer on the map keeps its picture and reads the file only for ground
+that was not on screen before. If anything is wrong with that picture, the link does what "Try again" does. And a
+program that keeps the canonical address of a page, instead of the one in the bar, keeps the map without
+the view. The button gives the right one.
+
+**The year is always written, also when it is the one the map opens on.** That one is the newest year, and
+it moves with the data. A link that left it out would show another number after the next update. So a link
+is whole, or there is none: the map as it opens has a clean address, and the button gives the whole link
+there too.
+
+**No place means the whole archipelago**, which each screen fits to its own size. With the place of a
+laptop 1280 px wide, a phone would show two of the eight.
+
+**The place is as exact as one pixel of the screen**: 2 or 3 decimals of a degree with the archipelago in view
+(about 1 km, or 100 m), 4 or 5 in a town (about 10 m, or 1 m), 6 at the closest zoom. More would claim a detail that nobody saw.
+But rounding moves the edge of the view, and with it the number. So the number is always counted over the
+place as the link gives it (`extentOnScreen`), before anybody copies one. On a screen of the same size the
+link then gives the same number, by construction and not by luck. Ten views of the published
+layer agreed in every year.
+
+**What a link does not carry.** The size of the screen, because it cannot be given to another one. The
+other mode's year, which is not on screen. Whether the note or the decades are open.
+
+**A wrong link opens a map that works, and says so.** A year outside the layer goes to the nearest one.
+Anything else that cannot be read is left out: a place that is not on the Earth, or a layer that does not
+exist, and then its year too, because on another layer it would give a number nobody asked for. A line at
+the top of the panel says that a part of the link could not be read, until the visitor changes something.
+It is one line long, because it pushes down the number and the warning about it. A link in which another program wrote `&amp;` or
+`%26` for "&", or `%3D` for "=", is read as it was. Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
+a number, so nothing from an address is written into the page.
+
+**The address is replaced, not added to.** The Back button leaves the map, as before, and coming back
+opens the view that was left. The first change is written at once and those after it at most twice a
+second, and what is still waiting is written when the page is left: twice a second, because Safari refuses
+more than 100 changes in 10 seconds, and one pull of the slider can make that many. The link to the other language changes at once.
+
+**The map moves to the whole archipelago once, when it opens without a place.** It used to do it for every
+layer, so comparing two layers of one town meant finding the town again. Now another layer is shown where
+the map is. The size of the archipelago comes from the index, so the map is in place before the first
+raster is open. When the window changes its size, a map that showed all the islands goes on doing so.
+What "all the islands" is depends on the size, so it is worked out again at each change, also when the
+map is somewhere else: a phone that is turned would otherwise call a view with islands cut off the whole
+archipelago.
+
+**The button** is under the chart and says in words what happened, to a screen reader too. Where the browser
+does not let a page copy, the link appears in a field, selected. On the site it gives the canonical address,
+without `www.` and without what other sites add after a "?". While the years are playing, it stops them.
+
+### What to cite
+
+The same link shows less ground on a phone than on a laptop. So a number that says "in view" belongs to
+one size of screen, and the link alone does not give it back on another. A citation of a number names:
+
+1. the layer, and the year or period;
+2. the words under the number, which say what area it is of. The number of whole islands is the same on
+   every screen, and is the better one to cite;
+3. the version of the data ("How to cite" on the public page), because an update changes the numbers behind
+   the same link;
+4. the link.
+
+"How to cite" says this to the reader, and the button says the part about the screen.

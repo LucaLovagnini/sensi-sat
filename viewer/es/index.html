@@ -55,6 +55,9 @@
   <p class="note">Este mapa necesita JavaScript, que está desactivado o bloqueado en
     su navegador. La página sobre los datos, con enlace en este panel, funciona sin él.</p></noscript>
 
+  <!-- Said when the address asks for a view and a part of it is wrong. -->
+  <p id="link-warning" class="warn" role="alert"></p>
+
   <!-- On a small screen style.css puts these blocks in another order: the layer, the year
        and the number first, the basemap last. app.js moves the controls to match. -->
   <div class="field" id="basemap-field">
@@ -147,6 +150,15 @@
       </ul>
     </details>
   </section>
+
+  <!-- The button is shown by app.js, and the field only where the browser does not let it copy. -->
+  <div id="share">
+    <!-- en 709937ae 33f60ba2: Copy link to this view -->
+    <button type="button" id="copy-link" hidden>Copiar el enlace a esta vista</button>
+    <p id="copy-note" class="note" role="status"></p>
+    <!-- en@aria-label 5fb2ec76 228e02a7: Link to this view -->
+    <input id="copied-link" aria-label="Enlace a esta vista" readonly hidden>
+  </div>
 
   <footer>
     <!-- Shown by style.css after a wait, and removed by app.js as soon as it runs: the
