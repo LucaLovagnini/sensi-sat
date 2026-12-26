@@ -599,7 +599,7 @@ def arguments() -> argparse.Namespace:
                          "rasters and layers.json alone. Another seam is another version of the data, "
                          "and the catalogue is written again to say its name")
     ap.add_argument("--data-version", metavar="NAME",
-                    help="name the data NAME and not after today, for a second version of one day: 2026-12-25.2. "
+                    help="name the data NAME and not after today, for a second version of one day: 2026-12-25-2. "
                          "With --catalog-only it names what is on disk")
     ap.add_argument("--accept-cadastre", nargs="*", metavar="CODE",
                     help="record the number of buildings in each municipality of the register on disk "
@@ -619,7 +619,7 @@ def arguments() -> argparse.Namespace:
     elif not (args.all or args.layer or args.catalog_only):
         ap.error("give --layer/--island or --all")
     if args.data_version and not data_version.NAME.fullmatch(args.data_version):
-        ap.error(f"--data-version is a day like 2026-12-25, or 2026-12-25.2, not {args.data_version}")
+        ap.error(f"--data-version is a day like 2026-12-25, or 2026-12-25-2, not {args.data_version}")
     return args
 
 

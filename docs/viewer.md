@@ -426,7 +426,11 @@ python scripts/build.py --all     # produce the layers (--layer X for one; see i
 python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
 python scripts/upload_r2.py --allow-index   # dist/data/ -> R2 (sends only what changed: maps, catalogue, statistics)
 npx wrangler deploy               # dist/site/ -> Workers Assets, straight after
+python scripts/verify_m4b.py      # every link on the page leads somewhere
 ```
+
+The last one comes after the upload. The page links to the files of its version of the data, and before
+the first upload of a version that address answers 404.
 
 If something is wrong once it is online: "Going back to the release before", below.
 
@@ -473,7 +477,9 @@ A paper has to be able to say which data it used, and its reader to get the same
 
 **The name is a day: `2026-12-25`.** It is the day the data was made. It changes when a published map
 file, `layers.json` or `seam.json` does, and not when only a page or the wording of the catalogue does. A
-second version of one day is `2026-12-25.2`.
+second version of one day is `2026-12-25-2`. `layers.json` also holds a few sentences, the caveats of the
+layers. Another wording there gives a new name too, although no number changed: a paper cites the file,
+and it is another file.
 
 **Nobody has to remember it.** `statistics/version.json` holds the name, and a SHA-256 digest (a
 fingerprint of the bytes) of each file it stands for. `build.py` compares them at its end, and gives
@@ -488,20 +494,24 @@ shows the one in `index.json`, so it is always the name of the numbers on screen
 | a map file changed, and the version did not | the same test and `publish.py`, where the map files are |
 | the catalogue says another version, because it is not in git | the same two |
 | other data under a name that is already online | `upload_r2.py`, which asks the server when its own record does not know |
+| other numbers in the index from the same statistics, because `publish.py` adds them up in another way | the same |
 | another map under the name of one that is online | the same |
 
-To give a name by hand: `python scripts/build.py --catalog-only --data-version 2026-12-25.2`.
+To give a name by hand: `python scripts/build.py --catalog-only --data-version 2026-12-25-2`.
 
 **Old versions stay online.** The map files do by themselves, since a changed one has a new name. The
 index, the catalogue and the statistics are replaced by each release, so `publish.py` puts a copy of them
-in `versions/<name>/`, with links to the map files of that version. It is 69 files and 0.43 MiB. A
+in `versions/<name>/`, with links to the map files of that version. **Once a version is online, its folder
+never changes**, not even in the wording of the catalogue: `upload_r2.py` leaves it as it was first sent. It is 69 files and 0.43 MiB. A
 version in which all seven maps are new takes about 50 MB with them, and the 10 GB that R2 stores for free
 hold 200 of those (10,000 / 50). `prune_r2.py` refuses to delete any of it.
 
 **What a browser keeps.** `upload_r2.py` sends each file with a rule. A map file may be kept for a year. For
 everything else the browser asks at every visit whether it has changed. Without a rule each browser
 chose a time of its own, so a visitor could see the numbers of the release before. The rule
-arrives with a file when the file is next sent. Cloudflare's own copies are no problem here: it keeps
+arrives with a file when the file is next sent. The maps that were online before the rule do not have it,
+and it is not worth sending them all again with `--force`: browsers keep those for 4 hours, which
+Cloudflare says by itself, and the next version of a map brings the rule. Cloudflare's own copies are no problem here: it keeps
 none of the JSON files (`cf-cache-status: DYNAMIC`).
 
 **The script keeps its plain name, `app.bundle.js`.** For some seconds after a release, one of

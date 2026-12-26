@@ -1,7 +1,9 @@
 """The name of the published data, for a paper to cite: `2026-12-25`.
 
 It is the day the data was made. It changes when a published map file or statistic does, and
-not when only the page, or the wording of the catalogue, changes. `scripts/build.py` gives the
+not when only the page, or the wording of the catalogue, changes. The statistics hold a few
+sentences too, the caveats of a layer: another wording there is another name, because the file a
+paper cites is another one. `scripts/build.py` gives the
 name, so nobody has to remember it: `statistics/version.json` holds the name and the SHA-256
 digest (a fingerprint of a file's bytes) of everything it stands for, and a build that finds
 other digests writes today's date. A test and `scripts/publish.py` refuse data that is not what
@@ -23,8 +25,9 @@ from .layers import LAYERS
 #: downloads a file can check that it is the one a paper cites.
 RECORD = "statistics/version.json"
 STATISTICS = ("statistics/layers.json", "statistics/seam.json")
-#: A day, and `.2` after it for a second version of the same day.
-NAME = re.compile(r"\d{4}-\d{2}-\d{2}(\.\d+)?")
+#: A day, and `-2` after it for a second version of the same day. The checks on the Spanish page
+#: read it as a date; with `.2` they see a decimal point, and with a letter another sentence.
+NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-[2-9])?")
 
 
 def contents() -> list[str]:
@@ -58,7 +61,7 @@ def renew(processed: Path, wanted: str | None = None) -> bool:
     if files == record.get("files") and wanted in (None, record["version"]):
         return False
     if wanted and not NAME.fullmatch(wanted):
-        raise ValueError(f"{wanted!r} is not a day like 2026-12-25, or 2026-12-25.2")
+        raise ValueError(f"{wanted!r} is not a day like 2026-12-25, or 2026-12-25-2")
     new = wanted or datetime.date.today().isoformat()
     (Path(processed) / RECORD).write_text(json.dumps({"version": new, "files": files}, indent=2) + "\n")
     print(f"  the data has a new version name: {new} (before: {record.get('version', 'none')})")

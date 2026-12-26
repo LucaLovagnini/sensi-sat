@@ -180,6 +180,7 @@ THOUSANDS = "\u202f"
 _KEPT = re.compile(
     rf"((?:<!--\s*)?{COG_REGION.pattern}|<[^>]+>|\$\{{[^}}]*\}}|(?:doi:|https?://|\b10\.\d{{4,}}/)[^\s<]+"
     rf"|{STRUCTURE['licence'].pattern}|{STRUCTURE['version'].pattern}"
+    r"|(?<![\w.,-])\d{4}-\d{2}-\d{2}-[2-9](?![\w-])"                    # a second data version of one day
     r"|(?<![\w.,])\d{1,2}(?:\.\d{1,2}){2}(?![\w.,]*\d))", re.S)          # 0.1.0
 _COMMENT = re.compile(r"<!--(?!\s*\[\[\[).*?-->", re.S)      # any but the markers of a cog region
 _CHARACTER = re.compile(r"&(?:nbsp|thinsp|#\d+|#x[0-9a-fA-F]+);|\\u[0-9a-fA-F]{4}")

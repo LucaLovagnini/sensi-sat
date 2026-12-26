@@ -83,10 +83,23 @@ def test_a_map_file_under_a_new_name_is_seen_without_the_file(processed, monkeyp
 
 
 def test_a_second_version_of_one_day_is_named_by_hand(processed):
-    assert data_version.renew(processed, "2000-01-02.2") and data_version.name(processed) == "2000-01-02.2"
+    assert data_version.renew(processed, "2000-01-02-2") and data_version.name(processed) == "2000-01-02-2"
     assert not data_version.renew(processed)
-    with pytest.raises(ValueError, match="not a day"):
-        data_version.renew(processed, "v2")
+    for wrong in ("v2", "2000-01-02b"):
+        with pytest.raises(ValueError, match="not a day"):
+            data_version.renew(processed, wrong)
+
+
+def test_the_checks_on_both_languages_accept_a_second_version_of_one_day(tmp_path):
+    """`upload_r2.py` proposes this name, so it must be a way out: `2000-01-02.2` was refused as a
+    decimal point on the Spanish page, and a letter as another sentence."""
+    from sensisat import translation
+    viewer = shutil.copytree(ROOT / "viewer", tmp_path / "viewer", ignore=shutil.ignore_patterns("node_modules"))
+    for page in ("about-the-data.html", "es/about-the-data.html"):
+        text = (viewer / page).read_text()
+        assert text.count(data_version.name()) >= 3
+        (viewer / page).write_text(text.replace(data_version.name(), f"{data_version.name()[:10]}-9"))
+    assert translation.check(viewer).problems == []
 
 
 def test_the_release_is_refused_when_the_data_is_not_what_its_name_says(tmp_path, monkeypatch, capsys):
@@ -107,9 +120,9 @@ def test_a_build_names_the_data_and_says_the_name_in_the_catalogue(processed, mo
     (processed / "index.json").write_text("the name before")
     (processed / "statistics" / "layers.json").write_text('{"other": {}}')
     assert build.finish([]) == 0 and not (processed / "index.json").exists()
-    assert build.finish([], "2000-01-02.2") == 0
+    assert build.finish([], "2000-01-02-2") == 0
     assert said[1:] == [({"other": {}}, TODAY), "checked", "checked", "sizes",
-                        ({"other": {}}, "2000-01-02.2"), "checked", "checked", "sizes"]
+                        ({"other": {}}, "2000-01-02-2"), "checked", "checked", "sizes"]
 
 
 @pytest.mark.parametrize("trouble, code", [("an island has no file", 1), ("an old file", 1), ("a check fails", 2)])
@@ -138,6 +151,23 @@ def _finishing(processed, monkeypatch, checks_pass=True) -> list:
     monkeypatch.setattr(build.qa, "stac_valid", check)
     monkeypatch.setattr(build.qa, "assets_resolve", check)
     return said
+
+
+@pytest.mark.parametrize("arguments", [["--layer", "density-trend"], ["--catalog-only"], ["--seam-only"]],
+                         ids=lambda a: a[0])
+def test_the_name_given_by_hand_reaches_the_data(tmp_path, monkeypatch, arguments):
+    from test_build import TRACKED, _measure, _run_main
+    (tmp_path / "statistics").mkdir()
+    (tmp_path / "statistics" / "seam.json").write_text(TRACKED)
+    (tmp_path / "statistics" / "layers.json").write_text("{}")
+    monkeypatch.setattr(build, "PROCESSED", tmp_path)
+    monkeypatch.setattr(build, "STATS_DIR", tmp_path / "statistics")
+    monkeypatch.setattr(build, "SEAM_PATH", tmp_path / "statistics" / "seam.json")
+    _measure(monkeypatch)
+    names, finish = [], build.finish
+    monkeypatch.setattr(build, "finish", lambda islands, version=None: names.append(version) or finish(islands, version))
+    assert _run_main(monkeypatch, tmp_path, argv=[*arguments, "--data-version", "2000-01-02-2"]) == 0
+    assert names == ["2000-01-02-2"]
 
 
 def test_the_page_the_citation_file_and_the_catalogue_say_the_name():
@@ -193,6 +223,7 @@ def server(tmp_path, monkeypatch):
         server.asked.append(key)
         return hashlib.md5(online[key]).hexdigest() if key in online else None
     monkeypatch.setattr(upload_r2, "online_md5", online_md5)
+    monkeypatch.setattr(upload_r2, "online_index", lambda key: json.loads(online[key]))
 
     def release(version: str, *, raster: str, page: str = "page", data: str | None = None):
         """What publish.py leaves in dist/: one layer, its map called archipelago-<raster>.tif."""
@@ -288,6 +319,27 @@ def test_a_release_is_kept_once_and_also_when_only_a_page_changed(server):
     assert len(list((server.folder / "releases").iterdir())) == 2
 
 
+def test_publish_makes_the_copy_and_follows_it(tmp_path, monkeypatch):
+    from test_publish import _publish_as_far_as_the_tests
+    data, followed = tmp_path / "dist" / "data", []
+
+    def copy_tree():
+        (data / "statistics").mkdir(parents=True)
+        (data / "statistics" / "layers.json").write_text("{}")
+        (data / "catalog.json").write_text("{}")
+    monkeypatch.setattr(publish, "DATA", data)
+    monkeypatch.setattr(publish, "copy_tree", copy_tree)
+    monkeypatch.setattr(publish, "build_bundle", lambda: None)
+    monkeypatch.setattr(publish, "report", lambda: 0.0)
+    monkeypatch.setattr(publish, "broken_page_links", lambda folder: [])
+    monkeypatch.setattr(publish, "broken_published_links", lambda folder, start=".": followed.append(start) or [])
+    monkeypatch.setattr(publish.subprocess, "run", lambda *a, **k: type("Done", (), {"returncode": 0}))
+    index = {"version": "2000-01-02", "layers": {}}
+    assert _publish_as_far_as_the_tests(tmp_path, monkeypatch, lambda: 0, index=index) == 0
+    assert json.loads((data / "versions" / "2000-01-02" / "index.json").read_text()) == index
+    assert followed == [".", "versions/2000-01-02"]
+
+
 @pytest.mark.parametrize("version, data, why", [
     ("2000-01-02", None, f"{LAYER}/archipelago-a.tif is online with other contents"),
     ("2000-01-01", "others", "the data version 2000-01-01 is online with other data"),
@@ -303,6 +355,50 @@ def test_what_is_online_under_a_name_is_never_replaced(server, monkeypatch, caps
     monkeypatch.setattr(sys, "argv", [*sys.argv, *arguments])
     assert server.upload() == 3
     assert server.online == before and why in capsys.readouterr().out
+
+
+def _reworded(server, change) -> None:
+    """The same data published again, with `change` made to its index and other words in its catalogue."""
+    server.release("2000-01-01", raster="a")
+    data = server.folder / "dist" / "data"
+    for path in ("index.json", "versions/2000-01-01/index.json"):
+        index = json.loads((data / path).read_text())
+        change(index["layers"][LAYER])
+        (data / path).write_text(json.dumps(index))
+    for path in ("catalog.json", "versions/2000-01-01/catalog.json"):
+        (data / path).write_text((data / path).read_text().replace("Built-up land", "Land with buildings"))
+
+
+@pytest.mark.parametrize("arguments, record", [([], True), (["--force"], True), ([], False)],
+                         ids=["", "force", "another clone"])
+def test_a_version_that_is_online_stays_as_it_was_cited(server, monkeypatch, arguments, record):
+    """The words may change on the site. What a paper cited stays, to the byte."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    kept = {key: value for key, value in server.online.items() if key.startswith("versions/")}
+    _reworded(server, lambda layer: layer.update(title="another title"))
+    if not record:
+        upload_r2.MANIFEST.unlink()
+    monkeypatch.setattr(sys, "argv", [*sys.argv, *arguments])
+    assert server.upload() == 0
+    assert {key: server.online[key] for key in kept} == kept
+    assert b"another title" in server.online["index.json"] and b"Land with" in server.online["catalog.json"]
+    assert not [key for key in server.sent if key.startswith("versions/")]
+
+
+def test_other_numbers_under_a_name_that_is_online_are_refused(server, capsys):
+    """publish.py adds up the islands, so its code can change a number and no statistic does."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    before = dict(server.online)
+    _reworded(server, lambda layer: layer.update(headline_km2=1.5))
+    assert server.upload() == 3 and server.online == before
+    assert "--data-version 2000-01-01-2," in capsys.readouterr().out
+    server.release("2000-01-01-2", raster="a")
+    assert server.upload() == 0
+    server.release("2000-01-01-2", raster="a", data="others")
+    assert server.upload() == 3
+    assert "--data-version 2000-01-01-3," in capsys.readouterr().out
 
 
 def test_an_index_that_names_a_map_nobody_has_is_not_sent(server, capsys):
@@ -351,7 +447,8 @@ def test_a_copy_without_the_record_asks_the_server(server, capsys):
 
     upload_r2.MANIFEST.unlink()
     (server.folder / "dist" / "data" / raster).write_text("another map")
-    assert server.upload() == 3 and server.asked == [raster, version] and server.online == before
+    assert server.upload() == 3 and server.asked[:2] == [version, raster] and server.online == before
+    assert {key.split("/")[0] for key in server.asked} == {"versions", LAYER}
     assert f"{raster} is online with other contents" in capsys.readouterr().out
     server.release("2000-01-01", raster="a", data="others")
     assert server.upload() == 3 and server.online == before

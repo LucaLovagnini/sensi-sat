@@ -504,7 +504,7 @@ def keep_version(data_dir: Path) -> Path:
     A citation has to lead to the numbers it was made from. The map files stay online by
     themselves, because one that changes gets a new name. The index, the catalogue and the
     statistics do not: each release replaces them. So the copy holds those, and its links lead
-    to the map files where they are.
+    to the map files where they are. Once online it never changes (`upload_r2.py`).
     """
     data_dir = Path(data_dir)
     kept = data_dir / "versions" / json.loads((data_dir / "index.json").read_text())["version"]

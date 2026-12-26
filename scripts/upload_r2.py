@@ -40,6 +40,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -76,13 +77,21 @@ def online_md5(key: str) -> str | None:
     return None if answer is None else answer["ETag"].removeprefix("W/").strip('"')
 
 
+def online_index(key: str) -> dict:
+    """A kept index.json, as the live server has it."""
+    from prune_r2 import LIVE, _get
+    return json.loads(_get(f"{LIVE}/{key}?asked={time.time_ns()}"))
+
+
 def ask_about_unrecorded(files: dict[str, str], recorded: dict[str, str], assets: list[str]) -> None:
     """Add to `recorded` what must never be replaced, or must be there, and the record does not
     know: another clone has no record, and an interrupted upload takes keys out. One question at a
-    time, and none in the usual case but for the files with a new name."""
-    for key in sorted({*files, *assets}):
+    time, and in the usual case only about the files with a new name: a version whose own record
+    is not online is a new one, and the rest of its files are not asked about."""
+    for key in sorted({*files, *assets}, key=lambda key: (not _is_version_record(key), key)):
         known = key in recorded and not recorded[key].startswith("md5 ")       # that one had no file here
-        if known or not (key.endswith(".tif") or _is_version_record(key)):
+        kept = _is_version_record(key) or (_version_of(key) and _record_of(_version_of(key)) in recorded)
+        if known or not (key.endswith(".tif") or kept):
             continue
         if there := online_md5(key):
             here = DATA / key
@@ -90,8 +99,23 @@ def ask_about_unrecorded(files: dict[str, str], recorded: dict[str, str], assets
             recorded[key] = files[key] if same else f"md5 {there}"
 
 
+def _version_of(key: str) -> str | None:
+    return key.split("/")[1] if key.startswith("versions/") else None
+
+
+def _record_of(version: str) -> str:
+    return f"versions/{version}/{data_version.RECORD}"
+
+
 def _is_version_record(key: str) -> bool:
-    return key.startswith("versions/") and key.endswith(data_version.RECORD)
+    return key.startswith("versions/") and key == _record_of(_version_of(key))
+
+
+def _numbers(index: dict) -> dict:
+    """What a reader can cite from an index.json: not its titles, which may be reworded."""
+    return {"ground_area": index.get("ground_area"), "layers": {
+        name: {key: layer.get(key) for key in ("asset", "stats", "headline_km2", "islands")}
+        for name, layer in index["layers"].items()}}
 
 
 def write_record(recorded: dict[str, str]) -> None:
@@ -108,12 +132,13 @@ def refusals(files: dict[str, str], recorded: dict[str, str], assets: list[str])
     why = [f"{key} is online with other contents, which open maps and papers go on reading. "
            "Give the new file a new name: LayerSpec.mosaic_name in sensisat/layers.py"
            for key in changed if key.endswith(".tif")]
-    for key in changed:
-        if _is_version_record(key):
-            name = key.split("/")[1]
-            day, _, nth = name.partition(".")
-            why.append(f"the data version {name} is online with other data. Give this one its own name, python "
-                       f"scripts/build.py --catalog-only --data-version {day}.{int(nth or 1) + 1}, and publish again")
+    for name in sorted({_version_of(key) for key in changed if key.startswith("versions/")}):
+        index = f"versions/{name}/index.json"
+        if _record_of(name) in changed or (
+                index in changed and _numbers(online_index(index)) != _numbers(json.loads((DATA / index).read_text()))):
+            following = f"{name[:10]}-{int(name[11:] or 1) + 1}"
+            why.append(f"the data version {name} is online with other data or other numbers. Give this one its own "
+                       f"name, python scripts/build.py --catalog-only --data-version {following}, and publish again")
     return why + [f"index.json names {key}, which is neither here nor online"
                   for key in assets if key not in files and key not in recorded]
 
@@ -204,6 +229,13 @@ def main() -> int:
             print("REFUSING to upload, nothing was sent:\n  " + "\n  ".join(why))
             return 3
     todo = [f for f in files if known.get(key := f.relative_to(DATA).as_posix()) != now[key]]
+    if not args.prefix:
+        # A version that is online stays as it was first sent, also in what may be worded otherwise
+        # now: whoever cited it finds what they read.
+        kept = [f for f in todo if _version_of(key := f.relative_to(DATA).as_posix()) and key in recorded]
+        todo = [f for f in todo if f not in kept]
+        if kept:
+            print(f"  {len(kept)} files of a version already online stay as they are there")
 
     mib = sum(f.stat().st_size for f in todo) / 1048576
     print(f"{len(files)} objects in {DATA}; {len(todo)} to upload ({mib:.1f} MiB)")
