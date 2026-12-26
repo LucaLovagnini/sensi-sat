@@ -125,7 +125,8 @@ being up. Built with esbuild via `npm run build` in `viewer/`.
 **G4 — Immutable caching.** Serve the published layers with
 `Cache-Control: public, max-age=31536000, immutable` on versioned paths, so the
 CDN answers essentially every request and the origin is touched once per edge per
-version. **Status: not done — the dev server deliberately sends `no-cache`.** The first
+version. **Status: `scripts/upload_r2.py` sends it with every map file since 2026-12-26** (issue #74),
+and tells browsers to ask for the other files at each visit. The dev server deliberately sends `no-cache`. The first
 versioned name exists since the building layer changed its pixels: `LayerSpec.mosaic_name`,
 with the old file left in place (`docs/viewer.md` §7).
 

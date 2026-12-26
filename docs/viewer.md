@@ -428,6 +428,8 @@ python scripts/upload_r2.py --allow-index   # dist/data/ -> R2 (sends only what 
 npx wrangler deploy               # dist/site/ -> Workers Assets, straight after
 ```
 
+If something is wrong once it is online: "Going back to the release before", below.
+
 `upload_r2.py` refuses to replace `index.json` without `--allow-index`, to be given when the
 viewer that reads the new one is deployed with it. It sends the rasters first, then the
 catalogue and the statistics, then `index.json`. If a file fails, what comes after it waits,
@@ -463,6 +465,82 @@ With both files of the building layer there, the same view of Las Palmas in ever
 
 So no order of upload and deploy shows a wrong number. Data first and the site straight
 after keeps the time short in which the number is for the whole island.
+
+### The version of the data
+<!-- figures: sensisat/data_version.py; scripts/publish.py; scripts/upload_r2.py; measured:the copy of version 2026-12-25 as publish.keep_version writes it, and the seven map files, 2026-12-26; list-price:the 10 GB that R2 stores for free, docs/design/scaling.md §6; measured:HEAD requests against data.sensisat.org, 2026-12-26; external:Cloudflare, "Gradual rollouts" of static assets, read 2026-12-26 @ 2026-12-26 -->
+
+A paper has to be able to say which data it used, and its reader to get the same files later (issue #74).
+
+**The name is a day: `2026-12-25`.** It is the day the data was made. It changes when a published map
+file, `layers.json` or `seam.json` does, and not when only a page or the wording of the catalogue does. A
+second version of one day is `2026-12-25.2`.
+
+**Nobody has to remember it.** `statistics/version.json` holds the name, and a SHA-256 digest (a
+fingerprint of the bytes) of each file it stands for. `build.py` compares them at its end, and gives
+data that is different the name of the day. Building the same data again keeps the name, because the same
+sources give the same bytes. The name goes from there into the citation on the page in both languages,
+`CITATION.cff` (what GitHub shows under "Cite this repository"), the STAC catalogue, and `index.json`. The map
+shows the one in `index.json`, so it is always the name of the numbers on screen.
+
+| what goes wrong | what stops it |
+|---|---|
+| the statistics or the name of a map file changed, and the version did not | `tests/test_data_version.py`, on every pull request |
+| a map file changed, and the version did not | the same test and `publish.py`, where the map files are |
+| other data under a name that is already online | `upload_r2.py` |
+| another map under the name of one that is online | `upload_r2.py` |
+
+To give a name by hand: `python scripts/build.py --catalog-only --data-version 2026-12-25.2`.
+
+**Old versions stay online.** The map files do by themselves, since a changed one has a new name. The
+index, the catalogue and the statistics are replaced by each release, so `publish.py` puts a copy of them
+in `versions/<name>/`, with links to the map files of that version. It is 69 files and 0.43 MiB. A
+version in which all seven maps are new takes about 50 MB with them, and the 10 GB that R2 stores for free
+hold 200 of those (10,000 / 50). `prune_r2.py` refuses to delete any of it.
+
+**What a browser keeps.** `upload_r2.py` sends each file with a rule. A map file may be kept for a year. For
+everything else the browser asks at every visit whether it has changed. Without a rule each browser
+chose a time of its own, so a visitor could see the numbers of the release before. The rule
+arrives with a file when the file is next sent. Cloudflare's own copies are no problem here: it keeps
+none of the JSON files (`cf-cache-status: DYNAMIC`).
+
+**The script keeps its plain name, `app.bundle.js`.** For some seconds after a release, one of
+Cloudflare's servers can still have the pages of the release before. The new page then gets the old
+script, which happened on 2026-12-26 and was over at the next reload. With a name that changes at each
+release, such a server would not have the file at all, and the map would not start: Cloudflare's
+documentation describes that failure. So a new script must work with the old page, and an old one
+with the new page, as the browser tests check for the page.
+
+### Going back to the release before
+<!-- figures: scripts/upload_r2.py; tests/test_data_version.py @ 2026-12-26 -->
+
+`upload_r2.py` keeps what it has put online in `releases/`, one folder for each release, named after the
+moment. The map files are not in it, because they are still on the server. To go back:
+
+```bash
+ls releases                                 # the last one is online now; the one before it is wanted
+mv dist dist-withdrawn                      # it is not needed again: publish.py can make it
+cp -Rp releases/<the one before> dist
+python scripts/upload_r2.py --allow-index   # only small files, and index.json last
+npx wrangler deploy                         # straight after
+```
+
+If the upload of the release stopped halfway, that release is not in `releases/`, and the last folder is
+the wanted one.
+
+- **Do not run `publish.py` in between.** It makes `dist/` again from the data that is being withdrawn.
+- **Do not put back an old `.r2-manifest.json`.** It is the record of what the server holds, and with an old one
+  the upload finds nothing to send.
+- The withdrawn version stays under `versions/`, because someone may have cited it.
+- `npx wrangler rollback` brings back the pages alone, and not the data. It is enough when only a page is wrong.
+
+Then revert the pull request, and do not publish from `main` until that is merged. The data in
+`data/processed` is still the withdrawn one: build the old one again, or put back a copy. **Copy
+`data/processed` before a build that changes the data**, because a source can disappear (issue #58).
+
+A test makes two releases and goes back, on a server that is a dictionary
+(`test_the_way_back_puts_the_release_before_online_and_sends_no_map`).
+
+### Where the files are
 
 **Two trees, because they go to two hosts.** `dist/site/` is the shell — 7 files,
 0.88 MiB when measured on 2026-09-24 — on Workers Assets, where requests to static assets are free and

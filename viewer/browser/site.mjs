@@ -70,7 +70,7 @@ for (const [id, islands] of Object.entries(statistics)) {
 // The ground a pixel covers. Its size also sets how wide a view is still counted (budgetBlock
 // in count.js): with half a pixel of the site, a town is, and three islands together are not.
 files.set('/data/index.json', Buffer.from(JSON.stringify({
-  layers, ground_area: {lat0: 27.5, step: 2.1, pixel_deg: 180 / 4007501.6686, values: [22.1, 21.7]},
+  version: '2000-01-02', layers, ground_area: {lat0: 27.5, step: 2.1, pixel_deg: 180 / 4007501.6686, values: [22.1, 21.7]},
 })));
 
 /** The km² of one layer that the map must show: every island's last total up to `key`. */
