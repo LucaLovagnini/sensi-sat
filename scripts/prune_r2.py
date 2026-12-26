@@ -20,6 +20,7 @@ the live catalogue or the live index.json still references.
 
 A key is refused if any of these holds:
   * it is in KEPT: nothing links to it any more, but maps already in browsers read it;
+  * it is a layer's map of the whole archipelago, or in versions/: data somebody may have cited;
   * it is a file in dist/data/ — it is published, so it is not an orphan;
   * a link in dist/data/ points at it;
   * a link in the LIVE catalogue or LIVE index.json points at it.
@@ -40,6 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from publish import DATA  # noqa: E402
+from upload_r2 import MANIFEST  # noqa: E402
 
 from sensisat.catalog import _slug  # noqa: E402
 from sensisat.config import ISLAND_BBOX  # noqa: E402
@@ -51,7 +53,8 @@ BUCKET = "sensisat-data"
 
 #: Files no catalogue links to that must stay, and why. A browser keeps index.json and the
 #: start of a raster for a while, so a map opened before a release goes on asking for the
-#: files of the release before. Take a key out once no such copy can be left.
+#: files of the release before. This says why each is there; `refusals` keeps every map of the
+#: archipelago anyway, since 2026-12-26, because each belongs to a version of the data.
 KEPT = {
     "buildings-dated/archipelago.tif":
         "the 10 m building layer: a map or an index.json from before the 5 m release reads it",
@@ -149,6 +152,8 @@ def refusals(candidates: list[str], published: set[str], local_links: set[str],
             why[key] = "the LIVE catalogue or index still links to it — upload first"
         elif key in local_links:
             why[key] = "a link in dist/data points at it"
+        elif key.startswith("versions/") or key.rsplit("/", 1)[-1].startswith("archipelago"):
+            why[key] = "part of a version of the data that a paper may cite"
     return why
 
 
@@ -185,12 +190,16 @@ def main() -> int:
         print("\ndry run — nothing deleted. Re-run with --yes to delete the DELETE lines.")
         return 0
 
+    # upload_r2.py skips what this record says is online, so what is deleted leaves it too.
+    record = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     failed = 0
     for key in present:
         r = subprocess.run(["npx", "wrangler", "r2", "object", "delete",
                             f"{BUCKET}/{key}", "--remote"], capture_output=True, text=True)
         ok = r.returncode == 0
         failed += not ok
+        if ok and record.pop(key, None):
+            MANIFEST.write_text(json.dumps(record, indent=1, sort_keys=True))
         print(f"  {'deleted' if ok else 'FAILED '} {key}")
     return 1 if failed else 0
 

@@ -52,6 +52,7 @@ viewer/node_modules/
 viewer/app.bundle.js
 viewer/ol.css
 /dist/
+/releases/
 .wrangler/
 .r2-manifest.json
 

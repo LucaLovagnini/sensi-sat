@@ -20,15 +20,17 @@ import upload_r2  # noqa: E402
 
 @pytest.fixture
 def tree(tmp_path, monkeypatch):
-    data = tmp_path / "data"
-    data.mkdir()
-    (data / "index.json").write_text('{"v": 1}')
+    data = tmp_path / "dist" / "data"
+    data.mkdir(parents=True)
+    (data / "index.json").write_text('{"v": 1, "layers": {}}')
     (data / "a.tif").write_bytes(b"raster")
     manifest = tmp_path / "manifest.json"
     manifest.write_text(json.dumps({"index.json": upload_r2.digest(data / "index.json"),
                                     "a.tif": upload_r2.digest(data / "a.tif")}))
     monkeypatch.setattr(upload_r2, "DATA", data)
     monkeypatch.setattr(upload_r2, "MANIFEST", manifest)
+    monkeypatch.setattr(upload_r2, "RELEASES", tmp_path / "releases")
+    monkeypatch.setattr(upload_r2, "_moment", iter("123456789").__next__)       # faster than a second
     sent = []
 
     def fake_put(path, bucket, prefix=""):
@@ -54,7 +56,7 @@ def test_force_reuploads_an_unchanged_index(tree, monkeypatch):
 def test_force_does_not_bypass_the_index_guard(tree, monkeypatch):
     """A changed index.json is refused under --force too; only --allow-index permits it."""
     data, sent = tree
-    (data / "index.json").write_text('{"v": 2}')
+    (data / "index.json").write_text('{"v": 2, "layers": {}}')
     assert run(monkeypatch, "--force") == 3
     assert sent == []
     assert run(monkeypatch, "--force", "--allow-index") == 0
@@ -73,23 +75,25 @@ def test_what_points_at_a_file_goes_up_after_it_and_not_when_it_failed(tree, mon
     data, sent = tree
     (data / "z.tif").write_bytes(b"new raster")
     (data / "catalog.json").write_text("{}")
-    (data / "index.json").write_text('{"v": 2}')
+    (data / "index.json").write_text('{"v": 2, "layers": {}}')
     assert run(monkeypatch, "--allow-index") == 0
     assert sent == ["z.tif", "catalog.json", "index.json"]
 
-    (data / "z.tif").write_bytes(b"newer raster")
+    online = json.loads(upload_r2.MANIFEST.read_text())
+    (data / "z.tif").rename(data / "y.tif")          # a changed raster has a new name
+    (data / "y.tif").write_bytes(b"newer raster")
     (data / "catalog.json").write_text('{"v": 3}')
-    (data / "index.json").write_text('{"v": 3}')
+    (data / "index.json").write_text('{"v": 3, "layers": {}}')
     sent.clear()
     working = upload_r2.put
     monkeypatch.setattr(upload_r2, "put", lambda path, bucket, prefix="": (sent.append(path.name) or path, False, "no"))
     assert run(monkeypatch, "--allow-index") == 2
-    assert sent == ["z.tif"]
+    assert sent == ["y.tif"]
     out = capsys.readouterr().out
     assert "1 failed, and 2 that point at them were not sent" in out and "--allow-index" in out
-    assert set(json.loads(upload_r2.MANIFEST.read_text())) == {"a.tif"}
+    assert json.loads(upload_r2.MANIFEST.read_text()) == online, "the server still has what it had"
 
     sent.clear()
     monkeypatch.setattr(upload_r2, "put", working)
     assert run(monkeypatch, "--allow-index") == 0
-    assert sent == ["z.tif", "catalog.json", "index.json"], "the next run sends all three, and a.tif not again"
+    assert sent == ["y.tif", "catalog.json", "index.json"], "the next run sends all three, and a.tif not again"

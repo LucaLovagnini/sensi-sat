@@ -13,7 +13,12 @@ two trees; this uploads one of them.
 **Only what changed, because most runs change nothing.** The rasters are immutable
 and a typical deploy touches only the shell. Every uploaded object's SHA-256 is
 recorded in `.r2-manifest.json` (gitignored, one per clone) and compared on the next
-run, so a no-op upload costs one hash of each file and no network at all.
+run, so a no-op upload costs one hash of each file and no network at all. The record keeps
+the files that a release no longer has, because they stay on the server: maps already open
+and papers go on asking for them, and going back to the release before needs them.
+
+**What went online is kept** in `releases/` (gitignored), without the map files. Going back
+is uploading that copy again: docs/viewer.md §7.
 
 **`--remote` is not optional.** `wrangler r2 object put` defaults to a LOCAL
 simulated bucket and prints "Upload complete" either way. Eight uploads went into a
@@ -29,17 +34,21 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
-import hashlib
+import datetime
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from sensisat import data_version  # noqa: E402
 from sensisat.config import ROOT  # noqa: E402
+from sensisat.data_version import digest  # noqa: E402
 
 DATA = ROOT / "dist" / "data"
+RELEASES = ROOT / "releases"
 MANIFEST = ROOT / ".r2-manifest.json"
 BUCKET = "sensisat-data"
 
@@ -49,12 +58,51 @@ CONTENT_TYPES = {".tif": "image/tiff", ".json": "application/json",
                  ".csv": "text/csv", ".txt": "text/plain"}
 
 
-def digest(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+
+def caching(path: Path) -> str:
+    """How long a browser may keep the file without asking (guardrail G4, docs/design/scaling.md).
+
+    A map file never changes under its name, so for a year. Everything else keeps its name and
+    changes: `no-cache` means that the browser asks at every visit, and gets the file again only
+    if it is another one. Without a word from us each browser chose a time of its own."""
+    return "public, max-age=31536000, immutable" if path.suffix == ".tif" else "no-cache"
+
+
+def refusals(files: dict[str, str], recorded: dict[str, str], assets: list[str]) -> list[str]:
+    """Why these files must not go online. `files` and `recorded` are {key: digest}: what would
+    be sent, and what the server holds. `assets` are the map files that index.json names."""
+    changed = [key for key in files if key in recorded and files[key] != recorded[key]]
+    why = [f"{key} is online with other contents, which open maps and papers go on reading. "
+           "Give the new file a new name: LayerSpec.mosaic_name in sensisat/layers.py"
+           for key in changed if key.endswith(".tif")]
+    for key in changed:
+        if key.startswith("versions/") and key.endswith(data_version.RECORD):
+            name = key.split("/")[1]
+            day, _, nth = name.partition(".")
+            why.append(f"the data version {name} is online with other data. Give this one its own name, python "
+                       f"scripts/build.py --catalog-only --data-version {day}.{int(nth or 1) + 1}, and publish again")
+    return why + [f"index.json names {key}, which is not here and not recorded as online"
+                  for key in assets if key not in files and key not in recorded]
+
+
+def _moment() -> str:
+    return f"{datetime.datetime.now():%Y-%m-%d-%H%M%S}"
+
+
+def keep_release() -> None:
+    """Keep what has just gone online, for the way back. Without the map files: they stay on
+    the server under their own names."""
+    def contents(folder: Path) -> dict[str, str]:
+        return {f.relative_to(folder).as_posix(): digest(f)
+                for f in folder.rglob("*") if f.is_file() and f.suffix != ".tif"}
+
+    dist = DATA.parent
+    earlier = sorted(p for p in RELEASES.iterdir() if p.is_dir()) if RELEASES.exists() else []
+    if earlier and contents(earlier[-1]) == contents(dist):
+        return
+    folder = RELEASES / _moment()
+    shutil.copytree(dist, folder, ignore=shutil.ignore_patterns("*.tif"))
+    print(f"  kept a copy of this release in {folder}")
 
 
 def put(path: Path, bucket: str, prefix: str = "") -> tuple[Path, bool, str]:
@@ -63,7 +111,8 @@ def put(path: Path, bucket: str, prefix: str = "") -> tuple[Path, bool, str]:
         key = f"{prefix.strip('/')}/{key}"
     ctype = CONTENT_TYPES.get(path.suffix, "application/octet-stream")
     cmd = ["npx", "wrangler", "r2", "object", "put", f"{bucket}/{key}",
-           f"--file={path}", f"--content-type={ctype}", "--remote"]
+           f"--file={path}", f"--content-type={ctype}",
+           f"--cache-control={caching(path)}", "--remote"]
     r = subprocess.run(cmd, capture_output=True, text=True)
     lines = (r.stderr or r.stdout).strip().splitlines()
     return path, r.returncode == 0, lines[-1] if lines else ""
@@ -117,10 +166,18 @@ def main() -> int:
         if known.get(key) != now[key]:
             todo.append(f)
 
+    if not args.prefix:
+        index = json.loads((DATA / "index.json").read_text())
+        if why := refusals(now, recorded, [layer["asset"] for layer in index["layers"].values()]):
+            print("REFUSING to upload, nothing was sent:\n  " + "\n  ".join(why))
+            return 3
+
     mib = sum(f.stat().st_size for f in todo) / 1048576
     print(f"{len(files)} objects in {DATA}; {len(todo)} to upload ({mib:.1f} MiB)")
     if not todo:
         print("  nothing changed — the rasters are immutable, so this is the normal case.")
+        if not args.prefix:
+            keep_release()                      # the pages may have
         return 0
 
     # In the order things point at each other: the rasters, then the catalogue and the
@@ -137,7 +194,7 @@ def main() -> int:
         if failed:
             for f in step:
                 held.append(f.relative_to(DATA).as_posix())
-                now.pop(held[-1], None)
+                now.pop(held[-1], None)         # the server still has the one recorded, if any
             continue
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for path, ok, msg in pool.map(lambda f: put(f, args.bucket, args.prefix), step):
@@ -148,15 +205,18 @@ def main() -> int:
                 if not ok:
                     failed.append(key)
                     now.pop(key, None)          # never record an object that did not land
+                    recorded.pop(key, None)     # nor trust the record of the one before it
 
     if not args.prefix:
-        MANIFEST.write_text(json.dumps(now, indent=1, sort_keys=True))
+        MANIFEST.write_text(json.dumps({**recorded, **now}, indent=1, sort_keys=True))
     if failed:
         waiting = f", and {len(held)} that point at them were not sent" if held else ""
         print(f"\n  {len(failed)} failed{waiting}. Run the same command again, --allow-index "
               "included, to send only what is missing.")
         return 2
     print(f"\n  uploaded {len(todo)} objects to {args.bucket}.")
+    if not args.prefix:
+        keep_release()
     print("  verify a range before trusting it:  "
           "curl -sI -H 'Range: bytes=0-1023' https://data.sensisat.org/index.json")
     return 0
