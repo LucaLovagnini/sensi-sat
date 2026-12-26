@@ -595,10 +595,11 @@ const map = new OLMap({
   // OpenLayers has English words of its own for these buttons, so ours are passed in.
   controls: defaultControls({
     zoomOptions: {zoomInTipLabel: T.controls.zoomIn, zoomOutTipLabel: T.controls.zoomOut},
-    rotateOptions: {tipLabel: T.controls.resetRotation},
+    rotate: false,
     attributionOptions: {collapsible: false, tipLabel: T.controls.attributions},
   }),
-  view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19}),
+  // North is always up: neither two fingers nor Alt, Shift and the mouse can turn the map.
+  view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19, enableRotation: false}),
 });
 
 /** The place on screen, in the words of a link (link.js), and as its numbers. */
@@ -633,7 +634,7 @@ function findHome() {
  */
 function extentOnScreen() {
   const view = map.getView(), {lat, lon, zoom} = placeNow();
-  return getForViewAndSize([lon, lat], view.getResolutionForZoom(zoom), view.getRotation(), map.getSize());
+  return getForViewAndSize([lon, lat], view.getResolutionForZoom(zoom), 0, map.getSize());
 }
 
 let dataLayer = null;
@@ -650,8 +651,8 @@ function hasWebGL() {
   return able;
 }
 let canDraw = hasWebGL();
-/** If not, there is nothing to try again; what was taken away can come back. */
-const HAD_WEBGL = canDraw;
+/** If it never could, there is nothing to try again; what was taken away can come back. */
+let couldDraw = canDraw;
 
 /**
  * The browser can take WebGL away from a page that is running, for instance when the graphics
@@ -668,8 +669,15 @@ let lost = false;
  */
 const givenUp = new WeakSet();
 const canvases = () => [...map.getViewport().querySelectorAll('canvas')];
-const pictureLost = () => canvases().some((canvas) =>
-  !givenUp.has(canvas) && canvas.getContext('webgl')?.isContextLost());
+/**
+ * 'lost', 'live', or neither: while the islands are out of view OpenLayers takes the canvas off
+ * the page, and then nothing can be said of it, nor is an event of it heard.
+ */
+function picture() {
+  const drawing = canvases().filter((canvas) => !givenUp.has(canvas))
+    .map((canvas) => canvas.getContext('webgl')).filter(Boolean);
+  return drawing.some((gl) => gl.isContextLost()) ? 'lost' : drawing.length ? 'live' : '';
+}
 
 function setLost(now) {
   lost = now;
@@ -677,13 +685,23 @@ function setLost(now) {
   else tell(reading.problem, reading.problem && retryLayer);      // what stood before
   el('caption').textContent = caption();
 }
+let lookingAgain = null;
+function lookAgain() {
+  clearTimeout(lookingAgain);
+  lookingAgain = setTimeout(() => {
+    lookingAgain = null;
+    if (!lost && picture() === 'lost') setLost(true);
+  }, GIVEN_BACK_WITHIN);
+}
 // On their way down (`true`): these two events do not go up from the canvas to the map.
-map.getViewport().addEventListener('webglcontextlost', () => {
-  setTimeout(() => { if (!lost && pictureLost()) setLost(true); }, GIVEN_BACK_WITHIN);
-}, true);
+map.getViewport().addEventListener('webglcontextlost', lookAgain, true);
 map.getViewport().addEventListener('webglcontextrestored', () => map.render(), true);
-// However the picture came back: given back, or drawn on a new canvas.
-map.on('postrender', () => { if (lost && !pictureLost()) setLost(false); });
+map.on('postrender', () => {
+  // However the picture came back: given back, or drawn on a new canvas.
+  if (lost && picture() === 'live') setLost(false);
+  // Lost while the islands were out of view.
+  else if (!lost && !lookingAgain && picture() === 'lost') lookAgain();
+});
 
 // OpenLayers writes an error in the console for each request that we stop ourselves
 // (beginReading). The errors that are errors are written by showLayer().
@@ -739,10 +757,11 @@ async function showLayer(again = false) {
   // does the time it has waited. Any other message was of the layer before.
   const fresh = again || reading?.layer !== state.layer;
   // It can have been taken away for good, or be back.
-  if (fresh || pictureLost()) canDraw = hasWebGL();
+  if (fresh || lost || picture() === 'lost') canDraw = hasWebGL();
+  if (canDraw) couldDraw = true;
   const drawn = again && !lost && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
   if (fresh || !canDraw) beginReading();
-  if (!canDraw) tell(HAD_WEBGL ? 'lost' : 'noWebGL', HAD_WEBGL && retryLayer);
+  if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);
   else if (fresh) tell(again ? 'again' : null, again && retryLayer);
   if (!drawn) for (const canvas of canvases()) givenUp.add(canvas);
   for (const old of [dataLayer, kept]) if (old && old !== drawn) map.removeLayer(old);
@@ -1330,8 +1349,9 @@ function syncTimeControls() {
   // shader ignores the mode, so offering it there printed "Showing only what
   // appeared after 1960" over a map, legend and readout that did not change.
   el('viewmodes').parentElement.style.display = def.kind === 'trend' ? 'none' : '';
-  // The number's caption keeps the same height wherever the map goes, or the chart jumps.
-  el('readout').className = def.growth ? 'steady' : '';
+  // How much room style.css keeps for the caption: always the most under a chart, or the chart
+  // jumps, and a line more for the two longest.
+  el('readout').className = def.growth ? 'steady' : ['epoch', 'trend'].includes(def.kind) ? 'long' : '';
   el('layer-note').textContent = words.note;
   el('layer-about').hash = def.about;      // the page itself is index.html's, per language
   el('seam-note').textContent = words.seam ?? '';
@@ -1368,26 +1388,30 @@ function syncTimeControls() {
 }
 
 /* ------------------------------------------------------------- small screens */
-/** Whether style.css draws the panel in its order for small screens. Only it knows the sizes. */
-const smallScreen = () => getComputedStyle(el('panel')).getPropertyValue('--small-screen').trim() === 'yes';
-let arrangedForSmall = false;
+/** Which order the panel has: 'small', 'low' or neither, ''. Only style.css knows the sizes. */
+const screenKind = () => {
+  const style = getComputedStyle(el('panel'));
+  return ['small', 'low'].find((kind) => style.getPropertyValue(`--${kind}-screen`).trim() === 'yes') ?? '';
+};
+let arrangedFor = '';
 
 /**
  * Put the blocks of the panel in the order they are seen in, for the keyboard and for screen
  * readers.
  *
- * style.css alone decides where each block is drawn. But `order` moves only the picture: the
- * Tab key would still go to the basemap first, which a small screen shows last, and a screen
- * reader would reach the number after the warnings about it. The notes that leave
- * #time-controls are empty on a layer without a slider, so they need not be hidden with it.
+ * On a small screen style.css decides where each block is drawn. But `order` moves only the
+ * picture: the Tab key would still go to the basemap first, which a small screen shows last, and
+ * a screen reader would reach the note about "Added since" before the year and the number. On a
+ * low laptop that note comes after the legend, so that the number and its warning are in sight.
+ * It is empty on a layer without a slider, so it need not be hidden with #time-controls.
  * Not on every resize, because a control that moves loses the keyboard focus. When it does
  * move, it gets the focus back, and the panel scrolls to it if it is out of sight.
  */
 function arrangePanel() {
   // For a moment after a release, a visitor can have the new script and the page before it,
   // where the blocks have no names. They stay where they are.
-  if (!el('basemap-field') || smallScreen() === arrangedForSmall) return;
-  arrangedForSmall = !arrangedForSmall;
+  if (!el('basemap-field') || screenKind() === arrangedFor) return;
+  arrangedFor = screenKind();
   // An older page can lack one of them, such as the chart.
   const blocks = (...ids) => ids.map(el).filter(Boolean);
   const footer = el('panel').querySelector('footer'), yearRow = document.querySelector('.year-row');
@@ -1395,14 +1419,14 @@ function arrangePanel() {
   // A tap or a click leaves the focus on a button too. Only the keyboard needs it in sight.
   // An older browser does not know the selector, and `matches` would throw.
   const byKeyboard = CSS.supports('selector(:focus-visible)') && Boolean(focused?.matches(':focus-visible'));
-  if (arrangedForSmall) {
+  if (arrangedFor === 'small') {
     footer.before(...blocks('readout', 'precision-note', 'legend', 'caption', 'growth', 'mode-note',
                             'seam-note', 'share', 'basemap-field'));
   } else {
     el('layer-field').before(el('basemap-field'));
     yearRow.before(el('mode-note'));
-    yearRow.after(el('precision-note'), el('seam-note'));
-    footer.before(...blocks('legend', 'readout', 'caption', 'growth', 'share'));
+    footer.before(...blocks('readout', 'precision-note', 'legend', 'seam-note',
+                            ...(arrangedFor === 'low' ? ['mode-note'] : []), 'caption', 'growth', 'share'));
   }
   if (document.activeElement !== focused && focused?.getClientRects().length) {
     focused.focus({preventScroll: !byKeyboard, focusVisible: byKeyboard});
@@ -1410,9 +1434,29 @@ function arrangePanel() {
 }
 
 /* ------------------------------------------------------------------- wiring */
+/** What the play button is called at rest: the page says it, in its own language. */
+const playName = el('play').title;
+
+/**
+ * Show whether the years play, and stop them if not. The picture and the name of the button
+ * change in one step. The focus stays on it, so a screen reader says the new name.
+ */
+function setPlaying(on) {
+  clearTimeout(state.playing);
+  state.playing = null;
+  const button = el('play');
+  button.classList.toggle('on', on);
+  button.innerHTML = `<span aria-hidden="true">${on ? '&#10073;&#10073;' : '&#9658;'}</span>`;
+  button.title = on ? T.controls.stop : playName;
+  // A screen reader says the year when it changes. Not eight times a second.
+  el('year-out').setAttribute('aria-live', on ? 'off' : 'polite');
+}
+
 /** Show a layer as it opens, or with what a link chose: a year, or the year of "Added since", or a period. */
 function setLayer(name, {year, since, period} = {}) {
   state.layer = name;
+  // It would go on under a layer without a slider, where the button to stop it is not shown.
+  setPlaying(false);
   // The previous layer's measurement describes the previous layer. Clearing it makes
   // scope() fall back to the sum of this layer's published island figures — true, instant,
   // and replaced as soon as the view is measured. Keeping it would put one layer's
@@ -1491,8 +1535,8 @@ function writeAddress() {
  *
  * It replaces the address, so that the Back button leaves the map and does not walk through
  * every move. The first change is written at once, and those that follow at most twice a second:
- * Safari refuses more than 100 changes in 10 seconds, or in 30 if it is older, and one pull of
- * the slider can make that many.
+ * Safari refuses more than 100 changes in 10 seconds, and one pull of the slider can make that
+ * many.
  */
 function noteView() {
   if (opening || viewLink() === shownLink) return;
@@ -1509,7 +1553,6 @@ function noteView() {
 
 /** Open the view an address asks for: all of it, some of it, or the one the map opens on. */
 function openView(hash) {
-  stopPlay();      // or the next year would take the place of the link's
   // Opening draws the map, and that calls noteView() too. The address stays as it was given, with
   // what is wrong in it, so that the page says so again when it is loaded again.
   opening = true;
@@ -1535,12 +1578,10 @@ function openView(hash) {
   if (!link.readable && el('link-warning')) el('link-warning').textContent = T.link.unreadable;
 }
 
-const stopPlay = () => { if (state.playing) el('play').click(); };
-
 async function copyLink() {
   const field = el('copied-link'), note = el('copy-note');
   // The next year would take the answer away at once, and it is this year that is wanted.
-  stopPlay();
+  if (state.playing) el('play').click();
   // Always the whole link, also where the address is clean: the map opens on another year after
   // the next update of the data.
   const link = `${pageAddress(location, document.querySelector('link[rel=canonical]')?.href)}#${viewLink()}`;
@@ -1625,9 +1666,13 @@ function init(catalog) {
   };
 
   el('play').onclick = () => {
-    const btn = el('play');
-    if (state.playing) { clearTimeout(state.playing); state.playing = null; btn.classList.remove('on'); btn.innerHTML = '&#9658;'; return; }
-    btn.classList.add('on'); btn.innerHTML = '&#10073;&#10073;';
+    if (state.playing) {
+      setPlaying(false);
+      // Written again, a moment after it may be said again: where it stopped is said once.
+      setTimeout(() => { el('year-out').textContent = el('year-out').textContent; }, 100);
+      return;
+    }
+    setPlaying(true);
     const slider = el('year');
     // A year the register uses for "date unknown" looks like a building boom when it goes
     // by in a flash, so Play stops on it long enough to read the warning beside it.

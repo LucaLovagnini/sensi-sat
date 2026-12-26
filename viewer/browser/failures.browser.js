@@ -17,7 +17,7 @@ const SCREENS = {
   'an enlarged page': {width: 195, height: 422, touch: true},
   'an enlarged page on its side': {width: 422, height: 195, touch: true},
   'an enlarged desktop': {width: 640, height: 400}, 'a narrow desktop': {width: 800, height: 700},
-  'a desktop': DESKTOP, 'a desktop with wide letters': {...DESKTOP, wide: true},
+  'a low laptop': {width: 1280, height: 720}, 'a desktop': DESKTOP, 'a desktop with wide letters': {...DESKTOP, wide: true},
 };
 const both = (screens) => Object.entries(screens).flatMap(([name, screen]) =>
   [[name, {...screen, language: 'en'}], [`${name}, in Spanish`, {...screen, language: 'es'}]]);
@@ -92,7 +92,7 @@ async function readable(page, {width, height, touch}) {
       if (e.scrollWidth > e.clientWidth + 1) out.push(`${e.textContent}: cut`);
     }
     const mine = box.getBoundingClientRect();
-    for (const other of document.querySelectorAll('.ol-zoom button, .ol-rotate button, .language a, .ol-attribution, #layer, #basemaps button')) {
+    for (const other of document.querySelectorAll('.ol-zoom button, .language a, .ol-attribution, #layer, #basemaps button')) {
       const r = other.getBoundingClientRect();
       if (r.width && r.left < mine.right && mine.left < r.right && r.top < mine.bottom && mine.top < r.bottom) out.push(`it lies over ${other.className || other.id || other.textContent}`);
     }
@@ -102,18 +102,23 @@ async function readable(page, {width, height, touch}) {
     return out;
   }, {width, height});
   assert.deepEqual(problems, []);
-  if (touch && await retry(page).count()) assert.ok((await retry(page).boundingBox()).height >= 44, 'the button is too low for a finger');
+  if (!touch || !await retry(page).count()) return;
+  const {height: tall} = await retry(page).boundingBox();
+  // Firefox measures 43.999999 of a button of 44.
+  assert.ok(Math.round(100 * tall) >= 4400, `the button is too low for a finger: ${tall} px`);
 }
 
 for (const [name, screen] of both(SCREENS)) {
   test(`${name}: a layer that cannot be loaded says so, and trying again brings it back`, () =>
     visit(screen, RASTER, 'fail', async (page, files, {problems, where}) => {
       await says(page, problems.layer);
-      // With the map turned, there is one more button to leave free.
-      await page.evaluate(() => window.sensisat.map.getView().setRotation(0.5));
-      await page.locator('.ol-rotate:not(.ol-hidden)').waitFor();
       await readable(page, screen);
-      await page.evaluate(() => window.sensisat.map.getView().setRotation(0));
+      if (screen.width >= 360 && !screen.wide && screen.height >= 390) {
+        // The year and the number are still in sight, although on a phone the message comes first.
+        const [edge, last] = await page.evaluate(() => ['#panel', '#readout .big']
+          .map((q) => document.querySelector(q).getBoundingClientRect().bottom));
+        assert.ok(last <= edge, `the number ends at ${last}, and the panel at ${edge}`);
+      }
       assert.equal(await page.locator('#status.error').count(), 1);
       assert.match(await number(page), /^[\d., ]+ km²$/);
       assert.equal(await page.locator('#caption').innerText(), '', 'a warning about a picture that is not there');
@@ -419,6 +424,16 @@ const lose = async (page) => {
   });
   await page.waitForTimeout(200);
 };
+/** In the page: a browser that gives no new WebGL while `refused` is true. */
+const refusable = (refused) => {
+  const {getContext} = HTMLCanvasElement.prototype, had = new WeakSet(document.querySelectorAll('canvas'));
+  window.refused = refused;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+    if (window.refused && /webgl|3d/.test(kind) && !had.has(this)) return null;
+    had.add(this);                      // a canvas keeps the one it has, lost or not
+    return getContext.call(this, kind, ...options);
+  };
+};
 /** What Safari's engine writes of the one frame between a loss and the return. */
 const WEBGL_FRAME = /^console: WebGL: INVALID_OPERATION: glDrawElements: Insufficient buffer size/;
 /** A tab out of sight gets no frames: they come when it is shown again. */
@@ -635,19 +650,50 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await says(page, problems.lost);
     }));
 
+  test(`${name}: a loss is still one when the islands go out of view and come back`, () =>
+    visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      const layerCanvases = (some) => page.waitForFunction((wanted) =>
+        [...document.querySelectorAll('#map canvas')].some((canvas) => canvas.getContext('webgl')) === wanted, some);
+      const away = async () => { await moveTo(page, [-10, 20], 0.05); await layerCanvases(false); };
+      const back = async () => { await moveTo(page, TENERIFE, 1); await layerCanvases(true); };
+      await lose(page);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await listen(page);
+      await away();
+      await back();
+      await page.clock.fastForward(4000);
+      await page.waitForTimeout(200);
+      assert.deepEqual(await heard(page), [], 'the map is still empty');
+      await page.evaluate(() => window.taken.restoreContext());
+      await says(page, null);
+      await paintedAgain(page);
+
+      // Lost while it is out of view.
+      await page.evaluate(() => {
+        const gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find(Boolean);
+        window.taken = gl.getExtension('WEBGL_lose_context');
+      });
+      await away();
+      await page.evaluate(() => window.taken.loseContext());
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await back();
+      await page.waitForTimeout(200);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      await press(page, screen);
+      await says(page, null);
+      await paintedAgain(page);
+    }));
+
   test(`${name}: WebGL refused when it is tried again: the button stays, and the map comes back with WebGL`, () =>
     visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
       await drawn(page, 'buildings-dated');
       await onCanvas(page);
-      await page.evaluate(() => {
-        const {getContext} = HTMLCanvasElement.prototype, had = new WeakSet(document.querySelectorAll('canvas'));
-        window.refused = false;
-        HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
-          if (window.refused && /webgl|3d/.test(kind) && !had.has(this)) return null;
-          had.add(this);                      // a canvas keeps the one it has, lost or not
-          return getContext.call(this, kind, ...options);
-        };
-      });
+      await page.evaluate(refusable, false);
       const refuse = (now) => page.evaluate((value) => { window.refused = value; }, now);
       const without = async () => {
         await says(page, problems.lost);
@@ -753,6 +799,56 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await paintedAgain(page);
     }));
 }
+
+test('WebGL that comes only later counts from then on: once it is lost, there is a button', () => {
+  const {problems} = textsOf('en');
+  return open('/', {...DESKTOP, expected: [WEBGL_FRAME], prepare: async (page) => {
+    await page.clock.install();
+    await page.addInitScript(refusable, true);
+  }}, async (page) => {
+    await says(page, problems.noWebGL);
+    assert.equal(await retry(page).count(), 0);
+    await page.evaluate(() => { window.refused = false; });
+    await page.selectOption('#layer', 'covered-agriculture');
+    await drawn(page, 'covered-agriculture');
+    await says(page, null);
+    await paintedAgain(page);
+    await page.evaluate(() => { window.refused = true; });
+    await lose(page);
+    await page.selectOption('#layer', 'density-trend');
+    await says(page, problems.lost);
+    assert.equal(await retry(page).count(), 1);
+  });
+});
+
+test('the year and the message are each said when they change, and never because of the other', () =>
+  visit(DESKTOP, only('density-trend'), 'fail', async (page, files, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    await page.selectOption('#layer', 'density-trend');
+    await says(page, problems.layer);
+    // What a screen reader would say: every change of a region that is not switched off.
+    await page.evaluate(() => {
+      window.voice = [];
+      const regions = {year: document.querySelector('#year-out'), message: document.querySelector('#map-message [role=status]')};
+      for (const [name, region] of Object.entries(regions)) {
+        new MutationObserver(() => { if (region.getAttribute('aria-live') !== 'off') window.voice.push(name); })
+          .observe(region, {childList: true, characterData: true, subtree: true});
+      }
+    });
+    const voice = () => page.evaluate(() => window.voice.splice(0));
+    await setYear(page, 3);
+    await page.waitForTimeout(300);
+    assert.deepEqual(await voice(), ['year'], 'a step of the slider');
+    await page.click('#play');
+    await page.waitForTimeout(1000);
+    assert.deepEqual(await voice(), [], 'while the years play');
+    await page.click('#play');
+    await page.waitForTimeout(500);
+    assert.deepEqual(await voice(), ['year'], 'where they stopped');
+    await retry(page).click();
+    await says(page, problems.layer);
+    assert.deepEqual(new Set(await voice()), new Set(['message']), 'trying again');
+  }));
 
 test('by keyboard: when the button goes, the focus is on the menu of the layers', () =>
   visit(DESKTOP, RASTER, 'fail', async (page, files, {problems}) => {

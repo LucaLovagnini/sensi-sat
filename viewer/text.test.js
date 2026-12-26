@@ -198,7 +198,7 @@ test('OpenLayers\' own English words never reach the page', () => {
   const given = controls.slice(0, controls.indexOf('}),'));
   for (const [option, text] of Object.entries({
     zoomInTipLabel: 'zoomIn', zoomOutTipLabel: 'zoomOut',
-    'rotateOptions: {tipLabel': 'resetRotation', 'collapsible: false, tipLabel': 'attributions',
+    'collapsible: false, tipLabel': 'attributions',
   })) {
     assert.ok(given.includes(`${option}: T.controls.${text}`), option);
   }

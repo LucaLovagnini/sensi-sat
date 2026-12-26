@@ -48,9 +48,14 @@ License: the Catastro's INSPIRE services are free to reuse with attribution
 from __future__ import annotations
 
 import json
+import math
+import os
 import re
+import shutil
 import warnings
 import zipfile
+import zlib
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -58,7 +63,7 @@ from rasterio.features import rasterize
 from rasterio.transform import Affine
 
 from ..config import ISLAND_BBOX, RAW
-from ..download import fetch
+from ..download import _load_manifest, _sha256, fetch
 from ..encoding import UNDATED, YEAR_MAX, YEAR_MIN, YEAR_OFFSET, decode_year  # noqa: F401
 from ..encoding import built_by as _built_by
 from ..encoding import merge_oldest as _merge_oldest
@@ -76,6 +81,11 @@ PROVINCES = ("35", "38")  # Las Palmas; Santa Cruz de Tenerife
 
 DEST = RAW / "catastro"
 INDEX = DEST / "municipality_index.json"
+#: What the last accepted reading of the register held, as `_on_disk` gives it: how many
+#: buildings, and how many with a year, in each municipality of each island.
+#: In git, because the downloads are not: a new computer has nothing else to compare with.
+#: Not in data/processed/statistics/, because everything there is published.
+RECORD = Path(__file__).with_name("cadastre_buildings.json")
 
 _ENTRY = re.compile(r'href="([^"]*A\.ES\.SDGC\.BU\.(\d{5})\.zip)"')
 
@@ -98,6 +108,9 @@ def municipalities(province: str) -> list[tuple[str, str]]:
     seen: dict[str, str] = {}
     for url, code in _ENTRY.findall(r.text):
         seen.setdefault(code, url)
+    if not seen:
+        # A maintenance page, say. Taken for an empty list, it would leave out the whole province.
+        raise ConnectionError(f"{r.url} answered without a single municipality: try again later")
     return sorted(seen.items())
 
 
@@ -117,34 +130,108 @@ def all_municipalities() -> list[tuple[str, str]]:
 WANTED_SUFFIXES = (".building.gml", ".otherconstruction.gml", ".xml")
 
 
+def _gml(code: str) -> Path:
+    return DEST / code / f"A.ES.SDGC.BU.{code}.building.gml"
+
+
+def _is_whole(gml: Path) -> bool:
+    """Does the file reach its closing tag? One cut short is read as holding fewer buildings,
+    or none, without an error."""
+    with gml.open("rb") as fh:
+        fh.seek(max(0, gml.stat().st_size - 200))
+        return fh.read().rstrip().endswith(b"</gml:FeatureCollection>")
+
+
+def _whole_gml(code: str) -> Path:
+    gml = _gml(code)
+    if not gml.exists() or not _is_whole(gml):
+        raise FileNotFoundError(f"{gml} is {'cut short' if gml.exists() else 'missing'}: run "
+                                "cadastre.build_index(rebuild=True), which unpacks it again")
+    return gml
+
+
+def _archive(code: str) -> Path:
+    return DEST / f"A.ES.SDGC.BU.{code}.zip"
+
+
+def _downloaded(code: str) -> tuple[str | None, dict]:
+    """The address of a municipality's archive and its entry in the manifest of downloads: the
+    latest one, because the register can move an archive to another address."""
+    return max(((url, entry) for url, entry in _load_manifest().items() if url.endswith(f"/{_archive(code).name}")),
+               key=lambda found: found[1]["downloaded_at"], default=(None, {}))
+
+
+def _named(code: str) -> str:
+    """The municipality as the register's addresses name it: "35001-AGAETE"."""
+    url, _ = _downloaded(code)
+    return url.split("/")[-2] if url else code
+
+
+def _check_archive(code: str) -> None:
+    """What is built is what the manifest says was downloaded. A missing archive is downloaded
+    again; one that is another file, copied in by hand say, is refused."""
+    zip_path = _archive(code)
+    url, entry = _downloaded(code)
+    if zip_path.exists():
+        if _sha256(zip_path) != entry.get("sha256"):
+            raise ValueError(f"{_named(code)}: {zip_path} is not the file in data/raw/manifest.json: delete it, "
+                             "and it is downloaded again")
+    elif url is None:
+        raise FileNotFoundError(f"{code}: {zip_path} was never downloaded: run cadastre.build_index(rebuild=True)")
+    else:
+        try:
+            try:
+                fetch(url, zip_path, quiet=True)
+            except Exception:                                   # it may have another address now
+                if not (current := dict(all_municipalities()).get(code)):
+                    raise LookupError(f"{_named(code)}: {zip_path} is missing, and the register's list no longer holds "
+                                      "this municipality: run cadastre.build_index(rebuild=True). If it was merged "
+                                      "into another, delete that one's archive too, so that it is downloaded "
+                                      "again") from None
+                fetch(current, zip_path, quiet=True)
+        except LookupError:
+            raise
+        except Exception as exc:
+            raise ConnectionError(f"{_named(code)}: {zip_path} is missing and could not be downloaded "
+                                  f"({type(exc).__name__}: {exc}): build again when the server answers") from exc
+
+
 def fetch_municipality(code: str, url: str, *, quiet: bool = True) -> Path:
     """Download one municipality and unzip the parts we use. Returns its directory."""
-    zip_path = fetch(url, DEST / f"A.ES.SDGC.BU.{code}.zip", quiet=quiet).path
-    out_dir = DEST / code
-    gml = out_dir / f"A.ES.SDGC.BU.{code}.building.gml"
-    if not gml.exists():
-        out_dir.mkdir(parents=True, exist_ok=True)
+    fetch(url, _archive(code), quiet=quiet)
+    return unpack(code)
+
+
+def unpack(code: str) -> Path:
+    """Unzip the parts we use, unless the buildings on disk are already those of the archive.
+
+    "Those of the archive" means the same length and checksum: a newer archive put in the
+    place of the old one is unpacked, and so is a file cut short. Each file is unpacked under
+    a temporary name and takes its own only when it is complete (`zipfile` checks the checksum
+    at the end). The buildings come last: where they are the archive's, the rest is.
+    """
+    zip_path, gml = _archive(code), _gml(code)
+    gml.parent.mkdir(parents=True, exist_ok=True)
+    try:
         with zipfile.ZipFile(zip_path) as zf:
-            for member in zf.namelist():
-                if member.endswith(WANTED_SUFFIXES):
-                    zf.extract(member, out_dir)
-    return out_dir
-
-
-def fetch_all(*, quiet: bool = True, progress: bool = True) -> list[tuple[str, Path]]:
-    """Download all 88 municipalities (~500 MiB, cached). Returns [(code, dir)]."""
-    entries = all_municipalities()
-    out = []
-    for i, (code, url) in enumerate(entries, 1):
-        if progress:
-            print(f"\r  cadastre {i:3d}/{len(entries)}  {code}", end="", flush=True)
-        try:
-            out.append((code, fetch_municipality(code, url, quiet=quiet)))
-        except Exception as exc:  # a single missing municipality must not stop a build
-            print(f"\n  ! {code}: {type(exc).__name__}: {exc}")
-    if progress:
-        print()
-    return out
+            wanted = [m for m in zf.namelist() if m.endswith(WANTED_SUFFIXES)]
+            if gml.name not in wanted:
+                raise ValueError(f"{zip_path} holds no {gml.name}")
+            inside = zf.getinfo(gml.name)
+            if (gml.exists() and gml.stat().st_size == inside.file_size
+                    and zlib.crc32(gml.read_bytes()) == inside.CRC):
+                return gml.parent
+            for member in sorted(wanted, key=lambda m: m == gml.name):
+                target = gml.parent / Path(member).name
+                part = target.with_name(target.name + ".part")
+                with zf.open(member) as src, part.open("wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                os.replace(part, target)
+                # GDAL's notes on the file it replaces, which `_bounds_of` would believe.
+                target.with_suffix(".gfs").unlink(missing_ok=True)
+    except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
+        raise ValueError(f"{_named(code)}: {zip_path} is damaged ({exc}): delete it, and it is downloaded again") from exc
+    return gml.parent
 
 
 # ---------------------------------------------------------------------------
@@ -193,23 +280,20 @@ def buildings(code: str, *, columns=("beginning", "conditionOfConstruction", "en
     """
     import geopandas as gpd
 
-    gml = DEST / code / f"A.ES.SDGC.BU.{code}.building.gml"
-    if not gml.exists():
-        raise FileNotFoundError(f"{gml} - run fetch_municipality({code!r}, url) first")
+    gml = _whole_gml(code)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         gdf = gpd.read_file(gml)
+    if gdf.empty:
+        raise ValueError(f"{gml} holds no buildings, and every municipality has some")
 
-    year = (
-        gdf["beginning"].astype("string").str.slice(0, 4)
-        if "beginning" in gdf.columns else None
-    )
-    if year is None:
-        gdf["year"] = 0
-    else:
-        y = year.str.extract(r"^(\d{4})$", expand=False).astype("Float64")
-        y = y.where(y.notna(), 0).astype("int64")
-        gdf["year"] = np.where(y == 0, 0, np.clip(y, YEAR_MIN, YEAR_MAX))
+    # A register that lost its years, or renamed the field, would draw a map without one.
+    # GDAL can still list a field that is gone, from its notes on an earlier file (.gfs).
+    if "beginning" not in gdf.columns or not gdf["beginning"].astype("string").str.match(r"\d{4}").any():
+        raise ValueError(f"{gml} gives no year for any building")
+    y = gdf["beginning"].astype("string").str.extract(r"^(\d{4})", expand=False).astype("Float64")
+    y = y.where(y.notna(), 0).astype("int64")
+    gdf["year"] = np.where(y == 0, 0, np.clip(y, YEAR_MIN, YEAR_MAX))
     keep = [c for c in columns if c in gdf.columns]
     return gdf[[*keep, "year", "geometry"]]
 
@@ -233,7 +317,7 @@ def _bounds_of(code: str) -> tuple[float, float, float, float]:
     import geopandas as gpd
     from pyproj import Transformer
 
-    gml = DEST / code / f"A.ES.SDGC.BU.{code}.building.gml"
+    gml = _whole_gml(code)
     gfs = gml.with_suffix(".gfs")
     if gfs.exists():
         text = gfs.read_text(errors="ignore")
@@ -267,19 +351,25 @@ def build_index(*, rebuild: bool = False) -> dict[str, dict]:
     """
     if INDEX.exists() and not rebuild:
         cached = json.loads(INDEX.read_text())
-        if cached and isinstance(next(iter(cached.values())), dict):
+        # An index of before issue #70 can hold a failed municipality, as one without bounds.
+        if cached and all(isinstance(e, dict) and e.get("bounds") for e in cached.values()):
             return cached
 
     index: dict[str, dict] = {}
+    failed: list[str] = []
     entries = all_municipalities()
     for i, (code, url) in enumerate(entries, 1):
         print(f"\r  indexing {i:3d}/{len(entries)}  {code}", end="", flush=True)
         try:
             fetch_municipality(code, url)
+            count_buildings(code)
             bounds = _bounds_of(code)
-        except Exception as exc:
-            print(f"\n  ! {code}: {type(exc).__name__}")
-            index[code] = {"island": None, "bounds": None}
+            if not all(math.isfinite(v) for v in bounds):
+                raise ValueError("it has no bounds")
+            if not any(_overlaps(bounds, box) for box in ISLAND_BBOX.values()):
+                raise ValueError(f"it is on none of the islands: {bounds}")
+        except Exception as exc:                # the others are still tried, to name them all
+            failed.append(f"{code}: {type(exc).__name__}: {exc}")
             continue
         minx, miny, maxx, maxy = bounds
         cx, cy = (minx + maxx) / 2, (miny + maxy) / 2
@@ -289,9 +379,114 @@ def build_index(*, rebuild: bool = False) -> dict[str, dict]:
             "bounds": [round(v, 6) for v in bounds],
         }
     print()
+    if failed or not index:
+        # Never stored: a municipality without bounds is on no island, so it would be left
+        # out of the layer by every later build, without a word (issue #70).
+        raise RuntimeError(f"{len(failed)} of {len(entries)} municipalities cannot be used. No index was "
+                           "written; what was downloaded is kept, so running again tries only the rest.\n  "
+                           + "\n  ".join(failed))
     INDEX.parent.mkdir(parents=True, exist_ok=True)
-    INDEX.write_text(json.dumps(index, indent=2, sort_keys=True))
+    _write_whole(INDEX, index)
     return index
+
+
+def _write_whole(path: Path, content: dict) -> None:
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps(content, indent=2, sort_keys=True) + "\n")
+    os.replace(part, path)
+
+
+def _overlaps(a, b) -> bool:
+    return not (a[2] < b[0] or a[0] > b[2] or a[3] < b[1] or a[1] > b[3])
+
+
+# ---------------------------------------------------------------------------
+# Is everything there? The reading compared with the last accepted one
+# ---------------------------------------------------------------------------
+def count_buildings(code: str) -> dict[str, int]:
+    """How many buildings the file of one municipality holds, and how many of them have a year.
+
+    Counted in the text, which takes a second for all of them. Reading the outlines takes
+    twenty and gives the same two numbers for each of the 88 (checked on 2026-12-26).
+    """
+    gml = _whole_gml(code)
+    text = gml.read_bytes()
+    if not (buildings := text.count(b"<bu-ext2d:Building ")):
+        raise ValueError(f"{gml} holds no buildings, and every municipality has some")
+    return {"buildings": buildings, "dated": len(re.findall(rb":beginning>\d{4}", text))}
+
+
+#: A municipality that lost more than this share of its buildings, or of those with a year,
+#: must be accepted by name.
+LARGEST_FALL = 0.05
+
+
+@dataclass(frozen=True)
+class Change:
+    """One municipality that is not as in the accepted reading. None: it is not there."""
+
+    island: str
+    code: str
+    was: dict[str, int] | None
+    now: dict[str, int] | None
+
+    @property
+    def serious(self) -> bool:
+        if self.was is None:
+            return False
+        return self.now is None or any(self.now[k] < self.was[k] * (1 - LARGEST_FALL) for k in self.was)
+
+    def __str__(self) -> str:
+        def told(count: dict[str, int]) -> str:
+            return f"{count['buildings']:,d} buildings, {count['dated']:,d} with a year"
+        what = (f"is GONE, with its {told(self.was)}" if self.now is None else
+                f"is new, with {told(self.now)}" if self.was is None else
+                f"had {told(self.was)}, and has {told(self.now)}")
+        return f"{self.island}: {self.code} {what}"
+
+
+def _recorded() -> dict[str, dict[str, dict[str, int]]]:
+    return json.loads(RECORD.read_text()) if RECORD.exists() else {}
+
+
+def _on_disk(islands: list[str]) -> dict[str, dict[str, dict[str, int]]]:
+    """{island: {municipality: its counts}}. One that reaches two islands counts in full on both.
+
+    Counts what the archives hold, unpacking them again where the files on disk are others.
+    """
+    codes = {island: codes_for(island) for island in islands}
+    counts = {}
+    for code in sorted(set().union(*codes.values())):
+        _check_archive(code)
+        unpack(code)
+        counts[code] = count_buildings(code)
+    return {island: {code: counts[code] for code in codes[island]} for island in islands}
+
+
+def changes(islands: list[str]) -> list[Change]:
+    """Where the register on disk is not the accepted one, the serious ones first.
+
+    The size of a layer cannot show that a town is missing: without its largest one, 28.8 %
+    of Gran Canaria's built area, the island still passed the check on its total (issue #70).
+    So the municipalities are compared by name, and any difference counts.
+    """
+    before, now = _recorded(), _on_disk(islands)
+    found = [Change(island, code, was, count) for island in islands
+             for code in sorted({*before.get(island, {}), *now[island]})
+             if (was := before.get(island, {}).get(code)) != (count := now[island].get(code))]
+    return sorted(found, key=lambda c: (not c.serious, -(c.was or c.now)["buildings"]))      # largest towns first
+
+
+def accept(islands: list[str], named: list[str]) -> list[Change]:
+    """Make what is on disk the accepted reading of these islands.
+
+    A serious change is accepted only if its municipality is in `named`. If one is not,
+    nothing is written, and those are returned.
+    """
+    if refused := [c for c in changes(islands) if c.serious and c.code not in named]:
+        return refused
+    _write_whole(RECORD, {**_recorded(), **_on_disk(islands)})
+    return []
 
 
 def island_of_each(code: str, outlines) -> np.ndarray:
@@ -323,13 +518,8 @@ def codes_for(island: str) -> list[str]:
     including one municipality too many costs a little time and changes no number.
     Missing one, by contrast, silently loses every building it holds.
     """
-    lo, la, hi, ha = ISLAND_BBOX[island]
-    out = []
-    for code, entry in build_index().items():
-        b = entry.get("bounds")
-        if b and not (b[2] < lo or b[0] > hi or b[3] < la or b[1] > ha):
-            out.append(code)
-    return sorted(out)
+    return sorted(code for code, entry in build_index().items()
+                  if _overlaps(entry["bounds"], ISLAND_BBOX[island]))
 
 
 def year_first_built(island: str, *, codes: list[str] | None = None,
@@ -357,8 +547,6 @@ def year_first_built(island: str, *, codes: list[str] | None = None,
         if progress:
             print(f"\r  {island}: municipality {i:3d}/{len(codes)}  {code}", end="", flush=True)
         gdf = buildings(code).to_crs("EPSG:4326")
-        if gdf.empty:
-            continue
         undated = gdf[gdf["year"] == 0]
         dated = gdf[gdf["year"] > 0].sort_values("year", ascending=False)
 

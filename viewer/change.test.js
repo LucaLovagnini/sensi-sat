@@ -183,7 +183,7 @@ test('a layer has its period before anything draws or describes it', () => {
   const state = {layer: 'buildings-dated', period: null};
   const {setLayer} = runnable(['setLayer'], {
     state, LAYERS, scopeToken: 0, moveTimer: null,
-    el: () => ({querySelectorAll: () => []}),
+    el: () => ({querySelectorAll: () => []}), setPlaying: () => {},
     buildPeriodControl: () => { state.period = state.layer === 'loss-events' ? '2021-2024' : null; },
     syncTimeControls: () => seen.push(['panel', state.period]), syncBasemapNote: () => {}, scheduleScope: () => {},
     showLayer: () => seen.push(['map', state.period]),

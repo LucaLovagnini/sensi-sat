@@ -170,7 +170,7 @@ test('the number is counted over the ground that the link gives, so the link ope
   }).join('\n');
   const extentOf = ({lat, lon, zoom}) => new Function('map', 'placeText', 'getForViewAndSize', `${source}\nreturn extentOnScreen();`)({
     getSize: () => [940, 800],
-    getView: () => ({getCenter: () => [lon, lat], getZoom: () => zoom, getRotation: () => 0,
+    getView: () => ({getCenter: () => [lon, lat], getZoom: () => zoom,
                      getResolutionForZoom: (z) => 360 / 256 / 2 ** z}),
   }, placeText, getForViewAndSize);
   for (const seen of [{lat: 28.12345678, lon: -15.43210987, zoom: 13.4567}, {lat: 27.9999999, lon: -16.0000001, zoom: 9.005},

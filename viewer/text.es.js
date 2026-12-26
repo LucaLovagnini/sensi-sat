@@ -282,10 +282,10 @@ export default {
     zoomIn: 'Acercar',
     // en 90b09fac bb861e59: 'Zoom out'
     zoomOut: 'Alejar',
-    // en 0418cbae 314dc388: 'Reset rotation'
-    resetRotation: 'Restablecer la rotación',
     // en b918d4de a8525c38: 'Attributions'
     attributions: 'Créditos',
+    // en 04586175 53345721: 'Stop'
+    stop: 'Detener',
   },
 
   link: {
@@ -293,8 +293,8 @@ export default {
     copied: 'Enlace copiado. En una pantalla más pequeña o más grande se ve menos o más terreno, así que allí la cifra puede ser otra.',
     // en c0a7de25 0417a152: 'The browser did not let us copy the link. Here it is, for you to copy.'
     refused: 'El navegador no ha dejado copiar el enlace. Aquí está, para que lo copie.',
-    // en e7913925 daf831ed: '⚠ A part of this link could not be read, so this may not be the view it was made for.'
-    unreadable: '⚠ No se ha podido leer una parte de este enlace, así que puede que esta no sea la vista para la que se hizo.',
+    // en 30a85847 e4da0864: '⚠ A part of this link could not be read.'
+    unreadable: '⚠ No se ha podido leer una parte del enlace.',
   },
 
   problems: {

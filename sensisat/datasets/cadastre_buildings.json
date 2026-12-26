@@ -1,0 +1,378 @@
+{
+  "El Hierro": {
+    "38013": {
+      "buildings": 2402,
+      "dated": 2358
+    },
+    "38048": {
+      "buildings": 3528,
+      "dated": 3443
+    },
+    "38054": {
+      "buildings": 1234,
+      "dated": 1213
+    }
+  },
+  "Fuerteventura": {
+    "35003": {
+      "buildings": 3265,
+      "dated": 3250
+    },
+    "35007": {
+      "buildings": 518,
+      "dated": 518
+    },
+    "35015": {
+      "buildings": 4840,
+      "dated": 4794
+    },
+    "35016": {
+      "buildings": 2681,
+      "dated": 2605
+    },
+    "35018": {
+      "buildings": 7837,
+      "dated": 7733
+    },
+    "35030": {
+      "buildings": 4854,
+      "dated": 4832
+    }
+  },
+  "Gran Canaria": {
+    "35001": {
+      "buildings": 1883,
+      "dated": 1872
+    },
+    "35002": {
+      "buildings": 8638,
+      "dated": 8557
+    },
+    "35005": {
+      "buildings": 746,
+      "dated": 722
+    },
+    "35006": {
+      "buildings": 10341,
+      "dated": 10224
+    },
+    "35008": {
+      "buildings": 3310,
+      "dated": 3275
+    },
+    "35009": {
+      "buildings": 7876,
+      "dated": 7748
+    },
+    "35010": {
+      "buildings": 5479,
+      "dated": 5437
+    },
+    "35012": {
+      "buildings": 9406,
+      "dated": 9288
+    },
+    "35013": {
+      "buildings": 3930,
+      "dated": 3890
+    },
+    "35014": {
+      "buildings": 3984,
+      "dated": 3936
+    },
+    "35017": {
+      "buildings": 41854,
+      "dated": 41189
+    },
+    "35020": {
+      "buildings": 7761,
+      "dated": 7587
+    },
+    "35021": {
+      "buildings": 3827,
+      "dated": 3806
+    },
+    "35022": {
+      "buildings": 5735,
+      "dated": 5661
+    },
+    "35023": {
+      "buildings": 12481,
+      "dated": 12318
+    },
+    "35025": {
+      "buildings": 1752,
+      "dated": 1743
+    },
+    "35026": {
+      "buildings": 18303,
+      "dated": 18043
+    },
+    "35027": {
+      "buildings": 5806,
+      "dated": 5760
+    },
+    "35031": {
+      "buildings": 4013,
+      "dated": 3971
+    },
+    "35032": {
+      "buildings": 2650,
+      "dated": 2640
+    },
+    "35033": {
+      "buildings": 4470,
+      "dated": 4441
+    }
+  },
+  "La Gomera": {
+    "38002": {
+      "buildings": 1029,
+      "dated": 1014
+    },
+    "38003": {
+      "buildings": 1048,
+      "dated": 1045
+    },
+    "38021": {
+      "buildings": 1530,
+      "dated": 1490
+    },
+    "38036": {
+      "buildings": 2991,
+      "dated": 2931
+    },
+    "38049": {
+      "buildings": 2298,
+      "dated": 2253
+    },
+    "38050": {
+      "buildings": 3411,
+      "dated": 3379
+    }
+  },
+  "La Graciosa": {
+    "35011": {
+      "buildings": 3532,
+      "dated": 3529
+    },
+    "35024": {
+      "buildings": 7313,
+      "dated": 7243
+    }
+  },
+  "La Palma": {
+    "38007": {
+      "buildings": 1309,
+      "dated": 1295
+    },
+    "38008": {
+      "buildings": 2806,
+      "dated": 2791
+    },
+    "38009": {
+      "buildings": 1803,
+      "dated": 1787
+    },
+    "38014": {
+      "buildings": 1306,
+      "dated": 1300
+    },
+    "38016": {
+      "buildings": 2022,
+      "dated": 2019
+    },
+    "38024": {
+      "buildings": 6031,
+      "dated": 5992
+    },
+    "38027": {
+      "buildings": 4104,
+      "dated": 4074
+    },
+    "38029": {
+      "buildings": 1451,
+      "dated": 1444
+    },
+    "38030": {
+      "buildings": 1554,
+      "dated": 1551
+    },
+    "38033": {
+      "buildings": 2163,
+      "dated": 2155
+    },
+    "38037": {
+      "buildings": 3231,
+      "dated": 3228
+    },
+    "38045": {
+      "buildings": 1741,
+      "dated": 1735
+    },
+    "38047": {
+      "buildings": 2243,
+      "dated": 2229
+    },
+    "38053": {
+      "buildings": 3284,
+      "dated": 3276
+    }
+  },
+  "Lanzarote": {
+    "35004": {
+      "buildings": 10320,
+      "dated": 10284
+    },
+    "35011": {
+      "buildings": 3532,
+      "dated": 3529
+    },
+    "35019": {
+      "buildings": 4270,
+      "dated": 4208
+    },
+    "35024": {
+      "buildings": 7313,
+      "dated": 7243
+    },
+    "35028": {
+      "buildings": 5160,
+      "dated": 5150
+    },
+    "35029": {
+      "buildings": 2689,
+      "dated": 2669
+    },
+    "35034": {
+      "buildings": 3010,
+      "dated": 2943
+    }
+  },
+  "Tenerife": {
+    "38001": {
+      "buildings": 5879,
+      "dated": 5854
+    },
+    "38004": {
+      "buildings": 3105,
+      "dated": 3087
+    },
+    "38005": {
+      "buildings": 5809,
+      "dated": 5710
+    },
+    "38006": {
+      "buildings": 9700,
+      "dated": 9595
+    },
+    "38010": {
+      "buildings": 2683,
+      "dated": 2653
+    },
+    "38011": {
+      "buildings": 5331,
+      "dated": 5314
+    },
+    "38012": {
+      "buildings": 2064,
+      "dated": 2046
+    },
+    "38015": {
+      "buildings": 2190,
+      "dated": 2171
+    },
+    "38017": {
+      "buildings": 8435,
+      "dated": 8375
+    },
+    "38018": {
+      "buildings": 2292,
+      "dated": 2283
+    },
+    "38019": {
+      "buildings": 6440,
+      "dated": 6407
+    },
+    "38020": {
+      "buildings": 8098,
+      "dated": 8000
+    },
+    "38022": {
+      "buildings": 9140,
+      "dated": 8773
+    },
+    "38023": {
+      "buildings": 32308,
+      "dated": 32216
+    },
+    "38025": {
+      "buildings": 2769,
+      "dated": 2709
+    },
+    "38026": {
+      "buildings": 12452,
+      "dated": 12304
+    },
+    "38028": {
+      "buildings": 4312,
+      "dated": 4282
+    },
+    "38031": {
+      "buildings": 9737,
+      "dated": 9694
+    },
+    "38032": {
+      "buildings": 4621,
+      "dated": 4568
+    },
+    "38034": {
+      "buildings": 2014,
+      "dated": 2006
+    },
+    "38035": {
+      "buildings": 3471,
+      "dated": 3449
+    },
+    "38039": {
+      "buildings": 3793,
+      "dated": 3770
+    },
+    "38040": {
+      "buildings": 2161,
+      "dated": 2102
+    },
+    "38041": {
+      "buildings": 3110,
+      "dated": 3080
+    },
+    "38042": {
+      "buildings": 2158,
+      "dated": 2032
+    },
+    "38043": {
+      "buildings": 8010,
+      "dated": 7900
+    },
+    "38044": {
+      "buildings": 1485,
+      "dated": 1460
+    },
+    "38046": {
+      "buildings": 3556,
+      "dated": 3509
+    },
+    "38051": {
+      "buildings": 2954,
+      "dated": 2916
+    },
+    "38052": {
+      "buildings": 1281,
+      "dated": 1260
+    },
+    "38900": {
+      "buildings": 23881,
+      "dated": 23796
+    }
+  }
+}
