@@ -31,6 +31,7 @@ def tree(tmp_path, monkeypatch):
     monkeypatch.setattr(upload_r2, "MANIFEST", manifest)
     monkeypatch.setattr(upload_r2, "RELEASES", tmp_path / "releases")
     monkeypatch.setattr(upload_r2, "_moment", iter("123456789").__next__)       # faster than a second
+    monkeypatch.setattr(upload_r2, "online_md5", lambda key: None)
     sent = []
 
     def fake_put(path, bucket, prefix=""):
@@ -91,7 +92,7 @@ def test_what_points_at_a_file_goes_up_after_it_and_not_when_it_failed(tree, mon
     assert sent == ["y.tif"]
     out = capsys.readouterr().out
     assert "1 failed, and 2 that point at them were not sent" in out and "--allow-index" in out
-    assert json.loads(upload_r2.MANIFEST.read_text()) == online, "the server still has what it had"
+    assert json.loads(upload_r2.MANIFEST.read_text()) == online, "what waited is as it was"
 
     sent.clear()
     monkeypatch.setattr(upload_r2, "put", working)

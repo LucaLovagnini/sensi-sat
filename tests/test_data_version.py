@@ -7,6 +7,7 @@ the one function of `upload_r2.py` that uploads.
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import posixpath
@@ -20,10 +21,11 @@ from pathlib import Path
 import pystac
 import pytest
 
-from sensisat import catalog, data_version, layers
+from sensisat import catalog, data_version, layers, qa
 from sensisat.config import ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
+import build  # noqa: E402
 import publish  # noqa: E402
 import upload_r2  # noqa: E402
 
@@ -42,16 +44,17 @@ def test_the_data_is_the_version_it_is_named_after():
 def processed(tmp_path):
     """data/processed with one line of text for each file, named 2000-01-02."""
     folder = tmp_path / "processed"
-    for name in [*data_version.contents(), "catalog.json"]:
+    for name in data_version.contents():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(name)
+    (folder / "catalog.json").write_text('{"version": "2000-01-02"}')
     assert data_version.renew(folder, "2000-01-02")
     return folder
 
 
 def test_a_name_lasts_as_long_as_the_data(processed):
     assert not data_version.renew(processed)
-    (processed / "catalog.json").write_text("the same data in other words")
+    (processed / "catalog.json").write_text('{"version": "2000-01-02", "description": "other words"}')
     assert not data_version.renew(processed) and data_version.name(processed) == "2000-01-02"
 
 
@@ -60,7 +63,14 @@ def test_every_published_map_and_statistic_has_a_part_in_the_name(processed, cha
     (processed / changed).write_text("other data")
     assert data_version.problems(processed) == [f"{changed} has changed"]
     assert data_version.renew(processed) and data_version.name(processed) == TODAY
+    assert data_version.problems(processed) == [f"catalog.json says version 2000-01-02, not {TODAY}"]
+
+
+def test_a_catalogue_with_another_name_is_seen(processed):
+    """It is not in git, so a merge brings a new name and leaves the old catalogue."""
     assert data_version.problems(processed) == []
+    (processed / "loss-events" / "collection.json").write_text('{"version": "2000-01-01"}')
+    assert data_version.problems(processed) == ["loss-events/collection.json says version 2000-01-01, not 2000-01-02"]
 
 
 def test_a_map_file_under_a_new_name_is_seen_without_the_file(processed, monkeypatch):
@@ -92,17 +102,42 @@ def test_the_release_is_refused_when_the_data_is_not_what_its_name_says(tmp_path
 
 def test_a_build_names_the_data_and_says_the_name_in_the_catalogue(processed, monkeypatch):
     """Once more only if the name is new: the catalogue is written before the name is known."""
-    import build
+    said = _finishing(processed, monkeypatch)
+    assert build.finish([]) == 0 and said == ["sizes"]
+    (processed / "index.json").write_text("the name before")
+    (processed / "statistics" / "layers.json").write_text('{"other": {}}')
+    assert build.finish([]) == 0 and not (processed / "index.json").exists()
+    assert build.finish([], "2000-01-02.2") == 0
+    assert said[1:] == [({"other": {}}, TODAY), "checked", "checked", "sizes",
+                        ({"other": {}}, "2000-01-02.2"), "checked", "checked", "sizes"]
+
+
+@pytest.mark.parametrize("trouble, code", [("an island has no file", 1), ("an old file", 1), ("a check fails", 2)])
+def test_a_catalogue_written_for_its_name_is_checked_like_any_other(processed, monkeypatch, trouble, code):
+    """`--seam-only` once wrote it with no check: an island without a file was left out of it."""
+    said = _finishing(processed, monkeypatch, checks_pass=trouble != "a check fails")
+    if trouble == "an old file":
+        monkeypatch.setattr(build, "refuse_old_files", lambda rebuilding: True)
+    islands = '{"density-trend": {"Tenerife": {}}}' if trouble == "an island has no file" else "{}"
+    (processed / "statistics" / "layers.json").write_text(islands)
+    assert build.finish([]) == code and "sizes" not in said
+    assert ("checked" in said) == (code == 2)
+
+
+def _finishing(processed, monkeypatch, checks_pass=True) -> list:
+    """Let `build.finish` run in `processed`. Returns the list of what it does."""
     said = []
+
+    def check(path):
+        said.append("checked")
+        return qa.Gate("stub", "catalog", "-", checks_pass, 1, "stub")
     monkeypatch.setattr(build, "PROCESSED", processed)
     monkeypatch.setattr(build, "STATS_DIR", processed / "statistics")
     monkeypatch.setattr(build, "write_catalog", lambda stats: said.append((stats, data_version.name(processed))))
     monkeypatch.setattr(build, "write_sizes", lambda: said.append("sizes"))
-    assert build.finish([]) == 0 and said == ["sizes"]
-    (processed / "statistics" / "layers.json").write_text('{"other": "numbers"}')
-    assert build.finish([]) == 0
-    assert build.finish([], "2000-01-02.2") == 0
-    assert said[1:] == [({"other": "numbers"}, TODAY), "sizes", ({"other": "numbers"}, "2000-01-02.2"), "sizes"]
+    monkeypatch.setattr(build.qa, "stac_valid", check)
+    monkeypatch.setattr(build.qa, "assets_resolve", check)
+    return said
 
 
 def test_the_page_the_citation_file_and_the_catalogue_say_the_name():
@@ -145,12 +180,19 @@ def server(tmp_path, monkeypatch):
 
     def put(path, bucket, prefix=""):
         key = path.relative_to(upload_r2.DATA).as_posix()
+        if key == server.interrupted:
+            raise KeyboardInterrupt
         if key in server.broken:
             return path, False, "the connection was lost"
         online[key] = path.read_bytes()
         server.sent.append(key)
         return path, True, ""
     monkeypatch.setattr(upload_r2, "put", put)
+
+    def online_md5(key):
+        server.asked.append(key)
+        return hashlib.md5(online[key]).hexdigest() if key in online else None
+    monkeypatch.setattr(upload_r2, "online_md5", online_md5)
 
     def release(version: str, *, raster: str, page: str = "page", data: str | None = None):
         """What publish.py leaves in dist/: one layer, its map called archipelago-<raster>.tif."""
@@ -176,11 +218,11 @@ def server(tmp_path, monkeypatch):
         publish.keep_version(dist / "data")
 
     def upload() -> int:
-        server.sent = []
+        server.sent, server.asked = [], []
         return upload_r2.main()
 
     class server:
-        sent, broken = [], set()
+        sent, asked, broken, interrupted = [], [], set(), None
     server.online, server.release, server.upload, server.folder = online, release, upload, tmp_path
     return server
 
@@ -267,7 +309,7 @@ def test_an_index_that_names_a_map_nobody_has_is_not_sent(server, capsys):
     server.release("2000-01-01", raster="a")
     (server.folder / "dist" / "data" / LAYER / "archipelago-a.tif").unlink()
     assert server.upload() == 3 and server.online == {}
-    assert "not here and not recorded as online" in capsys.readouterr().out
+    assert "neither here nor online" in capsys.readouterr().out
 
 
 def test_after_a_failure_the_same_command_sends_the_rest(server):
@@ -278,6 +320,73 @@ def test_after_a_failure_the_same_command_sends_the_rest(server):
     server.broken = set()
     assert server.upload() == 0
     assert server.sent == ["statistics/layers.json", "index.json"]
+
+
+@pytest.mark.parametrize("at", ["catalog.json", "statistics/layers.json", "index.json"])
+def test_the_way_back_works_after_an_upload_that_was_interrupted(server, at):
+    """The record was written at the end only. Then the way back found nothing to send, and
+    said that all was well, while the server had half of the new release."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    before = {key: value for key, value in server.online.items() if not key.startswith("versions/")}
+    server.release("2000-01-02", raster="b")
+    server.interrupted = at
+    with pytest.raises(KeyboardInterrupt):
+        server.upload()
+    server.interrupted = None
+    kept, = (server.folder / "releases").iterdir()
+    shutil.rmtree(server.folder / "dist")
+    shutil.copytree(kept, server.folder / "dist")
+    assert server.upload() == 0
+    assert {key: server.online[key] for key in before} == before
+
+
+def test_a_copy_without_the_record_asks_the_server(server, capsys):
+    """The record is not in git. Another clone has none, and must refuse the same things."""
+    raster, version = f"{LAYER}/archipelago-a.tif", "versions/2000-01-01/statistics/version.json"
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    assert server.upload() == 0 and server.asked == [], "the record answers for what it knows"
+    before = dict(server.online)
+
+    upload_r2.MANIFEST.unlink()
+    (server.folder / "dist" / "data" / raster).write_text("another map")
+    assert server.upload() == 3 and server.asked == [raster, version] and server.online == before
+    assert f"{raster} is online with other contents" in capsys.readouterr().out
+    server.release("2000-01-01", raster="a", data="others")
+    assert server.upload() == 3 and server.online == before
+    assert "the data version 2000-01-01 is online with other data" in capsys.readouterr().out
+
+    # The way back in that clone has no map file: it is enough that the server has it.
+    server.release("2000-01-01", raster="a")
+    (server.folder / "dist" / "data" / raster).unlink()
+    assert server.upload() == 0 and raster not in server.sent
+    # With the file here again, it is the same one, and goes nowhere.
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0 and server.sent == []
+
+
+def test_a_half_made_copy_is_not_a_release(server, monkeypatch):
+    server.release("2000-01-01", raster="a")
+    copytree = shutil.copytree
+
+    def interrupted(source, target, *rest, **options):
+        copytree(source, target, *rest, **options)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(upload_r2.shutil, "copytree", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        server.upload()
+    assert [p for p in (server.folder / "releases").iterdir() if not p.name.startswith(".")] == []
+    monkeypatch.setattr(upload_r2.shutil, "copytree", copytree)
+    assert server.upload() == 0
+    kept, = (server.folder / "releases").iterdir()
+    assert (kept / "data" / "index.json").exists()
+
+
+def test_the_digest_is_the_one_the_live_server_gives(monkeypatch):
+    import prune_r2
+    monkeypatch.setattr(prune_r2, "head", lambda key: {"there": {"ETag": 'W/"abc"'}}.get(key))
+    assert upload_r2.online_md5("there") == "abc" and upload_r2.online_md5("elsewhere") is None
 
 
 def test_browsers_ask_for_the_index_every_time_and_keep_the_maps(monkeypatch):

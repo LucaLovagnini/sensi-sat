@@ -68,8 +68,12 @@ def renew(processed: Path, wanted: str | None = None) -> bool:
 def problems(processed: Path = PROCESSED) -> list[str]:
     """Why the data in `processed` is not the version its record names. A clone without the
     map files checks what it has: the statistics, and the names of the files."""
-    recorded = read(processed).get("files", {})
+    recorded, named = read(processed).get("files", {}), name(processed)
+    said = {n: json.loads((Path(processed) / n).read_text()).get("version")
+            for n in ("catalog.json", *(f"{layer}/collection.json" for layer in LAYERS))
+            if (Path(processed) / n).exists()}          # not in git: a merge can leave an old one
     here = _digests(Path(processed))
     return [f"{n} is not in {RECORD}" for n in contents() if n not in recorded] + \
            [f"{n} is in {RECORD} and is not published" for n in recorded if n not in contents()] + \
-           [f"{n} has changed" for n in here if n in recorded and here[n] != recorded[n]]
+           [f"{n} has changed" for n in here if n in recorded and here[n] != recorded[n]] + \
+           [f"{n} says version {version}, not {named}" for n, version in said.items() if version != named]

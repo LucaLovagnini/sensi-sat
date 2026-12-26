@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime
+import hashlib
 import json
 import shutil
 import subprocess
@@ -68,6 +69,38 @@ def caching(path: Path) -> str:
     return "public, max-age=31536000, immutable" if path.suffix == ".tif" else "no-cache"
 
 
+def online_md5(key: str) -> str | None:
+    """The MD5 digest of a file on the live server, which R2 gives as its ETag. None if it is not there."""
+    from prune_r2 import head
+    answer = head(key)
+    return None if answer is None else answer["ETag"].removeprefix("W/").strip('"')
+
+
+def ask_about_unrecorded(files: dict[str, str], recorded: dict[str, str], assets: list[str]) -> None:
+    """Add to `recorded` what must never be replaced, or must be there, and the record does not
+    know: another clone has no record, and an interrupted upload takes keys out. One question at a
+    time, and none in the usual case but for the files with a new name."""
+    for key in sorted({*files, *assets}):
+        known = key in recorded and not recorded[key].startswith("md5 ")       # that one had no file here
+        if known or not (key.endswith(".tif") or _is_version_record(key)):
+            continue
+        if there := online_md5(key):
+            here = DATA / key
+            same = here.exists() and hashlib.md5(here.read_bytes()).hexdigest() == there
+            recorded[key] = files[key] if same else f"md5 {there}"
+
+
+def _is_version_record(key: str) -> bool:
+    return key.startswith("versions/") and key.endswith(data_version.RECORD)
+
+
+def write_record(recorded: dict[str, str]) -> None:
+    """At once or not at all: an interruption must not leave half a record."""
+    part = MANIFEST.with_name(MANIFEST.name + ".part")
+    part.write_text(json.dumps(recorded, indent=1, sort_keys=True))
+    part.replace(MANIFEST)
+
+
 def refusals(files: dict[str, str], recorded: dict[str, str], assets: list[str]) -> list[str]:
     """Why these files must not go online. `files` and `recorded` are {key: digest}: what would
     be sent, and what the server holds. `assets` are the map files that index.json names."""
@@ -76,12 +109,12 @@ def refusals(files: dict[str, str], recorded: dict[str, str], assets: list[str])
            "Give the new file a new name: LayerSpec.mosaic_name in sensisat/layers.py"
            for key in changed if key.endswith(".tif")]
     for key in changed:
-        if key.startswith("versions/") and key.endswith(data_version.RECORD):
+        if _is_version_record(key):
             name = key.split("/")[1]
             day, _, nth = name.partition(".")
             why.append(f"the data version {name} is online with other data. Give this one its own name, python "
                        f"scripts/build.py --catalog-only --data-version {day}.{int(nth or 1) + 1}, and publish again")
-    return why + [f"index.json names {key}, which is not here and not recorded as online"
+    return why + [f"index.json names {key}, which is neither here nor online"
                   for key in assets if key not in files and key not in recorded]
 
 
@@ -97,11 +130,14 @@ def keep_release() -> None:
                 for f in folder.rglob("*") if f.is_file() and f.suffix != ".tif"}
 
     dist = DATA.parent
+    half = RELEASES / ".half-made"                   # `ls` does not show it
+    shutil.rmtree(half, ignore_errors=True)
     earlier = sorted(p for p in RELEASES.iterdir() if p.is_dir()) if RELEASES.exists() else []
     if earlier and contents(earlier[-1]) == contents(dist):
         return
     folder = RELEASES / _moment()
-    shutil.copytree(dist, folder, ignore=shutil.ignore_patterns("*.tif"))
+    shutil.copytree(dist, half, ignore=shutil.ignore_patterns("*.tif"))
+    half.rename(folder)
     print(f"  kept a copy of this release in {folder}")
 
 
@@ -159,18 +195,15 @@ def main() -> int:
                 return 3
     if args.prefix:
         print(f"uploading under prefix {args.prefix!r} — production keys untouched")
-    todo, now = [], {}
-    for f in files:
-        key = f.relative_to(DATA).as_posix()
-        now[key] = digest(f)
-        if known.get(key) != now[key]:
-            todo.append(f)
-
+    now = {f.relative_to(DATA).as_posix(): digest(f) for f in files}
     if not args.prefix:
         index = json.loads((DATA / "index.json").read_text())
-        if why := refusals(now, recorded, [layer["asset"] for layer in index["layers"].values()]):
+        assets = [layer["asset"] for layer in index["layers"].values()]
+        ask_about_unrecorded(now, recorded, assets)
+        if why := refusals(now, recorded, assets):
             print("REFUSING to upload, nothing was sent:\n  " + "\n  ".join(why))
             return 3
+    todo = [f for f in files if known.get(key := f.relative_to(DATA).as_posix()) != now[key]]
 
     mib = sum(f.stat().st_size for f in todo) / 1048576
     print(f"{len(files)} objects in {DATA}; {len(todo)} to upload ({mib:.1f} MiB)")
@@ -192,10 +225,14 @@ def main() -> int:
     done = 0
     for step in steps:
         if failed:
-            for f in step:
-                held.append(f.relative_to(DATA).as_posix())
-                now.pop(held[-1], None)         # the server still has the one recorded, if any
+            held += [f.relative_to(DATA).as_posix() for f in step]       # the server has them as recorded
             continue
+        if not args.prefix:
+            # From here until each has landed nobody knows what the server has. An upload that is
+            # interrupted must leave a record that says so, or the way back would skip them.
+            for f in step:
+                recorded.pop(f.relative_to(DATA).as_posix(), None)
+            write_record(recorded)
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for path, ok, msg in pool.map(lambda f: put(f, args.bucket, args.prefix), step):
                 key = path.relative_to(DATA).as_posix()
@@ -204,11 +241,9 @@ def main() -> int:
                       + ("" if ok else f"  — {msg}"))
                 if not ok:
                     failed.append(key)
-                    now.pop(key, None)          # never record an object that did not land
-                    recorded.pop(key, None)     # nor trust the record of the one before it
-
-    if not args.prefix:
-        MANIFEST.write_text(json.dumps({**recorded, **now}, indent=1, sort_keys=True))
+                elif not args.prefix:
+                    recorded[key] = now[key]
+                    write_record(recorded)
     if failed:
         waiting = f", and {len(held)} that point at them were not sent" if held else ""
         print(f"\n  {len(failed)} failed{waiting}. Run the same command again, --allow-index "

@@ -34,6 +34,7 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -116,8 +117,9 @@ def _get(url: str) -> str:
         return r.read().decode()
 
 
-def _exists(key: str) -> bool:
-    """True on 200, False ONLY on a confirmed 404; anything else stops the prune.
+def head(key: str):
+    """What the live server says of a file: its headers, or None ONLY on a confirmed 404.
+    Anything else stops the script (`upload_r2.py` asks too).
 
     It used to return False on any failure, so a 403 or a timeout read as "already
     gone" and a dry run could finish green having checked nothing (CodeRabbit,
@@ -127,16 +129,22 @@ def _exists(key: str) -> bool:
     """
     import urllib.error
 
-    req = urllib.request.Request(f"{LIVE}/{key}", method="HEAD", headers=HEADERS)
+    # The query makes it an address the CDN has not seen: it could hold an old answer, and it would
+    # keep a 404 for some minutes, in which a file sent straight after looked absent to the map.
+    req = urllib.request.Request(f"{LIVE}/{key}?asked={time.time_ns()}", method="HEAD", headers=HEADERS)
     try:
-        with urllib.request.urlopen(req, timeout=30):          # noqa: S310
-            return True
+        with urllib.request.urlopen(req, timeout=30) as answer:          # noqa: S310
+            return answer.headers
     except urllib.error.HTTPError as err:
         if err.code == 404:
-            return False
+            return None
         raise SystemExit(f"HEAD {key} answered {err.code}; refusing to guess whether it exists") from err
     except OSError as err:
         raise SystemExit(f"HEAD {key} failed ({err}); refusing to guess whether it exists") from err
+
+
+def _exists(key: str) -> bool:
+    return head(key) is not None
 
 
 def refusals(candidates: list[str], published: set[str], local_links: set[str],

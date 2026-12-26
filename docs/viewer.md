@@ -486,8 +486,9 @@ shows the one in `index.json`, so it is always the name of the numbers on screen
 |---|---|
 | the statistics or the name of a map file changed, and the version did not | `tests/test_data_version.py`, on every pull request |
 | a map file changed, and the version did not | the same test and `publish.py`, where the map files are |
-| other data under a name that is already online | `upload_r2.py` |
-| another map under the name of one that is online | `upload_r2.py` |
+| the catalogue says another version, because it is not in git | the same two |
+| other data under a name that is already online | `upload_r2.py`, which asks the server when its own record does not know |
+| another map under the name of one that is online | the same |
 
 To give a name by hand: `python scripts/build.py --catalog-only --data-version 2026-12-25.2`.
 
@@ -524,7 +525,8 @@ python scripts/upload_r2.py --allow-index   # only small files, and index.json l
 npx wrangler deploy                         # straight after
 ```
 
-If the upload of the release stopped halfway, that release is not in `releases/`, and the last folder is
+If the upload of the release stopped halfway, these steps are right too: the record says which files are
+in doubt, and they are sent. That release is not in `releases/`, and the last folder is
 the wanted one.
 
 - **Do not run `publish.py` in between.** It makes `dist/` again from the data that is being withdrawn.
