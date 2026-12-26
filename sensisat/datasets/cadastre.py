@@ -406,10 +406,6 @@ def _overlaps(a, b) -> bool:
 # ---------------------------------------------------------------------------
 # Is everything there? The reading compared with the last accepted one
 # ---------------------------------------------------------------------------
-#: The checksum of each file as it was counted, for `replaced_since_counted`.
-_counted: dict[str, int] = {}
-
-
 def count_buildings(code: str) -> dict[str, int]:
     """How many buildings the file of one municipality holds, and how many of them have a year.
 
@@ -418,7 +414,6 @@ def count_buildings(code: str) -> dict[str, int]:
     """
     gml = _whole_gml(code)
     text = gml.read_bytes()
-    _counted[code] = zlib.crc32(text)
     if not (buildings := text.count(b"<bu-ext2d:Building ")):
         raise ValueError(f"{gml} holds no buildings, and every municipality has some")
     return {"buildings": buildings, "dated": len(re.findall(rb":beginning>\d{4}", text))}
@@ -457,28 +452,38 @@ def _recorded() -> dict[str, dict[str, dict[str, int]]]:
     return json.loads(RECORD.read_text()) if RECORD.exists() else {}
 
 
+#: The files behind the last `on_disk`, and when each had last changed, just before it was read.
+_read: dict[Path, int | None] = {}
+
+
+def _last_change(path: Path) -> int | None:
+    """The time the system gives a file at every write (ctime). No program can set it, so a file
+    that was replaced and put back has another one. Reading or copying it does not count."""
+    return path.stat().st_ctime_ns if path.exists() else None
+
+
 def on_disk(islands: list[str]) -> dict[str, dict[str, dict[str, int]]]:
     """{island: {municipality: its counts}}. One that reaches two islands counts in full on both.
 
     Counts what the archives hold, unpacking them again where the files on disk are others.
     """
+    build_index()                               # made now, if it is not there
+    _read.clear()
+    _read[INDEX] = _last_change(INDEX)
     codes = {island: codes_for(island) for island in islands}
     counts = {}
-    _counted.clear()
     for code in sorted(set().union(*codes.values())):
         _check_archive(code)
         unpack(code)
+        _read[_gml(code)] = _last_change(_gml(code))
         counts[code] = count_buildings(code)
     return {island: {code: counts[code] for code in codes[island]} for island in islands}
 
 
-def replaced_since_counted(islands: list[str]) -> list[str]:
-    """The municipalities of these islands that are not as `on_disk` counted them last: another
-    file, or one that has left the index or come into it."""
-    listed = {code for island in islands for code in codes_for(island)}
-    return sorted(listed ^ _counted.keys() | {
-        code for code, checksum in _counted.items()
-        if not _gml(code).exists() or zlib.crc32(_gml(code).read_bytes()) != checksum})
+def changed_since_read() -> list[str]:
+    """The files that `on_disk` read and that have changed since: buildings of a municipality,
+    or the index that says which municipalities each island has."""
+    return [path.name for path, then in _read.items() if _last_change(path) != then]
 
 
 def changes(islands: list[str], now: dict | None = None) -> list[Change]:

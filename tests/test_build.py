@@ -236,7 +236,7 @@ def test_the_building_layer_built_alone_is_still_held_to_the_shared_grid(
 
     _measure(monkeypatch)
     monkeypatch.setattr(build, "refuse_changed_register", lambda islands: False)     # the downloads are not in git
-    monkeypatch.setattr("sensisat.datasets.cadastre.replaced_since_counted", lambda islands: [])
+    monkeypatch.setattr("sensisat.datasets.cadastre.changed_since_read", list)
     assert _run_main(monkeypatch, tmp_path, argv=["--layer", "buildings-dated"], build_one=build_one) == code
     out = capsys.readouterr().out
     assert out.count("grid-alignment     buildings-dated") >= 8
@@ -521,20 +521,14 @@ def test_a_file_changed_after_it_was_moved_stops_the_rest_of_the_move(earlier, m
     assert staging.complete(earlier.folder)
 
 
-def test_a_list_of_an_earlier_version_says_what_to_do(earlier, monkeypatch, capsys):
-    """It had only the old content of each file. The rest of the files are in the copy only."""
-    with monkeypatch.context() as during, pytest.raises(KeyboardInterrupt):
-        during.setattr(staging, "complete", lambda folder: staging.to_move(folder).exists() and _stops())
-        earlier()
-    swap = staging.to_move(earlier.folder)
-    names = json.loads(swap.read_text())
-    swap.write_text(json.dumps({**names, "moved": {name: old for name, (old, _) in names["moved"].items()}}))
-    before, copy = _files(earlier.folder), _files(staging.folder(earlier.folder))
+def test_a_list_of_an_older_version_says_what_to_do(earlier, capsys):
+    """It held one content of each file where there are two now, and ended in a traceback."""
+    staging.start(earlier.folder)
+    staging.to_move(earlier.folder).write_text(json.dumps({"gone": [], "moved": {"catalog.json": "0a1b"}}))
+    before = _files(earlier.folder)
     assert earlier() == 1
-    out = capsys.readouterr().out
-    assert f"Do not delete {staging.folder(earlier.folder)}" in out and "Move those that to-move.json names" in out
-    assert f"to the same place in {earlier.folder}. Then delete {staging.folder(earlier.folder)} and" in out
-    assert _files(earlier.folder) == before and _files(staging.folder(earlier.folder)) == copy
+    assert "Delete it and build the same layers again" in capsys.readouterr().out
+    assert _files(earlier.folder) == before
 
 
 def test_one_island_is_not_built_where_the_others_have_no_file(earlier, capsys):
@@ -573,17 +567,19 @@ def test_the_second_process_works_in_the_copy_and_holds_the_lock_too(tmp_path, m
     monkeypatch.setattr(build, "PROCESSED", folder)
     monkeypatch.setattr(build, "__file__", str(script))
     monkeypatch.setattr(sys, "argv", ["build.py"])
-    with staging.alone(folder) as lock:
-        second = Thread(target=build.work, args=[lock])
-        second.start()
-        while not (tmp_path / "says").exists() and second.is_alive():
-            time.sleep(0.05)
+    second = None
     try:
+        with staging.alone(folder) as lock:
+            second = Thread(target=build.work, args=[lock])
+            second.start()
+            while not (tmp_path / "says").exists() and second.is_alive():
+                time.sleep(0.05)
         with pytest.raises(BlockingIOError), staging.alone(folder):
             pass
     finally:
         (tmp_path / "end").touch()                                  # it runs until it is told to end
-        second.join()
+        if second and second.is_alive():
+            second.join()
     assert (tmp_path / "says").read_text() == str(staging.folder(folder))
     with staging.alone(folder):
         pass
@@ -608,7 +604,8 @@ def _register(monkeypatch, now: dict, accepted: dict, tmp_path) -> Path:
     monkeypatch.setattr(cadastre, "RECORD", record)
     monkeypatch.setattr(cadastre, "_check_archive", lambda code: None)
     monkeypatch.setattr(cadastre, "DEST", tmp_path / "register")
-    monkeypatch.setattr(cadastre, "replaced_since_counted", lambda islands: [])
+    monkeypatch.setattr(cadastre, "INDEX", tmp_path / "register" / "index.json")
+    monkeypatch.setattr(cadastre, "build_index", dict)
     monkeypatch.setattr(cadastre, "unpack", lambda code: None)
     monkeypatch.setattr(cadastre, "codes_for", lambda island: sorted(now))
     monkeypatch.setattr(cadastre, "count_buildings", now.__getitem__)
@@ -658,20 +655,20 @@ def test_the_accepted_register_is_built(seam, monkeypatch, tmp_path):
     assert built == [("buildings-dated", "Tenerife")]
 
 
-@pytest.mark.parametrize("moment", ["right after it is checked", "while it is drawn", "it leaves the index"])
+@pytest.mark.parametrize("moment", ["right after it is checked", "while it is drawn"])
 def test_a_register_replaced_while_the_build_runs_stops_it(seam, monkeypatch, tmp_path, capsys, moment):
     """The layer reads the files again after they were counted, so it could draw another reading."""
     from sensisat.datasets import cadastre
-    count, replaced = cadastre.count_buildings, cadastre.replaced_since_counted
+    count = cadastre.count_buildings
     _register(monkeypatch, {"38023": 1}, {"38023": 1}, tmp_path)
     monkeypatch.setattr(cadastre, "count_buildings", count)
-    monkeypatch.setattr(cadastre, "replaced_since_counted", replaced)
     gml = cadastre._gml("38023")
     gml.parent.mkdir(parents=True)
     gml.write_text("<bu-ext2d:Building ><x:beginning>1990</gml:FeatureCollection>")
     check = build.refuse_changed_register
 
     def replace():
+        time.sleep(0.02)                                            # some systems tell the time in steps of 4 ms
         gml.write_text(gml.read_text().replace("1990", "1991"))
 
     def checked(islands):
@@ -683,14 +680,12 @@ def test_a_register_replaced_while_the_build_runs_stops_it(seam, monkeypatch, tm
     def build_one(layer, island):
         if moment == "while it is drawn":
             replace()
-        elif moment == "it leaves the index":
-            monkeypatch.setattr(cadastre, "codes_for", lambda island: [])
         return {"layer": layer, "island": island, "gates": []}
     monkeypatch.setattr(build, "refuse_changed_register", checked)
     before = _files(tmp_path / "statistics")
     assert _run_main(monkeypatch, tmp_path, argv=["--layer", "buildings-dated", "--island", "Tenerife"],
                      build_one=build_one, write_mosaics=_forbidden) == 1
-    assert "the building register changed while the build ran: 38023" in capsys.readouterr().out
+    assert "changed while the build ran: A.ES.SDGC.BU.38023.building.gml. Build again" in capsys.readouterr().out
     assert _files(tmp_path / "statistics") == before
 
 

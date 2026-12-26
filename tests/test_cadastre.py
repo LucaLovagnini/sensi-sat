@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 import zipfile
 import zlib
 from pathlib import Path
@@ -246,26 +247,26 @@ def test_no_position_of_the_old_file_is_left_beside_the_new_one(register, monkey
     assert gml.read_text() == register["35001"] and not gml.with_suffix(".gfs").exists()
 
 
-def test_a_file_replaced_after_it_was_counted_is_named_even_with_the_same_counts(register) -> None:
-    cadastre.on_disk(["Gran Canaria"])
-    assert cadastre.replaced_since_counted(["Gran Canaria"]) == []
-    gml = cadastre._gml("35002")
-    gml.write_text(gml.read_text().replace("1990", "1991"))
-    cadastre._gml("35003").unlink()
-    assert cadastre.replaced_since_counted(["Gran Canaria"]) == ["35002", "35003"]
-    cadastre.on_disk(["Gran Canaria"])                              # unpacks both again, and counts those
-    assert cadastre.replaced_since_counted(["Gran Canaria"]) == []
+def test_a_file_that_changes_after_it_was_read_is_named(register) -> None:
+    """The buildings of a municipality, or the index: without a town in it, or with a town moved
+    to the other island, an island is drawn from other files than those that were counted."""
+    index = json.dumps(cadastre.build_index())
+    gml, name = cadastre._gml("35002"), "A.ES.SDGC.BU.35002.building.gml"
+    whole = gml.read_text()
 
+    def after(change) -> list[str]:
+        cadastre.on_disk(["Gran Canaria"])
+        assert cadastre.changed_since_read() == []
+        time.sleep(0.02)                                            # some systems tell the time in steps of 4 ms
+        change()
+        return cadastre.changed_since_read()
 
-def test_a_municipality_that_leaves_the_index_or_comes_into_it_is_named(register) -> None:
-    """Its file is as it was counted, and the island would be drawn without it."""
-    index = cadastre.build_index()
-    cadastre.on_disk(["Gran Canaria"])
-    cadastre.INDEX.write_text(json.dumps({code: entry for code, entry in index.items() if code != "35002"}))
-    assert cadastre.replaced_since_counted(["Gran Canaria"]) == ["35002"]
-    cadastre.on_disk(["Gran Canaria"])
-    cadastre.INDEX.write_text(json.dumps(index))
-    assert cadastre.replaced_since_counted(["Gran Canaria"]) == ["35002"]
+    assert after(lambda: gml.write_text(whole.replace("1990", "1991"))) == [name]
+    assert after(gml.unlink) == [name]
+    assert after(lambda: (gml.write_text("other buildings"), gml.write_text(whole))) == [name], "put back"
+    assert after(lambda: cadastre.INDEX.write_text(index.replace("35002", "35009"))) == ["index.json"]
+    cadastre.INDEX.unlink()
+    assert after(lambda: (cadastre.INDEX.unlink(), cadastre.build_index())) == ["index.json"], "made again"
 
 
 def test_a_province_that_answers_without_municipalities_stops_the_index(register, monkeypatch) -> None:
