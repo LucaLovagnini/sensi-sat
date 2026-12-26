@@ -84,9 +84,9 @@ select {
 input[type=range] { width: 100%; accent-color: var(--accent); }
 .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
 
-.warn { margin: 7px 0 0; font-size: 12px; color: #ffcf6b; line-height: 1.45; }
+.warn { margin: 0; font-size: 12px; color: #ffcf6b; line-height: 1.45; }
 .warn:empty { display: none; }
-.seam { margin: 6px 0 0; font-size: 12px; color: var(--seam); }
+.seam { margin: 0; font-size: 12px; color: var(--seam); }
 .seam:empty { display: none; }
 
 #legend { display: flex; flex-direction: column; gap: 6px; }
@@ -111,7 +111,6 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 
 /* The chart of the area on screen. The numbers and years are HTML, so that they keep their
    shape in a picture that is stretched to the width of the panel. */
-#caption { margin-top: 0; }
 #growth { font-size: 12px; }
 #growth[hidden] { display: none; }
 #growth h2 { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; }
@@ -276,7 +275,6 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #readout { border-top: none; padding-top: 0; }
   #legend { gap: 4px; }
   #readout .cap { font-size: 12px; }
-  .warn, .seam { margin-top: 0; }
   footer { margin-top: 0; }
 }
 

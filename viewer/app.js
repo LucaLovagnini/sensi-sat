@@ -1193,14 +1193,14 @@ function arrangePanel() {
   } else {
     el('layer-field').before(el('basemap-field'));
     yearRow.before(el('mode-note'));
-    yearRow.after(el('precision-note'), el('seam-note'));
-    footer.before(...blocks('legend', 'readout', 'caption', 'growth'));
+    footer.before(...blocks('readout', 'precision-note', 'seam-note', 'legend', 'caption', 'growth'));
   }
   if (document.activeElement !== focused && focused?.getClientRects().length) {
     focused.focus({preventScroll: !byKeyboard, focusVisible: byKeyboard});
   }
 }
 
+/* ------------------------------------------------------------------- wiring */
 /** What the play button is called at rest: the page says it, in its own language. */
 const playName = el('play').title;
 
@@ -1217,11 +1217,10 @@ function setPlaying(on) {
   button.title = on ? T.controls.stop : playName;
 }
 
-/* ------------------------------------------------------------------- wiring */
 function setLayer(name) {
+  state.layer = name;
   // It would go on under a layer without a slider, where the button to stop it is not shown.
   setPlaying(false);
-  state.layer = name;
   // The previous layer's measurement describes the previous layer. Clearing it makes
   // scope() fall back to the sum of this layer's published island figures — true, instant,
   // and replaced as soon as the view is measured. Keeping it would put one layer's

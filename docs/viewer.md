@@ -672,23 +672,24 @@ does not read Spanish: that a sentence says what the English says is judged by t
 who reviews the pull request.
 
 ## 9. On a phone, and the test in a real browser
-<!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84) @ 2026-12-25 -->
+<!-- figures: viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84); measured:the panel in Chromium at 1366 × 650 and 1280 × 800, in both languages, before and after the number moved, 2026-12-26 @ 2026-12-26 -->
 
 On a phone the panel used to open on the basemap buttons, the layer menu and a long note. The
 slider, the number and the legend came after them, so nobody saw them without scrolling. On a
 small screen the order is now: layer, year, number, the warning about the year if there is one,
 legend, the warning about a zoomed-out picture, chart, the other notes, basemap, links. A small
 screen is one up to 760 px wide or 500 px high, so a phone on its side counts too. A larger
-screen keeps the old order, with one change: the warning about a zoomed-out picture comes after
-the number. It comes and goes with the zoom, and above the number it moved it every time.
+screen keeps the old order, with one change: the number comes directly under the slider, before
+every warning and the legend, as on a phone. Above it, the warnings pushed it below the edge of a
+laptop's panel in "Added since", and moved it each time one of them came or went.
 
 - **The map keeps 40 % of an upright screen** and the panel takes 60 %, or 360 px if that is
   more: a short phone needs that much to show the number. The panel never takes more than 75 %,
   so that a page enlarged to twice its size still has a map.
 - **The layer's note is folded** behind a button that says it holds the layer's limits, on every
   screen lower than 1080 px. On a laptop, 1280 × 800, the number was 144 px below the edge of
-  the panel, and now it is in sight when a layer opens. In "Added since", the notes of that mode
-  stand between the slider and the number and can still push it down. From 1080 px of height up
+  the panel, and now it is in sight, in "Added since" too, down to 1366 × 650. At that height
+  what comes after the number, such as the legend, can need a scroll. From 1080 px of height up
   the note is open and there is no button, except where the screen is up to 760 px wide.
 - **The button is hidden until `app.js` can answer it.** Without the script, the note and the
   link in it are simply there.

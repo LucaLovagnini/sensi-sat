@@ -18,6 +18,7 @@ const SMALL_PHONE = {width: 360, height: 640, touch: true};
 const ON_ITS_SIDE = {width: 844, height: 390, touch: true};
 const DESKTOP = {width: 1280, height: 800};
 const TOUCH_LAPTOP = {...DESKTOP, touch: true};
+const LOW_LAPTOP = {width: 1366, height: 650};          // what a browser leaves of a screen 768 px high
 const TABLET = {upright: {width: 744, height: 1133}, across: {width: 1133, height: 744, touch: true}};
 const LARGE_DESKTOP = {width: 1920, height: 1080};      // high enough for the layer's note too
 // What is left of an upright phone when the page is enlarged to twice its size, and of a very
@@ -27,7 +28,8 @@ const SHORT_PHONE = {width: 320, height: 454, touch: true};
 const WIDE_PHONE = {...PHONE, wide: true}, WIDE_SMALL_PHONE = {...SMALL_PHONE, wide: true};
 const PHONES = {'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE, 'a small phone': SMALL_PHONE,
                 'a small phone with wide letters': WIDE_SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE};
-const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a laptop with a touch screen': TOUCH_LAPTOP, 'a large desktop': LARGE_DESKTOP};
+const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a low laptop': LOW_LAPTOP,
+                 'a laptop with a touch screen': TOUCH_LAPTOP, 'a large desktop': LARGE_DESKTOP};
 /** The same screens, in every language: Spanish needs more room than English. */
 const inSpanish = (screens) => Object.fromEntries(Object.entries(screens)
   .map(([name, screen]) => [`${name}, in Spanish`, {...screen, language: 'es'}]));
@@ -141,9 +143,6 @@ for (const [name, screen] of both(SCREENS)) {
         assert.deepEqual(await hidden(page, [...wanted, ...legend]), [], id);
         assert.deepEqual(await tooWide(page), [], id);
         if (UNTIMED.includes(id) || id === 'density-trend') continue;
-        // On a desktop the notes of this mode stand between the slider and the number, and
-        // can push it below the edge.
-        if (!screen.touch || screen.width === TOUCH_LAPTOP.width) continue;
         await page.click('#viewmodes [data-mode=since]');
         assert.deepEqual(await hidden(page, screen.height === PHONE.height ? [...wanted, '#legend'] : wanted), [], `${id}, Added since`);
       }
@@ -747,6 +746,7 @@ test('the mouse with Alt and Shift does not turn the map, and no button is there
   assert.equal(await page.evaluate(() => window.sensisat.map.getView().getRotation()), 0);
   assert.equal(await page.locator('.ol-rotate').count(), 0);
 }));
+
 for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   const [play, stopIt] = screen.language ? ['Reproducir los años', 'Detener'] : ['Play through the years', 'Stop'];
   test(`${name}: the round button is called "${stopIt}" while the years play`, () => openMap(screen, async (page) => {
@@ -790,7 +790,6 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     }
   }));
 }
-
 
 test('the Spanish map says nothing in English, and calls each layer what its page calls it', () =>
   openMap({...LARGE_DESKTOP, language: 'es'}, async (page) => {
