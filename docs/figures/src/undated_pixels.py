@@ -5,6 +5,10 @@ any year. The roads hypothesis failed (analysis 11). This figure lets a human lo
 the class over satellite imagery for one island, its patch-size distribution against
 the dated class, and close-ups of the largest clusters.
 Run:  python docs/figures/src/undated_pixels.py [island]
+
+Do not draw Gran Canaria's again over the committed image. That one shows the release of WSF
+Tracker up to January 2026, which its producer deleted in December 2026 (issue #58). A later
+release gives other areas and patch counts than the image and the documents that cite it.
 """
 
 from __future__ import annotations

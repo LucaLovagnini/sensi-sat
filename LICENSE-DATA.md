@@ -25,11 +25,10 @@ separately (MIT, see `LICENSE`).
   Vantor, Earthstar Geographics, HERE, Garmin, © OpenStreetMap contributors and the
   GIS user community); they are shown under Esri's terms for static maps, which
   require that credit, and are **not** covered by CC BY 4.0. Our own layers drawn
-  over them are. (The committed images' footers still say the basemap was
-  "streamed, not stored", which is true of the map, not of a saved image. The scripts
-  in `docs/figures/src/` now print Esri's own credit and this exclusion instead; the
-  images carry it from their next regeneration, which needs the raw data and Esri's
-  tiles.)
+  over them are. The first two images carry the credit and this exclusion in their
+  footer. The third has an older footer, which says only "Esri World Imagery
+  (streamed)": it cannot be drawn again, because the producer has deleted the release
+  of WSF Tracker that it shows. The credit above holds for it all the same.
 - **The island outlines** come from OpenStreetMap under the Open Database Licence;
   see the next section.
 

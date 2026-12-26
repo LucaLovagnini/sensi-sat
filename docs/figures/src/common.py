@@ -19,22 +19,24 @@ from sensisat.config import (
     ESRI_SATELLITE as ESRI_SAT,
     FIGURES as FIG,
     HTTP_HEADERS as UA,
-    ISLAND_BBOX,
     RAW,
     ROOT,
-    pixel_area_m2,
 )
 from sensisat.datasets import wsf
 from sensisat.raster import area_km2, read_window, row_areas_m2, to_web_mercator
 from sensisat.tiles import basemap_window, mosaic, tile_bounds_3857, tile_xy
 
 DATA = RAW / "wsf_evolution"
-GC_BBOX = ISLAND_BBOX["Gran Canaria"]
+#: The box these figures were drawn with on 2026-09-19, in degrees: west, south, east,
+#: north. Not `ISLAND_BBOX`, which is wider and adds a kilometre of settled squares: the
+#: figures, and docs/concepts.md beside them, state what is inside this one.
+GC_BBOX = (-15.87, 27.71, -15.33, 28.20)
 GRAN_CANARIA_TILES = [(-16, 26), (-16, 28)]
 
-# A WSF Evolution pixel is 0.00026949 deg square: ~29.9 m north-south but only
-# ~26.4 m east-west at 28 N, so ~790 m2 rather than the nominal 900 m2.
-PX_AREA_M2 = pixel_area_m2(0.00026949458523585647, 27.95)
+# A WSF Evolution pixel is 0.00026949 deg square: ~30 m north-south but only ~26.5 m
+# east-west at 28 N, so ~793 m2 rather than the nominal 900 m2. The value of 2026-09-19,
+# kept for the same reason; new code passes a transform to `km2`.
+PX_AREA_M2 = 793.0
 
 # The basemap credits are the providers' own strings (each service's copyrightText,
 # read 2026-12-01; the same ones viewer/app.js shows). The map streams these tiles, but
