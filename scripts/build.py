@@ -422,9 +422,10 @@ def accept_register(islands: list[str], named: list[str]) -> int:
     from sensisat.datasets import cadastre
 
     try:
-        for change in cadastre.changes(islands):
+        now = cadastre.on_disk(islands)             # once: what is shown is what is written
+        for change in cadastre.changes(islands, now):
             print(f"  {change}")
-        refused = cadastre.accept(islands, named)
+        refused = cadastre.accept(islands, named, now)
     except Exception as exc:
         print(f"  REFUSED: the building register is not complete. {type(exc).__name__}: {exc}")
         return 1
@@ -517,12 +518,12 @@ def _missing_rasters() -> list[str]:
 
 def main() -> int:
     args = arguments()
-    if args.accept_cadastre is not None:
-        return accept_register(args.island or sorted(ISLAND_BBOX), args.accept_cadastre)
     if IN_STAGING:
         return run(args)
     try:
         with staging.alone(PROCESSED) as lock:
+            if args.accept_cadastre is not None:
+                return accept_register(args.island or sorted(ISLAND_BBOX), args.accept_cadastre)
             program = code_hash()                       # before the copy, which takes a moment
             if staging.complete(PROCESSED):
                 print(f"  the last build was interrupted while its files moved into {PROCESSED}: moved the rest")
@@ -652,6 +653,7 @@ def run(args: argparse.Namespace) -> int:
         return 1
     if refuse_missing_islands(chosen_layers, chosen_islands):
         return 1
+    from sensisat.datasets import cadastre
     if "buildings-dated" in chosen_layers and refuse_changed_register(chosen_islands):
         return 1
 
@@ -675,6 +677,12 @@ def run(args: argparse.Namespace) -> int:
     if failed_builds:
         # The others are built all the same, to name every failure at once.
         print(f"  INCOMPLETE: {len(failed_builds)} layer build(s) FAILED: {', '.join(failed_builds)}")
+        return 1
+
+    if "buildings-dated" in chosen_layers and (changed := cadastre.changed_since_read()):
+        # The check above counted one reading, and the layer read the files again.
+        print(f"  REFUSED: the building register changed while the build ran: {', '.join(changed)}. "
+              "Build again: that is enough, and it checks the register from the start")
         return 1
 
     # Outputs first, then the gates — two of them (the COG check aside) can only be
