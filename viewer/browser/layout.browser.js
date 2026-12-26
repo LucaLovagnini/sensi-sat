@@ -772,6 +772,13 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a phone on its s
   });
 }
 
+for (const [language, name] of [['en', 'Data version 2000-01-02.'], ['es', 'Versión de los datos: 2000-01-02.']]) {
+  test(`the map says which version of the data it shows, from the file it read (${language})`, () =>
+    openMap({...DESKTOP, language}, async (page) => {
+      assert.ok((await page.locator('footer').innerText()).includes(name));
+    }));
+}
+
 test('two fingers zoom the map, and nothing turns it', () => openMap(PHONE, async (page) => {
   const view = () => page.evaluate(() => {
     const now = window.sensisat.map.getView();

@@ -616,31 +616,23 @@ def reload() -> None:
 # --- the version a citation names --------------------------------------------
 
 def data_version(language: str = "en") -> str:
-    """What a reader should cite: the package version and the date the published
-    statistics were last committed — the only dated, versioned record of a build.
-    (The rasters carry no build date; the STAC items record the software version.)
-    Falls back to the statistics file's modification date where git is unavailable."""
-    import subprocess
-    from importlib.metadata import PackageNotFoundError, version
-    try:
-        v = version("sensisat")
-    except PackageNotFoundError:
-        v = "0.1.0"
-    # Git exports GIT_DIR (and friends) to hooks; inherited, it makes `git` treat the
-    # cwd as the work-tree root, the log comes back empty, and the mtime fallback
-    # below silently supplies the checkout date instead. Let git find the repo itself.
-    import os
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    try:
-        date = subprocess.run(["git", "log", "-1", "--format=%cs", "--", str(STATS)],
-                              cwd=STATS.parents[2], env=env,
-                              capture_output=True, text=True, check=True).stdout.strip()
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        date = ""
-    if not date:
-        import datetime as dt
-        date = dt.date.fromtimestamp(STATS.stat().st_mtime).isoformat()
-    return f"sensisat {v}, {'datos del' if language == 'es' else 'data of'} {date}"
+    """What a reader should cite: the version of the data (`sensisat/data_version.py`)."""
+    from . import data_version as versions
+    return f"{'versión de los datos:' if language == 'es' else 'data version'} {versions.name()}"
+
+
+def data_version_link(language: str = "en") -> str:
+    """Where the files of this version start, and still will when there is a newer one."""
+    from . import data_version as versions
+    kept = f"versions/{versions.name()}/catalog.json"
+    starts = "empiezan en" if language == "es" else "start at"
+    return f'{starts} <a href="https://data.sensisat.org/{kept}">{kept}</a>'
+
+
+def citation_fields() -> str:
+    """The two lines of CITATION.cff that change with the data."""
+    from . import data_version as versions
+    return f'version: "{versions.name()}"\ndate-released: "{versions.name()[:10]}"'
 
 
 # --- formatting ------------------------------------------------------------

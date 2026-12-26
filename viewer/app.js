@@ -228,6 +228,7 @@ async function loadCatalog(signal) {
     // never work the value out for itself (CLAUDE.md #2), so its absence disables
     // the counting path rather than licensing a guess.
     state.areaTable = index.ground_area || null;
+    state.version = index.version;
     const out = {};
     for (const [id, layer] of Object.entries(index.layers)) {
       // One asset per layer: the map draws the whole archipelago from a single COG,
@@ -259,6 +260,7 @@ async function loadCatalogFromStac(signal) {
     } catch { /* try the next layout */ }
   }
   if (!root) throw new Error(T.status.catalogueNotFound(DATA_CANDIDATES));
+  state.version = root.version;
   const out = {};
   for (const link of root.links.filter((l) => l.rel === 'child')) {
     const colUrl = resolve(rootUrl, link.href);
@@ -1651,6 +1653,12 @@ async function copyLink() {
 
 function init(catalog) {
   state.catalog = catalog;
+  // The name to cite, from the file the numbers come from. An index.json or an index.html
+  // from before 2026-12-26 has none, and then the line stays hidden.
+  if (state.version && el('version')) {
+    el('version').textContent = state.version;
+    el('version').parentElement.hidden = false;
+  }
   const layerSel = el('layer');
 
   // The readout follows the map. `moveend` rather than `change:center` because a

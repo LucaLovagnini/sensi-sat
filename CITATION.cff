@@ -1,0 +1,16 @@
+# What GitHub's "Cite this repository" button shows. The version and the date are written by
+# scripts/sync_docs.py, as the figures in the documents are.
+cff-version: 1.2.0
+message: "If you use SensiSat's maps or numbers, cite the version of the data you used. LICENSE-DATA.md names the sources to credit."
+type: dataset
+title: "SensiSat — urban expansion in the Canary Islands, 1900–2026"
+authors:
+  - family-names: Lovagnini
+    given-names: Luca
+# [[[cog cog.outl(f.citation_fields()) ]]]
+version: "2026-12-25"
+date-released: "2026-12-25"
+# [[[end]]]
+url: "https://sensisat.org"
+repository-code: "https://github.com/LucaLovagnini/sensi-sat"
+license: CC-BY-4.0
