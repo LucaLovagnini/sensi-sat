@@ -154,19 +154,44 @@ test('era-b cannot be asked for growth from before its July-2016 baseline', () =
   // being a one-line expression, this fails and says so.
   const m = CODE.match(/const toEpoch = (\(\w+\) => [^;]+);/);
   assert.ok(m, 'toEpoch is no longer the one-line rule this test knows how to read');
-  const toEpoch = new Function('return ' + m[1])();
+  const toEpoch = new Function('lastEpoch', 'return ' + m[1])(21);
 
   assert.equal(toEpoch(1900), 1, 'a year before the series clamps to the baseline');
   assert.equal(toEpoch(2016), 1, 'the baseline itself is epoch 1');
   assert.equal(toEpoch(2016.5), 1);
   assert.equal(toEpoch(2017), 2, 'the first epoch that can hold growth');
-  assert.equal(toEpoch(2026), 20, 'the last published epoch');
-  assert.equal(toEpoch(2100), 20, 'and it does not run off the end either');
+  assert.equal(toEpoch(2026), 20);
+  assert.equal(toEpoch(2026.5), 21, 'the last published epoch');
+  assert.equal(toEpoch(2100), 21, 'and it does not run off the end either');
   // The step is half a year, the layer's own cadence: epoch 6 is 2019.0 and epoch 7
   // is 2019.5. It ROUNDS rather than truncating, so a slider sitting between two
   // epochs picks the nearer one instead of always the older.
   assert.equal(toEpoch(2019), 6);
   assert.equal(toEpoch(2019.4), 7);
+});
+
+/** The layer's end and the frame it opens on, for one published index. */
+function openTracker(entry) {
+  const LAYERS = {'settlement-era-b': {kind: 'epoch', min: 2016.5}};
+  const state = {catalog: {'settlement-era-b': entry}};
+  const source = CODE.match(/const toEpoch = [^;]+;/)[0];
+  const nothing = () => {}, node = {querySelectorAll: () => []};
+  const run = new Function('LAYERS', 'state', 'el', 'scopeToken', 'moveTimer', 'buildPeriodControl', 'syncTimeControls',
+    'showLayer', `let lastEpoch = 1; ${source} ${functionSource('followTracker')}; ${functionSource('setLayer')};
+    followTracker(state.catalog); setLayer('settlement-era-b');
+    return {max: LAYERS['settlement-era-b'].max, opens: toEpoch(state.year), since: toEpoch(state.sinceYear)};`);
+  return run(LAYERS, state, () => node, 0, 0, nothing, nothing, nothing);
+}
+
+test('the settlement layer from 2016 opens on its newest map, whichever release is published', () => {
+  const upTo = (n) => ({extent_by_epoch: Object.fromEntries(Array.from({length: n}, (_, i) => [i + 1, i]))});
+  // A year rounded down would open the layer up to July 2026 on January 2026.
+  assert.deepEqual(openTracker({stats: upTo(21)}), {max: 2026.5, opens: 21, since: 10});
+  // The index.json of the release before, still in a cache: the slider ends where its data does.
+  assert.deepEqual(openTracker({stats: upTo(20)}), {max: 2026, opens: 20, since: 10});
+  // Without index.json the statistics are only on the islands.
+  assert.equal(openTracker({stats: {}, islands: {a: {stats: upTo(21)}, b: {stats: upTo(21)}}}).opens, 21);
+  assert.ok(!/Math\.min\(2\d\b|hi: 2\d\b/.test(CODE), 'the number of the last map is typed again');
 });
 
 test('the first paint sums the islands the same way the far regime does', () => {
