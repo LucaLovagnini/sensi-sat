@@ -1,12 +1,12 @@
 {
   "mosaic_bytes": {
-    "buildings-dated": 13966206,
-    "covered-agriculture": 1895546,
-    "density-current": 13127118,
-    "density-trend": 6400491,
-    "loss-events": 1957682,
-    "settlement-era-a": 6919838,
-    "settlement-era-b": 4936388
+    "buildings-dated": 13966292,
+    "covered-agriculture": 1895630,
+    "density-current": 12854503,
+    "density-trend": 6496371,
+    "loss-events": 1959134,
+    "settlement-era-a": 6843918,
+    "settlement-era-b": 4849013
   },
-  "published_bytes": 50049431
+  "published_bytes": 49715321
 }

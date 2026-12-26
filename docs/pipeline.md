@@ -262,7 +262,7 @@ GDAL's own reprojection of each original tile, which does not use our reader, at
 of every island. The percentages equal the blend worked out by hand.
 
 ### WSF Tracker: our copy, and moving to a newer release
-<!-- figures: scripts/analysis_28_tracker_2607.py; docs/figures/data/seam_2607.csv; sensisat/datasets/wsf_tracker.py; measured:both releases on the same grid through our own layer code, 2026-12-26 (issue #58) @ 2026-12-26 -->
+<!-- figures: scripts/analysis_28_tracker_2607.py; docs/figures/data/seam_2607.csv; docs/figures/data/wsf_tracker_releases.csv; docs/figures/data/wsf_tracker_dropped.csv; sensisat/datasets/wsf_tracker.py; measured:both releases on the same grid through our own layer code, 2026-12-26 (issue #58) @ 2026-12-26 -->
 
 Its producer publishes a release about twice a year and deletes the one before. So the build
 reads a copy of our own, `data/raw/wsf_tracker/World_WSF_2607/`, and checks its values against
@@ -276,9 +276,9 @@ January 2026) to this one (up to July 2026), inside the islands and without gree
 |---|---:|
 | settled land, before → after | 262.48 → 254.99 |
 | no longer called built | 11.02 |
-| of it, from the first map, July 2016 | 8.93 |
+| of it, from the first map, July 2016 | 8.92 |
 | added to the same dates | 3.12 |
-| the same land with another date | 0.85 |
+| the same land with another date | 0.90 |
 | the new half-year | 0.41 |
 | the places of the layer to 2015 | 239.06 → 232.67 |
 
@@ -571,10 +571,10 @@ for name, ours, m0 in rows:
 | layer | archipelago | independent M0 figure |
 |---|---|---|
 | `buildings-dated` | **101.98 km²** (by 2020) | 100.3 km² — agrees to **1.017×** |
-| `density-trend` | **152.87 km²** (2020) | 152.9 km² — differs by 0.03 km² |
+| `density-trend` | **153.08 km²** (2020) | 152.9 km² — differs by 0.18 km² |
 | `density-current` | 320.9 km² masked / 342.1 incl. greenhouses | 341.5 km² sealed |
-| `settlement-era-a` | 239.1 km² (2016 baseline, masked) | — (M0 measured another release of WSF Tracker) |
-| `settlement-era-b` | 262.5 km² masked / 305.2 unmasked — the 42.8 km² gap is the greenhouses | — |
+| `settlement-era-a` | 232.7 km² (2016 baseline, masked) | — (M0 measured another release of WSF Tracker) |
+| `settlement-era-b` | 255.0 km² masked / 296.3 unmasked — the 41.3 km² gap is the greenhouses | — |
 | `covered-agriculture` | 63.3 km² (27.1 on Gran Canaria alone) | — |
 | `loss-events` | 167.2 km² of change-layer built-up | — |
 <!--[[[end]]]-->
@@ -747,7 +747,7 @@ assembled, and moves automatically if that predicate ever changes.
 M2's plan asked for the published output to stay in **single-digit MiB**. The total is
 
 <!--[[[cog cog.out("**" + km2(f.size_published(), 1) + " MiB**") ]]]-->
-**47.7 MiB**
+**47.4 MiB**
 <!--[[[end]]]-->
 
 That target was set before the sealing layer had been measured, and it is worth
@@ -763,9 +763,9 @@ cog.outl(f"| **total published** | **{km2(f.size_published(), 1)}** |")
 ]]]-->
 | | MiB |
 |---|---|
-| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **34.4** |
-| `density-current` — the sealing map itself | 12.5 |
-| **total published** | **47.7** |
+| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **34.3** |
+| `density-current` — the sealing map itself | 12.3 |
+| **total published** | **47.4** |
 <!--[[[end]]]-->
 
 **It was 54.1 MiB when M2 closed and 60.2 MiB when the figure gate shipped.** Two

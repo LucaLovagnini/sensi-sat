@@ -47,7 +47,7 @@ for source, counts, value in [
 | CORINE 2018 | "artificial surfaces", incl. quarries and sports grounds | 469.5 |
 | WSF Evolution | 30 m pixels containing any settlement | 376.9 |
 | Copernicus Imperviousness | m² sealed by anything, incl. roads and paving | 341.5 |
-| WSF Tracker | 10 m pixels containing any settlement up to January 2026, many greenhouses included | 305.2 |
+| WSF Tracker | 10 m pixels containing any settlement up to July 2026, many greenhouses included | 296.3 |
 | Copernicus Impervious Built-Up | 10 m pixels containing buildings | 259.3 |
 | GHSL | m² of built surface | 152.9 |
 | Spanish cadastre, as summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0) | building footprints | 100.3 |

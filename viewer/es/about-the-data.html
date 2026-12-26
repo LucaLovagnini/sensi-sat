@@ -315,15 +315,15 @@
       <tr role="row">
       <!-- en 6a1b79b3 c9958ed6: WSF Tracker (satellite, German Aerospace Center and MindEarth) -->
       <td role="cell">WSF Tracker (satélite, Centro Aeroespacial Alemán y MindEarth)</td>
-      <!-- en 8f627b14 bcc84bbe: 10 m squares with any settlement in them, up to {cog.out(f.tracker_until() + ".") → January #.} Many greenhouses are counted too -->
+      <!-- en a203709e d323224c: 10 m squares with any settlement in them, up to {cog.out(f.tracker_until() + ".") → July #.} Many greenhouses are counted too -->
       <td role="cell">cuadrados de 10&nbsp;m en los que hay algo de zona construida, hasta
         <!--[[[cog cog.out(f.tracker_until(language="es") + ".") ]]]-->
-        enero de 2026.
+        julio de 2026.
         <!--[[[end]]]-->
         Cuenta también muchos invernaderos</td>
       <!-- en 586a7241 197b8a5e: <em>Settlement extent 2016 →</em>, and <em>Settlement extent to 2015</em> for the places -->
       <td role="cell"><em>Zonas construidas, 2016 →</em>, y <em>Zonas construidas hasta 2015</em> para los lugares</td><td class="num" role="cell"><!--[[[cog cog.out(km2(f.tracker_with_greenhouses(), 1)) ]]]-->
-      305,2
+      296,3
         <!--[[[end]]]--></td></tr>
       <tr role="row">
       <!-- en acf88b02 777fdadc: Copernicus Impervious Built-Up (satellite, EU) -->
@@ -366,7 +366,7 @@
   <!--[[[end]]]-->
   km² de edificios y
   <!--[[[cog cog.out(km2(area("density-current"))) ]]]-->
-  320,95
+  320,92
   <!--[[[end]]]-->
   km² de <em>suelo sellado</em> (o impermeabilizado): terreno cubierto por cualquier cosa que el agua no puede
   atravesar, como edificios, carreteras y pavimento. Las dos cifras son ciertas: miden cosas distintas, y
@@ -389,11 +389,11 @@
     <li><strong>Zonas construidas, 2016 →: menos que en la <a href="#table-2">tabla 2</a></strong> (la fila de WSF
     Tracker), por la misma razón. La capa tiene unos
     <!--[[[cog cog.out(km2(area("settlement-era-b"), 1)) ]]]-->
-    262,5
+    255,0
     <!--[[[end]]]-->
     km², porque se quitan unos
     <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1)) ]]]-->
-    42,8
+    41,3
     <!--[[[end]]]-->
     km² de invernaderos.</li>
   </ul>
@@ -548,7 +548,7 @@
   assert n == 5, f"the prose says 'five main islands' but the criterion selects {n}"
   cog.out(f"{lo:.0f}–{hi:.0f} %")
   ]]]-->
-  26-52 %
+  28-52 %
   <!--[[[end]]]--></strong>
   menos de terreno en zonas construidas que WSF Evolution. No se demolió nada. La mayor parte de la diferencia se debe al
   tamaño de los cuadrados: un cuadrado cuenta entero aunque solo tenga construida una esquina, así que
@@ -634,11 +634,11 @@
   <!-- en 3476e18f 8359eb2d: In all the islands, the violet part is <strong>{cog.out(f"{f.undated_share():.0f} %")}</strong> of the settled land in this layer: {cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².")} Most of it is places that WSF Evolution missed. We do not guess the year. Land with no year has its own colour, and it stays on the screen whatever year you choose. The “Added since” view hides it, because we cannot say when it was added. -->
   <p>En el conjunto de las islas, la parte violeta es el
   <strong><!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
-  36 %
+  35 %
   <!--[[[end]]]--></strong>
   del terreno en zonas construidas de esta capa:
   <!--[[[cog cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².") ]]]-->
-  87 km².
+  82 km².
   <!--[[[end]]]-->
   La mayor parte de ese
   terreno son lugares que WSF Evolution no detectó. No se intenta adivinar el año. El terreno sin año tiene
@@ -791,7 +791,7 @@
   Entre 2021 y 2024 se perdieron
   <strong>0,060&nbsp;km²</strong> de suelo construido dentro de la colada, la mayor parte de los
   <!--[[[cog cog.out(km2(f.lost_cover(), 3)) ]]]-->
-  0,094
+  0,096
   <!--[[[end]]]-->
   km² perdidos en todas las islas en esos años.</p>
 
@@ -825,7 +825,7 @@
   <!--[[[end]]]-->
   km² de parcelas con invernadero, y WSF Tracker, el conjunto de datos en que se basa la capa de zonas construidas desde 2016, marca como construido el
   <strong><!--[[[cog cog.out(f"{f.greenhouse_flagged_share('Gran Canaria'):.1f} %") ]]]-->
-  72,6 %
+  69,0 %
   <!--[[[end]]]--></strong>
   de ese terreno. La edición de 2021 de Copernicus Impervious Built-Up marcaba solo el
   <strong>9,5&nbsp;%</strong>.</p>
@@ -833,11 +833,11 @@
   <!-- en ba8d00e4 8927b49d: If we left the greenhouses in, they would add {cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2", "Gran Canaria"), 1))} km² to the settled land of Gran Canaria in the layer <em>Settlement extent 2016 →</em>, and {cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1))} km² to that of all the islands. If we deleted them, we would hide ground that really is covered, which matters if you study habitats. So we <strong>take them out of the settlement and sealed-surface layers and publish them separately</strong>, where you can study them on their own. -->
   <p>Si los invernaderos se dejaran dentro, añadirían
   <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2", "Gran Canaria"), 1)) ]]]-->
-  19,6
+  18,7
   <!--[[[end]]]-->
   km² al terreno en zonas construidas de Gran Canaria en la capa <em>Zonas construidas, 2016 →</em>, y
   <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1)) ]]]-->
-  42,8
+  41,3
   <!--[[[end]]]-->
   km² al del conjunto de las islas. Si se borraran, se ocultaría terreno que está cubierto de
   verdad, algo que importa a quien estudia los hábitats. Por eso <strong>se quitan
@@ -868,49 +868,49 @@
       <!-- en d7496e73 d2acc1aa same: La Gomera -->
       <td>La Gomera</td><td class="num">72,8&nbsp;%</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'La Gomera'):.1f} %") ]]]-->
-21,5 %
+22,6 %
 <!--[[[end]]]-->
       </td></tr>
       <tr>
       <!-- en 923056e5 3d2fe926 same: La Palma -->
       <td>La Palma</td><td class="num">74,5&nbsp;%</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'La Palma'):.1f} %") ]]]-->
-36,7 %
+36,9 %
 <!--[[[end]]]-->
       </td></tr>
       <tr>
       <!-- en a9bde39a 0bf4872f same: El Hierro -->
       <td>El Hierro</td><td class="num">75,0&nbsp;%</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'El Hierro'):.1f} %") ]]]-->
-24,1 %
+24,8 %
 <!--[[[end]]]-->
       </td></tr>
       <tr>
       <!-- en fcd4af62 f0d5693b same: Gran Canaria -->
       <td>Gran Canaria</td><td class="num">58,4&nbsp;%</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Gran Canaria'):.1f} %") ]]]-->
-68,0 %
+69,6 %
 <!--[[[end]]]-->
       </td></tr>
       <tr>
       <!-- en b96eff99 86e75001 same: Tenerife -->
       <td>Tenerife</td><td class="num">59,3&nbsp;%</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Tenerife'):.1f} %") ]]]-->
-58,4 %
+59,2 %
 <!--[[[end]]]-->
       </td></tr>
       <tr>
       <!-- en b2c73dc5 97a66b4f same: Lanzarote -->
       <td>Lanzarote</td><td class="num">64,2&nbsp;%</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Lanzarote'):.1f} %") ]]]-->
-85,1 %
+85,5 %
 <!--[[[end]]]-->
       </td></tr>
       <tr>
       <!-- en b7df0d67 36a35769 same: Fuerteventura -->
       <td>Fuerteventura</td><td class="num">63,7&nbsp;%</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Fuerteventura'):.1f} %") ]]]-->
-68,8 %
+69,8 %
 <!--[[[end]]]-->
       </td></tr>
     </tbody>
@@ -1226,7 +1226,7 @@
       <!-- en 41f0aa26 273775e6: {cog.outl(f.pixel_meaning("settlement-era-b")) → # = no settlement. # to # = the half-yearly satellite map in which settlement first appears: # is # and holds everything standing by then, # is #, and so on to #, which is #. Pixel size: about # m.} -->
       <td>
 <!--[[[cog cog.outl(f.pixel_meaning("settlement-era-b", language="es")) ]]]-->
-0 = sin zona construida. De 1 a 20 = el mapa semestral de satélite en el que la zona construida aparece por primera vez: 1 es 2016-07 y contiene todo lo que ya existía entonces, 2 es 2017-01, y así hasta 20, que es 2026-01. Tamaño del píxel: unos 10 m.
+0 = sin zona construida. De 1 a 21 = el mapa semestral de satélite en el que la zona construida aparece por primera vez: 1 es 2016-07 y contiene todo lo que ya existía entonces, 2 es 2017-01, y así hasta 21, que es 2026-07. Tamaño del píxel: unos 10 m.
 <!--[[[end]]]-->
       </td></tr>
       <tr>
@@ -1360,7 +1360,7 @@ Una banda por periodo: la banda 1 cubre 2018-2021 y la banda 2 cubre 2021-2024. 
   <blockquote class="cite">Lovagnini, L. (2026). <cite>SensiSat — la expansión urbana en
   Canarias, 1900-2026</cite>
   (<!--[[[cog cog.out(f.data_version(language="es")) ]]]-->
-  sensisat 0.1.0, datos del 2026-12-25
+  sensisat 0.1.0, datos del 2026-12-26
   <!--[[[end]]]-->).
   https://sensisat.org — consultado el [fecha]. Licencia: CC BY 4.0.</blockquote>
   <!-- en cc6230e7 679054c8: If you quote a single number, name its layer too, as the map does: the same word means different things in different layers (<a href="#definitions">Section 2</a>). -->
