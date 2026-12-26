@@ -125,7 +125,7 @@ def _numbers(text: str) -> dict:
     content = json.loads(text)
     if "layers" in content:
         return {"ground_area": content.get("ground_area"), "layers": {
-            name: {key: layer.get(key) for key in ("asset", "start", "end", "stats", "headline_km2", "islands")}
+            name: {key: layer.get(key) for key in ("asset", "resolution_m", "start", "end", "stats", "headline_km2", "islands")}
             for name, layer in content["layers"].items()}}
     about = content.get("properties", {})
     said = [content.get("description"), about.get("description"), about.get("processing:lineage")]
@@ -225,7 +225,6 @@ def main() -> int:
     recorded = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     # The record, the questions to the server and the kept copy are about the live bucket only.
     live = args.bucket == BUCKET and not args.prefix
-    known = recorded if live and not args.force else {}
     files = sorted(f for f in DATA.rglob("*") if f.is_file())
 
     # SHARED: index.json is the one object BOTH the deployed viewer and any preview
@@ -239,17 +238,19 @@ def main() -> int:
     if live and (online := online_text("index.json")) is not None:
         there = hashlib.sha256(online.encode()).hexdigest()
         version = json.loads(online).get("version", "without a name")
-        elsewhere = "index.json" in recorded and recorded["index.json"] != there
-        if there != digest(DATA / "index.json") and not args.allow_index:
+        here = digest(DATA / "index.json")
+        # Ours is the one this copy sent last, or this very one, sent by an upload that then stopped.
+        elsewhere = there not in (recorded.get("index.json"), here)
+        if there != here and not args.allow_index:
             print(f"REFUSING to overwrite index.json (data version online: {version}): the deployed viewer reads it, and "
                   f"a shape it does not understand breaks the live map silently.\n"
                   f"  --allow-index   if the viewer that reads it is being deployed too\n"
                   f"  --prefix v2     to publish alongside it instead")
         if elsewhere and not args.force:
-            print(f"REFUSING to upload: what is online (data version: {version}) was not sent from this copy of the "
-                  f"repository. Another copy has made a release since, and the record here is out of date.\n"
+            print(f"REFUSING to upload: what is online (data version: {version}) is not what this copy of the "
+                  f"repository sent last. Another copy made that release. Only the main checkout should make any.\n"
                   f"  --force         sends every file, and REPLACES the release that was made elsewhere")
-        if (there != digest(DATA / "index.json") and not args.allow_index) or (elsewhere and not args.force):
+        if (there != here and not args.allow_index) or (elsewhere and not args.force):
             print("Nothing was sent.")
             return 3
     if args.prefix:
@@ -262,11 +263,14 @@ def main() -> int:
         if why := refusals(now, recorded, assets):
             print("REFUSING to upload, nothing was sent:\n  " + "\n  ".join(why))
             return 3
+        # Until a version is closed its folder is sent whole, whatever the record says of it.
+        closed = closed_versions(recorded)
+        recorded = {key: value for key, value in recorded.items() if _version_of(key) in (None, *closed)}
+    known = recorded if live and not args.force else {}
     todo = [f for f in files if known.get(key := f.relative_to(DATA).as_posix()) != now[key]]
     if live:
         # A version that is online stays as it was first sent, also in what may be worded otherwise
         # now: whoever cited it finds what they read.
-        closed = closed_versions(recorded)
         kept = [f for f in todo if _version_of(key := f.relative_to(DATA).as_posix()) in closed and key in recorded]
         todo = [f for f in todo if f not in kept]
         if kept:
@@ -299,9 +303,11 @@ def main() -> int:
             continue
         if live:
             # From here until each has landed nobody knows what the server has. An upload that is
-            # interrupted must leave a record that says so, or the way back would skip them.
+            # interrupted must leave a record that says so, or the way back would skip them. Not
+            # index.json: it goes alone, and the live one is read at every start.
             for f in step:
-                recorded.pop(f.relative_to(DATA).as_posix(), None)
+                if f != DATA / "index.json":
+                    recorded.pop(f.relative_to(DATA).as_posix(), None)
             write_record(recorded)
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for path, ok, msg in pool.map(lambda f: put(f, args.bucket, args.prefix), step):

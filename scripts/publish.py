@@ -1,8 +1,8 @@
 """Assemble the deployable site into dist/ — everything a static host needs, nothing else.
 
     python scripts/publish.py            # build dist/
-    python scripts/upload_r2.py --allow-index   # dist/data/ -> R2   (sends only what changed)
-    npx wrangler deploy                  # dist/site/ -> Workers Assets  (you run this)
+    # dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets (you run this)
+    python scripts/upload_r2.py --allow-index && npx wrangler deploy
 
 Three things happen here that do not happen in `build.py`, and each exists for a
 reason measured in `docs/design/scaling.md`:

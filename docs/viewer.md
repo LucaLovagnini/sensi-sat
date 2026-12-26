@@ -536,6 +536,9 @@ mv dist dist-withdrawn && cp -Rp releases/<the one before> dist \
   && python scripts/upload_r2.py --allow-index && npx wrangler deploy
 ```
 
+If the upload fails, repeat only `python scripts/upload_r2.py --allow-index && npx wrangler deploy`: the
+whole command would stop at `mv`.
+
 If the upload of the release stopped halfway, these steps are right too: the record says which files are
 in doubt, and they are sent. That release is not in `releases/`, and the last folder is
 the wanted one.
@@ -543,8 +546,8 @@ the wanted one.
 - **Do not run `publish.py` in between.** It makes `dist/` again from the data that is being withdrawn.
 - **Do not put back an old `.r2-manifest.json`.** It is the record of what the server holds, and with an old one
   the upload finds nothing to send.
-- **Go back in the copy of the repository that made the release.** Each copy has its own `releases/` and its own
-  record, so make every release from the same one. In another copy the upload is refused, and names the
+- **Only the main checkout makes releases, and goes back.** Each copy of the repository, a worktree too, has its
+  own `releases/` and its own record, and cannot see what another has sent but for `index.json`. In another copy the upload is refused, and names the
   data version that is online. If the right copy is gone, `releases/` here ends with the last release made
   here: use that folder, if it is the wanted one, with `--allow-index --force`, which replaces what is online.
 - The withdrawn version stays under `versions/`, because someone may have cited it.

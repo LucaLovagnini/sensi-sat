@@ -370,7 +370,7 @@ def _reworded(server, change) -> None:
         (data / path).write_text((data / path).read_text().replace("Built-up land", "Land with buildings"))
 
 
-@pytest.mark.parametrize("arguments, record", [([], True), (["--force"], True), ([], False)],
+@pytest.mark.parametrize("arguments, record", [([], True), (["--force"], True), (["--force"], False)],
                          ids=["", "force", "another clone"])
 def test_a_version_that_is_online_stays_as_it_was_cited(server, monkeypatch, arguments, record):
     """The words may change on the site. What a paper cited stays, to the byte."""
@@ -501,20 +501,20 @@ def test_what_is_online_is_right_wherever_an_upload_stops(server, stopped_after)
 
 
 @pytest.mark.parametrize("file, day", [
-    ("index.json", "2020-01-01"), (f"{LAYER}/{LAYER}-tenerife/{LAYER}-tenerife.json", "2020-01-01"),
-    (f"{LAYER}/collection.json", layers.LAYERS[LAYER].end)], ids=["index", "item", "collection"])
+    ("index.json", "2020-01-01"), ("index.json", '"resolution_m": 10'), (f"{LAYER}/{LAYER}-tenerife/{LAYER}-tenerife.json", "2020-01-01"),
+    (f"{LAYER}/collection.json", layers.LAYERS[LAYER].end)], ids=["index", "resolution", "item", "collection"])
 def test_another_date_is_another_number(server, file, day):
     """The cadastre's last day is written in the code, so no statistic changes with it."""
     server.release("2000-01-01", raster="a")
     path = server.folder / "dist" / "data" / "versions" / "2000-01-01" / file
     if file == "index.json":
         index = json.loads(path.read_text())
-        index["layers"][LAYER]["end"] = "2020-01-01"
+        index["layers"][LAYER] |= {"end": "2020-01-01", "resolution_m": 10}
         path.write_text(json.dumps(index))
     assert server.upload() == 0
     before = dict(server.online)
     assert day in path.read_text()
-    path.write_text(path.read_text().replace(day, "2020-06-30"))
+    path.write_text(path.read_text().replace(day, '"resolution_m": 5' if "resolution" in day else "2020-06-30"))
     assert server.upload() == 3 and server.online == before
 
 
@@ -599,6 +599,50 @@ def test_a_release_made_from_another_copy_is_seen(server, monkeypatch, capsys):
         assert ("REPLACES the release that was made elsewhere" in said) == (code == 3 and "--force" not in arguments)
         assert code == 0 or server.sent == []
     assert {key: server.online[key] for key in before} == before
+
+
+@pytest.mark.parametrize("lost", ["everything", "index.json"])
+def test_a_release_made_elsewhere_is_seen_without_a_record(server, monkeypatch, lost):
+    """A new copy has no record. An upload that stopped at index.json once lost that line of it."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    record = json.loads(upload_r2.MANIFEST.read_text())
+    server.release("2000-01-02", raster="b")
+    assert server.upload() == 0                                  # as if from the other copy
+    del record["index.json"]
+    upload_r2.MANIFEST.write_text(json.dumps(record if lost == "index.json" else {}))
+    server.release("2000-01-03", raster="c")
+    before = dict(server.online)
+    assert server.upload() == 3 and server.online == before
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--force"])
+    assert server.upload() == 0
+
+
+@pytest.mark.parametrize("landed", [False, True])
+def test_an_upload_that_stopped_at_the_index_goes_on(server, monkeypatch, landed):
+    """Whether index.json had arrived or not, the same command ends it, and asks for no --force."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    server.release("2000-01-02", raster="b")
+    server.interrupted = "index.json"
+    with pytest.raises(KeyboardInterrupt):
+        server.upload()
+    if landed:
+        server.online["index.json"] = (server.folder / "dist" / "data" / "index.json").read_bytes()
+    server.interrupted = None
+    assert server.upload() == 0 and server.sent == ["index.json"]
+    assert len(list((server.folder / "releases").iterdir())) == 2
+
+
+def test_an_open_version_is_sent_whole_whatever_the_record_says(server):
+    """Another copy may have put other files in its folder since."""
+    server.release("2000-01-01", raster="a")
+    server.broken = {"versions/2000-01-01/statistics/version.json"}
+    assert server.upload() == 2
+    server.broken = set()
+    server.online["versions/2000-01-01/catalog.json"] = b"from another copy"
+    assert server.upload() == 0
+    assert _folder_of(server.online, "2000-01-01") == _in_dist(server, "2000-01-01")
 
 
 def test_the_first_upload_and_one_of_pages_alone_ask_for_nothing(server, monkeypatch):
