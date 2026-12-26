@@ -749,7 +749,7 @@ such letters.
 
 Until issue #65 a file that failed left "loading raster…" on screen for ever. OpenLayers reports
 such a file only in the *state* of its source: there is no `error` event, and `getView()` never
-settles. `opened` in `viewer/app.js` watches the state, and every piece of the picture too.
+settles. `viewer/watch.js` watches the state, and every piece of the picture too.
 
 | what happens | what the map says | button |
 |---|---|---|
@@ -758,17 +758,21 @@ settles. `opened` in `viewer/app.js` watches the state, and every piece of the p
 | nothing at all arrives for 15 s | it is slow, never that it failed; the message goes when the file arrives | yes |
 | `index.json` and the catalogue both fail | the data could not be loaded | yes |
 | no WebGL (the feature that draws with the graphics card) | the layers cannot be drawn, the numbers still work | no |
+| the browser takes WebGL away from the running page, and it is not back after 3 s | it has stopped drawing the layers | yes |
 
 - **Why 15 s.** A file opens with one request of 64 KiB. At 400 kbit/s, with 2 s before each
   answer, the first layer was open 3.3 s after `index.json` was read. The wait starts again each
-  time something arrives.
-- **Trying again goes around the browser's cache** (`cache: 'no-store'`). Chrome lets no second
-  request for an address through while the first one is filling the cache. With a first request
-  that was never answered, the second waited 20 s, and the button seemed to do nothing. Safari's
-  and Firefox's engines do not wait. The browser tests cannot see this, because Playwright switches
-  that cache off when it intercepts requests.
+  time something arrives. A step of the GHSL slider is a new source of the same layer, so the
+  message and the time go on: with Play they would start again at every step.
+- **What is not needed any more is stopped, not only forgotten** (`beginReading` in `viewer/app.js`).
+  Chrome lets no second request for an address through while the first one is filling its cache: with
+  a first request that was never answered, the second waited 20 s. Stopping the first frees the
+  place at once (2 ms). OpenLayers, too, does not ask for a piece while an older source is waiting
+  for the same one. With either, "Try again" did nothing. Some of the browser tests therefore run
+  without interception (`cached` in `site.mjs`), because Playwright's switches the cache off.
 - **Trying again does not move the map.** A view opened from a link (§11) is there before any file is,
-  and is still there when the file comes at last.
+  and is still there when the file comes at last. What was drawn stays until the new picture is
+  complete, so trying without a connection takes nothing away.
 - **The message stands over the map on a large screen, and at the top of the panel on a small
   one**, where the map has no room beside its buttons and credits. It is a live region (an element
   whose changes a screen reader reads out), so it is in the page, empty, from the start.
@@ -912,11 +916,13 @@ other mode's year, which is not on screen. Whether the note or the decades are o
 Anything else that cannot be read is left out: a place that is not on the Earth, or a layer that does not
 exist, and then its year too, because on another layer it would give a number nobody asked for. A line at
 the top of the panel says that this may not be the view the link was made for, until the visitor changes
-something. Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
+something. A link in which another program wrote `&amp;` or
+`%26` for "&", or `%3D` for "=", is read as it was. Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
 a number, so nothing from an address is written into the page.
 
 **The address is replaced, not added to.** The Back button leaves the map, as before, and coming back
-opens the view that was left. It is written at most twice a second, because Safari refuses more
+opens the view that was left. The first change is written at once and those after it at most twice a
+second, and what is still waiting is written when the page is left: twice a second, because Safari refuses more
 than 100 changes in 30 seconds, and Play alone makes over 200. The link to the other language changes at once.
 
 **The map moves to the whole archipelago once, when it opens without a place.** It used to do it for every

@@ -267,6 +267,7 @@ export default {
     slow: 'The map is taking long to load. The connection may be slow. It will appear when it arrives.',
     again: 'Trying again…',
     noWebGL: 'This browser cannot draw the layers: WebGL, which they need, is missing or switched off. The numbers and the links still work.',
+    lost: 'The browser has stopped drawing the layers. The numbers are still right.',
     retry: 'Try again',
   },
 

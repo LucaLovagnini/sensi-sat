@@ -949,7 +949,7 @@ test('the address changes at most twice a second, and a browser that refuses doe
       slider.value = year; slider.dispatchEvent(new Event('input'));
       await new Promise((done) => setTimeout(done, 15));
     }
-    return {count, allowed: Math.ceil((performance.now() - from) / 500)};
+    return {count, allowed: 1 + Math.ceil((performance.now() - from) / 500)};
   });
   assert.ok(writes.count >= 2 && writes.count <= writes.allowed, JSON.stringify(writes));
   assert.match(await addressOf(page), /year=2019&/);
@@ -1063,3 +1063,19 @@ test('a link opened just after a change of the view is not written over by that 
   await slideTo(page, 1955);
   assert.match(await addressOf(page), /year=1955&/);
 }));
+
+for (const how of ['by a link', 'another way']) {
+  test(`the last change is not lost when the page is left at once, ${how}`, () => openMap(DESKTOP, async (page) => {
+    await page.waitForLoadState('networkidle');
+    await Promise.all([page.waitForURL('**/about-the-data.html'), page.evaluate((go) => {
+      const slider = document.querySelector('#year');
+      for (const year of [1940, 1950]) { slider.value = year; slider.dispatchEvent(new Event('input')); }
+      if (go === 'by a link') document.querySelector('footer a[href="about-the-data.html"]').click();
+      else location.href = 'about-the-data.html';
+    }, how).catch(() => {})]);
+    await page.goBack();
+    await drawn(page, 'buildings-dated');
+    assert.equal(await page.locator('#year-out').innerText(), '1950');
+    await page.waitForLoadState('networkidle');
+  }));
+}

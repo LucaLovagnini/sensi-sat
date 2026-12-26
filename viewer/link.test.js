@@ -93,6 +93,17 @@ test('a link without some part opens the rest, and is not called wrong', () => {
   assert.deepEqual(read('#about'), OPENING);
 });
 
+test('a link that another program has written its own way opens the same view', () => {
+  const link = '#layer=settlement-era-b&since=2019-07&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=pnoa';
+  const view = {layer: 'settlement-era-b', since: 2019.5, place: LAS_PALMAS, basemap: 'pnoa', readable: true};
+  assert.deepEqual(read(link), view);
+  for (const written of [link.replaceAll('&', '&amp;'), link.replaceAll('&', '%26'), link.replaceAll('=', '%3D'),
+                         link.replaceAll('&', '%26').replaceAll('=', '%3d'), link.replaceAll('&', '%26amp%3B'),
+                         `#${encodeURIComponent(link.slice(1))}`]) {
+    assert.deepEqual(read(written), view, written);
+  }
+});
+
 test('what is wrong in a link is left out or put at the nearest, and said', () => {
   const wrong = {
     // A layer we no longer have: its year must not choose a year on another layer.

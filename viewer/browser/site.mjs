@@ -98,12 +98,29 @@ function find(path) {
   return url.href.startsWith(viewer.href) && existsSync(url) ? read(url) : null;
 }
 
+/**
+ * For the pages opened with `cached`: what the server does with a request for the data, 'hold' to
+ * leave it without an answer, and which it was asked for. A test sets `rule`.
+ */
+export const wire = {on: false, asked: [], rule: () => 'pass'};
+
 const server = http.createServer((request, response) => {
   const {pathname} = new URL(request.url, 'http://127.0.0.1');
   const path = pathname.endsWith('/') ? `${pathname}index.html` : pathname;
   const body = find(path);
   if (!body) { response.writeHead(404).end(); return; }
   const headers = {...headersFor(path), 'Accept-Ranges': 'bytes'};
+  if (wire.on) {
+    // Nothing is intercepted then, so the policy keeps the page on this machine.
+    headers['Content-Security-Policy'] = policy.replaceAll(/ https:[^ ;]+/g, '');
+    if (path.startsWith('/data/')) {
+      Object.assign(headers, {'Cache-Control': 'public, max-age=3600', ETag: '"1"'});
+      const one = {path, range: request.headers.range, open: true};
+      wire.asked.push(one);
+      response.on('close', () => { one.open = false; });
+      if (wire.rule(one) === 'hold') return;
+    }
+  }
   // Rasters are read in pieces: the browser names the bytes it wants.
   const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
   if (!range) { response.writeHead(200, {...headers, 'Content-Length': body.length}).end(body); return; }
@@ -174,10 +191,13 @@ const NO_DATA = [
  * `prepare` is given the page before it loads, to block its files for example, and `expected`
  * the problems that then must not count: patterns for the whole message.
  *
+ * With `cached` nothing is intercepted, because that switches the browser's cache off: `wire`
+ * answers for the data, and there is no basemap.
+ *
  * `old` names files to serve as they were at BEFORE, for a visitor who loads the page during
  * a release and gets a part of each.
  */
-export async function open(path, {width, height, touch = false, wide = false, without, old = [], prepare, expected = []}, use) {
+export async function open(path, {width, height, touch = false, wide = false, without, old = [], prepare, expected = [], cached = false}, use) {
   const context = await browser.newContext({viewport: {width, height}, hasTouch: touch,
     ...(touch && ENGINE !== 'firefox' && {isMobile: true}), javaScriptEnabled: without !== 'script'});
   context.setDefaultTimeout(10_000);
@@ -186,7 +206,8 @@ export async function open(path, {width, height, touch = false, wide = false, wi
   const note = (problem) => { if (!known.some((pattern) => pattern.test(problem))) problems.push(problem); };
   const listed = () => problems.map((problem) => `\n  ${problem}`).join('');
   try {
-    await context.route((url) => url.origin !== origin, (route) => {
+    wire.on = cached;
+    if (!cached) await context.route((url) => url.origin !== origin, (route) => {
       const url = new URL(route.request().url());
       if (['data:', 'blob:'].includes(url.protocol)) return route.continue();
       if (BASEMAPS.includes(url.hostname)) {
