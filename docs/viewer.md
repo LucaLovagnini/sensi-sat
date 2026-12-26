@@ -743,6 +743,38 @@ more lines, less room. So the phone tests run a second time with wide letters (`
 warning about the picture on a phone, and one under the curve on a desktop. Before that only CI saw
 such letters.
 
+### When a file does not come, or the browser cannot draw
+<!-- figures: viewer/app.js; measured:the built map against a server on this machine, with Chrome's network emulation and with a server that never answers the first request, 2026-12-26 (issue #65) @ 2026-12-26 -->
+
+Until issue #65 a file that failed left "loading raster…" on screen for ever. OpenLayers reports
+such a file only in the *state* of its source: there is no `error` event, and `getView()` never
+settles. `opened` in `viewer/app.js` watches the state, and every piece of the picture too.
+
+| what happens | what the map says | button |
+|---|---|---|
+| the file cannot be opened | the layer could not be loaded | yes |
+| a piece of the picture fails later | part of the layer is missing, and a place that looks empty may not be | yes |
+| nothing at all arrives for 15 s | it is slow, never that it failed; the message goes when the file arrives | yes |
+| `index.json` and the catalogue both fail | the data could not be loaded | yes |
+| no WebGL (the feature that draws with the graphics card) | the layers cannot be drawn, the numbers still work | no |
+
+- **Why 15 s.** A file opens with one request of 64 KiB. At 400 kbit/s, with 2 s before each
+  answer, the first layer was open 3.3 s after `index.json` was read. The wait starts again each
+  time something arrives.
+- **Trying again goes around the browser's cache** (`cache: 'no-store'`). Chrome lets no second
+  request for an address through while the first one is filling the cache. With a first request
+  that was never answered, the second waited 20 s, and the button seemed to do nothing. Safari's
+  and Firefox's engines do not wait. The browser tests cannot see this, because Playwright switches
+  that cache off when it intercepts requests.
+- **Trying again does not move the map**, unless the layer had never opened.
+- **The message stands over the map on a large screen, and at the top of the panel on a small
+  one**, where the map has no room beside its buttons and credits. It is a live region (an element
+  whose changes a screen reader reads out), so it is in the page, empty, from the start.
+- **A count that fails** still shows the sum of the islands in view, as before. The file it failed
+  to read is now opened again at the next move of the map.
+
+`viewer/browser/failures.browser.js` tests all of this by blocking files or holding them back.
+
 What the tests do not see: a real finger, a real screen reader, and the browser's own bars, which
 take part of a phone's screen.
 

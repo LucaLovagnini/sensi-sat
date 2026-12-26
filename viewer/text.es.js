@@ -288,6 +288,23 @@ export default {
     attributions: 'Créditos',
   },
 
+  problems: {
+    // en a05e5104 0125c777: 'This layer could not be loaded, so the map does not show it. The numbers are still right.'
+    layer: 'No se pudo cargar esta capa, así que el mapa no la muestra. Los números siguen siendo correctos.',
+    // en 55bc2833 4bd0e4bd: 'Part of this layer could not be loaded. A place that looks empty may not be.'
+    part: 'No se pudo cargar una parte de esta capa. Un lugar que parece vacío puede no estarlo.',
+    // en 5f168924 4f44f229: 'The data of the map could not be loaded.'
+    data: 'No se pudieron cargar los datos del mapa.',
+    // en 05e66e67 642b7f86: 'The map is taking long to load. The connection may be slow. It will appear when it arrives.'
+    slow: 'El mapa tarda mucho en cargarse. Puede que la conexión sea lenta. Aparecerá en cuanto llegue.',
+    // en 95b63c5f 82b6b082: 'Trying again…'
+    again: 'Intentándolo de nuevo…',
+    // en f7c3476e a06cb513: 'This browser cannot draw the layers: WebGL, which they need, is missing or switched off. The numbers and the links still work.'
+    noWebGL: 'Este navegador no puede dibujar las capas: necesitan WebGL, que falta o está desactivado. Los números y los enlaces sí funcionan.',
+    // en d37e1116 d4ab6b70: 'Try again'
+    retry: 'Volver a intentarlo',
+  },
+
   status: {
     // en 2c9cccd2 905c81e6: 'loading raster…'
     loading: 'cargando la capa…',
@@ -296,8 +313,6 @@ export default {
       ? `${title}, ${period} — Canarias` : `${title} — Canarias`),
     // en f1cb373a 6f378ea9: (layer) => `no data published for ${layer}`
     notPublished: (layer) => `no hay datos publicados de ${layer}`,
-    // en e1c32789 08401c91: (reason) => `raster error: ${reason}`
-    rasterError: (reason) => `error en la capa: ${reason}`,
     // en fd9ac7c2 1cf47871: (reason) => `could not read the raster: ${reason}`
     rasterUnreadable: (reason) => `no se pudo leer la capa: ${reason}`,
     // en 8d3fc626 63f5719e: (reason) => `could not load the catalogue: ${reason}`
