@@ -16,7 +16,8 @@ jobs:
 
 **Extensions used.** `projection` (which grid the file is on), `raster` (what each
 band's values mean and in what units), `classification` (what the class codes are,
-for provenance and change), `version`, and the `processing` fields for lineage.
+for provenance and change), `version` (the name of the data, `data_version.py`), and the
+`processing` fields for lineage.
 The last is a community extension that pystac does not implement, so its fields
 are written directly with its schema declared in `stac_extensions`.
 
@@ -47,8 +48,10 @@ import rasterio
 from pystac.extensions.classification import Classification, ClassificationExtension
 from pystac.extensions.projection import ProjectionExtension
 from pystac.extensions.raster import DataType, RasterBand, RasterExtension
+from pystac.extensions.version import VersionExtension
 from shapely.geometry import box, mapping
 
+from . import data_version
 from . import encoding as enc
 from .grid import NOMINAL_M
 from .layers import LAYERS, crash_pct, series_last_year, temporal_end
@@ -265,6 +268,9 @@ def published_sizes(processed: Path, index_bytes: int) -> dict:
       - this record itself is left out, although it ships: its size depends on the
         numbers it holds, and it is under a kilobyte. Counting it would move the
         attested published size in its third decimal (see `facts.size_published`).
+
+    The copy that `publish.keep_version` makes for old citations is not counted: this is
+    what one version of the data weighs.
     """
     processed = Path(processed)
 
@@ -534,6 +540,7 @@ def collection_for(spec, items: list[pystac.Item],
     )
     collection.add_link(pystac.Link("license", LICENSE_URL, media_type="text/html",
                                     title="CC BY 4.0 — the licence of this collection"))
+    _name_version(collection)
     for item in items:
         collection.add_item(item)
     return collection
@@ -541,9 +548,16 @@ def collection_for(spec, items: list[pystac.Item],
 
 def build_catalog(collections: list[pystac.Collection]) -> pystac.Catalog:
     catalog = pystac.Catalog(id=CATALOG_ID, title=CATALOG_TITLE, description=CATALOG_DESCRIPTION)
+    _name_version(catalog)
     for collection in collections:
         catalog.add_child(collection)
     return catalog
+
+
+def _name_version(described: pystac.Catalog) -> None:
+    """Say which version of the data this is, for whoever cites it from the catalogue."""
+    if version := data_version.name():
+        VersionExtension.ext(described, add_if_missing=True).version = version
 
 
 def save(catalog: pystac.Catalog, dest: Path) -> Path:

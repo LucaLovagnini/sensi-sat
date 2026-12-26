@@ -168,6 +168,7 @@ def _run_main(monkeypatch, tmp_path, *arguments, failing_builds=(),
              "write_catalog": write_catalog}
     for name, step in steps.items():
         monkeypatch.setattr(build, name, layer_steps or step)
+    monkeypatch.setattr(build, "write_version", lambda name: None)          # test_data_version.py
     monkeypatch.setattr(build, "write_sizes", write_sizes)
     monkeypatch.setattr(build, "_missing_rasters", lambda: list(missing))
     monkeypatch.setattr(build.qa, "stac_valid", gate)
