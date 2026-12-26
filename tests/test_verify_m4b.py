@@ -67,6 +67,17 @@ def test_the_publication_must_be_the_one_cited_beside_the_link(block, found, mea
     assert verify_m4b.cites(block + ELSEWHERE, URL, verify_m4b.Publication(*found)) == meant
 
 
+@pytest.mark.parametrize("quoted", ['"{}"', "'{}'", "{}"])
+def test_a_link_counts_however_it_is_quoted(quoted, monkeypatch):
+    """The list of links and the search for the row around one read the page alike."""
+    row = ROW.replace(f'"{URL}"', quoted.format(URL))
+    assert verify_m4b.external_links(row) == {URL}
+    assert verify_m4b.cites(row, URL, verify_m4b.Publication("Marconcini", "2021", "Current trends"))
+    _registries(monkeypatch, {"crossref": CROSSREF})
+    assert verify_m4b.check_doi(URL, [row])[0] is False                       # Brown, and not Marconcini
+    assert verify_m4b.external_links(f"<!-- {row} -->") == set()
+
+
 def test_the_tracker_has_an_expectation_of_its_own():
     """Its row says "WSF Tracker" and the registry "World Settlement Footprint"."""
     (doi, (words, title)), = verify_m4b.EXPECTED.items()

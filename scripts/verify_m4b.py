@@ -103,6 +103,12 @@ def page_text(html: str) -> str:
 HREF = re.compile(r"""(?<![\w-])href\s*=\s*(?:(["'])(https?://.+?)\1|(https?://[^\s"'<>`=]+))""", re.I)
 
 
+def external_links(html: str) -> set[str]:
+    """The addresses of other sites that a page links to, however the attribute is quoted.
+    One in a comment is no link."""
+    return {m.group(2) or m.group(3) for m in HREF.finditer(re.sub(r"(?s)<!--.*?-->", " ", html))}
+
+
 def resolves(url: str, timeout: float = 10) -> tuple[bool, str]:
     """Does the page open, with its certificate checked? No site is excepted.
 
@@ -178,7 +184,7 @@ def cites(html: str, url: str, found: Publication) -> bool:
     row that gives no title.
     """
     html = re.sub(r"(?s)<!--.*?-->", " ", html)
-    around = [m.group() for m in re.finditer(r"(?s)<(tr|li|p)\b.*?</\1>", html) if f'"{url}"' in m.group()]
+    around = [m.group() for m in re.finditer(r"(?s)<(tr|li|p)\b.*?</\1>", html) if url in external_links(m.group())]
 
     def meant(block: str) -> bool:
         text = page_text(block).lower()
@@ -195,7 +201,7 @@ def check_doi(url: str, pages: list[str]) -> tuple[bool, str]:
     found, note = registered(DOI.fullmatch(url).group(1))
     if found is None:
         return False, note
-    wrong = [p for p in pages if url in p and not cites(p, url, found)]
+    wrong = [p for p in pages if url in external_links(p) and not cites(p, url, found)]
     return not wrong, (f"{note}: {found.author} {found.year}, {found.title[:60]}"
                        + ("  (not what the page cites there)" if wrong else ""))
 
@@ -221,7 +227,7 @@ def main() -> int:
 
     # The page on how SensiSat works makes no promise of M4b's, but its links must open too.
     pages = [html, *(p.read_text() for p in (PAGE_ES, HOW_IT_WORKS, *MAPS))]
-    links = sorted({m.group(2) or m.group(3) for page in pages for m in HREF.finditer(page)})
+    links = sorted(set().union(*map(external_links, pages)))
     for url in links:
         ok, status = check_doi(url, pages) if DOI.fullmatch(url) else resolves(url)
         note = status
