@@ -275,7 +275,7 @@ function render(state, scope, texts = T, language = 'en', resolution = 0) {
   const el = (id) => (seen[id] ??= {innerHTML: '', setAttribute(name, value) { this[name] = value; }});
   const deps = {
     LAYERS, T: texts, state, number: numberFormat(language), el, signedChange,
-    addedSince, totalAt, growthOf, curveSvg, decimalsFor, decadesShown: null,
+    addedSince, totalAt, growthOf, curveSvg, decimalsFor, decadesShown: null, pointed: {year: null}, drawPointed: () => {},
     numberFormat, LANGUAGE: language, CHANGE_CLASSES, periodLabel: rangeFormat(language), C: {built: [], added: [], undated: [], green: []},
     toEpoch: (y) => y - 2015, epochLabel: (e) => `epoch ${e}`, sinceLabel: () => state.sinceYear,
     sliderYear: () => (state.mode === 'since' ? state.sinceYear : state.year), CADASTRE_BUCKETED_UNTIL: 1980, GHSL_UNRELIABLE_FROM: 2010, lost: false, zoomedOut: () => resolution > 0,

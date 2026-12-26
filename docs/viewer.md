@@ -914,6 +914,36 @@ without a browser. Compressed, the bundle grew by 1.6 KB, chart and texts togeth
   against.
 - **Greenhouses** and **sealed surface** have one date each, so there is nothing to draw.
 
+### Touching the chart chooses the year
+<!-- figures: viewer/app.js; viewer/style.css; measured:the place of the chart at 1950, 1955 and 1995 on panels of 1366, 1280, 1440, 390, 360, 844 and 320 px screens, in both languages, with usual and wide letters, in Chromium, 2026-12-26 (issue #105) @ 2026-12-26 -->
+
+A click or a touch on the chart chooses the nearest year, and dragging along it moves the year, in both
+views (issue #105). It moves the slider and lets the slider do the rest (`slideTo` in `app.js`), so there is
+one way to change the year, and the map, the number and the address follow as they always did.
+
+- **A mouse chooses when its button goes down.** Before that, a dashed line and a year under the chart
+  say which year a click would choose. That year takes the place of a year of the axis that it would touch.
+- **A finger chooses when it is lifted, or from when it has moved 8 px sideways.** Until then it may be
+  about to scroll the panel, and a scroll must not change the year. Up and down is left to the browser
+  (`touch-action: pan-y`), and so are two fingers, which enlarge the page. The year stays written under the
+  chart after a touch, because on a phone the large one is then above the edge of the panel.
+- **There are 54 px to touch**, the height of the chart, so nothing had to grow. On the two sides the place
+  that answers is 14 px wider than the picture, or the first and the last year would be hard to touch. In
+  Safari on a Mac the scroll bar can take that room on the right after a scroll.
+- **The chart stays under the finger.** A warning that comes or goes above it would push it away by up
+  to 113 px, twice its own height, and the next touch would land on something else. The panel is scrolled by
+  as much. Safari scrolls by whole pixels, so what is left over is kept for the next time. And while the
+  mouse is on the chart, the warning about rounded years keeps its room.
+- **Play goes on from the year that is chosen**, as it does after the slider. While the chart is held the years wait,
+  so that they do not run away from under a finger that is still. Let go on a round year, it waits there
+  the whole 1.5 s.
+- **For the keyboard and for a screen reader the chart is still a picture.** The slider beside the year is
+  their control, and a second one for the same thing would be one more stop on the way. So the chart takes no focus and
+  announces nothing.
+
+What the tests do not see: a real iPhone. In Chromium the finger of the tests is the browser's own and
+really scrolls the panel. In the engines of Safari and Firefox the tests send the page what they would send.
+
 ## 11. The link to a view
 <!-- figures: viewer/link.js; measured:ten views of the published building layer opened again from their address in Chromium, at 1280 × 800 and 390 × 844, 2026-12-26 (issue #67); measured:history.replaceState called until it refused, in WebKit 27.2, 2026-12-26: 100 calls in 10 seconds; measured:the place of the map as it opens at 1280 × 800, on a map of 390 × 338, with the published boxes of the islands, 2026-12-26 @ 2026-12-26 -->
 

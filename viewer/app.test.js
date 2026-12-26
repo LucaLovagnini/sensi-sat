@@ -277,9 +277,9 @@ test('Play goes on to the end and round again, and rests on the years the regist
   const timers = [], el = fakeElements(), state = {layer: 'buildings-dated', playing: false};
   el('precision-note').scrollIntoView = () => {};
   const play = new Function('el', 'state', 'T', 'playName', 'CADASTRE_MAJOR_BUCKETS', 'setTimeout', 'clearTimeout', 'Event',
-    `let playTimer = null; const showPrecision = () => {};
+    `let playTimer = null, press = null; const showPrecision = () => {};
      ${['setPlaying', 'playOn', 'slideTo'].map(functionSource).join('\n')}\n${source}
-     return {playOn};`)(
+     return {playOn, hold: (on) => { press = on; playOn(); }};`)(
     el, state, T, 'Play', new Set([1950]), (run, wait) => timers.push({run, wait}), (id) => { if (id) timers[id - 1].run = () => {}; },
     class { constructor(type) { this.type = type; } });
   const slider = Object.assign(el('year'), {value: 1948, min: 1948, max: 1951, step: 1});
@@ -294,6 +294,12 @@ test('Play goes on to the end and round again, and rests on the years the regist
   const waits = timers.map(({wait}) => wait);
   assert.deepEqual([waits[2], waits[6]].map((w) => w >= 1000), [true, true], 'it does not rest on 1950');
   assert.ok([waits[0], waits[1], waits[3], waits[4], waits[5]].every((w) => w < 300), 'it rests on another year');
+  // Held by the chart it stands still, and goes on when it is let go, with the whole wait.
+  play.hold(true);
+  timers.at(-1).run();
+  assert.equal(seen.length, 6, 'it plays on under the finger');
+  play.hold(null);
+  assert.ok(timers.at(-1).wait >= 1000);
   const next = timers.length - 1;
   el('play').onclick();
   assert.equal(el('year-out')['aria-live'], 'polite');
