@@ -134,7 +134,13 @@
       <tr role="row"><td role="cell">CORINE 2018 (satellite, EU)</td><td role="cell">“artificial surfaces”: also quarries, dumps and sports grounds</td><td role="cell">none: we only use it to check our totals</td><td class="num" role="cell">469.5</td></tr>
       <tr role="row"><td role="cell">WSF Evolution (satellite, German Aerospace Center)</td><td role="cell">30 m squares with <em>any</em> settlement in them</td><td role="cell"><em>Settlement extent to 2015</em>, for the years</td><td class="num" role="cell">376.9</td></tr>
       <tr role="row"><td role="cell">Copernicus Imperviousness (satellite, EU)</td><td role="cell">m² of ground covered by buildings, roads, car parks or paving</td><td role="cell"><em>Sealed surface, 2024</em></td><td class="num" role="cell">341.5</td></tr>
-      <tr role="row"><td role="cell">WSF Tracker (satellite, German Aerospace Center and MindEarth)</td><td role="cell">10 m squares with any settlement in them, up to January 2026. Many greenhouses are counted too</td><td role="cell"><em>Settlement extent 2016 →</em>, and <em>Settlement extent to 2015</em> for the places</td><td class="num" role="cell">305.2</td></tr>
+      <tr role="row"><td role="cell">WSF Tracker (satellite, German Aerospace Center and MindEarth)</td><td role="cell">10 m squares with any settlement in them, up to
+        <!--[[[cog cog.out(f.tracker_until() + ".") ]]]-->
+        January 2026.
+        <!--[[[end]]]-->
+        Many greenhouses are counted too</td><td role="cell"><em>Settlement extent 2016 →</em>, and <em>Settlement extent to 2015</em> for the places</td><td class="num" role="cell"><!--[[[cog cog.out(km2(f.tracker_with_greenhouses(), 1)) ]]]-->
+        305.2
+        <!--[[[end]]]--></td></tr>
       <tr role="row"><td role="cell">Copernicus Impervious Built-Up (satellite, EU)</td><td role="cell">10 m squares with buildings in them</td><td role="cell"><em>Built-up gained and lost</em>, in the version that records change</td><td class="num" role="cell">259.3</td></tr>
       <tr role="row"><td role="cell">GHSL (satellite, European Commission)</td><td role="cell">m² of ground covered by buildings</td><td role="cell"><em>Built surface trend (GHSL)</em></td><td class="num" role="cell">152.9</td></tr>
       <tr role="row"><td role="cell">Cadastre, as summarised by <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a> (Uhl et&nbsp;al. 2023)</td><td role="cell">the outlines of registered buildings, and nothing else</td><td role="cell"><em>Buildings, dated (cadastre)</em>, directly from the register</td><td class="num" role="cell">100.3</td></tr>
@@ -298,6 +304,10 @@
   <p class="warn"><strong>Do not add the two settlement layers together.</strong> The layer from
   2016 starts with everything that was already standing in July 2016. The earlier layer shows
   the same ground, so you would count it twice.</p>
+
+  <p>The producer of WSF Tracker publishes a new version about twice a year, and each one also
+  revises the places and dates of earlier years. So the area of both layers can change when we
+  update them, with nothing built or demolished.</p>
 </section>
 
 <section id="year-unknown">
@@ -475,7 +485,10 @@
   the Tajogaite eruption buried on La Palma in 2021, including in the village of Todoque.
   Between 2021 and 2024,
   <strong>0.060 km²</strong> of built-up land was lost inside the lava flow, most of the
-  0.094 km² lost in all the islands in those years.</p>
+  <!--[[[cog cog.out(km2(f.lost_cover(), 3)) ]]]-->
+  0.094
+  <!--[[[end]]]-->
+  km² lost in all the islands in those years.</p>
 
   <p><strong>Do not read this as the size of the disaster.</strong> The real loss was
   larger. Copernicus’s own map for 2021 already lacks much of the village, but this layer
@@ -798,8 +811,7 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
       surface, 2024, add up the percentages instead of counting pixels, and divide by a
       hundred.</li>
       <li><strong>Built surface trend (GHSL) is the exception.</strong> Its cells already
-      hold square metres: add them up as downloaded, and do not convert it. It is also drawn
-      slightly out of place (<a href="#appendix-ghsl">Appendix E</a>).</li>
+      hold square metres: add them up as downloaded, and do not convert it.</li>
       <li><strong>Empty pixels may be skipped.</strong> <span id="nodata-layers">Buildings,
       dated (cadastre); Settlement extent to 2015; Settlement extent 2016 →; Covered
       agriculture (greenhouses); Built-up gained and lost</span>: these files mark empty
@@ -864,7 +876,7 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   <h2>Appendix A. How we measured built-up area and its growth</h2>
 
   <p><strong>Built-up area by dataset</strong> (<a href="#table-2">Table 2</a>). We measured the six satellite datasets in the same
-  way, in September 2026:</p>
+  way, WSF Tracker in December 2026 and the others in September 2026:</p>
   <ol>
     <li>We downloaded each dataset from the organisation that makes it. Of WSF Tracker, which covers
     the whole world, we read only the parts with the islands.</li>
@@ -1017,9 +1029,6 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   <p>For those years we trust the cadastre more. It shows how building collapsed after the
   2008 crash, and this layer does not. So use this layer for the long trend, and use
   <em>Buildings, dated (cadastre)</em> to see when recent building happened.</p>
-
-  <p>The whole layer is also drawn half a square out of place: about 46 m too far north and
-  41 m too far east. This hardly changes the totals, and we will correct it.</p>
 </section>
 
 <section id="references" class="appendix">

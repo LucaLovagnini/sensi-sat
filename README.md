@@ -25,6 +25,23 @@ one diagram, and what we decided against.
 There is no single number for "how much of the Canaries is built". Measured across
 the archipelago by seven respected products:
 
+<!--[[[cog
+# The original datasets, not our layers. WSF Tracker is the one we move to a newer release,
+# so its row is measured on the build; the others were measured once, in September 2026.
+for source, counts, value in [
+    ("CORINE 2018", '"artificial surfaces", incl. quarries and sports grounds', "469.5"),
+    ("WSF Evolution", "30 m pixels containing any settlement", "376.9"),
+    ("Copernicus Imperviousness", "m² sealed by anything, incl. roads and paving", "341.5"),
+    ("WSF Tracker", f"10 m pixels containing any settlement up to {f.tracker_until()}, many greenhouses included",
+     km2(f.tracker_with_greenhouses(), 1)),
+    ("Copernicus Impervious Built-Up", "10 m pixels containing buildings", "259.3"),
+    ("GHSL", "m² of built surface", "152.9"),
+    ("Spanish cadastre, as summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0)", "building footprints", "100.3"),
+]:
+    if source == "CORINE 2018":
+        cog.outl("| source | what it counts | km² |\n|---|---|---|")
+    cog.outl(f"| {source} | {counts} | {value} |")
+]]]-->
 | source | what it counts | km² |
 |---|---|---|
 | CORINE 2018 | "artificial surfaces", incl. quarries and sports grounds | 469.5 |
@@ -34,6 +51,7 @@ the archipelago by seven respected products:
 | Copernicus Impervious Built-Up | 10 m pixels containing buildings | 259.3 |
 | GHSL | m² of built surface | 152.9 |
 | Spanish cadastre, as summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0) | building footprints | 100.3 |
+<!--[[[end]]]-->
 
 None of these is wrong. Each is a stricter idea of what "built" means, and they
 sit in a consistent order. Choosing between them *is* the design of this project,

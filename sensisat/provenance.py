@@ -88,8 +88,6 @@ HISTORICAL: dict[str, str] = {
     "0.060 km²": "built-up land LOST inside the Tajogaite lava flow, Copernicus Impervious Built-Up "
                  "Change 2021-2024 — the change layer, the one figure that measures the loss "
                  "(M0, analysis 16, docs/figures/data/m0_copernicus_tajogaite.csv)",
-    "0.094 km²": "all built-up land lost across the archipelago in the same change layer and period "
-                 "(M0, analysis 16, docs/figures/data/m0_copernicus_loss_2021_2024.csv)",
     "0.909 km²": "built-up inside the Tajogaite flow in the 2018 Impervious Built-Up STATUS layer, a "
                  "snapshot — quoted only to say it must not be subtracted from a later release "
                  "(M0, analysis 16, docs/figures/data/m0_copernicus_tajogaite.csv)",
@@ -163,7 +161,6 @@ HISTORICAL: dict[str, str] = {
     "376.9": "WSF Evolution 2015 extent, archipelago (M0, analysis 01)",
     "341.5": "Copernicus Imperviousness 2024 sealed surface (M0, analysis 18)",
     "900 m": "width of the place in the figure on places without a year (scripts/layer_pictures.py, VILLAGE_M)",
-    "305.2": "WSF Tracker, everything detected by January 2026, greenhouses included, 305.23 (M0, analysis 10)",
     "259.3": "Copernicus Impervious Built-Up 2024 (M0, analysis 16)",
     "152.9": "GHSL built surface 2020 (M0, analysis 01)",
     "100.3": "HISDAC-ES cadastral footprint (Uhl et al. 2023, CC BY 4.0) — the published "
@@ -179,8 +176,6 @@ HISTORICAL: dict[str, str] = {
     # --- resolutions: a property of each source grid, not a measurement -------
     "10 m": "pixel size of WSF Tracker, Copernicus and our shared grid (sensisat/grid.py)",
     "30 m": "WSF Evolution pixel size — and M3's assessment unit, chosen to exceed geolocation error",
-    "46 m": "half a cell of our GHSL layer, how far north it is drawn (raster.read_window, issue #69)",
-    "41 m": "the same to the east: a cell is a square of degrees, so it is narrower than it is tall",
     "92 m": "GHSL's 3 arc-second cell measured at 28°N (sensisat/datasets/ghsl.py)",
     "100 m": "HISDAC-ES grid cell (Uhl et al. 2023; analysis 08 reads its 100 m rasters)",
 

@@ -315,10 +315,16 @@
       <tr role="row">
       <!-- en 6a1b79b3 c9958ed6: WSF Tracker (satellite, German Aerospace Center and MindEarth) -->
       <td role="cell">WSF Tracker (satélite, Centro Aeroespacial Alemán y MindEarth)</td>
-      <!-- en 5d753e09 f5596030: 10 m squares with any settlement in them, up to January 2026. Many greenhouses are counted too -->
-      <td role="cell">cuadrados de 10&nbsp;m en los que hay algo de zona construida, hasta enero de 2026. Cuenta también muchos invernaderos</td>
+      <!-- en 8f627b14 bcc84bbe: 10 m squares with any settlement in them, up to {cog.out(f.tracker_until() + ".") → January #.} Many greenhouses are counted too -->
+      <td role="cell">cuadrados de 10&nbsp;m en los que hay algo de zona construida, hasta
+        <!--[[[cog cog.out(f.tracker_until(language="es") + ".") ]]]-->
+        enero de 2026.
+        <!--[[[end]]]-->
+        Cuenta también muchos invernaderos</td>
       <!-- en 586a7241 197b8a5e: <em>Settlement extent 2016 →</em>, and <em>Settlement extent to 2015</em> for the places -->
-      <td role="cell"><em>Zonas construidas, 2016 →</em>, y <em>Zonas construidas hasta 2015</em> para los lugares</td><td class="num" role="cell">305,2</td></tr>
+      <td role="cell"><em>Zonas construidas, 2016 →</em>, y <em>Zonas construidas hasta 2015</em> para los lugares</td><td class="num" role="cell"><!--[[[cog cog.out(km2(f.tracker_with_greenhouses(), 1)) ]]]-->
+      305,2
+        <!--[[[end]]]--></td></tr>
       <tr role="row">
       <!-- en acf88b02 777fdadc: Copernicus Impervious Built-Up (satellite, EU) -->
       <td role="cell">Copernicus Impervious Built-Up (satélite, UE)</td>
@@ -558,6 +564,11 @@
   <p class="warn"><strong>No sume las dos capas de zonas construidas.</strong> La capa que va desde
   2016 empieza con todo lo que ya existía en julio de 2016. La capa de los años anteriores muestra
   el mismo terreno, así que lo contaría dos veces.</p>
+
+  <!-- en c3c3394d e0dabeeb: The producer of WSF Tracker publishes a new version about twice a year, and each one also revises the places and dates of earlier years. So the area of both layers can change when we update them, with nothing built or demolished. -->
+  <p>El productor de WSF Tracker publica una versión nueva unas dos veces al año, y cada una revisa
+  también los lugares y las fechas de los años anteriores. Por eso la superficie de las dos capas puede cambiar
+  cuando se actualizan, sin que se haya construido ni demolido nada.</p>
 </section>
 
 <section id="year-unknown">
@@ -773,13 +784,16 @@
   pérdidas reales, así que la tasa verdadera es probablemente mayor, y no se conoce para las décadas
   anteriores.</p>
 
-  <!-- en 10515bbf e5599a12: One layer is different. <em>Built-up gained and lost</em>, from Copernicus, records both gain and loss between two dates. It records part of what the Tajogaite eruption buried on La Palma in 2021, including in the village of Todoque. Between 2021 and 2024, <strong>0.060 km²</strong> of built-up land was lost inside the lava flow, most of the 0.094 km² lost in all the islands in those years. -->
+  <!-- en 8a3761d6 c017c631: One layer is different. <em>Built-up gained and lost</em>, from Copernicus, records both gain and loss between two dates. It records part of what the Tajogaite eruption buried on La Palma in 2021, including in the village of Todoque. Between 2021 and 2024, <strong>0.060 km²</strong> of built-up land was lost inside the lava flow, most of the {cog.out(km2(f.lost_cover(), 3))} km² lost in all the islands in those years. -->
   <p>Una capa es distinta. <em>Suelo construido ganado y perdido</em>, de Copernicus, registra
   tanto lo ganado como lo perdido entre dos fechas. Recoge parte de lo que
   sepultó la erupción del Tajogaite en La Palma en 2021, también en el barrio de Todoque.
   Entre 2021 y 2024 se perdieron
   <strong>0,060&nbsp;km²</strong> de suelo construido dentro de la colada, la mayor parte de los
-  0,094&nbsp;km² perdidos en todas las islas en esos años.</p>
+  <!--[[[cog cog.out(km2(f.lost_cover(), 3)) ]]]-->
+  0,094
+  <!--[[[end]]]-->
+  km² perdidos en todas las islas en esos años.</p>
 
   <!-- en 59e32dde 3c974c6b: <strong>Do not read this as the size of the disaster.</strong> The real loss was larger. Copernicus’s own map for 2021 already lacks much of the village, but this layer shows no loss on La Palma for 2018–2021. So part of the loss appears in neither period. -->
   <p><strong>No lo interprete como la magnitud de la catástrofe.</strong> La pérdida real fue
@@ -1286,10 +1300,9 @@ Una banda por periodo: la banda 1 cubre 2018-2021 y la banda 2 cubre 2021-2024. 
       dos años. Después multiplique el recuento por el área del píxel nuevo. En la capa Suelo
       sellado, 2024, sume los porcentajes en lugar de contar píxeles, y divida entre
       cien.</li>
-      <!-- en 023de405 824be7e5: <strong>Built surface trend (GHSL) is the exception.</strong> Its cells already hold square metres: add them up as downloaded, and do not convert it. It is also drawn slightly out of place (<a href="#appendix-ghsl">Appendix E</a>). -->
+      <!-- en cbb99a35 4c94427d: <strong>Built surface trend (GHSL) is the exception.</strong> Its cells already hold square metres: add them up as downloaded, and do not convert it. -->
       <li><strong>Tendencia de los edificios (GHSL) es la excepción.</strong> Sus celdas ya
-      contienen metros cuadrados: súmelos tal como se descargan, y no convierta la capa. Además, está dibujada
-      un poco fuera de su sitio (<a href="#appendix-ghsl">anexo E</a>).</li>
+      contienen metros cuadrados: súmelos tal como se descargan, y no convierta la capa.</li>
       <!-- en 29255302 534d1528: <strong>Empty pixels may be skipped.</strong> <span id="nodata-layers">Buildings, dated (cadastre); Settlement extent to 2015; Settlement extent 2016 →; Covered agriculture (greenhouses); Built-up gained and lost</span>: these files mark empty pixels as “no data”, and mapping programs leave those out, so the greenhouse share of an island comes out as all of it. Before a share or an average, set them to zero: in QGIS, run <em>Fill NoData cells</em> and change its fill value to zero. Then count only inside a coastline, because the sea is zero too. -->
       <li><strong>Los píxeles vacíos pueden quedar fuera.</strong> <span id="nodata-layers">Edificios
       según su año (Catastro); Zonas construidas hasta 2015; Zonas construidas, 2016 →;
@@ -1369,9 +1382,9 @@ Una banda por periodo: la banda 1 cubre 2018-2021 y la banda 2 cubre 2021-2024. 
   <!-- en bd1ab815 469871c8: Appendix A. How we measured built-up area and its growth -->
   <h2>Anexo A. Cómo se midieron el suelo construido y su crecimiento</h2>
 
-  <!-- en 15dd602c 29ce3ba4: <strong>Built-up area by dataset</strong> (<a href="#table-2">Table 2</a>). We measured the six satellite datasets in the same way, in September 2026: -->
+  <!-- en 0858be8c aac8b97a: <strong>Built-up area by dataset</strong> (<a href="#table-2">Table 2</a>). We measured the six satellite datasets in the same way, WSF Tracker in December 2026 and the others in September 2026: -->
   <p><strong>Suelo construido según cada conjunto de datos</strong> (<a href="#table-2">tabla 2</a>). Los seis conjuntos de datos de satélite se midieron de la misma
-  manera, en septiembre de 2026:</p>
+  manera, WSF Tracker en diciembre de 2026 y los demás en septiembre de 2026:</p>
   <ol>
     <!-- en 56452f82 676b60fc: We downloaded each dataset from the organisation that makes it. Of WSF Tracker, which covers the whole world, we read only the parts with the islands. -->
     <li>Se descargó cada conjunto de datos de la organización que lo produce. De WSF Tracker, que abarca
@@ -1580,10 +1593,6 @@ Una banda por periodo: la banda 1 cubre 2018-2021 y la banda 2 cubre 2021-2024. 
   <p>Para esos años es más fiable el Catastro. Muestra cómo se desplomó la actividad constructora tras la
   crisis de 2008, y esta capa no. Por eso, use esta capa para la tendencia a largo plazo, y
   <em>Edificios según su año (Catastro)</em> para ver cuándo se construyó lo más reciente.</p>
-
-  <!-- en dc95e110 dab57767: The whole layer is also drawn half a square out of place: about 46 m too far north and 41 m too far east. This hardly changes the totals, and we will correct it. -->
-  <p>Además, toda la capa está dibujada medio cuadrado fuera de su sitio: unos 46&nbsp;m demasiado al norte y
-  41&nbsp;m demasiado al este. Esto apenas cambia los totales, y se corregirá.</p>
 </section>
 
 <section id="references" class="appendix">

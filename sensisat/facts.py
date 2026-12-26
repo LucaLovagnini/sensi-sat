@@ -248,6 +248,31 @@ def greenhouse_flagged_share(island: str | None = None) -> float:
             / area("covered-agriculture", island))
 
 
+def tracker_with_greenhouses() -> float:
+    """km² of everything WSF Tracker marks on the islands: our layer, and the greenhouses we
+    take out of it. Table 2 of the page gives the dataset as its producer made it.
+
+    A sum and not a number of its own, because the text under the table says that greenhouses
+    are the whole difference between the two. Typed from September's measurement, the row
+    would have stayed behind when the layer moved to another release, and that sentence would
+    have been false with every number in it accounted for.
+    """
+    return area("settlement-era-b") + prop_sum("settlement-era-b", "greenhouse_removed_km2")
+
+
+def tracker_until(language: str = "en") -> str:
+    """The month of WSF Tracker's newest map in the build: "July 2026"."""
+    labels = _epoch_labels()
+    year, month = labels[max(labels)].split("-")
+    names = {"en": {"01": "January", "07": "July"}, "es": {"01": "enero de", "07": "julio de"}}
+    return f"{names[language][month]} {year}"
+
+
+def lost_cover(period: str = "2021-2024") -> float:
+    """km² of built-up land lost on all the islands in one period, as the layer shows it."""
+    return sum(v["properties"]["change_km2"][period]["loss_of_cover_km2"] for v in stats()["loss-events"].values())
+
+
 def last_year(layer: str = "buildings-dated") -> int:
     """The newest year any island's series holds — where the layer's range ends.
 
