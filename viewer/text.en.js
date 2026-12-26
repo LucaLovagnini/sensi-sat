@@ -19,7 +19,7 @@
  *     and `seam`. The titles of the layers and the names of the basemaps are also shown as
  *     plain text, in the status line and the basemap note, so they can hold neither. All the
  *     rest is plain text: `note`, `seam`, `growth.curve`, `growth.curveSince`,
- *     `precision`, `basemapNotes`, `controls`, `problems` and `status`.
+ *     `precision`, `basemapNotes`, `controls`, `link`, `problems` and `status`.
  */
 import { FACTS } from './facts.generated.js';
 
@@ -251,6 +251,14 @@ export default {
     attributions: 'Attributions',
     // The round button beside the year, while the years play. The page has its other name.
     stop: 'Stop',
+  },
+
+  /** The link to the view on screen: after the button that copies it, and when one is opened. */
+  link: {
+    copied: 'Link copied. A smaller or larger screen shows less or more ground, so the number there can be different.',
+    refused: 'The browser did not let us copy the link. Here it is, for you to copy.',
+    // One line: the number and its warning must stay in sight on a low laptop.
+    unreadable: '⚠ A part of this link could not be read.',
   },
 
   /** The message over the map when it cannot do its work (`tell` in app.js), and its button. */

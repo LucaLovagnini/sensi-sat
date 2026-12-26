@@ -41,12 +41,13 @@ after(stop);
 /**
  * Open the map with the files that match `wanted` in the hands of the test. `files.now` is what
  * happens to each request for one: 'fail', 'hold' until release(), or 'pass'. With `opens` the
- * start of a file always passes: the map can open it, and not read the rest.
+ * start of a file always passes: the map can open it, and not read the rest. `hash` is the link
+ * to a view that the address holds.
  */
-function visit({language = 'en', opens = false, also = [], ...screen}, wanted, now, use) {
+function visit({language = 'en', opens = false, hash = '', also = [], ...screen}, wanted, now, use) {
   const held = [];
   const files = {now, opens, asked: 0, release: () => Promise.all(held.splice(0).map((route) => route.continue()))};
-  return open(language === 'en' ? '/' : `/${language}/`, {...screen, expected: [...FAILED, ...also], prepare: async (page) => {
+  return open((language === 'en' ? '/' : `/${language}/`) + hash, {...screen, expected: [...FAILED, ...also], prepare: async (page) => {
     await page.clock.install();
     await page.route(wanted, (route) => {
       if (files.opens && route.request().headers().range === 'bytes=0-65535') return route.continue();
@@ -124,16 +125,22 @@ for (const [name, screen] of both(SCREENS)) {
 
       await press(page, screen);           // still blocked: it says so once more
       await says(page, problems.layer);
+      await page.waitForFunction((all) => window.sensisat.state.scope?.label === all, where.all(8));
+      assert.equal(await number(page), buildings(screen.language, 2026));
       files.now = 'pass';
       // The count reads the same file on its own. The read that failed must not be kept.
       await moveTo(page, TENERIFE, 0.05);
       await regime(page, 'near');
+      const counted = await number(page);
       await press(page, screen);
       await drawn(page, 'buildings-dated');
       await says(page, null);
       assert.equal(await page.locator('#status.error').count(), 0);
-      await page.waitForFunction((all) => window.sensisat.state.scope?.label === all, where.all(8));
-      assert.equal(await number(page), buildings(screen.language, 2026));
+      // The visitor has gone to a town meanwhile, and stays there, with its number.
+      // While it is counted again, a slow machine shows the sum of the island for a moment.
+      await page.waitForTimeout(500);
+      await page.waitForFunction((wanted) => window.sensisat.state.scope?.regime === 'near'
+        && document.querySelector('#readout .big').innerText === wanted, counted);
     }));
 
   test(`${name}: without WebGL one sentence says so, and the numbers, the years and the links work`, () =>
@@ -198,11 +205,11 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: trying again does not wait for the answer that never comes, nor listen to it later`, () =>
     visit(screen, RASTER, 'hold', async (page, files, {problems}) => {
       await page.waitForFunction(() => window.sensisat);
-      // The map is moved meanwhile, so the count opens the file too, and waits as well.
-      const before = files.asked;
+      // The count opens the file too, and waits as well: two requests, the picture's and its own. It
+      // can have asked before the map is moved.
       await moveTo(page, TENERIFE, 0.05);
-      for (let k = 0; files.asked === before && k < 100; k++) await page.waitForTimeout(50);
-      assert.ok(files.asked > before, 'the count did not ask for the file, so this test sees nothing');
+      for (let k = 0; files.asked < 2 && k < 100; k++) await page.waitForTimeout(50);
+      assert.ok(files.asked >= 2, 'the count did not ask for the file, so this test sees nothing');
       await page.clock.fastForward(16_000);
       await says(page, problems.slow);
       await press(page, screen);
@@ -285,6 +292,59 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       assert.equal(await page.locator('#status.error').count(), 0);
     }));
 
+  test(`${name}: a link opens on its view, also when the files come only at the third try`, () => {
+    const hash = '#layer=settlement-era-b&since=2019-07&lat=28.3&lon=-16.5&zoom=13&basemap=satellite';
+    return visit({...screen, hash}, /\.json$|\.tif$/, 'fail', async (page, files, {problems}) => {
+      const view = () => page.evaluate(() => {
+        const {map, state} = window.sensisat, {layer, mode, sinceYear, basemap} = state;
+        return {layer, mode, sinceYear, basemap, place: [...map.getView().getCenter(), map.getView().getZoom()].map((v) => v.toFixed(3))};
+      });
+      const wanted = {layer: 'settlement-era-b', mode: 'since', sinceYear: 2019.5, basemap: 'satellite', place: ['-16.500', '28.300', '13.000']};
+      const address = async () => { await page.waitForTimeout(700); return new URL(page.url()).hash; };
+      await says(page, problems.data);
+      assert.equal(await address(), hash);
+      // The list comes, and the raster does not.
+      await page.unroute(/\.json$|\.tif$/);
+      await page.route(RASTER, (route) => (files.now === 'fail' ? route.abort() : route.continue()));
+      await press(page, screen);
+      await says(page, problems.layer);
+      assert.deepEqual(await view(), wanted, 'before the raster');
+      assert.equal(await address(), hash);
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'settlement-era-b');
+      await says(page, null);
+      assert.deepEqual(await view(), wanted, 'with the raster');
+      await regime(page, 'near');
+      assert.equal(await address(), hash);
+      assert.equal(await page.locator('#link-warning').innerText(), '');
+      // And where a visitor has gone since, a retry stays too.
+      files.now = 'fail';
+      await page.selectOption('#layer', 'buildings-dated');
+      await says(page, problems.layer);
+      await moveTo(page, [-15.6, 28], 0.05);
+      const gone = (await view()).place;
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'buildings-dated');
+      assert.deepEqual((await view()).place, gone);
+    });
+  });
+
+  test(`${name}: while another layer is on its way, the number is that of the place on screen`, () =>
+    visit(screen, only('covered-agriculture'), 'hold', async (page, files) => {
+      await drawn(page, 'buildings-dated');
+      await moveTo(page, TENERIFE, 0.05);
+      await regime(page, 'near');
+      await page.selectOption('#layer', 'covered-agriculture');
+      // It cannot be counted yet, so it is that of the island, and not of all the islands.
+      await page.waitForFunction(() => window.sensisat.state.scope?.label === 'Tenerife');
+      files.now = 'pass';
+      await files.release();
+      await drawn(page, 'covered-agriculture');
+      await regime(page, 'near');
+    }));
+
   test(`${name}: a slow list is called slow, and starts the map once, whichever try arrives first`, () =>
     visit(screen, INDEX, 'hold', async (page, files, {problems}) => {
       await page.locator('#map-message').waitFor({state: 'attached'});
@@ -350,12 +410,20 @@ const listen = (page) => page.evaluate(() => {
 });
 const heard = (page) => page.evaluate(() => window.said);
 
+/** The canvas in use. A layer can be open one frame before it has one. */
+const onCanvas = (page) => page.waitForFunction(() => {
+  window.gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find((c) => c && !c.isContextLost());
+  return Boolean(window.gl);
+});
 /** Take WebGL away from the map, as the browser can. */
-const lose = (page) => page.evaluate(() => {
-  const gl = [...document.querySelectorAll('#map canvas')].map((canvas) => canvas.getContext('webgl')).find(Boolean);
-  window.taken = gl.getExtension('WEBGL_lose_context');
-  window.taken.loseContext();
-}).then(() => page.waitForTimeout(200));
+const lose = async (page) => {
+  await onCanvas(page);
+  await page.evaluate(() => {
+    window.taken = window.gl.getExtension('WEBGL_lose_context');
+    window.taken.loseContext();
+  });
+  await page.waitForTimeout(200);
+};
 /** In the page: a browser that gives no new WebGL while `refused` is true. */
 const refusable = (refused) => {
   const {getContext} = HTMLCanvasElement.prototype, had = new WeakSet(document.querySelectorAll('canvas'));
@@ -624,6 +692,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: WebGL refused when it is tried again: the button stays, and the map comes back with WebGL`, () =>
     visit({...screen, also: [WEBGL_FRAME]}, RASTER, 'pass', async (page, files, {problems}) => {
       await drawn(page, 'buildings-dated');
+      await onCanvas(page);
       await page.evaluate(refusable, false);
       const refuse = (now) => page.evaluate((value) => { window.refused = value; }, now);
       const without = async () => {
