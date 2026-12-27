@@ -162,6 +162,12 @@ def settled_in_tiles(product: str, island: str, is_built) -> float:
             built &= ~(((lat > box.bottom) & (lat < box.top))[:, None] & ((lon > box.left) & (lon < box.right))[None])
         done.append(b)
         total += km2(built, at)
+    # Without a tile its land would count as empty, and the record would be replaced with less.
+    bare = [(lon, lat) for lon in np.linspace(west, east, 9) for lat in np.linspace(south, north, 9)
+            if not any(b.left <= lon <= b.right and b.bottom <= lat <= b.top for b in done)]
+    if bare:
+        raise SystemExit(f"{RAW / product} has no tile for a part of {island}, near {bare[0][1]:.2f} N {-bare[0][0]:.2f} W: "
+                         "nothing was written")
     return total
 
 

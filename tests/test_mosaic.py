@@ -216,9 +216,12 @@ def test_the_published_file_says_it_covers_every_island(tmp_path):
     islands = ["Tenerife", "El Hierro"]
     assert qa.mosaic_labels(out, "x", "extent", "binary", islands).passed
     # The check reads the file itself, and refuses each thing that was wrong in the published ones.
-    assert "sensisat_measure" in qa.mosaic_labels(out, "x", "surface", "binary", islands).detail
-    assert "sensisat_islands" in qa.mosaic_labels(out, "x", "extent", "binary", [*islands, "La Palma"]).detail
-    assert "sensisat_island is 'Tenerife'" in qa.mosaic_labels(paths[0], "x", "extent", "binary", islands).detail
+    other_measure = qa.mosaic_labels(out, "x", "surface", "binary", islands)
+    assert not other_measure.passed and "sensisat_measure" in other_measure.detail
+    one_missing = qa.mosaic_labels(out, "x", "extent", "binary", [*islands, "La Palma"])
+    assert not one_missing.passed and "sensisat_islands" in one_missing.detail
+    one_island = qa.mosaic_labels(paths[0], "x", "extent", "binary", islands)
+    assert not one_island.passed and "sensisat_island is 'Tenerife'" in one_island.detail
 
 
 def test_a_partial_rebuild_that_mixes_nodata_fails_a_gate_instead_of_crashing(

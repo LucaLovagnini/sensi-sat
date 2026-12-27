@@ -336,7 +336,8 @@ def write_mosaics(records: list[dict], stats: dict) -> tuple[list[Path], list[qa
         written.append(out)
         print(f"  {name:22s} {len(paths)} islands -> {out.name} "
               f"{out.stat().st_size / 1048576:6.2f} MiB  ({time.time() - t0:.0f}s)")
-        spec, covered = layers.LAYERS[name], [i for i in ISLAND_BBOX if folder / f"{catalog._slug(i)}.tif" in paths]
+        # The islands of the layer's statistics, not those with a file here: one that is missing must fail.
+        spec, covered = layers.LAYERS[name], list(stats.get(name, {}))
         gates += [qa.cog_valid(out, name, "archipelago"), qa.mosaic_readback(out, paths, name),
                   qa.mosaic_labels(out, name, spec.measure, spec.encoding, covered),
                   qa.mosaic_statistics(out, name, layers.LAYERS[name].encoding,

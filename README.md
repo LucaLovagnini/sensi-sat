@@ -10,8 +10,9 @@ documentation explains its terms rather than assuming them. If a word here is ne
 
 **Every published figure, with the conditions under which it is true, is on the
 public page: [sensisat.org/about-the-data.html](https://sensisat.org/about-the-data.html).**
-The numbers below are M0's measurements of the *source* products (2026-09-19), not
-the totals of the layers SensiSat publishes; the page states the difference.
+The numbers below are M0's measurements of the *source* products (2026-09-19), except that of
+WSF Tracker, which comes from the current build. None is the total of a layer SensiSat
+publishes; the page states the difference.
 
 **En español:** [el mapa](https://sensisat.org/es/) y
 [la página sobre los datos](https://sensisat.org/es/about-the-data).

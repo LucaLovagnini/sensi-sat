@@ -909,9 +909,14 @@ def test_the_build_reads_the_labels_of_the_file_it_has_just_joined(seam, monkeyp
     for measure, passes in ((spec.measure, True), ("extent", False)):
         build.write_cog(path, np.ones((32, 32), "uint8"), transform, "EPSG:4326", tags=build.layers.file_labels(
             "buildings-dated", island, {}) | {"sensisat_measure": measure})
-        _, gates = build.write_mosaics([{"layer": "buildings-dated"}], {})
+        _, gates = build.write_mosaics([{"layer": "buildings-dated"}], {"buildings-dated": {island: {}}})
         (labels,) = [g for g in gates if g.gate == "labels"]
         assert labels.passed is passes, labels.detail
+    # An island with statistics and no file is missing from the map, whatever its area.
+    build.write_cog(path, np.ones((32, 32), "uint8"), transform, "EPSG:4326",
+                    tags=build.layers.file_labels("buildings-dated", island, {}))
+    _, gates = build.write_mosaics([{"layer": "buildings-dated"}], {"buildings-dated": {island: {}, "Tenerife": {}}})
+    assert not next(g for g in gates if g.gate == "labels").passed
 
 
 @pytest.mark.needs_rasters
