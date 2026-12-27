@@ -8,8 +8,8 @@ authors:
   - family-names: Lovagnini
     given-names: Luca
 # [[[cog cog.outl(f.citation_fields()) ]]]
-version: "2026-12-25"
-date-released: "2026-12-25"
+version: "2026-12-26"
+date-released: "2026-12-26"
 # [[[end]]]
 url: "https://sensisat.org"
 repository-code: "https://github.com/LucaLovagnini/sensi-sat"

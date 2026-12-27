@@ -209,7 +209,7 @@ cog.outl(f"{km2(area('buildings-dated', 'Gran Canaria'))} km² of buildings on G
          f"{km2(area('covered-agriculture', 'Gran Canaria'))} km² of greenhouses, "
          f"{km2(area('density-current', 'Gran Canaria'))} km² sealed.")
 ]]]-->
-35.63 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 110.62 km² sealed.
+35.63 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 110.61 km² sealed.
 <!--[[[end]]]-->
 
 ## 5. The readout follows the map
@@ -422,7 +422,7 @@ Live, unannounced, at **`https://sensisat.org`** — deployed 2026-09-20, on tha
 domain since 2026-09-24.
 
 ```bash
-python scripts/build.py --all     # produce the layers (--layer X for one; see issue #58)
+python scripts/build.py --all     # produce the layers (--layer X for one)
 python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
 # dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets, only if all of it went up
 python scripts/upload_r2.py --allow-index && npx wrangler deploy
@@ -447,9 +447,15 @@ or the first bytes of a raster kept by a browser. Under one name those mix with 
 file. Both failures were reproduced with the 5 m building layer (issue #86): an old viewer
 with an old index read the 5 m file as a 10 m one and reported four times the buildings
 (19.89 km² for 4.97), and a map left open while the file was replaced could not decode the
-blocks it had not read yet. So the layer is `buildings-dated/archipelago-5m.tif`
+blocks it had not read yet. So the layer became `buildings-dated/archipelago-5m.tif`
 (`LayerSpec.mosaic_name`), and `buildings-dated/archipelago.tif` stays on the server for
 the maps that ask for it: `KEPT` in `scripts/prune_r2.py` refuses to delete it.
+
+**The name says when the file last changed.** In the data update of December 2026 all seven
+files became `archipelago-2026-12.tif`. In two of them, the buildings and the greenhouses,
+only the labels inside the file changed (issue #77). That still needs a new name: a longer
+label moves every byte behind it. It costs somebody who comes back what a first visit does,
+and links to an old file go on working.
 
 The same day the settlement layer to 2015 became `settlement-era-a/archipelago-aligned.tif`,
 when its years were put in their true place (issue #69), and its old file stays for the same

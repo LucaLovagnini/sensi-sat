@@ -145,6 +145,8 @@ def seam_record(island: str) -> dict:
     is that the join is declared, never blended. This reproduces the M0 table so
     the declaration ships beside the data:
 
+    The ranges here are those of September 2026; seam.json holds today's.
+
       resolution factor  same producer, same year, 30 m vs 10 m (x2.1-2.6)
       definition factor  same resolution, 18 months apart, before and after the
                          greenhouse mask (x1.24-2.02 raw, x1.24-1.56 masked)

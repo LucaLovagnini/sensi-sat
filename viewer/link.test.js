@@ -11,6 +11,8 @@ const CODE = readFileSync(new URL('./app.js', import.meta.url), 'utf8')
 const table = (name) => new Function('CADASTRE_LAST_YEAR',
   `return ${CODE.match(new RegExp(`^const ${name} = (\\{[\\s\\S]*?\\n\\});`, 'm'))[1]}`)(2026);
 const layers = table('LAYERS'), basemaps = table('BASEMAPS');
+// The map reads this layer's newest date from the published statistics (followTracker in app.js).
+layers['settlement-era-b'].max = layers['settlement-era-b'].start = 2026.5;
 const periodsOf = (id) => (id === 'loss-events' ? ['2018-2021', '2021-2024'] : []);
 const read = (hash) => readLink(hash, {layers, basemaps, periodsOf, maxZoom: 19});
 
@@ -30,6 +32,9 @@ test('links that somebody has kept open the same view, for ever', () => {
     '#layer=settlement-era-a&since=2000&basemap=satellite': {layer: 'settlement-era-a', since: 2000, basemap: 'satellite'},
     '#layer=settlement-era-b&year=2016-07&basemap=light': {layer: 'settlement-era-b', year: 2016.5},
     '#layer=settlement-era-b&since=2019-01&basemap=light': {layer: 'settlement-era-b', since: 2019},
+    // Copied when January 2026 was the newest map, and it must not move to July with the data.
+    '#layer=settlement-era-b&year=2026-01&basemap=light': {layer: 'settlement-era-b', year: 2026},
+    '#layer=settlement-era-b&year=2026-07&basemap=light': {layer: 'settlement-era-b', year: 2026.5},
     '#layer=covered-agriculture&basemap=light': {layer: 'covered-agriculture'},
     '#layer=density-current&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=light': {layer: 'density-current', place: LAS_PALMAS},
     '#layer=density-trend&year=1975&basemap=light': {layer: 'density-trend', year: 1975},

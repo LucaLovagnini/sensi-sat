@@ -104,7 +104,7 @@ deliberately did not, and this is the most important design decision in M2.
 At 2016 the source changes: instrument, resolution and definition all at once.
 Measured on the two **source products**, the masked 10 m Tracker baseline reads
 **26–52 % less** settled land than WSF Evolution's own 30 m map on the five main
-islands — not because anything was demolished, but because the map started being
+islands (in September 2026; the page about the data gives today's range) — not because anything was demolished, but because the map started being
 made a different way. Splicing the eras into one raster would bake that artefact
 into the data, and no reader could then tell it apart from a real event.
 
@@ -233,12 +233,65 @@ fit WSF Tracker slightly less, and a little more land has no year. We do not mov
 to fit another one: the offset differs from island to island, nobody has published a
 correction, and one of our own would be a guess drawn as a measurement.
 
-The other sources that go through `read_window` have the same fault and are not repaired yet
-([issue #69](https://github.com/LucaLovagnini/sensi-sat/issues/69)). Among them is the
-published GHSL layer, `density-trend`: every cell is drawn half a cell too far north (46 m)
-and half a cell too far east (41 m). In its true place the archipelago's total for 2020 would
-be 153.08 km² where we publish 152.87 (counted once on 2026-12-25; no script records it), because some cells at the coast then fall inside the
-outline of the island. The page about the data says that the layer is out of place.
+The other sources had the same fault, and the next section says what was done.
+
+### Every source in its own place, since the data update of December 2026
+<!-- figures: measured:the published files against each producer's own tiles, all eight islands, 2026-12-26 (issue #69); sensisat/raster.py; sensisat/datasets/copernicus.py @ 2026-12-26 -->
+
+`raster.read_window` now widens the box to whole pixels of the source before it joins the
+tiles, and refuses tiles that do not lie on one grid. All of ours do. Until then the first
+pixel of the picture was drawn at the corner of the box, wherever it really began:
+
+| layer | how far from its place it was drawn |
+|---|---|
+| `density-trend` (GHSL) | 46 m north and 41 m east, half a cell, on every island |
+| `density-current` (sealed ground) | up to 8 m along each axis, by another amount on each island |
+| `loss-events` | up to 17 m, the same way |
+
+The totals hardly move, because squares near an edge are swapped and not lost: GHSL's 2020
+goes from 152.87 to 153.08 km², because some cells at the coast now fall inside the outline.
+
+Two details of moving Copernicus from its projection (EPSG:3035, in metres) to our grid
+changed with it. GDAL, the library that does it, works out the position of a few pixels in
+each row and draws straight lines between them; we now ask for every pixel. And for the
+percentages it blended more than the four nearest squares, because it took our turned picture
+for a coarser one (`copernicus.on_grid`). That blur was 1 to 3 points on average.
+
+**How we know.** The GHSL layer equals the producer's tile cell by cell. `loss-events` equals
+GDAL's own reprojection of each original tile, which does not use our reader, at every pixel
+of every island. The percentages equal the blend worked out by hand.
+
+### WSF Tracker: our copy, and moving to a newer release
+<!-- figures: scripts/analysis_28_tracker_2607.py; docs/figures/data/seam_2607.csv; docs/figures/data/wsf_tracker_releases.csv; docs/figures/data/wsf_tracker_dropped.csv; docs/figures/data/wsf_tracker_checks.csv; sensisat/datasets/wsf_tracker.py; measured:both releases on the same grid through our own layer code, 2026-12-26 (issue #58) @ 2026-12-26 -->
+
+Its producer publishes a release about twice a year and deletes the one before. So the build
+reads a copy of our own, `data/raw/wsf_tracker/World_WSF_2607/`, and checks its values against
+checksums in `sensisat/datasets/wsf_tracker.py`. It never looks for a newer one. The files are
+not in git, and after the next deletion nobody else has this release: keep them.
+
+This release also revised the years before it. From the one behind the maps of 2026-12-01 (up to
+January 2026) to this one (up to July 2026), inside the islands and without greenhouses:
+
+| | km² |
+|---|---:|
+| settled land, before → after | 262.48 → 254.99 |
+| no longer called built | 11.02 |
+| of it, from the first map, July 2016 | 8.92 |
+| added to the same dates | 3.12 |
+| the same land with another date | 0.90 |
+| the new half-year | 0.41 |
+| the places of the layer to 2015 | 239.06 → 232.67 |
+
+What was dropped looks less like settlement than what stayed: 28 % of it has a registered
+building in the same square, against 52 %, and it is 23 % sealed, against 61 %. But that 28 %
+does hold a building. Against Copernicus' map of 2021 the new release agrees hardly better
+than the old one: 0.419 against 0.415, as the area both call built over the area either does.
+The newest half-years move most: the last two went from 0.55 and 0.63 km² to 0.38 and 0.37.
+
+**To move to another release:** `python scripts/fetch_wsf_tracker.py --release World_WSF_YYMM`
+saves it beside this one. Read the producer's README again for the encoding. Compare the two
+(analysis 28 is the model). Then change `RELEASE` and the checksums, give the changed files a
+new name (`LayerSpec.mosaic_name`, and `KEPT` in `scripts/prune_r2.py`), and build everything.
 
 ## 4. The checks that run on every build
 <!-- figures: sensisat/qa.py @ 2026-09-19 -->
@@ -256,6 +309,7 @@ number with a confidence interval. These catch the failures that are knowable
 | **loss rate** | loss faster than anything physical could produce — which is how a method change disguises itself |
 | **agreement** | our footprint disagreeing with an unrelated producer's beyond what different definitions explain |
 | **same places** | one settlement layer rebuilt without the other: the layer to 2015 must stand exactly on the first map of the layer from 2016 |
+| **labels** | a published file that does not name its layer, its measure or all eight islands. All seven called themselves "El Hierro" until December 2026 (issue #77) |
 | **grid alignment** | two layers of one island silently half a pixel apart, and a 5 m layer that does not cut the shared pixels exactly in four |
 | **nothing missing** | a municipality absent from the building register, or with another number of buildings, or of buildings with a year, than last time. It runs before the build and stops it (section 6) |
 | **valid COG / valid STAC** | a file a browser or another person's tools cannot read |
@@ -307,21 +361,17 @@ python scripts/build.py --layer settlement-era-a --no-seam  # draw only the year
 pytest                                                      # the unit tests
 ```
 
-**The years to 2015 can be drawn again without WSF Tracker.** The producer deletes each
-release of that dataset when the next one comes out (issue #58), and the one behind the
-published layers is gone. So `settlement-era-a` reads its places from the island files of
-`settlement-era-b` (code 1, the first map: greenhouses already taken out, already clipped to
-the island), and its years from the WSF Evolution tiles in `data/raw/wsf_evolution/`. The
-last command above needs only those, asks no server for the data, and leaves the other six
-layers as they are, byte for byte. `build.py --all` builds the later layer first for the
-same reason. Until issue #58 is closed, never run it, nor any build without `--no-seam`.
+**`settlement-era-a` is drawn from `settlement-era-b`.** Its places are code 1 of that layer's
+island files (the first map: greenhouses already taken out, already clipped to the island), so
+the two always stand on the same ground, and `build.py` builds the later layer first. The file
+itself says which release its places come from and which crop survey took the greenhouses out,
+and the earlier layer reads both there. Its years come from the WSF Evolution tiles in
+`data/raw/wsf_evolution/`.
 
 Since 2026-12-25 the island files of that layer say how they were drawn. In a checkout whose
 files are older than that mark, any build that would keep one of them is refused, even a build
-of another layer, until that same command has run once. `build.py --all` keeps none, so nothing
-stops it there: the warning above still holds. If the years in the files were already the
-corrected ones, the command marks the files and changes no published byte. If they were the
-old ones, it draws them again, and the map and its statistics change.
+of another layer. Since the data update of December 2026 four more layers carry one, so in an
+older checkout only `build.py --all` runs, once.
 
 **All or nothing.** A build works in a copy, `data/processed-staging/`, and moves the changed
 files into `data/processed/` only when everything asked for is made and every check has passed.
@@ -497,7 +547,7 @@ rows = [
      f"152.9 km² — differs by {abs(area('density-trend') - 152.9):.2f} km²"),
     ("density-current", f"{km2(dc, 1)} km² masked / {km2(dc_all, 1)} incl. greenhouses", "341.5 km² sealed"),
     ("settlement-era-a", f"{km2(area('settlement-era-a'), 1)} km² (2016 baseline, masked)",
-     "per-island extents reproduce M0 **exactly**"),
+     "— (M0 measured another release of WSF Tracker)"),
     ("settlement-era-b",
      f"{km2(eb, 1)} km² masked / {km2(eb_all, 1)} unmasked — the "
      f"{km2(eb_all - eb, 1)} km² gap is the greenhouses", "—"),
@@ -514,10 +564,10 @@ for name, ours, m0 in rows:
 | layer | archipelago | independent M0 figure |
 |---|---|---|
 | `buildings-dated` | **101.98 km²** (by 2020) | 100.3 km² — agrees to **1.017×** |
-| `density-trend` | **152.87 km²** (2020) | 152.9 km² — differs by 0.03 km² |
+| `density-trend` | **153.08 km²** (2020) | 152.9 km² — differs by 0.18 km² |
 | `density-current` | 320.9 km² masked / 342.1 incl. greenhouses | 341.5 km² sealed |
-| `settlement-era-a` | 239.1 km² (2016 baseline, masked) | per-island extents reproduce M0 **exactly** |
-| `settlement-era-b` | 262.5 km² masked / 305.2 unmasked — the 42.8 km² gap is the greenhouses | — |
+| `settlement-era-a` | 232.7 km² (2016 baseline, masked) | — (M0 measured another release of WSF Tracker) |
+| `settlement-era-b` | 255.0 km² masked / 296.3 unmasked — the 41.3 km² gap is the greenhouses | — |
 | `covered-agriculture` | 63.3 km² (27.1 on Gran Canaria alone) | — |
 | `loss-events` | 167.2 km² of change-layer built-up | — |
 <!--[[[end]]]-->
@@ -533,8 +583,10 @@ cog.outl(f"The cadastre's {excess} excess over M0 is not an error in either: M0 
 The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 5 m pixels. A pixel is built when a building covers its centre, so each building comes out a little large or a little small and the errors cancel. The two measure slightly different things and agreeing to 1.7 % is what should happen.
 <!--[[[end]]]-->
 
-The seam factors reproduce `m0_seam_factors.csv` **exactly** — five islands × four
-extents, to the last published decimal — and now extend to all eight.
+Until the data update of December 2026 the seam factors reproduced `m0_seam_factors.csv`
+**exactly** — five islands × four extents, to the last published decimal. That file measured a
+release of WSF Tracker that no longer exists. `verify_m2.py` now compares them, on all eight
+islands, with the second measurement of the release in use, `seam_2607.csv` (section 3).
 
 ### Two things worth knowing that came out of the build
 
@@ -691,7 +743,7 @@ assembled, and moves automatically if that predicate ever changes.
 M2's plan asked for the published output to stay in **single-digit MiB**. The total is
 
 <!--[[[cog cog.out("**" + km2(f.size_published(), 1) + " MiB**") ]]]-->
-**47.7 MiB**
+**47.4 MiB**
 <!--[[[end]]]-->
 
 That target was set before the sealing layer had been measured, and it is worth
@@ -707,9 +759,9 @@ cog.outl(f"| **total published** | **{km2(f.size_published(), 1)}** |")
 ]]]-->
 | | MiB |
 |---|---|
-| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **34.4** |
-| `density-current` — the sealing map itself | 12.5 |
-| **total published** | **47.7** |
+| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **34.3** |
+| `density-current` — the sealing map itself | 12.3 |
+| **total published** | **47.4** |
 <!--[[[end]]]-->
 
 **It was 54.1 MiB when M2 closed and 60.2 MiB when the figure gate shipped.** Two

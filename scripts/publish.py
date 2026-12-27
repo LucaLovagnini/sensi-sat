@@ -707,8 +707,7 @@ def assemble(budget_mib: float) -> int:
                                   for name in ("settlement-era-a", "settlement-era-b"))))
     passed, measured, _ = qa.summarise(gates)
     if passed != measured:
-        # The layers by name, never --all: while a satellite source is offline (issue #58)
-        # building everything fails on layers that had nothing wrong.
+        # The layers by name, not --all: the others have nothing wrong.
         wrong = " ".join(f"--layer {g.layer}" for g in gates if not g.passed)
         print("\n  refusing to assemble dist/ while a map disagrees with its statistics — "
               f"rebuild it first: python scripts/build.py {wrong} --no-seam")

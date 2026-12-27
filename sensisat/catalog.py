@@ -53,6 +53,7 @@ from shapely.geometry import box, mapping
 
 from . import data_version
 from . import encoding as enc
+from .datasets import wsf_tracker
 from .grid import NOMINAL_M
 from .layers import LAYERS, crash_pct, series_last_year, temporal_end
 
@@ -175,7 +176,7 @@ YEAR_BAND_CLASSES = [
 
 UNITS = {
     "year first built": "year (uint8, year-1899; 255 = built, year unknown)",
-    "epoch first built": "epoch index (1 = 2016-07, 20 = 2026-01)",
+    "epoch first built": f"epoch index (1 = 2016-07, {wsf_tracker.N_EPOCHS} = {wsf_tracker.LAST_LABEL})",
     "binary": "1 = present",
     "percent": "%",
     "amount": "m2 per cell",
@@ -192,7 +193,7 @@ UNITS = {
 #: GeoTIFF sources into one layer, and nothing is lost: a COG is read in slices
 #: whatever its extent. `LayerSpec.mosaic_name` says what the file is called.
 def mosaic_file(layer: str) -> str:
-    """The file name of a layer's published raster, `archipelago.tif` for most."""
+    """The file name of a layer's published raster, `archipelago-2026-12.tif` for one that last changed then."""
     return f"{LAYERS[layer].mosaic_name}.tif"
 
 

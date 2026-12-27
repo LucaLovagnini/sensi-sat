@@ -135,7 +135,8 @@ const LAYERS = {
     growth: true,     // the only layer with a chart: docs/viewer.md §10 says why
   },
   'settlement-era-a': {about: 'method-change', kind: 'year', min: 1985, max: 2015, start: 2015},
-  'settlement-era-b': {about: 'method-change', kind: 'epoch', min: 2016.5, max: 2026, start: 2026},
+  // `max` and `start` come from the published statistics: followTracker().
+  'settlement-era-b': {about: 'method-change', kind: 'epoch', min: 2016.5},
   'covered-agriculture': {about: 'greenhouses', kind: 'binary'},
   'density-current': {about: 'definitions', kind: 'percent'},
   'density-trend': {
@@ -340,8 +341,25 @@ function colourFor(name) {
   return ['case', ['>', band, 0], C.built, NONE];
 }
 
+/** The number of WSF Tracker's newest map: 21 is July 2026. */
+let lastEpoch = 1;
+
+/**
+ * Take the newest map's date from the published statistics, and end the slider there.
+ *
+ * Not a number typed here. A browser can hand this script a copy of the index.json of the
+ * release before, and a slider that ends after its data shows "undefined".
+ */
+function followTracker(catalog) {
+  const name = 'settlement-era-b', entry = catalog[name] || {};
+  const epochs = [entry, ...Object.values(entry.islands || {})]
+    .flatMap((e) => Object.keys(e.stats?.extent_by_epoch || {}).map(Number));
+  lastEpoch = Math.max(1, ...epochs);
+  LAYERS[name].max = LAYERS[name].start = 2016 + lastEpoch / 2;
+}
+
 /** Slider year -> WSF Tracker epoch. One rule, used by the shader and the readout. */
-const toEpoch = (y) => Math.max(1, Math.min(20, Math.round((y - 2016) / 0.5)));
+const toEpoch = (y) => Math.max(1, Math.min(lastEpoch, Math.round((y - 2016) / 0.5)));
 
 /** The epoch's published name, e.g. 2016-07. Falls back to the raw number. */
 function epochLabel(e) {
@@ -364,7 +382,7 @@ function variables() {
   }
   if (def.kind === 'epoch') {
     return since
-      ? {lo: toEpoch(state.sinceYear) + 1, hi: 20, since}
+      ? {lo: toEpoch(state.sinceYear) + 1, hi: lastEpoch, since}
       : {lo: 1, hi: toEpoch(state.year), since};
   }
   if (def.kind === 'change') return {band: bandOf(changePeriods(), state.period)};
@@ -1502,7 +1520,9 @@ function setLayer(name, {year, since, period} = {}) {
   clearTimeout(moveTimer);
   const def = LAYERS[name];
   if (def.kind === 'trend') state.year = def.start;
-  else if (def.kind === 'year' || def.kind === 'epoch') state.year = Math.floor(def.start ?? def.max);
+  else if (def.kind === 'year') state.year = Math.floor(def.start ?? def.max);
+  // Not rounded: 2026.5 is July 2026, and rounded down the layer would open one map too early.
+  else if (def.kind === 'epoch') state.year = def.start;
   state.sinceYear = def.kind ? Math.floor(((def.min ?? 1900) + (def.max ?? 2020)) / 2) : 2000;
   // Every layer opens in "State at year". The "since" year is re-derived per layer
   // just above, so a mode carried over would show a year nobody chose — and on the
@@ -1653,6 +1673,7 @@ async function copyLink() {
 
 function init(catalog) {
   state.catalog = catalog;
+  followTracker(catalog);
   // The name to cite, from the file the numbers come from. An index.json or an index.html
   // from before 2026-12-26 has none, and then the line stays hidden.
   if (state.version && el('version')) {

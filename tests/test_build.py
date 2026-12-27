@@ -244,8 +244,9 @@ def test_the_building_layer_built_alone_is_still_held_to_the_shared_grid(
     assert "grid-alignment 8" in out
 
 
-def test_the_record_of_a_layer_is_written_before_another_is_drawn_from_it(seam, monkeypatch, tmp_path):
-    """The layer to 2015 reads the survey year of the places it reuses from that record."""
+def test_the_statistics_are_written_once_after_every_layer(seam, monkeypatch, tmp_path):
+    """The layer to 2015 comes after the one from 2016, because it is drawn from its files. It
+    needs no record of that layer: the file says which survey and which release it is made of."""
     from types import SimpleNamespace
 
     from sensisat.grid import for_island
@@ -266,8 +267,8 @@ def test_the_record_of_a_layer_is_written_before_another_is_drawn_from_it(seam, 
     code = _run_main(monkeypatch, tmp_path, build_one=build_one, write_statistics=written,
                      argv=["--layer", "settlement-era-a", "--layer", "settlement-era-b", "--island", "Tenerife"])
     assert code == 0
-    assert steps == [("settlement-era-b", True), ("written", {"settlement-era-b"}),
-                     ("settlement-era-a", True), ("written", {"settlement-era-a", "settlement-era-b"})]
+    assert steps == [("settlement-era-b", True), ("settlement-era-a", True),
+                     ("written", {"settlement-era-a", "settlement-era-b"})]
 
 
 # ---------------------------------------------------------------------------
@@ -838,11 +839,11 @@ def test_the_recorded_sizes_survive_a_run_without_every_raster(
     sizes.write_text("the release")
     (tmp_path / "statistics" / "layers.json").write_text("{}")
     _measure(monkeypatch)
-    missing = ["loss-events/archipelago.tif"]
+    missing = [f"loss-events/{build.catalog.mosaic_file('loss-events')}"]
     assert _run_main(monkeypatch, tmp_path, argv=arguments, missing=missing) == 1
     assert sizes.read_text() == "the release"
     assert ("INCOMPLETE: sizes.json was left alone, because 1 published raster(s) are not on disk "
-            "to be measured: loss-events/archipelago.tif") in capsys.readouterr().out
+            f"to be measured: {missing[0]}") in capsys.readouterr().out
 
 
 def _building_files(folder: Path, *, old: tuple[str, ...]) -> None:
@@ -865,7 +866,7 @@ def _building_files(folder: Path, *, old: tuple[str, ...]) -> None:
                          ids=lambda a: " ".join(a))
 def test_files_of_an_earlier_version_stop_the_run_before_it_writes(seam, monkeypatch, tmp_path, capsys, arguments):
     """The island files are not in git, so a checkout can hold the 10 m ones beside the 5 m
-    code. A catalogue-only run would have joined them into archipelago-5m.tif."""
+    code. A catalogue-only run would have joined them into the new file."""
     _building_files(tmp_path, old=tuple(ISLANDS))
     (tmp_path / "statistics" / "layers.json").write_text("{}")
     before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
@@ -876,7 +877,7 @@ def test_files_of_an_earlier_version_stop_the_run_before_it_writes(seam, monkeyp
     assert _run_main(monkeypatch, tmp_path, argv=arguments, layer_steps=forbidden) == 1
     out = capsys.readouterr().out
     assert "REFUSED: buildings-dated/" in out and "2 band(s)" in out
-    assert "python scripts/build.py --layer buildings-dated --no-seam" in out
+    assert "python scripts/build.py --all" in out
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
 
 
@@ -891,8 +892,31 @@ def test_rebuilding_every_island_of_the_layer_is_not_stopped_by_its_old_files(se
 def test_the_mosaic_step_refuses_old_island_files_by_itself(seam, tmp_path):
     _building_files(tmp_path, old=("La Palma",))
     written, gates = build.write_mosaics([{"layer": "buildings-dated"}], {})
-    assert written == [] and not (tmp_path / "buildings-dated" / "archipelago-5m.tif").exists()
+    assert written == [] and not (tmp_path / "buildings-dated" / build.catalog.mosaic_file("buildings-dated")).exists()
     assert len(gates) == 1 and not gates[0].passed and "la-palma.tif has 2 band(s)" in gates[0].detail
+
+
+def test_the_build_reads_the_labels_of_the_file_it_has_just_joined(seam, monkeypatch, tmp_path):
+    """The check existed for a mosaic made in its own test, and nothing proved that a build asks
+    it (issue #77). Here the island files name the measure the building layer had by mistake."""
+    import numpy as np
+
+    from sensisat.grid import for_island, split
+
+    spec, island = build.layers.LAYERS["buildings-dated"], "La Graciosa"
+    transform = split(*for_island(island), 2)[0]
+    path = tmp_path / "buildings-dated" / f"{build.catalog._slug(island)}.tif"     # one island: a small file
+    for measure, passes in ((spec.measure, True), ("extent", False)):
+        build.write_cog(path, np.ones((32, 32), "uint8"), transform, "EPSG:4326", tags=build.layers.file_labels(
+            "buildings-dated", island, {}) | {"sensisat_measure": measure})
+        _, gates = build.write_mosaics([{"layer": "buildings-dated"}], {"buildings-dated": {island: {}}})
+        (labels,) = [g for g in gates if g.gate == "labels"]
+        assert labels.passed is passes, labels.detail
+    # An island with statistics and no file is missing from the map, whatever its area.
+    build.write_cog(path, np.ones((32, 32), "uint8"), transform, "EPSG:4326",
+                    tags=build.layers.file_labels("buildings-dated", island, {}))
+    _, gates = build.write_mosaics([{"layer": "buildings-dated"}], {"buildings-dated": {island: {}, "Tenerife": {}}})
+    assert not next(g for g in gates if g.gate == "labels").passed
 
 
 @pytest.mark.needs_rasters
@@ -908,8 +932,8 @@ def test_missing_rasters_names_each_published_file_that_is_not_there(seam, tmp_p
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).touch()
     assert build._missing_rasters() == []
-    (tmp_path / "density-current" / "archipelago.tif").unlink()
-    assert build._missing_rasters() == ["density-current/archipelago.tif"]
+    (tmp_path / "density-current" / build.catalog.mosaic_file("density-current")).unlink()
+    assert build._missing_rasters() == [f"density-current/{build.catalog.mosaic_file('density-current')}"]
 
 
 def test_a_document_sync_that_returns_an_error_is_reported(seam, monkeypatch, tmp_path, capsys):

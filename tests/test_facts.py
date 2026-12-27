@@ -210,10 +210,11 @@ def test_the_stated_codes_are_the_ones_in_the_files():
     from rasterio.windows import Window
 
     from sensisat.config import PROCESSED
+    from sensisat.datasets.wsf_tracker import N_EPOCHS
     stated = {
         "buildings-dated": {0, *range(1, facts.last_year() - 1899 + 1), 255},
         "settlement-era-a": {0, *range(86, 117), 255},
-        "settlement-era-b": set(range(21)),
+        "settlement-era-b": set(range(N_EPOCHS + 1)),
         "covered-agriculture": {0, 1},
         "density-current": set(range(101)),
         "loss-events": {0, 1, 2, 10, 11, 12},
@@ -315,3 +316,42 @@ def test_the_judged_squares_are_added_up_from_the_file(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "FIGURES", tmp_path)
     assert facts.judged_squares("a", "b") == 14
     assert facts.judged_squares("a", "b", "b") == 4
+
+
+def test_greenhouses_are_the_whole_difference_between_the_tracker_and_our_layer():
+    """The page says so under Table 2: the layer has less than the table's row for WSF Tracker
+    "because we take out" the greenhouses. With a typed row that stayed true only until the
+    layer moved to another release of the dataset (issue #58), and nothing could notice."""
+    import re
+
+    from sensisat.config import ROOT
+    from sensisat.facts import km2
+
+    row, layer = facts.tracker_with_greenhouses(), facts.area("settlement-era-b")
+    removed = facts.prop_sum("settlement-era-b", "greenhouse_removed_km2")
+    assert abs(row - layer - removed) < 1e-9
+    # Printed with one decimal each, the three can still differ by a tenth to a reader who adds.
+    assert abs(float(km2(row, 1)) - float(km2(layer, 1)) - float(km2(removed, 1))) < 0.11
+    for page, until in (("about-the-data.html", facts.tracker_until()),
+                        ("es/about-the-data.html", facts.tracker_until("es"))):
+        text = (ROOT / "viewer" / page).read_text()
+        found = re.search(r'WSF Tracker \(sat[^\n]*(?:\n(?!\s*<tr)[^\n]*)*', text).group(0)
+        assert "f.tracker_with_greenhouses()" in found and "f.tracker_until(" in found, page
+        assert until in found, f"{page} does not say {until}: run scripts/sync_docs.py"
+    assert f"| {km2(row, 1)} |" in (ROOT / "README.md").read_text()
+
+
+def test_the_newest_map_has_its_month_in_both_languages(monkeypatch):
+    for label, english, spanish in (("2026-01", "January 2026", "enero de 2026"), ("2026-07", "July 2026", "julio de 2026")):
+        monkeypatch.setattr(facts, "_epoch_labels", lambda label=label: {1: "2016-07", 2: label})
+        assert (facts.tracker_until(), facts.tracker_until("es")) == (english, spanish)
+
+
+def test_the_area_lost_is_that_of_the_period_asked_for(monkeypatch):
+    """The page's sentence is about 2021 to 2024. The other period, or both, has another number."""
+    island = lambda a, b: {"properties": {"change_km2": {                                  # noqa: E731
+        "2018-2021": {"new_cover_km2": 9.0, "loss_of_cover_km2": a},
+        "2021-2024": {"new_cover_km2": 9.0, "loss_of_cover_km2": b}}}}
+    monkeypatch.setattr(facts, "stats", lambda: {"loss-events": {"La Palma": island(0.5, 0.06), "Tenerife": island(0.25, 0.03)}})
+    assert abs(facts.lost_cover() - 0.09) < 1e-9
+    assert abs(facts.lost_cover("2018-2021") - 0.75) < 1e-9

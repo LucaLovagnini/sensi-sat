@@ -52,6 +52,8 @@ LIVE = "https://data.sensisat.org"
 BUCKET = "sensisat-data"
 
 
+_BEFORE_UPDATE = "a map or an index.json from before the data update of December 2026 reads it"
+
 #: Files no catalogue links to that must stay, and why. A browser keeps index.json and the
 #: start of a raster for a while, so a map opened before a release goes on asking for the
 #: files of the release before. This says why each is there; `refusals` keeps every map of the
@@ -61,6 +63,11 @@ KEPT = {
         "the 10 m building layer: a map or an index.json from before the 5 m release reads it",
     "settlement-era-a/archipelago.tif":
         "the years up to 30 m out of place: a map or an index.json from before they were moved reads it",
+    # The files of the releases of 2026-12-24 and 25, before the data update of 2026-12.
+    "buildings-dated/archipelago-5m.tif": _BEFORE_UPDATE,
+    "settlement-era-a/archipelago-aligned.tif": _BEFORE_UPDATE,
+    **{f"{layer}/archipelago.tif": _BEFORE_UPDATE for layer in (
+        "settlement-era-b", "covered-agriculture", "density-current", "density-trend", "loss-events")},
 }
 
 

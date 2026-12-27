@@ -14,9 +14,10 @@ import pytest
 import rasterio
 from affine import Affine
 from rasterio.enums import Resampling
+from rasterio.transform import from_origin
 
 from sensisat.grid import PIXEL_DEG
-from sensisat.mosaic import archipelago_grid, band_totals, differences, mosaic
+from sensisat.mosaic import DRAWING_TAG, archipelago_grid, band_totals, differences, mosaic
 
 PX = 0.001
 
@@ -193,6 +194,36 @@ def test_band_totals_match_the_in_memory_area_functions(tmp_path):
             assert t["class_km2"][c] == pytest.approx(area_km2(band == c, transform), rel=1e-12)
 
 
+def test_the_published_file_says_it_covers_every_island(tmp_path):
+    """Issue #77. The labels of the first island file were copied, so all seven published
+    files said "El Hierro", and a survey year of one island would have stood for all."""
+    from sensisat import qa
+    from sensisat.raster import write_cog
+
+    common = {"sensisat_layer": "x", "sensisat_measure": "extent", "sensisat_encoding": "binary",
+              "sensisat_source_release": "R1", DRAWING_TAG: "some way"}
+    paths = []
+    for i, (island, year) in enumerate((("Tenerife", 2021), ("El Hierro", 2022))):
+        paths.append(write_cog(tmp_path / f"{i}.tif", np.full((16, 16), 1, "uint8"),
+                               from_origin(-18 + i * 20 * PIXEL_DEG, 28, PIXEL_DEG, PIXEL_DEG), "EPSG:4326",
+                               tags={**common, "sensisat_island": island, "sensisat_greenhouse_survey_year": year}))
+    out = mosaic(paths, tmp_path / "all.tif", blocksize=256)
+    with rasterio.open(out) as src:
+        said = {k: v for k, v in src.tags().items() if k.startswith("sensisat_")}
+    assert said == {"sensisat_layer": "x", "sensisat_measure": "extent", "sensisat_encoding": "binary",
+                    "sensisat_source_release": "R1", "sensisat_islands": "El Hierro, Tenerife"}
+
+    islands = ["Tenerife", "El Hierro"]
+    assert qa.mosaic_labels(out, "x", "extent", "binary", islands).passed
+    # The check reads the file itself, and refuses each thing that was wrong in the published ones.
+    other_measure = qa.mosaic_labels(out, "x", "surface", "binary", islands)
+    assert not other_measure.passed and "sensisat_measure" in other_measure.detail
+    one_missing = qa.mosaic_labels(out, "x", "extent", "binary", [*islands, "La Palma"])
+    assert not one_missing.passed and "sensisat_islands" in one_missing.detail
+    one_island = qa.mosaic_labels(paths[0], "x", "extent", "binary", islands)
+    assert not one_island.passed and "sensisat_island is 'Tenerife'" in one_island.detail
+
+
 def test_a_partial_rebuild_that_mixes_nodata_fails_a_gate_instead_of_crashing(
         tmp_path, monkeypatch):
     """Rebuild one island of a density layer and the others still declare nodata 0
@@ -208,8 +239,10 @@ def test_a_partial_rebuild_that_mixes_nodata_fails_a_gate_instead_of_crashing(
 
     folder = tmp_path / "density-current"
     folder.mkdir()
-    _write(folder / "el-hierro.tif", np.full((4, 4), 7, np.uint8), 0, 0, nodata=None, px=PIXEL_DEG)
-    _write(folder / "la-gomera.tif", np.full((4, 4), 7, np.uint8), 8, 0, nodata=0, px=PIXEL_DEG)
+    for name, col, nodata in (("el-hierro.tif", 0, None), ("la-gomera.tif", 8, 0)):
+        path = _write(folder / name, np.full((4, 4), 7, np.uint8), col, 0, nodata=nodata, px=PIXEL_DEG)
+        with rasterio.open(path, "r+") as dst:
+            dst.update_tags(**{DRAWING_TAG: build.layers.LAYERS["density-current"].drawing})
     monkeypatch.setattr(build, "PROCESSED", tmp_path)
 
     written, gates = build.write_mosaics([{"layer": "density-current"}], {})
