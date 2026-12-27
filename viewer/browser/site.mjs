@@ -197,10 +197,13 @@ const NO_DATA = [
  * With `cached` nothing is intercepted, because that switches the browser's cache off: `wire`
  * answers for the data, and there is no basemap.
  *
+ * `until` is the event that ends the wait for the page, as in Playwright's `page.goto`.
+ *
  * `old` names files to serve as they were at BEFORE, for a visitor who loads the page during
  * a release and gets a part of each.
  */
-export async function open(path, {width, height, touch = false, wide = false, without, old = [], prepare, expected = [], cached = false}, use) {
+export async function open(path, {width, height, touch = false, wide = false, without, old = [], prepare, expected = [], cached = false,
+                                  until = 'load'}, use) {
   const context = await browser.newContext({viewport: {width, height}, hasTouch: touch,
     ...(touch && ENGINE !== 'firefox' && {isMobile: true}), javaScriptEnabled: without !== 'script'});
   context.setDefaultTimeout(10_000);
@@ -275,7 +278,7 @@ export async function open(path, {width, height, touch = false, wide = false, wi
     page.on('console', (m) => { if (m.type() === 'error') note(`console: ${m.text()} (${m.location().url})`); });
     page.on('pageerror', (error) => note(`uncaught: ${error.message}`));
     await prepare?.(page);
-    await page.goto(origin + path);
+    await page.goto(origin + path, {waitUntil: until});
     await use(page);
   } catch (error) {
     // What the page said is usually the cause, and the failure only what followed from it.

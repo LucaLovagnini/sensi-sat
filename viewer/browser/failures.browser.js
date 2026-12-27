@@ -1379,8 +1379,9 @@ test('while the years go by and no photograph comes, it is said once, and the bu
     }
     assert.ok(new Set(ign.asked.map(photographOf)).size >= 6, 'the photographs did not change, so this test sees nothing');
     assert.deepEqual(await heard(page), [problems.background]);
-    // Trying again says that, and then how it went.
-    await retry(page).click();
+    // Trying again says that, and then how it went. With the key, because Safari never leaves the
+    // focus on a button that is clicked.
+    await retry(page).press('Enter');
     await says(page, problems.background);
     assert.ok(await focused());
     assert.deepEqual(await heard(page), [problems.background, problems.again, problems.background]);
@@ -1537,7 +1538,9 @@ test('a message about the layer comes before one about the background', () =>
 
 test('a background server that never answers does not hold the layer back', () => {
   let held = 0;
-  return open('/', {...DESKTOP, prepare: (page) => page.route(/^https:\/\/www\.ign\.es\//, () => { held += 1; })}, async (page) => {
+  // For Firefox a page has not loaded while a picture it asked for is on its way, and these never come.
+  return open('/', {...DESKTOP, until: 'domcontentloaded',
+                    prepare: (page) => page.route(/^https:\/\/www\.ign\.es\//, () => { held += 1; })}, async (page) => {
     await drawn(page, 'buildings-dated');
     await paintedAgain(page);
     assert.ok(held > 16, `only ${held} squares are held, and OpenLayers' own limit is 16`);
