@@ -75,7 +75,9 @@ things that actually break are **other people's servers**:
   national mapping agency. They have no contract with us and no reason to absorb a
   traffic spike. Hammering them is a courtesy and terms-of-use problem, and the
   realistic outcome is being blocked — which breaks the feature for everyone.
-- **Esri's tile service.** Same shape, commercial terms.
+- ~~**Esri's tile service.** Same shape, commercial terms.~~ Not used since December 2026. The grey
+  map is IGN's too, already cut into squares and kept by its cache for a year
+  (`docs/viewer.md` §12). So every background now depends on one provider.
 - **esm.sh.** The viewer imports OpenLayers as ES modules, which costs **248
   module requests** on a cold load `[measured]`. That is a third party on the
   critical path of every page load, and a performance problem before it is
@@ -131,7 +133,7 @@ versioned name exists since the building layer changed its pixels: `LayerSpec.mo
 with the old file left in place (`docs/viewer.md` §7).
 
 **G5 — Do not default to someone else's aerial imagery.** The default basemap
-stays the light map; PNOA and Esri are opt-in per session, which is already how the
+stays the grey map; the photographs are opt-in per session, which is already how the
 viewer behaves. If traffic ever justifies it, cache tiles at our own edge rather
 than proxying more load onto IGN. **Status: done.**
 

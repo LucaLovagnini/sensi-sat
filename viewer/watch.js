@@ -9,8 +9,9 @@
  * settles, and there is no 'error' event. A piece of the picture that failed is not asked for
  * again.
  *
- * Nor does it ask for more than 16 pieces at a time, of all sources together. If those of the years
- * before never come, the year on the map asks for nothing. That is not the open sea, where nothing
+ * Nor does it ask for more pieces at a time than its limit, of all sources together (16, and 1024 in
+ * app.js, `maxTilesLoading`). If those of other sources took every place and never came, the year on
+ * the map would ask for nothing. That is not the open sea, where nothing
  * is needed: `wanted` tells the two apart.
  *
  * `say` gets 'layer' (the file cannot be opened), 'part' (a piece of the picture is missing),

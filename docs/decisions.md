@@ -242,6 +242,7 @@ These never had plan numbers. They are listed so that this file is the one index
 | 2026-12-25 | the building layer has finer pixels than the others, cut from theirs, and one band | issue #86, `docs/pipeline.md` §1, `docs/viewer.md` §5 |
 | 2026-12-26 | the data has a version name, its day, given by the build; old versions stay online, and the script of the map keeps one name | issue #74, `docs/viewer.md` §7 |
 | 2026-12-22 | the layers stay under CC BY 4.0 although they are cut to OpenStreetMap outlines | `LICENSE-DATA.md`, issue #40 |
+| 2026-12-26 | the background map is IGN's grey map, under an open licence, and no longer Esri's, which retires; and Esri's "Satellite" button goes, because "Aerial" shows the same photographs. Decided by the owner, from pictures of both | issue #68, `docs/viewer.md` §12 |
 
 ## 5. The plan's other sections, and where their content survives
 

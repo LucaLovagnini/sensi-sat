@@ -215,7 +215,7 @@ test('after its end a watch says nothing at all', async (t) => {
 });
 
 test('a source that needs a piece and cannot ask for it is slow, and one that needs nothing is not', async (t) => {
-  for (const [name, needs, wanted] of [['16 pieces of other years are on their way', ['a', 'b'], [null, 'slow']], ['the open sea', [], [null]]]) {
+  for (const [name, needs, wanted] of [['pieces of other years take every place', ['a', 'b'], [null, 'slow']], ['the open sea', [], [null]]]) {
     await t.test(name, async (inner) => {
       const {said, follow, seconds} = setup(inner);
       await follow({wanted: () => needs}).open();

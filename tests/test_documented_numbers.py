@@ -297,7 +297,7 @@ def test_no_text_for_a_visitor_is_written_outside_the_text_file() -> None:
     """A sentence typed into app.js would stay English on the Spanish page. Two words in
     a row are taken for a sentence. What is left is not translated: the credits, in each
     provider's own words, one CSS selector, and messages only a developer sees."""
-    allowed = {"viewer/app.js": ("Esri, HERE", "PNOA ©", "PNOA histórico ©", "Source: Esri",
+    allowed = {"viewer/app.js": ("Mapa Base ©", "PNOA ©", "PNOA histórico ©",
                                  "#basemaps button.on", "no decode pool"),
                "viewer/count.js": ("pixelAreaM2: ", "rowAreas: ", "areaHistogram: ", "statsFromHistogram: ",
                                    "dated by the source")}

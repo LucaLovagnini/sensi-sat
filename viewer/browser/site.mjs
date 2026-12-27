@@ -6,7 +6,7 @@
  * are the published ones, which are (data/processed/statistics/layers.json), so the
  * numbers on screen are as long as the real ones. The rasters are small invented files.
  *
- * Nothing leaves the machine. A request to one of the two basemap providers is answered
+ * Nothing leaves the machine. A request to IGN, whose maps are the background, is answered
  * here with a plain grey picture; any other request to another machine is refused, and
  * written down in `problems`, which every test must find empty.
  */
@@ -107,7 +107,10 @@ export const wire = {on: false, asked: [], rule: () => 'pass'};
 const server = http.createServer((request, response) => {
   const {pathname} = new URL(request.url, 'http://127.0.0.1');
   const path = pathname.endsWith('/') ? `${pathname}index.html` : pathname;
-  const body = find(path);
+  // Without interception this server plays IGN too, whose address is taken out of the script.
+  if (wire.on && /^\/wmt?s/.test(path)) { response.writeHead(200, {'Content-Type': 'image/png'}).end(GREY); return; }
+  const found = find(path);
+  const body = wire.on && path === '/app.bundle.js' ? Buffer.from(String(found).replaceAll('https://www.ign.es/', '/')) : found;
   if (!body) { response.writeHead(404).end(); return; }
   const headers = {...headersFor(path), 'Accept-Ranges': 'bytes'};
   if (wire.on) {
@@ -131,7 +134,7 @@ const server = http.createServer((request, response) => {
 
 /* ------------------------------------------------------------------- the browser */
 
-const BASEMAPS = ['server.arcgisonline.com', 'www.ign.es'];
+const BASEMAPS = ['www.ign.es'];
 const GREY = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4ceIsAAS5Al5VkNNHAAAAAElFTkSuQmCC', 'base64');
 
 /** CI runs Chromium. The others, for a check by hand: `SENSISAT_BROWSER=webkit npm run test:browser`. */
@@ -194,10 +197,13 @@ const NO_DATA = [
  * With `cached` nothing is intercepted, because that switches the browser's cache off: `wire`
  * answers for the data, and there is no basemap.
  *
+ * `until` is the event that ends the wait for the page, as in Playwright's `page.goto`.
+ *
  * `old` names files to serve as they were at BEFORE, for a visitor who loads the page during
  * a release and gets a part of each.
  */
-export async function open(path, {width, height, touch = false, wide = false, without, old = [], prepare, expected = [], cached = false}, use) {
+export async function open(path, {width, height, touch = false, wide = false, without, old = [], prepare, expected = [], cached = false,
+                                  until = 'load'}, use) {
   const context = await browser.newContext({viewport: {width, height}, hasTouch: touch,
     ...(touch && ENGINE !== 'firefox' && {isMobile: true}), javaScriptEnabled: without !== 'script'});
   context.setDefaultTimeout(10_000);
@@ -272,7 +278,7 @@ export async function open(path, {width, height, touch = false, wide = false, wi
     page.on('console', (m) => { if (m.type() === 'error') note(`console: ${m.text()} (${m.location().url})`); });
     page.on('pageerror', (error) => note(`uncaught: ${error.message}`));
     await prepare?.(page);
-    await page.goto(origin + path);
+    await page.goto(origin + path, {waitUntil: until});
     await use(page);
   } catch (error) {
     // What the page said is usually the cause, and the failure only what followed from it.

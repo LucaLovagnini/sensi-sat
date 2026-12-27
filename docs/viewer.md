@@ -101,8 +101,8 @@ before publishing.
 reproject. A GeoTIFF source whose projection differs from the view simply never
 renders, with nothing in the console to say why. So the view is EPSG:4326 (the
 registry code for plain longitude and latitude), the projection the COGs are already
-in, and the *basemap* is the thing reprojected — which an ordinary raster tile layer
-handles fine.
+in. A basemap in another projection can be bent to it, which an ordinary raster tile layer
+does; IGN gives the grey map in degrees already, so nothing is bent (§12).
 
 **The map cannot be turned** (`enableRotation: false`). North is always up, so there is no button
 to straighten it, and two fingers only move and zoom.
@@ -839,7 +839,7 @@ npm run test:browser
 It checks what no test of the source can: that the slider and the number are in sight on every
 layer, that nothing runs off the side, that another year or layer changes the number to the
 published one, and that everything is large enough for a finger. On every page it also fails for
-an error in the console, and for a request to another machine: the two basemap providers are
+an error in the console, and for a request to another machine: IGN's requests are
 answered with a grey picture, and the browser cannot look up any other name. The pages come with
 the same Content Security Policy as on the site. The rasters are invented (`site.mjs`), and the
 statistics are the published ones.
@@ -883,6 +883,7 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
 | `index.json` and the catalogue both fail | the data could not be loaded | yes |
 | no WebGL (the feature that draws with the graphics card) | the layers cannot be drawn, the numbers still work | no |
 | the browser takes WebGL away from the running page, and it is not back after 3 s | it has stopped drawing the layers | yes |
+| a square of the background does not come, and is missing from the view | part of the background is missing, and the layer is not affected | yes |
 
 - **Why 15 s.** A file opens with one request of 64 KiB. At 400 kbit/s, with 2 s before each
   answer, the first layer was open 3.3 s after `index.json` was read. The wait starts again each
@@ -899,9 +900,10 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
   without interception (`cached` in `site.mjs`), because Playwright's switches the cache off.
 - **The years of the GHSL layer are not stopped when the slider goes on.** What they bring stays in the
   browser's cache, so Play has something to draw the next time round. So each file that is opened has a
-  name of its own for OpenLayers: a year left before it came, and chosen again, is asked for again. And
-  OpenLayers has no more than 16 pieces on their way at a time. If those of the years before never come,
-  the year on the map asks for nothing. That is said as slow too, and trying again stops them all.
+  name of its own for OpenLayers: a year left before it came, and chosen again, is asked for again. They
+  cannot take the place of the year on the map: 1024 pieces can be on their way at once here, and not
+  OpenLayers' own 16 (§12). If it ever could not ask for its pieces, that is said as slow too, and trying
+  again stops them all.
 - **Trying again does not move the map.** A view opened from a link (§11) is there before any file is,
   and is still there when the file comes at last. What was drawn stays until the new picture is
   complete, so trying without a connection takes nothing away.
@@ -1029,7 +1031,7 @@ https://sensisat.org/#layer=buildings-dated&year=1990&lat=28.1235&lon=-15.4363&z
 | `since` | "Added since", instead of `year` | the same |
 | `period` | the period of `loss-events` | as the index names it, `2021-2024` |
 | `lat`, `lon`, `zoom` | the middle of the map, in degrees, and the zoom as other web maps count it | all three, or none for the whole archipelago |
-| `basemap` | the background | `light`, `pnoa`, `pnoaYear`, `satellite` |
+| `basemap` | the background | `light`, `pnoa`, `pnoaYear`. An old name, `satellite`, opens `pnoa` |
 
 **These names are a promise.** People keep links for years. A name or a value is never given another
 meaning, and never refused. If a layer changes its id, `viewer/link.js` goes on reading the old one. If a
@@ -1040,7 +1042,8 @@ too, and ids over the words on the buttons because those change and are translat
 
 **After a "#", not after a "?".** What follows a "#" stays in the browser. So the server sends one page
 for every view: nothing to keep in a cache per view, no redirect that could drop it, one copy in a web
-archive serves every link, and nobody's place on the map is in a log. For the same reason the canonical
+archive serves every link, and nobody's place on the map is in a log of ours. The provider of the background
+does see which squares it is asked for, also when it is a link that chooses the place and the background. For the same reason the canonical
 address and the `hreflang` links (which tell a search engine that the page exists in another language) are right as they are. The price is
 that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. A
 link to another year or place of the layer on the map keeps its picture and reads the file only for ground
@@ -1104,3 +1107,52 @@ one size of screen, and the link alone does not give it back on another. A citat
 4. the link.
 
 "How to cite" says this to the reader, and the button says the part about the screen.
+
+## 12. The background map
+<!-- figures: measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); measured:the requests open at once in quick panning and in Play against an invented server, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26 @ 2026-12-26 -->
+
+The grey map under the layers is IGN's: layer `IGNBase-gris` of the service `ign-base`, under
+CC BY 4.0. It was Esri's World Light Gray. Esri's page calls that one deprecated, says that it
+retires in December 2029, and puts it under Esri's own licence agreement (issue #68).
+
+- **It is asked for in degrees**, the projection of our view. IGN cuts the same map for several
+  projections. Esri's had to be bent by the browser, which blurred it and left thin lines between
+  the squares. IGN's calls the grid EPSG:4258; the difference from ours is less than a metre.
+- **It stops at zoom 16, as Esri's did, and is stretched beyond.** IGN offers four more levels.
+  But most of their squares are drawn when somebody asks: 4 to 7 s each, against 0.2 s for the
+  others, and one did not come in 30 s.
+- **It is drawn at 65 % over white.** As IGN draws it, its names, its relief and its blue sea
+  compete with the layers. Paler, a layer differs from the land under it as much as it did on
+  Esri's map, also in a simulation of the two common kinds of colour blindness.
+- **Its names are part of the picture**, so a layer covers them in places. The service has no
+  map without names. It has a layer of names to draw above ours (`IGNBaseOrto`). Tried in the
+  first view and in a city, it was too heavy: it covers the data, brings orange roads close to our
+  amber, and leaves the names of the grey map under it.
+- **It has one size of square**, 256 pixels, so on a screen of high density the names are a little
+  soft. Esri's was the same.
+- **Outside Spain** it has coasts, borders and large roads, enough for Africa's coast in the first
+  view.
+- **The first view loads less**: 40 squares and 92 KiB on a laptop, where Esri's took 55 and
+  145 KiB; on a phone 17 and 47 KiB, against 21 and 59.
+- **"Satellite" is gone.** It was Esri's World Imagery, under Esri's licence. Close up, in Las Palmas
+  and in Tejeda, it was the same photograph as "Aerial", which is IGN's. Zoomed out, "Aerial" is made of
+  Sentinel-2 satellite pictures, and its service adds a world picture by NASA for the sea and
+  Africa.
+- **When squares do not come**, the grey map has white in their place and a photograph has near-black,
+  so the layer is still readable, and the map says so in the place of its other messages (§9), where a
+  phone shows it too. A message about the layer comes first. OpenLayers does not ask again for a
+  square that failed, so the message is there whenever that square is in the view, and only then. The
+  button asks for all of them again, and so does going to another year of "Aerial by year" and back.
+  What is said stays until the new squares have come or failed, so neither Play nor a move of the map
+  repeats it.
+- **A photograph never stands under the name of another year.** Each year is a source of its own
+  (`changePhotograph` in `viewer/app.js`). With one source for all, OpenLayers drew the squares of the
+  year before where those of the new one had failed. The photograph before stays behind the new one
+  until its squares come, so that Play does not flash, but it goes at the first failure, and after 1 s
+  at the latest.
+- **A server that never answers does not hold the layer back.** OpenLayers lets 16 squares be on
+  their way at once, over all the layers, and the background can take every place. The limit is
+  1024 here (`maxTilesLoading`), and a screen of 3840 × 2160 can ask for some 250. IGN does not get
+  more requests for it, only more at once: 48 in quick panning at 2560 px, and 140 in the worst case,
+  Play on "Aerial by year" with answers of 3 s. The map gives no message then, because the layer and
+  its numbers are right without a background.

@@ -29,7 +29,7 @@ test('links that somebody has kept open the same view, for ever', () => {
       {year: 1990, place: LAS_PALMAS, basemap: 'pnoa'},
     '#layer=buildings-dated&since=1990&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=pnoaYear':
       {since: 1990, place: LAS_PALMAS, basemap: 'pnoaYear'},
-    '#layer=settlement-era-a&since=2000&basemap=satellite': {layer: 'settlement-era-a', since: 2000, basemap: 'satellite'},
+    '#layer=settlement-era-a&since=2000&basemap=satellite': {layer: 'settlement-era-a', since: 2000, basemap: 'pnoa'},
     '#layer=settlement-era-b&year=2016-07&basemap=light': {layer: 'settlement-era-b', year: 2016.5},
     '#layer=settlement-era-b&since=2019-01&basemap=light': {layer: 'settlement-era-b', since: 2019},
     // Copied when January 2026 was the newest map, and it must not move to July with the data.
@@ -40,6 +40,7 @@ test('links that somebody has kept open the same view, for ever', () => {
     '#layer=density-trend&year=1975&basemap=light': {layer: 'density-trend', year: 1975},
     '#layer=loss-events&period=2018-2021&basemap=light': {layer: 'loss-events', period: '2018-2021'},
   };
+  assert.ok(!('satellite' in basemaps), 'the background is back, and the link of it opens another');
   for (const [link, view] of Object.entries(kept)) assert.deepEqual(read(link), {...OPENING, ...view}, link);
 });
 
@@ -65,7 +66,7 @@ test('every view the map can show is written in a link that opens it', () => {
       }
     }
   }
-  assert.ok(views > 2500, `only ${views} views`);
+  assert.ok(views > 2000, `only ${views} views`);
 });
 
 test('the year is always in the link, because the one the map opens on moves with the data', () => {
