@@ -583,8 +583,10 @@ cog.outl(f"The cadastre's {excess} excess over M0 is not an error in either: M0 
 The cadastre's 1.7 % excess over M0 is not an error in either: M0 used HISDAC-ES, which sums exact polygon areas, while this rasterises polygons onto 5 m pixels. A pixel is built when a building covers its centre, so each building comes out a little large or a little small and the errors cancel. The two measure slightly different things and agreeing to 1.7 % is what should happen.
 <!--[[[end]]]-->
 
-The seam factors reproduce `m0_seam_factors.csv` **exactly** — five islands × four
-extents, to the last published decimal — and now extend to all eight.
+Until the data update of December 2026 the seam factors reproduced `m0_seam_factors.csv`
+**exactly** — five islands × four extents, to the last published decimal. That file measured a
+release of WSF Tracker that no longer exists. `verify_m2.py` now compares them, on all eight
+islands, with the second measurement of the release in use, `seam_2607.csv` (section 3).
 
 ### Two things worth knowing that came out of the build
 

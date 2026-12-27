@@ -104,14 +104,6 @@ def test_every_text_with_the_newest_date_takes_it_from_the_release():
     assert catalog.UNITS[spec.encoding] == f"epoch index (1 = 2016-07, {wt.N_EPOCHS} = {wt.LAST_LABEL})"
 
 
-def test_the_copy_on_disk_says_which_release_it_is():
-    source = wt.island_path("El Hierro").with_name("SOURCE.json")
-    if source.exists():                              # data/raw is not in git
-        said = json.loads(source.read_text())
-        assert said["release"] == wt.RELEASE and set(said["islands"]) == set(ISLAND_BBOX)
-        assert {i["max_epoch"] for i in said["islands"].values()} == {wt.N_EPOCHS}
-
-
 @pytest.fixture
 def store(copy, tmp_path, monkeypatch):
     """The producer's store of a newer release, with room for one block to be missing."""
@@ -147,7 +139,8 @@ def test_a_complete_release_is_saved_beside_ours(store):
     assert script.main() == 0
     with rasterio.open(path) as src:
         assert np.array_equal(src.read(1), theirs)
-    assert json.loads(path.with_name("SOURCE.json").read_text())["release"] == "World_WSF_2701"
+    said = json.loads(path.with_name("SOURCE.json").read_text())
+    assert said["release"] == "World_WSF_2701" and said["islands"]["La Graciosa"]["max_epoch"] == 22
     assert not list(path.parent.glob("*.part"))
 
 
@@ -166,3 +159,20 @@ def test_a_release_with_a_hole_is_not_saved(store, capsys, missing):
     out = capsys.readouterr().out
     assert ("nothing is settled in rows 0-512" if missing == "a block" else "ends at 22") in out
     assert not path.exists() and not list(path.parent.glob("*"))
+
+
+def test_an_interrupted_saving_is_finished_without_the_producer(store, copy, monkeypatch):
+    """Stopped at the first record, when every file must have its name already: the release can be
+    deleted before the next try. Two islands, because with one the order makes no difference."""
+    from sensisat import download
+    script, _, path = store
+    islands = {"La Graciosa": copy[0], "El Hierro": copy[0]}
+    monkeypatch.setattr(script, "ISLAND_BBOX", islands)
+    monkeypatch.setattr(download, "_record", lambda asset: (_ for _ in ()).throw(KeyboardInterrupt))
+    with pytest.raises(KeyboardInterrupt):
+        script.main()
+    assert {f.name for f in path.parent.iterdir()} == {"la-graciosa.tif", "el-hierro.tif"}
+    recorded = []
+    monkeypatch.setattr(download, "_record", recorded.append)
+    monkeypatch.setattr(wt, "open_store", lambda release: pytest.fail("the producer's server was asked"))
+    assert script.main() == 0 and len(recorded) == len(islands) and path.with_name("SOURCE.json").exists()

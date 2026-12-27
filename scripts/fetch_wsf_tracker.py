@@ -105,10 +105,14 @@ def main() -> int:
         for part in source.parent.glob("*.part"):
             part.unlink()
         return 1
+    # All the names first. Stopped after this, the next run finds every file and writes the records
+    # without asking the producer, who may have deleted the release by then.
     for island in ISLAND_BBOX:
         path = wt.island_path(island, release)
         if (part := path.with_name(path.name + ".part")).exists():
             part.replace(path)
+    for island in ISLAND_BBOX:
+        path = wt.island_path(island, release)
         islands[island] = {"file": path.name, "bytes": path.stat().st_size, "sha256": download._sha256(path),
                            **islands[island]}
         url = f"{wt.store_url(release)}#{path.stem}"

@@ -27,8 +27,11 @@ Outputs
 
     python scripts/analysis_27_where_the_years_were.py
 
-The old file is needed: https://data.sensisat.org/settlement-era-a/archipelago.tif, saved in
-data/processed/settlement-era-a/.
+Three files of December 2026 are needed, which a build no longer makes. They stay on the server:
+save each under data/processed/ in the folder of its layer.
+  https://data.sensisat.org/settlement-era-a/archipelago.tif
+  https://data.sensisat.org/settlement-era-a/archipelago-aligned.tif
+  https://data.sensisat.org/settlement-era-b/archipelago.tif
 """
 
 from __future__ import annotations
@@ -186,8 +189,8 @@ def island(name: str) -> tuple[dict, list[dict]]:
 
 
 def main() -> None:
-    if not OLD.exists():
-        raise SystemExit(f"{OLD} is missing: see the end of this script's description")
+    if missing := [str(path) for path in (OLD, NEW, PLACES) if not path.exists()]:
+        raise SystemExit(f"{', '.join(missing)} missing: see the end of this script's description")
     with ProcessPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(island, ISLAND_BBOX))
     moved = pd.DataFrame([row for row, _ in results])

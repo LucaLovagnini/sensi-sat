@@ -34,6 +34,27 @@ def check(name: str, passed: bool, detail: str) -> None:
     print(f"  [{'PASS' if passed else 'FAIL'}] {name:38s} {detail}")
 
 
+AREAS = ["evo30", "wsf15", "trk_e1", "trk_e1_nogh"]
+
+
+def seam_differences(seam: pd.DataFrame, again: pd.DataFrame) -> tuple[list[str], list[str]]:
+    """Which factors, and which areas, of the seam record are not those of the second measurement.
+
+    seam_record rounds its areas to two decimals before it divides them, and the factor too. Each
+    island is allowed what that can do and no more: 0.01 on Tenerife, 0.08 on La Graciosa, where
+    there are only 0.14 km2 to divide by. Written as "not within", so that a missing value, which
+    is neither above nor below anything, counts as a difference.
+    """
+    off = []
+    for name, top in (("definition_factor_raw", "trk_e1"), ("definition_factor_masked", "trk_e1_nogh")):
+        want = again[top] / again["wsf15"]
+        allowed = 0.0051 + want * (0.0051 / again[top] + 0.0051 / again["wsf15"])
+        off += [f"{island}.{name}" for island in ISLAND_BBOX
+                if not abs(seam.loc[island, name] - want[island]) <= allowed[island]]
+    return off, [f"{island}.{col}" for island in ISLAND_BBOX for col in AREAS
+                 if not abs(seam.loc[island, col] - again.loc[island, col]) <= 0.011]
+
+
 def main() -> int:
     print("M2 acceptance — measured against M0's independent figures\n")
 
@@ -60,22 +81,11 @@ def main() -> int:
     # our readers (analysis 28). M0's own numbers belong to a release that no longer exists.
     seam = pd.DataFrame(json.loads((PROCESSED / "statistics" / "seam.json").read_text())).set_index("island")
     again = pd.read_csv(FIGURES / "data" / "seam_2607.csv").set_index("island")
-    # seam_record rounds its areas to two decimals before it divides them, and the factor too. Each
-    # island is allowed what that can do and no more: 0.01 on Tenerife, 0.08 on La Graciosa, where
-    # there are only 0.14 km2 to divide by.
-    off = []
-    for name, top in (("definition_factor_raw", "trk_e1"), ("definition_factor_masked", "trk_e1_nogh")):
-        want = again[top] / again["wsf15"]
-        allowed = 0.0051 + want * (0.0051 / again[top] + 0.0051 / again["wsf15"])
-        off += [f"{island}.{name}" for island in ISLAND_BBOX
-                if abs(seam.loc[island, name] - want[island]) > allowed[island]]
+    off, diffs = seam_differences(seam, again)
     check("definition factors, before and after the greenhouse mask", not off,
-          f"{len(ISLAND_BBOX)} islands within the rounding" + (f"; differs {off}" if off else ""))
-    cols = ["evo30", "wsf15", "trk_e1", "trk_e1_nogh"]
-    diffs = [f"{island}.{col}" for island in ISLAND_BBOX for col in cols
-             if abs(seam.loc[island, col] - again.loc[island, col]) > 0.011]
+          f"{len(ISLAND_BBOX)} islands" + (f"; differs {off}" if off else " within the rounding"))
     check("seam record agrees with a second measurement", not diffs,
-          f"{len(ISLAND_BBOX)} islands x {len(cols)} extents within 0.01 km2" + (f"; differs {diffs}" if diffs else ""))
+          f"{len(ISLAND_BBOX)} islands x {len(AREAS)} extents within 0.01 km2" + (f"; differs {diffs}" if diffs else ""))
 
     # 5. GHSL trend reproduces M0's 152.9 km2 for 2020.
     stats = json.loads((PROCESSED / "statistics" / "layers.json").read_text())
