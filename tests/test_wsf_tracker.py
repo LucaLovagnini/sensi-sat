@@ -161,16 +161,18 @@ def test_a_release_with_a_hole_is_not_saved(store, capsys, missing):
     assert not path.exists() and not list(path.parent.glob("*"))
 
 
-def test_an_interrupted_saving_is_finished_without_the_producer(store, monkeypatch):
-    """The files have their names and the records are not written yet. The release can be deleted
-    before the next try."""
+def test_an_interrupted_saving_is_finished_without_the_producer(store, copy, monkeypatch):
+    """Stopped at the first record, when every file must have its name already: the release can be
+    deleted before the next try. Two islands, because with one the order makes no difference."""
     from sensisat import download
-    script, theirs, path = store
+    script, _, path = store
+    islands = {"La Graciosa": copy[0], "El Hierro": copy[0]}
+    monkeypatch.setattr(script, "ISLAND_BBOX", islands)
     monkeypatch.setattr(download, "_record", lambda asset: (_ for _ in ()).throw(KeyboardInterrupt))
     with pytest.raises(KeyboardInterrupt):
         script.main()
-    assert path.exists() and not path.with_name("SOURCE.json").exists()
+    assert {f.name for f in path.parent.iterdir()} == {"la-graciosa.tif", "el-hierro.tif"}
     recorded = []
     monkeypatch.setattr(download, "_record", recorded.append)
     monkeypatch.setattr(wt, "open_store", lambda release: pytest.fail("the producer's server was asked"))
-    assert script.main() == 0 and len(recorded) == 1 and path.with_name("SOURCE.json").exists()
+    assert script.main() == 0 and len(recorded) == len(islands) and path.with_name("SOURCE.json").exists()
