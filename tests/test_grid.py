@@ -122,3 +122,18 @@ def test_a_pixel_is_never_the_nominal_hundred_square_metres():
     # CLAUDE.md #2 quotes as "~12 %" — same error, smaller-looking number.
     assert lo_pct == pytest.approx((NOMINAL_M ** 2) / hi * 100 - 100)
     assert 12 < lo_pct < hi_pct < 16, (lo_pct, hi_pct)
+
+
+def test_an_island_that_is_none_of_ours_is_refused_by_name():
+    with pytest.raises(KeyError, match="unknown island 'Madeira'; expected one of"):
+        grid.for_island("Madeira")
+
+
+def test_the_grid_describes_itself_for_one_island_and_for_all():
+    one, all_ = grid.describe("La Graciosa"), grid.describe()
+    west, south, east, north = one["bounds"]
+    box = ISLAND_BBOX["La Graciosa"]
+    assert west <= box[0] and south <= box[1] and east >= box[2] and north >= box[3]
+    assert one["crs"] == "EPSG:4326" and one["shape"] == grid.for_island("La Graciosa")[1]
+    height, width = all_["shape"]
+    assert all_["megapixels"] == round(height * width / 1e6, 1) > 1000

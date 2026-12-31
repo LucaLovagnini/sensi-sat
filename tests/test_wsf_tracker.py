@@ -176,3 +176,26 @@ def test_an_interrupted_saving_is_finished_without_the_producer(store, copy, mon
     monkeypatch.setattr(download, "_record", recorded.append)
     monkeypatch.setattr(wt, "open_store", lambda release: pytest.fail("the producer's server was asked"))
     assert script.main() == 0 and len(recorded) == len(islands) and path.with_name("SOURCE.json").exists()
+
+
+def test_a_half_year_has_one_date_in_words_and_in_numbers():
+    """Code 1 is July 2016 and 2 is January 2017."""
+    assert [wt.epoch_to_label(e) for e in (1, 2, 3, 21)] == ["2016-07", "2017-01", "2017-07", "2026-07"]
+    assert [wt.epoch_to_decimal_year(e) for e in (1, 2, 21)] == [2016.5, 2017.0, 2026.5]
+
+
+@pytest.mark.parametrize("date, last", [(2016.4, 0), (2016.5, 1), (2016.99, 1), (2017.0, 2), (2015.0, 0), (2050.0, 21)])
+def test_a_date_holds_the_half_years_up_to_it(date, last):
+    assert wt.epochs_up_to(date) == last
+
+
+def test_the_producers_store_is_opened_without_a_password(monkeypatch):
+    import zarr
+
+    asked = {}
+    monkeypatch.setattr(zarr.storage.FsspecStore, "from_url",
+                        lambda url, **options: asked.update(url=url, **options) or "the store")
+    monkeypatch.setattr(zarr, "open_array", lambda store, mode: (store, mode))
+    assert wt.open_store() == ("the store", "r")
+    assert asked["url"] == "s3://us-west-2.opendata.source.coop/mindearth/wsf/World_WSF_2607.zarr/0/wsf_tracker"
+    assert asked["read_only"] and asked["storage_options"]["anon"]
