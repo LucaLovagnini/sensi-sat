@@ -502,7 +502,7 @@ def test_a_file_changed_after_an_interrupted_move_is_not_overwritten(earlier, mo
     assert publish.main() == 3
     out = capsys.readouterr().out
     assert out.count(f"statistics/layers.json changed there since. Move {staging.folder(earlier.folder)} "
-                     "somewhere else and build this again: density-trend. ") == 2
+                     "somewhere else and run the same build again (its maps are of density-trend). ") == 2
     assert out.count("Keep it until that has worked") == 2 and "Delete" not in out
     assert _files(earlier.folder) == before
     staging.folder(earlier.folder).rename(earlier.folder.with_name("kept"))
@@ -539,7 +539,9 @@ def test_a_list_of_an_older_version_says_what_to_do(earlier, capsys):
     before = _files(earlier.folder)
     assert earlier() == 1
     out = capsys.readouterr().out
-    assert "its files moved: density-trend, settlement-era-b. Move that folder somewhere else" in out
+    assert ("its files moved: move that folder somewhere else and run the same build again "
+            "(its maps are of density-trend, settlement-era-b)") in out
+    assert "(no map was in it)" in staging._same_build({"moved": {"statistics/layers.json": []}})
     assert "Keep it until that has worked" in out
     staging.folder(earlier.folder).rename(earlier.folder.with_name("kept"))
     assert _files(earlier.folder) == before
