@@ -7,6 +7,7 @@ import importlib
 import os
 import pkgutil
 import shutil
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -69,6 +70,8 @@ WRITE = os.O_WRONLY | os.O_CREAT
     ("os.link", ("TMP/x", f"{HERE}/new", -1, -1)), ("os.link", (PICTURE, "TMP/x", -1, -1)),
     *((event, (folder, None)) for event in ("shutil.rmtree", "os.rmdir")
       for folder in (HERE, f"{HERE}/", f"{HERE}/viewer/..", str(config.ROOT.parent), "/", f"{HERE}/data")),
+    ("os.chmod", (PICTURE, 0o600, -1)), ("os.chown", (PICTURE, 1, 1, -1)), ("os.utime", (PICTURE, None, None, -1)),
+    *(("sqlite3.connect", (name,)) for name in (f"{HERE}/new.db", f"file:{HERE}/new.db?mode=rwc", "new.db")),
     ("os.rename", (HERE, "TMP/x", -1, -1)), ("os.rename", (str(config.ROOT.parent), "TMP/x", -1, -1)),
     *(("shutil.rmtree", (folder, None)) for folder in ("TMP", "TMP/", "TMP/..", "TMP/x/..", "TMP/x/../..")), ("open", (str(Path.home() / "zz_new"), "w", WRITE)), ("shutil.rmtree", (str(Path.home()), None)),
 ], ids=lambda value: value if isinstance(value, str) else str(value[0]).replace(HERE, "ROOT")[-40:])
@@ -91,7 +94,11 @@ def test_a_write_is_judged_by_the_file_behind_the_link(toy, tmp_path):
                         ("os.remove", (str(tmp_path / "folder" / "app.js"), -1)),
                         # Up from a link is the folder around its target, and not the one the link is in.
                         ("os.remove", (f"{tmp_path}/folder/../README.md", -1)),
-                        ("shutil.rmtree", (f"{tmp_path}/folder/..", None))):
+                        ("shutil.rmtree", (f"{tmp_path}/folder/..", None)),
+                        # With a slash at the end, macOS takes the folder itself.
+                        ("os.rename", (f"{tmp_path}/folder/", str(tmp_path / "moved"), -1, -1)),
+                        ("os.rmdir", (f"{tmp_path}/folder/", -1)), ("os.chmod", (str(tmp_path / "file"), 0o600, -1)),
+                        ("os.utime", (str(tmp_path / "file"), None, None, -1))):
         with pytest.raises(PermissionError):
             guard._hook(event, args)
     toy.refused.clear()
@@ -115,6 +122,18 @@ def test_a_name_inside_an_open_folder_is_judged_by_that_folder(toy, tmp_path, mo
     finally:
         os.close(folder)
     toy.refused.clear()
+
+
+def test_what_a_script_does_in_its_own_folder_is_allowed(toy, tmp_path):
+    (tmp_path / "x").write_text("x")
+    (tmp_path / "x").chmod(0o600)
+    os.utime(tmp_path / "x", (0, 0))
+    shutil.copy2(tmp_path / "x", tmp_path / "y")
+    (tmp_path / "a").mkdir()
+    os.rename(f"{tmp_path}/a/", f"{tmp_path}/b/")
+    for name in (str(tmp_path / "own.db"), ":memory:", f"file:{tmp_path}/own.db"):
+        sqlite3.connect(name, uri=name.startswith("file:")).close()
+    assert not toy.refused
 
 
 def test_making_a_folder_that_is_there_already_is_no_change(toy, tmp_path):

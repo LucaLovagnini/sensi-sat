@@ -6,8 +6,9 @@ sheet. Those folders are not moved to the toy as the data is, because the same s
 there. And one wrong path could empty the working copy, with 13 GB of downloads in it. So Python
 itself is asked to tell of every file it opens for writing, moves or deletes, before it does.
 
-Not seen: other programs that a test starts, and what GDAL (the library that writes map files)
-writes, whose folders are all moved.
+Not seen: other programs that a test starts; what GDAL (the library that writes map files)
+writes, whose folders are all moved; and `os.open` with a name inside an open folder, of which Python
+does not say the folder (nothing in sensisat/ or scripts/ does that).
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ _WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 #: relative one starts from.
 _CHANGES = {"os.remove": [(0, 1)], "os.rmdir": [(0, 1)], "os.mkdir": [(0, 2)], "os.rename": [(0, 2), (1, 3)],
             "os.symlink": [(1, 2)], "os.link": [(1, 3)], "shutil.rmtree": [(0, 1)]}
+#: These change the file behind a link: its rights, its owner, its dates.
+_THROUGH_A_LINK = {"os.chmod": (0, 2), "os.chown": (0, 3), "os.utime": (0, 3)}
 _state = {"on": False, "installed": False, "mine": "", "attempts": []}
 
 
@@ -37,8 +40,9 @@ def _from(folder: int | None) -> str:
 
 
 def _itself(path: str) -> str:
-    """Where a name really is. When it is a link, the link: that is what is moved or deleted."""
-    before, name = os.path.split(path.rstrip(os.sep) or os.sep)
+    """Where a name really is. When it is a link, the link: that is what is moved or deleted. But
+    "link/", with a slash at the end, is the folder behind it on macOS."""
+    before, name = os.path.split(path)
     return os.path.realpath(path) if name in ("", ".", "..") else os.path.join(os.path.realpath(before), name)
 
 
@@ -62,6 +66,12 @@ def _hook(event: str, args: tuple) -> None:
         real = [os.path.realpath(os.fsdecode(args[0]))]     # writing goes through a link
     elif event == "os.truncate":
         real = [] if isinstance(args[0], int) else [os.path.realpath(os.fsdecode(args[0]))]
+    elif event in _THROUGH_A_LINK:
+        path, folder = (args[i] for i in _THROUGH_A_LINK[event])
+        real = [] if isinstance(path, int) else [os.path.realpath(os.path.join(_from(folder), os.fsdecode(path)))]
+    elif event == "sqlite3.connect":                        # it makes the file, and others beside it
+        name = os.fsdecode(args[0]).removeprefix("file:").split("?")[0]
+        real = [] if name in ("", ":memory:") else [os.path.realpath(name)]
     else:
         real = [_itself(os.path.join(_from(args[folder]), os.fsdecode(args[path])))
                 for path, folder in _CHANGES.get(event, ())]
