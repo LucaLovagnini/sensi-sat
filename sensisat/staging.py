@@ -102,7 +102,9 @@ def complete(processed: Path) -> bool:
     if edited := [name for name, (old, new) in names["moved"].items()
                   if _digest(processed / name) != (old if name in left else new)]:
         raise Edited(f"a build was interrupted while its files moved into {processed}, and {', '.join(edited)} "
-                     f"changed there since. Delete {folder(processed)} and build the same layers again")
+                     f"changed there since. Move {folder(processed)} somewhere else and build the same layers again. "
+                     "Keep it until that has worked: it can hold the only copy of files that were still to move, "
+                     "and a layer whose source is gone cannot be built")
     for name in names["gone"]:
         (processed / name).unlink(missing_ok=True)
     for name in left:
