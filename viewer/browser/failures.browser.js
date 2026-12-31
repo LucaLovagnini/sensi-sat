@@ -468,7 +468,12 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await paintedAgain(page);
       await lacks();
       files.now = 'fail';
-      await open('density-trend&year=1990');
+      // The same view in other words: with the same ones the browser would say nothing of it.
+      const {asked} = files;
+      await open('density-trend&year=1990&basemap=light');
+      await page.waitForFunction(() => document.querySelector('#status').textContent);
+      for (let i = 0; i < 40 && files.asked === asked; i++) await page.waitForTimeout(50);
+      assert.ok(files.asked > asked, 'the link did not read the layer again');
       await says(page, problems.part);
       await paintedAgain(page);
       await open('density-trend&year=2000');
@@ -523,7 +528,9 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await moveTo(page, [-14.8, 29.2], 0.05);
       await page.selectOption('#layer', 'covered-agriculture');
       await drawn(page, 'covered-agriculture');
-      await follows([-15.6, 28]);
+      // Not where the map was before the sea: on a slow machine it has not drawn the sea by now, and
+      // then going back is no move.
+      await follows(TENERIFE);
       await page.evaluate(() => { window.broken = false; });
       await press(page, screen);
       await drawn(page, 'covered-agriculture');
@@ -1593,7 +1600,16 @@ test('a server that is down is asked twice for each square, and once more at eac
     await settled(page);
     await page.waitForTimeout(700);                        // time for what must not come
     for (const all of bySquare(ign.asked).values()) assert.equal(all.length, 2, `asked ${all.length} times: ${all[0]}`);
-    let seen;
+    // Every square of the level on the map that the screen touches, worked out here and not asked of the map.
+    const level = Number(inGrid(ign.asked.at(-1)).split(',')[0]);
+    const onScreen = await page.evaluate(([z, wide]) => {
+      const {map} = window.sensisat, [west, south, east, north] = map.getView().calculateExtent(map.getSize()), names = [];
+      for (let row = Math.floor((90 - north) / wide); row < (90 - south) / wide; row++) {
+        for (let column = Math.floor((west + 180) / wide); column < (east + 180) / wide; column++) names.push([z, row, column].join());
+      }
+      return names.sort();
+    }, [level, 180 / 2 ** level]);
+    assert.ok(onScreen.length > 10, `only ${onScreen.length} squares on the screen`);
     await listen(page);
     for (let press = 1; press <= 3; press++) {
       const before = ign.asked.length;
@@ -1605,8 +1621,7 @@ test('a server that is down is asked twice for each square, and once more at eac
       assert.deepEqual(await heard(page), [problems.again, problems.background]);
       const now = bySquare(ign.asked.slice(before));
       assert.equal(now.size, ign.asked.length - before, 'a square is asked for more than once at one press');
-      assert.ok(now.size > 10 && now.size === (seen ?? now.size), `${now.size} squares asked for, and ${seen} before`);
-      seen = now.size;
+      assert.deepEqual([...new Set(ign.asked.slice(before).map(inGrid))].sort(), onScreen, 'not the squares that are missing on the screen');
     }
     assert.equal(new Set(ign.asked.map(String)).size, ign.asked.length, 'an address that failed is asked for again');
   }));
