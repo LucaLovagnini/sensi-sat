@@ -1,0 +1,161 @@
+/**
+ * What a release relies on (issue #110): each page reads the data of its own version, and the
+ * check of a published site (check-site.mjs) sees what is wrong with one.
+ */
+import test, {after, before} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import http from 'node:http';
+import {mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {address, drawn, open, publishAs, publishedTotal, start, stop} from './site.mjs';
+import {checkSite} from './check-site.mjs';
+import {DATA_VERSION} from '../facts.generated.js';
+import {numberFormat} from '../number.js';
+import {textsOf} from '../text.js';
+
+const DESKTOP = {width: 1280, height: 800};
+const statistics = JSON.parse(readFileSync(new URL('../../data/processed/statistics/layers.json', import.meta.url), 'utf8'));
+
+before(async () => { publishAs(DATA_VERSION); await start(); });
+after(stop);
+
+/* ------------------------------------------- each page reads the data of its own version */
+
+/**
+ * Open the map as sensisat.org, with `online`, {path: JSON}, on data.sensisat.org beside the map
+ * files. `use` also gets the lists of the data that the page asked for.
+ */
+const asTheSite = (online, use, expected = []) => open('/about-the-data.html', {...DESKTOP, expected}, async (page) => {
+  const asked = [];
+  await page.route(/^https:\/\/(data\.)?sensisat\.org\//, async (route) => {
+    const {hostname, pathname} = new URL(route.request().url());
+    const headers = {'Access-Control-Allow-Origin': 'https://sensisat.org', 'Access-Control-Expose-Headers': 'content-range'};
+    if (hostname === 'data.sensisat.org' && pathname.endsWith('.json')) {
+      asked.push(pathname);
+      const found = online[pathname];
+      return route.fulfill({status: found ? 200 : 404, contentType: 'application/json', headers, body: JSON.stringify(found ?? {})});
+    }
+    // The host of the pages has no data. The map looks there too, after its own version.
+    if (hostname === 'sensisat.org' && pathname.startsWith('/data/')) return route.fulfill({status: 404});
+    const response = await route.fetch({url: address() + (hostname === 'data.sensisat.org' ? '/data' : '') + pathname});
+    return route.fulfill({response, headers: {...response.headers(), ...headers}});
+  });
+  await page.goto('https://sensisat.org/');
+  await use(page, asked);
+});
+
+/** The index of the invented site: at the top, and as the copy of a version, with links to the same map files. */
+async function indexes() {
+  const top = await (await fetch(`${address()}/data/index.json`)).json(), copy = structuredClone(top);
+  for (const layer of Object.values(copy.layers)) layer.asset = `../../${layer.asset}`;
+  return {top, copy};
+}
+
+const OURS = `/versions/${DATA_VERSION}/index.json`;
+
+test('the site reads the data of its own version, also when a newer one is online', async () => {
+  const {top, copy} = await indexes();
+  const newer = {...structuredClone(top), version: '2099-01-01'};
+  for (const {islands} of Object.values(newer.layers)) {
+    for (const {stats} of Object.values(islands)) for (const year of Object.keys(stats.extent_by_year ?? {})) stats.extent_by_year[year] *= 2;
+  }
+  await asTheSite({'/index.json': newer, '/versions/2099-01-01/index.json': newer, [OURS]: copy}, async (page, asked) => {
+    await drawn(page, 'buildings-dated');
+    await page.waitForFunction((all) => window.sensisat.state.scope?.label === all, textsOf('en').where.all(8));
+    assert.equal(await page.locator('#version').innerText(), DATA_VERSION);
+    const year = await page.evaluate(() => window.sensisat.state.year);
+    assert.equal(await page.locator('#readout .big').innerText(),
+                 `${numberFormat('en')(publishedTotal('buildings-dated', 'extent_by_year', year))} km²`);
+    assert.deepEqual(asked, [OURS]);
+  });
+});
+
+test('where its version is not online, the site says so, and shows no numbers of another one', async () => {
+  const {top} = await indexes();
+  const gone = [/^console: Failed to load resource: [^]*404/, /^console: Error(: no catalogue found in| \()/];      // Firefox says less
+  await asTheSite({'/index.json': top, '/catalog.json': {links: []}}, async (page, asked) => {
+    await page.waitForFunction((said) => document.querySelector('#map-message').textContent.includes(said), textsOf('en').problems.data);
+    assert.equal(await page.locator('#readout').innerText(), '');
+    assert.deepEqual(asked, [OURS, OURS.replace('index', 'catalog')]);
+  }, gone);
+});
+
+/* ------------------------------------------------------- the check of a published site */
+
+/** Check the invented site. Its map files hold no island as the statistics do, so none is counted. */
+async function check(options) {
+  const said = [];
+  const right = await checkSite(address(), {minutes: 0, island: null, say: (line) => said.push(line), ...options});
+  return {right, said: said.join('\n')};
+}
+
+test('the check sees another number, another map, and another version of the data', async () => {
+  const other = structuredClone(statistics);
+  other['loss-events']['El Hierro'].properties.change_km2['2021-2024'].loss_of_cover_km2 += 1;
+  for (const [options, wanted] of [
+    [{statistics: other}, /loss-events says ".*", and the statistics "−/],
+    [{island: {name: 'La Graciosa', layer: 'buildings-dated', view: '&lat=29.26&lon=-13.48&zoom=14'}}, /La Graciosa has .* km² in the map file/],
+    [{version: '2000-01-03'}, /data version/],
+  ]) {
+    const {right, said} = await check(options);
+    assert.equal(right, false, String(wanted));
+    assert.match(said, wanted);
+  }
+});
+
+test('the check passes a site with nothing wrong, and waits for a server that still gives the old script, but not for ever', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'sensisat-')), script = join(folder, 'app.bundle.js');
+  try {
+    for (const name of ['index.html', 'app.bundle.js']) {
+      writeFileSync(join(folder, name), Buffer.from(await (await fetch(`${address()}/${name}`)).arrayBuffer()));
+    }
+    const built = readFileSync(script);
+    const headers = readFileSync(new URL('../_headers', import.meta.url), 'utf8');
+    writeFileSync(join(folder, '_headers'), headers);               // the invented site sends only one of them
+    assert.match((await check({files: folder})).said, /not sent with the X-Content-Type-Options of/);
+    writeFileSync(join(folder, '_headers'), headers.replace(/^ {2}(?!Content-Security).*$/gm, ''));
+    writeFileSync(script, 'of another release');
+    const never = await check({files: folder});
+    assert.equal(never.right, false);
+    assert.match(never.said, /app\.bundle\.js is not the file in/);
+    let waits = 0;
+    const later = await check({files: folder, minutes: 5, pause: async () => {
+      if ((waits += 1) === 2) writeFileSync(script, built);
+      assert.ok(waits < 9, 'the check never saw the new script');
+    }});
+    assert.ok(later.right, later.said);
+    assert.equal(waits, 2);
+  } finally {
+    rmSync(folder, {recursive: true});
+  }
+});
+
+test('an address that only leads to another site is not checked in its place', async () => {
+  const other = http.createServer((request, response) => response.writeHead(302, {Location: address() + request.url}).end());
+  await new Promise((done) => other.listen(0, '127.0.0.1', done));
+  try {
+    const said = [];
+    assert.equal(await checkSite(`http://127.0.0.1:${other.address().port}`, {minutes: 0, island: null, say: (line) => said.push(line)}), false);
+    assert.match(said.join(), /leads to another site/);
+  } finally {
+    other.close();
+  }
+});
+
+test('the check, started without an address or with an empty value, refuses and tries nothing', () => {
+  const script = fileURLToPath(new URL('check-site.mjs', import.meta.url)), folder = mkdtempSync(join(tmpdir(), 'sensisat-'));
+  const link = join(folder, 'link.mjs');
+  try {
+    symlinkSync(script, link);
+    for (const [file, ...values] of [[script], [link], [script, ''], [script, 'sensisat.org'], [script, 'http://sensisat.org'], [script, address(), '--files', ''],
+                                     [script, address(), '--minutes', '']]) {
+      const {status, stderr} = spawnSync(process.execPath, [file, ...values], {encoding: 'utf8', timeout: 20_000});
+      assert.deepEqual([status, /npm run check:site -- <address>/.test(stderr)], [2, true], values.join(' '));
+    }
+  } finally {
+    rmSync(folder, {recursive: true});
+  }
+});
