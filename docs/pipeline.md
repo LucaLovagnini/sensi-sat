@@ -300,10 +300,12 @@ and run it again.
 
 Read the producer's README again for the encoding. Compare the two before you choose:
 `python scripts/analysis_28_tracker_2607.py --releases World_WSF_2607 World_WSF_YYMM` needs no
-build of the new one, and also measures the join of 2015/2016 on it, which `scripts/verify_m2.py`
-looks for once the release is in use. Then change `RELEASE` and the checksums, give the changed
-files a new name (`LayerSpec.mosaic_name`, and `KEPT` in `scripts/prune_r2.py`), and build
-everything.
+build of the new one, and also measures the join of 2015/2016 on it. Its tables go to
+`data/interim/`, which is not in git: copy the numbers that decide into this section. Then change
+`RELEASE` and the checksums, give the changed files a new name (`LayerSpec.mosaic_name`, and
+`KEPT` in `scripts/prune_r2.py`), and build everything. Last, run analysis 28 with `--seam`: it
+writes the join of the release now in use into `docs/figures/data`, where `scripts/verify_m2.py`
+looks for it.
 
 ## 4. The checks that run on every build
 <!-- figures: sensisat/qa.py @ 2026-09-19 -->

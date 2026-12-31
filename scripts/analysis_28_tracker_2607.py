@@ -31,8 +31,10 @@ the new one is needed. The land is still described by the maps built last:
     python scripts/analysis_28_tracker_2607.py --releases World_WSF_2607 World_WSF_2701
 
 Outputs: docs/figures/data/wsf_tracker_releases.csv, wsf_tracker_dropped.csv,
-wsf_tracker_checks.csv, seam_2607.csv. With two names: wsf_tracker_releases_2607_2701.csv and
-so on, and seam_2701.csv, so the evidence of an earlier choice stays as it was.
+wsf_tracker_checks.csv, seam_2607.csv. With two names, tables of the same kind with the names
+of the releases in theirs, in data/interim/, which is not in git: they are no evidence of what
+is published. Once the new release is in use, --seam writes its table of the join beside the
+others in docs/figures/data, where scripts/verify_m2.py looks for it.
 """
 
 from __future__ import annotations
@@ -52,7 +54,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensisat import zones  # noqa: E402
 from sensisat.catalog import mosaic_path  # noqa: E402
-from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW, pixel_area_m2  # noqa: E402
+from sensisat.config import FIGURES, INTERIM, ISLAND_BBOX, PROCESSED, RAW, pixel_area_m2  # noqa: E402
 from sensisat.datasets import copernicus, crops  # noqa: E402
 from sensisat.datasets import wsf_tracker as wt  # noqa: E402
 
@@ -122,6 +124,7 @@ def compare(releases: list[str] | None = None) -> None:
     rows, seen = [], {}
     shared = wt.epochs_in(releases[0]) if releases else OLD_LAST      # the newest half-year that both have
     suffix = "".join(f"_{r[-4:]}" for r in releases or [])
+    out = INTERIM if releases else OUT
     checks = {name: np.zeros(4) for name in releases or ("up to January 2026", wt.RELEASE)}
     by_2021 = wt.epochs_up_to(2021.5)                # July 2021
     for island in ISLAND_BBOX:
@@ -155,17 +158,17 @@ def compare(releases: list[str] | None = None) -> None:
                   np.where(where, sealed, 0).sum(axis=1) @ cell / 100]
     d = pd.DataFrame(rows)
     d.loc[len(d)] = ["archipelago", *d.drop(columns="island").sum()]
-    d.round(3).to_csv(OUT / f"wsf_tracker_releases{suffix}.csv", index=False)
+    d.round(3).to_csv(out / f"wsf_tracker_releases{suffix}.csv", index=False)
     print(d.round(2).to_string(index=False))
     kinds = pd.DataFrame([{"land": k, "km2": a, "with_a_building_pct": 100 * b / a, "mean_sealing_pct": 100 * c / a}
                           for k, (a, b, c) in seen.items()])
-    kinds.round(2).to_csv(OUT / f"wsf_tracker_dropped{suffix}.csv", index=False)
+    kinds.round(2).to_csv(out / f"wsf_tracker_dropped{suffix}.csv", index=False)
     print("\n" + kinds.round(1).to_string(index=False))
     c = pd.DataFrame([{"release": name, "agreement_with_copernicus_2021": both / either,
                        f"first_seen_in_{wt.epoch_to_label(shared - 1)}_km2": before,
                        f"first_seen_in_{wt.epoch_to_label(shared)}_km2": last}
                       for name, (both, either, before, last) in checks.items()]).round(3)
-    c.to_csv(OUT / f"wsf_tracker_checks{suffix}.csv", index=False)
+    c.to_csv(out / f"wsf_tracker_checks{suffix}.csv", index=False)
     print("\n" + c.to_string(index=False))
 
 
@@ -199,7 +202,7 @@ def settled_in_tiles(product: str, island: str, is_built) -> float:
     return total
 
 
-def seam(release: str = wt.RELEASE) -> None:
+def seam(release: str = wt.RELEASE, out: Path = OUT) -> None:
     """`scripts/verify_m2.py` reads the file of the release that the build uses."""
     rows = []
     for island in ISLAND_BBOX:
@@ -214,7 +217,7 @@ def seam(release: str = wt.RELEASE) -> None:
         rows.append({"island": island, "evo30": evo, "wsf15": settled_in_tiles("wsf2015", island, lambda d: d == 255),
                      "trk_e1": km2(first, t), "trk_e1_nogh": masked, "net_evo_to_tracker_masked": masked / evo})
     d = pd.DataFrame(rows).round(3)
-    d.to_csv(OUT / f"seam_{release[-4:]}.csv", index=False)
+    d.to_csv(out / f"seam_{release[-4:]}.csv", index=False)
     print("\n" + d.to_string(index=False))
 
 
@@ -227,4 +230,8 @@ if __name__ == "__main__":
         ap.error("--releases takes the older one first")
     if not args.seam:
         compare(args.releases)
-    seam(args.releases[1] if args.releases else wt.RELEASE)
+    if args.releases:
+        seam(args.releases[1], INTERIM)
+        print(f"\nThe tables are in {INTERIM}")
+    else:
+        seam()

@@ -787,14 +787,20 @@ CODE_DIRS = ("scripts", "sensisat", "docs/figures/src", "viewer", "tests")
 def code_referring_to(basename: str) -> list[str]:
     """Code files that name the data file — the mechanical notion of 'produced by'.
     Grep cannot tell a read from a write, so a file only READ by code (the CORINE
-    band) passes here; the manifest still records it, for honesty."""
+    band) passes here; the manifest still records it, for honesty.
+
+    A table with the year and month of a release at its end (`seam_2607.csv`) is also named by
+    code that puts them there itself, `seam_{…}.csv`: the next release has no other name."""
     out = []
+    of_a_release = re.fullmatch(r"(\w+_)\d{4}(\.csv)", basename)
+    names = re.compile(re.escape(basename) + (
+        rf"|\b{of_a_release[1]}\{{[^{{}}]+\}}{re.escape(of_a_release[2])}" if of_a_release else ""))
     for d in CODE_DIRS:
         for p in (ROOT / d).rglob("*.py"):
-            if basename in p.read_text():
+            if names.search(p.read_text()):
                 out.append(str(p.relative_to(ROOT)))
         for p in (ROOT / d).rglob("*.js"):
-            if basename in p.read_text():
+            if names.search(p.read_text()):
                 out.append(str(p.relative_to(ROOT)))
     return out
 

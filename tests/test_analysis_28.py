@@ -129,21 +129,42 @@ def test_the_next_release_is_compared_before_it_is_built(releases):
         data[plan.HAMLET.cells], data[NEWEST.cells] = 0, 22
         data[plan.GREENHOUSES.cells] = 22
         file.write(data, 1)
-    run = releases.run(SCRIPT, "--releases", "World_WSF_2607", "World_WSF_2701")
+    interim = releases.raw.parent / "interim"
+    assert f"The tables are in {interim}" in releases.run(SCRIPT, "--releases", "World_WSF_2607", "World_WSF_2701").said
     square = plan.km2(GC, plan.Patch(90, 91, 0, 1))
-    row = run.table("wsf_tracker_releases_2607_2701.csv").set_index("island").loc[GC]
+    row = pd.read_csv(interim / "wsf_tracker_releases_2607_2701.csv").set_index("island").loc[GC]
     assert row["dropped_km2"] == row["dropped_from_first_map_km2"] == pytest.approx(81 * square, abs=6e-4)
     assert row["newest_half_year_km2"] == pytest.approx(72 * square, abs=6e-4)
     assert row["old_km2"] - row["new_km2"] == pytest.approx(9 * square, abs=2e-3)
     assert row["added_to_the_same_dates_km2"] == row["another_date_km2"] == 0
-    checks = run.table("wsf_tracker_checks_2607_2701.csv")
+    checks = pd.read_csv(interim / "wsf_tracker_checks_2607_2701.csv")
     assert list(checks["release"]) == ["World_WSF_2607", "World_WSF_2701"]
     assert list(checks.columns[2:]) == ["first_seen_in_2026-01_km2", "first_seen_in_2026-07_km2"]
     # The join is that of the new one, and the evidence of an earlier choice is not touched.
-    assert {f.name for f in (releases.figures / "data").iterdir()} == {
-        *(f"wsf_tracker_{name}_2607_2701.csv" for name in ("releases", "dropped", "checks")), "seam_2701.csv"}
-    seam = run.table("seam_2701.csv").set_index("island").loc[GC]
+    assert len(list(interim.iterdir())) == 4 and not list((releases.figures / "data").iterdir())
+    seam = pd.read_csv(interim / "seam_2701.csv").set_index("island").loc[GC]
     assert seam["trk_e1_nogh"] == pytest.approx((765 - 81) * square, abs=6e-4)
+
+
+def test_the_figure_gate_passes_after_a_comparison_and_after_the_release_is_chosen(releases, monkeypatch):
+    """The steps of docs/pipeline.md, then the gate that build.py and publish.py run. With a release that
+    no file names, here neither: the gate would take its name in a test for a producer."""
+    import test_documented_numbers as gate
+
+    from sensisat.datasets import wsf_tracker
+    evidence, tables, new = gate.DATA_DIR, releases.figures / "data", "World_WSF_" + "2907"
+    shutil.copytree(evidence, tables, dirs_exist_ok=True)
+    before = {f.name for f in tables.iterdir()}
+    folder = releases.raw / "wsf_tracker"
+    shutil.copytree(folder / "World_WSF_2607", folder / new)
+    monkeypatch.setattr(gate, "DATA_DIR", tables)
+    releases.run(SCRIPT, "--releases", "World_WSF_2607", new)
+    monkeypatch.setattr(wsf_tracker, "RELEASE", new)
+    releases.run(SCRIPT, "--seam")
+    assert {f.name for f in tables.iterdir()} - before == {"seam_" + new[-4:] + ".csv"}
+    gate.test_every_data_file_has_a_producer_or_a_manifest_entry()
+
+    assert not gate.code_referring_to("wsf_tracker_dropped_2607_" + new[-4:] + ".csv"), "it must still see an unknown file"
 
 
 @pytest.mark.parametrize("names, says", [(("World_WSF_2701", "World_WSF_2607"), "older one first"),
