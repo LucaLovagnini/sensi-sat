@@ -98,7 +98,8 @@ def test_extent_and_surface_from_one_source(satellite):
 def test_when_the_satellite_first_saw_what_was_there_by_1990(satellite):
     """Of the 126 squares that it ever saw: 70 by 1990, 28 in 1994, 14 in 2000, 14 in other years."""
     seen = satellite.run(SCRIPT, "--growth-only").table("m0_wsf_first_seen_5m.csv").set_index("island")
-    assert seen.loc[GC].tolist() == pytest.approx([squares(126), 55.6, 22.2, 11.1, 11.1], abs=.11)
+    assert seen.loc[GC, "km2"] == pytest.approx(squares(126), abs=.0051)
+    assert seen.loc[GC].tolist()[1:] == pytest.approx([55.6, 22.2, 11.1, 11.1], abs=.11)
     assert seen.loc["Lanzarote"].tolist()[1:] == [100, 0, 0, 0]
 
 

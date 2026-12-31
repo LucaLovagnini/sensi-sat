@@ -17,6 +17,7 @@ import os
 import sys
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import unquote
 
 _WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 #: For each event, which of its arguments are paths that change, and which is the open folder that a
@@ -70,7 +71,9 @@ def _hook(event: str, args: tuple) -> None:
         path, folder = (args[i] for i in _THROUGH_A_LINK[event])
         real = [] if isinstance(path, int) else [os.path.realpath(os.path.join(_from(folder), os.fsdecode(path)))]
     elif event == "sqlite3.connect":                        # it makes the file, and others beside it
-        name = os.fsdecode(args[0]).removeprefix("file:").split("?")[0]
+        name = os.fsdecode(args[0])
+        if name.startswith("file:"):                        # an address: "%2e" is a point, "%20" a space
+            name = unquote(name.removeprefix("file:").split("?")[0].split("#")[0])
         real = [] if name in ("", ":memory:") else [os.path.realpath(name)]
     else:
         real = [_itself(os.path.join(_from(args[folder]), os.fsdecode(args[path])))

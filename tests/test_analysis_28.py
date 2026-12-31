@@ -98,8 +98,9 @@ def test_what_stands_on_the_land_that_was_dropped(releases):
                 "newest half-year": (72, 0, 72 * 25)}
     assert list(table.index) == list(expected)
     for land, (squares, built, sealed) in expected.items():
-        assert table.loc[land].tolist() == pytest.approx(
-            [squares * plan.km2(GC, plan.Patch(90, 91, 0, 1)), 100 * built / squares, sealed / squares], abs=.15), land
+        km2, *percent = table.loc[land].tolist()
+        assert km2 == pytest.approx(squares * plan.km2(GC, plan.Patch(90, 91, 0, 1)), abs=.0051), land
+        assert percent == pytest.approx([100 * built / squares, sealed / squares], abs=.15), land
 
 
 def test_each_release_beside_the_map_of_another_producer(releases):
@@ -136,7 +137,11 @@ def test_the_next_release_is_compared_before_it_is_built(releases):
     row = pd.read_csv(interim / "wsf_tracker_releases_2607_2701.csv").set_index("island").loc[GC]
     assert row["dropped_km2"] == row["dropped_from_first_map_km2"] == pytest.approx(81 * square, abs=6e-4)
     assert row["newest_half_year_km2"] == pytest.approx(72 * square, abs=6e-4)
-    assert row["old_km2"] - row["new_km2"] == pytest.approx(9 * square, abs=2e-3)
+    # 765 squares of the first map and NEW_TOWN's 216; then 81 fewer and 72 more. Rounded to three
+    # decimals the two areas are the same.
+    assert row[["old_km2", "new_km2"]].tolist() == pytest.approx([981 * square, 972 * square], abs=6e-4)
+    assert row[["first_map_old_km2", "first_map_new_km2"]].tolist() == pytest.approx(
+        [765 * square, 684 * square], abs=6e-4)
     assert row["added_to_the_same_dates_km2"] == row["another_date_km2"] == 0
     checks = pd.read_csv(interim / "wsf_tracker_checks_2607_2701.csv")
     assert list(checks["release"]) == ["World_WSF_2607", "World_WSF_2701"]
