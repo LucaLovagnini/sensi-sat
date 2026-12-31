@@ -1555,8 +1555,10 @@ test('a server that refuses the first address of every square: each comes under 
     // The background again: the address that failed is not asked for a second time.
     const before = ign.asked.length;
     await chooseBackground(page, 'light');
-    await until(page, 'the grey map is not asked for again', () => ign.asked.length > before);
     await settled(page);
+    // Safari and Firefox take the squares that came from their own memory. One that failed is in no
+    // memory, so in every browser it would be seen here if it were asked for.
+    if (ENGINE === 'chromium') assert.ok(ign.asked.length > before, 'the grey map is not asked for again');
     assert.ok(ign.asked.slice(before).every((url) => refused.get(squareOf(url)) !== url.href), 'an address that failed is asked for again');
     assert.deepEqual(await heard(page), []);
   });
@@ -1627,13 +1629,6 @@ test('trying again asks only for the squares that failed, elsewhere when the map
 test('back at a place whose squares were thrown away, the message waits for their answers', () => {
   const here = [-15.42, 28.14], there = [-16.6, 28.3], gone = squareAt(there, 14);
   return visitWithout(DESKTOP, (url) => inGrid(url) === gone, async (page, ign, {problems}) => {
-    const held = [];
-    let holding = false;
-    await page.route(/^https:\/\/www\.ign\.es\//, (route) => {
-      if (!holding) return route.fallback();
-      held.push(route);
-      return undefined;
-    });
     await drawn(page, 'buildings-dated');
     await over(page, here, 14);
     await settled(page);
@@ -1643,19 +1638,25 @@ test('back at a place whose squares were thrown away, the message waits for thei
     // OpenLayers keeps some hundred squares. Here it throws all of them away, as after a long tour,
     // and the map moves at once: the squares of the place that it leaves are not asked for again.
     await listen(page);
-    holding = true;
     await page.evaluate(([to]) => {
+      // Held in the page, where each picture is decoded, and not on its way: Safari and Firefox have
+      // these squares in their own memory, and send no request.
+      const {decode} = HTMLImageElement.prototype;
+      window.held = [];
+      HTMLImageElement.prototype.decode = async function () {
+        await new Promise((go) => { window.held.push(go); });
+        return decode.call(this);
+      };
       const {map} = window.sensisat;
       map.getLayers().item(0).getRenderer().getTileCache().clear();
       map.getView().setCenter(to);
     }, [here]);
     const number = await settled(page, 1);
-    await until(page, 'not every square is asked for again', () => held.length === number);
-    const last = held.pop();
-    await Promise.all(held.splice(0).map((route) => route.fallback()));
+    await page.waitForFunction((all) => window.held.length === all, number);
+    await page.evaluate(() => { while (window.held.length > 1) window.held.pop()(); });
     await page.waitForTimeout(500);
     assert.deepEqual(await heard(page), [], 'the message changed before all the squares had answered');
-    await last.fallback();
+    await page.evaluate(() => window.held.pop()());
     await says(page, null);
   });
 });
