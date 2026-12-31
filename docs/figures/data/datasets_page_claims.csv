@@ -4,6 +4,10 @@ greenhouse_km2_that_corine_calls_farmland_pct,93.4
 paved_road_km_near_buildings,5507.8
 paved_road_km_away_from_buildings,4172.2
 small_road_km_of_unknown_surface_away_from_buildings,1806.7
+corine_road_away_in_a_town_pct,6.5
+corine_road_away_in_industry_pct,3.1
+corine_road_away_in_its_class_for_roads_pct,1.3
+corine_road_away_in_other_artificial_land_pct,3.3
 picture_buildings,11318.0
 picture_buildings_without_a_year,140.0
 picture_spots_without_a_year,74.0

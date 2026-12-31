@@ -33,6 +33,10 @@ what a producer says it maps and what its map holds are not always the same:
    building nor any road, track or path, how much WSF Tracker marks: yards, gardens and the like.
    The page says that our settlement layers include a part of it, and few streets.
 
+7. **CORINE's roads.** What CORINE calls the ground of the paved road away from buildings: a town
+   (its classes 11x), an industrial or commercial area (121), its own class for roads (122), or
+   another artificial area. In points out of a hundred of that road.
+
 Each dataset is read in its own squares and at its own dates, so a greenhouse or a road newer
 than the dataset counts as one that it misses. WSF Evolution ends in 2015 and CORINE in 2018.
 
@@ -265,6 +269,9 @@ def main() -> None:
                 d[name] = value_at(share, at, px, py) > 0
                 if where == "road":
                     d[f"{name} nearby"] = value_at(maximum_filter(share, 3), at, px, py) > 0
+            if where == "road":
+                codes = rasterize(zip(corine.geometry, corine["code"], strict=True), shape, transform=t, dtype="uint16")
+                d["corine"] = value_at(codes, t, lon, lat)
             keep = value_at(to_greenhouse, t, lon, lat) > NEAR_M
             if where == "beside":
                 keep &= value_at(to_way, t, lon, lat) > NEAR_M
@@ -287,6 +294,10 @@ def main() -> None:
     table.loc["GHSL 2020", table.columns[1:]] = np.nan
     table.rename_axis("dataset").to_csv(OUT / "datasets_compared.csv")
     print("\n" + table.to_string())
+
+    corine_says = d.loc[groups["roads_away_from_buildings"], "corine"].value_counts(normalize=True) * 100
+    town, other = corine_says[corine_says.index // 10 == 11].sum(), corine_says[corine_says.index // 100 == 1].sum()
+    industry, own = corine_says.get(121, 0), corine_says.get(122, 0)
 
     w = pd.concat(widths).dropna(subset="width")
     w["width_m"] = pd.cut(w["width"], WIDTHS, labels=[f"over {a} to {b}" for a, b in zip(WIDTHS, WIDTHS[1:], strict=False)])
@@ -311,6 +322,9 @@ def main() -> None:
         "paved_road_km_near_buildings": groups["roads_near_buildings"].sum() * STEP_M / 1000,
         "paved_road_km_away_from_buildings": groups["roads_away_from_buildings"].sum() * STEP_M / 1000,
         "small_road_km_of_unknown_surface_away_from_buildings": (road & ~known & ~near).sum() * STEP_M / 1000,
+        "corine_road_away_in_a_town_pct": town, "corine_road_away_in_industry_pct": industry,
+        "corine_road_away_in_its_class_for_roads_pct": own,
+        "corine_road_away_in_other_artificial_land_pct": other - town - industry - own,
         "picture_buildings": len(in_picture), "picture_buildings_without_a_year": int((in_picture["year"] == 0).sum()),
         "picture_spots_without_a_year": len(sizes), "picture_largest_spot_m2": sizes[0],
         "picture_second_spot_m2": sizes[1], "picture_third_spot_m2": sizes[2],

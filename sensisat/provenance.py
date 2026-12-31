@@ -188,7 +188,9 @@ HISTORICAL: dict[str, str] = {
     "8 %": "paved road away from buildings that WSF Evolution marks, 7.6 % (analysis 29)",
     "45 %": "the same for Copernicus Imperviousness, 45.1 % (analysis 29)",
     "42 %": "the same for Copernicus Imperviousness, with the small roads whose surface OpenStreetMap does not "
-            "give, 42.2 % (analysis 29)",
+            "give, 42.2 % (analysis 29) — also, separately, the violet land in the picture of the layer to 2015 "
+            "within 15 m of a registered building, 42.3 % (analysis 29, datasets_page_claims.csv). Measure that "
+            "again when the picture is drawn again",
     "0.2 %": "the same for WSF Tracker (analysis 29)",
     "26 %": "violet land in the picture of the layer to 2015 within 15 m of a surveyed greenhouse and of no registered "
             "building, 26.2 % (analysis 29, datasets_page_claims.csv). Why it is there is probable, not measured: "

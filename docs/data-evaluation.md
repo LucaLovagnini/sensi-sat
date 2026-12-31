@@ -1193,7 +1193,8 @@ cell 92 m wide with any building in it says nothing about the road that crosses 
 4. **Violet places in "Settlement extent to 2015"** are mostly places that WSF Evolution missed:
    66.1 % of that land is more than one of its squares (30 m) from anything it marks, and 77.4 %
    is within 15 m of a registered building. The picture of Vecindario on the page is not typical:
-   there 42.3 % is, and 26.2 % lies beside a greenhouse with no building near. Nearly all of that
+   there 42.3 % is, and 26.2 % lies beside a greenhouse with no building near. The other 31.5 % is
+   near neither, and we do not know what it is. Nearly all of the land beside a greenhouse
    touches a square of WSF Tracker's first map that we took out as a greenhouse (96.2 %). So it is
    probably the edge of the greenhouse: WSF Tracker marks a little more than the plot in the crop
    survey, and the rest stays in our layer as a thin violet line. That is not proven, because
@@ -1204,8 +1205,14 @@ cell 92 m wide with any building in it says nothing about the road that crosses 
    side look like one. Only 2 stand out, 4,522 and 3,385 m²; the next one has 683 m². Both are
    near the left edge, away from the coast.
 
+**The column "a square beside it counts too"** adds the squares that touch the one under the point,
+in each dataset's own size. So it reaches farther in WSF Evolution, whose squares are 30 m wide, than
+in those of 10 m, and hardly at all in CORINE and the cadastre, which were drawn on squares of 5 m
+for this.
+
 **CORINE and the roads.** Its own class for roads needs a strip 100 m wide, and few roads here have
-one. Most of the 14.2 % is road inside an area drawn as a town or as industry.
+one: it holds 1.3 of the 14.2 points. Most of them, 9.6, are road inside an area drawn as a town (6.5)
+or as industry and commerce (3.1). The other 3.3 are in ports, airports, quarries, parks and the like.
 
 **The crop survey** is made in the field: the first basis of its
 [method](https://opendata.sitcan.es/upload/medio-rural/gobcan_mapa-cultivos_metodologia.pdf) is
