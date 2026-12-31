@@ -26,8 +26,8 @@ what a producer says it maps and what its map holds are not always the same:
    year are in it, and how large they are.
 5. **Violet places.** How much of the land without a year is within 15 m of a registered building,
    and how much is near a greenhouse and no building, on all the islands and in the picture of the
-   layer on the page. Of the second, how much touches a square that we took out as a greenhouse:
-   that is the edge of the greenhouse. And of the land without a year in "Settlement extent to 2015", how much is more
+   layer on the page. Of the second, how much touches a square of WSF Tracker's first map that we
+   took out as a greenhouse: that is probably the edge of the greenhouse. And of the land without a year in "Settlement extent to 2015", how much is more
    than one square of WSF Evolution (30 m) away from everything that WSF Evolution ever marks.
 6. **Between the houses.** Of the 10 m squares beside a registered building that hold neither a
    building nor any road, track or path, how much WSF Tracker marks: yards, gardens and the like.
@@ -228,7 +228,10 @@ def main() -> None:
         near_house = distance_m(published("buildings-dated", *grid.split(t, shape, 2)) > 0, grid.split(t, shape, 2)[0]) <= 15
         near_house = near_house.reshape(shape[0], 2, shape[1], 2).any(axis=(1, 3))
         near_plastic = distance_m(under_plastic, t) <= 15
-        first_map = resample_to((sources["WSF Tracker"][0] == 1).astype("uint8"), *sources["WSF Tracker"][1:], t, shape, DEGREES)
+        # The violet comes from the first map of WSF Tracker, so its raw codes are read again:
+        # `sources` only says whether a square is marked at any date.
+        with rasterio.open(wt.island_path(island)) as src:
+            first_map = resample_to((src.read(1) == 1).astype("uint8"), src.transform, DEGREES, t, shape, DEGREES)
         beside_removed = maximum_filter((first_map > 0) & under_plastic, 3)
         for i, part in enumerate((violet, violet & picture_square(t, shape))):
             plastic_only = part & near_plastic & ~near_house
