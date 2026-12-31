@@ -35,6 +35,8 @@ const asTheSite = (online, use, expected = []) => open('/about-the-data.html', {
       const found = online[pathname];
       return route.fulfill({status: found ? 200 : 404, contentType: 'application/json', headers, body: JSON.stringify(found ?? {})});
     }
+    // The host of the pages has no data. The map looks there too, after its own version.
+    if (hostname === 'sensisat.org' && pathname.startsWith('/data/')) return route.fulfill({status: 404});
     const response = await route.fetch({url: address() + (hostname === 'data.sensisat.org' ? '/data' : '') + pathname});
     return route.fulfill({response, headers: {...response.headers(), ...headers}});
   });
@@ -87,11 +89,6 @@ async function check(options) {
   return {right, said: said.join('\n')};
 }
 
-test('a site with nothing wrong passes the check', async () => {
-  const {right, said} = await check();
-  assert.ok(right, said);
-});
-
 test('the check sees another number, another map, and another version of the data', async () => {
   const other = structuredClone(statistics);
   other['loss-events']['El Hierro'].properties.change_km2['2021-2024'].loss_of_cover_km2 += 1;
@@ -106,7 +103,7 @@ test('the check sees another number, another map, and another version of the dat
   }
 });
 
-test('the check waits for a server that still gives the old script, and not for ever', async () => {
+test('the check passes a site with nothing wrong, and waits for a server that still gives the old script, but not for ever', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'sensisat-')), script = join(folder, 'app.bundle.js');
   try {
     for (const name of ['index.html', 'app.bundle.js']) {
