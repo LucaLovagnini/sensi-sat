@@ -513,8 +513,9 @@ def stac_valid(catalog_path: Path) -> Gate:
     validator.run()
     results = validator.message
     invalid = [r for r in results if not r.get("valid_stac")]
-    detail = "" if not invalid else f"{invalid[0].get('id','?')}: {str(invalid[0].get('error_message',''))[:90]}"
-    return Gate("stac-valid", "catalog", "-", not invalid, len(results),
+    detail = f"{invalid[0].get('id','?')}: {str(invalid[0].get('error_message',''))[:90]}" if invalid else (
+        "" if results else "the validator looked at no object")
+    return Gate("stac-valid", "catalog", "-", bool(results) and not invalid, len(results),
                 "every object valid", detail)
 
 
@@ -544,9 +545,10 @@ def assets_resolve(catalog_path: Path) -> Gate:
     except Exception as exc:
         return Gate("assets-resolve", "catalog", "-", False, None, "catalogue readable",
                     f"{type(exc).__name__}: {exc}")
-    return Gate("assets-resolve", "catalog", "-", not missing, total,
+    # No file at all is not "every file is there": a catalogue without items is useless too.
+    return Gate("assets-resolve", "catalog", "-", total > 0 and not missing, total,
                 "every asset href resolves to a file",
-                "" if not missing else f"{len(missing)} missing, e.g. {missing[0]}")
+                f"{len(missing)} missing, e.g. {missing[0]}" if missing else "" if total else "it names no file")
 
 
 def summarise(gates: list[Gate]) -> tuple[int, int, int]:

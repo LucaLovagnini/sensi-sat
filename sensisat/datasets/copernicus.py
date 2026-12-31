@@ -172,14 +172,13 @@ def _matches_product(sld: Path, product: str) -> bool:
 
 
 def special_codes(product: str) -> dict[int, str]:
-    """Just the non-measurement codes of a continuous product (nodata, outside area).
+    """Just the non-measurement codes of a percentage product: everything above 100.
 
     These are the values that must never be read as data: on IMD, 255 means "not
     measured", and treating it as 255 % sealed - or even as 100 % - would invent
     sealing that was never observed.
     """
-    return {v: label for v, label in legend(product).items()
-            if not re.match(r"^\d+%", label.strip())}
+    return {v: label for v, label in legend(product).items() if v > 100}
 
 
 def load(product: str, bbox=None, *, island: str | None = None):

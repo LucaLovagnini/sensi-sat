@@ -114,6 +114,12 @@ reviews:
         its reason beside it and name the decision that allows it (D1 or D5 of issue
         #42, or a newer one). Flag one that does not, and flag any that leaves code
         out because it is hard to test rather than because it cannot run in CI.
+    - path: "coverage-floor.json"
+      instructions: |
+        The least coverage that the `tests` check accepts for each language (issue #107),
+        written by `scripts/coverage_summary.py --set-floor`. Flag a floor that goes down
+        unless the pull request says why; deleting well-tested code is the usual reason.
+        The figures of the single files only name what was lost when the check fails.
     - path: "{.githooks/**,.github/**,.claude/**,wrangler*.jsonc,pyproject.toml}"
       instructions: |
         Security surface. The repository is public and its documents execute code, so

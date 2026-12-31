@@ -460,6 +460,34 @@ def pytest_terminal_summary(terminalreporter, exitstatus: int, config: pytest.Co
 # Fixtures
 # ---------------------------------------------------------------------------
 
+@pytest.fixture(scope="session")
+def _toy_files(tmp_path_factory: pytest.TempPathFactory):
+    """The files of the toy archipelago, made once a session. Tests get a copy: `toy`."""
+    from toy.make import make
+
+    return make(tmp_path_factory.mktemp("toy"))
+
+
+@pytest.fixture(autouse=True)
+def _islands_as_they_were():
+    """Around every test, and so outside `monkeypatch`, whose own repairs come first."""
+    from toy.install import islands_as_they_were
+
+    with islands_as_they_were():
+        yield
+
+
+@pytest.fixture
+def toy(_toy_files, tmp_path, monkeypatch: pytest.MonkeyPatch):
+    """The package at work on three invented islands (tests/toy): `raw`, `zones` and `processed`
+    are its folders, `figures` is where the scripts write their evidence, `server` answers for
+    every producer, `clock` is the time it waits by, and `run` runs a script."""
+    from toy.install import installed
+
+    with installed(_toy_files, tmp_path, monkeypatch) as islands:
+        yield islands
+
+
 @pytest.fixture
 def tiny_transform():
     """A 10-pixel-per-side grid near the Canaries, on the real pixel size."""

@@ -1,0 +1,167 @@
+"""The toy archipelago itself: the package works on it alone, and its areas are right."""
+
+from __future__ import annotations
+
+import contextlib
+import importlib
+import os
+import pkgutil
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+import requests
+from toy import guard
+from toy import make as plan
+from toy.install import installed, islands_as_they_were
+from toy.run_script import forget_scripts
+
+import sensisat
+from sensisat import config, grid
+
+
+def test_nothing_in_the_package_still_points_at_the_real_data(toy, tmp_path):
+    """One folder left behind would have a test read the real downloads, or write over them."""
+    paths = [(module.name, name, value) for module in pkgutil.walk_packages(sensisat.__path__, "sensisat.")
+             for name, value in vars(importlib.import_module(module.name)).items() if isinstance(value, Path)]
+    real = [config.ROOT / "data", config.ROOT / "docs" / "figures"]
+    assert [p for p in paths if any(p[2].is_relative_to(folder) for folder in real)] == []
+    # A default argument keeps the path it had when the function was made.
+    from sensisat import data_version
+    assert data_version.name() is None and data_version.read() == {}
+    assert len([p for p in paths if p[2].is_relative_to(tmp_path)]) >= 15
+    assert list(config.ISLAND_BBOX) == ["Gran Canaria", "Lanzarote", "La Graciosa"]
+
+
+def test_a_script_imported_on_the_toy_is_not_kept_for_the_next_test(toy, monkeypatch):
+    """m3_old_map keeps the maps it has drawn. The next test would have been given this one's."""
+    monkeypatch.syspath_prepend(config.ROOT / "scripts")
+    known = set(sys.modules) - {"m3_old_map"}
+    importlib.import_module("m3_old_map")
+    forget_scripts(known)
+    assert "m3_old_map" not in sys.modules and "sensisat.config" in sys.modules
+
+
+def test_the_islands_come_back_after_a_test_that_changed_them_too(_toy_files, tmp_path):
+    """Loops and first matches depend on their order. A test that puts an island back into the
+    toy's table does it with `monkeypatch`, whose repair comes last and took it away for good."""
+    before = list(config.ISLAND_BBOX.items()), list(config.ISLAND_AREA_KM2.items())
+    assert [name for name, _ in before[0]][:2] == ["El Hierro", "La Palma"]
+    with islands_as_they_were(), pytest.MonkeyPatch.context() as patch, installed(_toy_files, tmp_path, patch):
+        assert len(config.ISLAND_BBOX) == len(config.ISLAND_AREA_KM2) == 3
+        patch.setitem(config.ISLAND_BBOX, "El Hierro", (0, 0, 1, 1))
+        patch.delitem(config.ISLAND_BBOX, "Lanzarote")
+    assert (list(config.ISLAND_BBOX.items()), list(config.ISLAND_AREA_KM2.items())) == before
+
+
+# The guard is asked what it would say, and nothing is really tried on the repository: if it were
+# wrong, the test would do the damage.
+HERE = str(config.ROOT)
+PICTURE = f"{HERE}/viewer/pictures/place.jpg"
+WRITE = os.O_WRONLY | os.O_CREAT
+
+
+@pytest.mark.parametrize("event, args", [
+    ("open", (PICTURE, "w", WRITE)), ("open", (PICTURE.encode(), None, WRITE)), ("open", ("README.md", "a", WRITE)),
+    ("os.remove", (PICTURE, -1)), ("os.rename", (PICTURE, "TMP/x", -1, -1)), ("os.rename", ("TMP/x", PICTURE, -1, -1)),
+    ("os.mkdir", (f"{HERE}/new", 0o777, -1)), ("os.truncate", (PICTURE, 0)), ("os.symlink", ("TMP/x", f"{HERE}/new", -1)),
+    ("os.link", ("TMP/x", f"{HERE}/new", -1, -1)), ("os.link", (PICTURE, "TMP/x", -1, -1)),
+    *((event, (folder, None)) for event in ("shutil.rmtree", "os.rmdir")
+      for folder in (HERE, f"{HERE}/", f"{HERE}/viewer/..", str(config.ROOT.parent), "/", f"{HERE}/data")),
+    ("os.rename", (HERE, "TMP/x", -1, -1)), ("os.rename", (str(config.ROOT.parent), "TMP/x", -1, -1)),
+    *(("shutil.rmtree", (folder, None)) for folder in ("TMP", "TMP/", "TMP/..", "TMP/x/..", "TMP/x/../..")), ("open", (str(Path.home() / "zz_new"), "w", WRITE)), ("shutil.rmtree", (str(Path.home()), None)),
+], ids=lambda value: value if isinstance(value, str) else str(value[0]).replace(HERE, "ROOT")[-40:])
+def test_only_the_tests_own_folder_can_change(toy, tmp_path, monkeypatch, event, args):
+    """layer_pictures.py draws the pictures of the public page into viewer/pictures. And a wrong
+    path that is the repository itself, or a folder around it, would take the downloads with it."""
+    monkeypatch.chdir(config.ROOT)
+    with pytest.raises(PermissionError, match="would have changed"):
+        guard._hook(event, tuple(a.replace("TMP", str(tmp_path)) if isinstance(a, str) else a for a in args))
+    assert len(toy.refused) == 1
+    toy.refused.clear()
+
+
+def test_a_write_is_judged_by_the_file_behind_the_link(toy, tmp_path):
+    """The link is in the test's own folder, and may be made and taken away. The file is not."""
+    for name, target in (("file", PICTURE), ("folder", f"{HERE}/viewer")):
+        (tmp_path / name).symlink_to(target)
+    for event, args in (("open", (str(tmp_path / "file"), "w", WRITE)), ("os.truncate", (str(tmp_path / "file"), 0)),
+                        ("open", (str(tmp_path / "folder" / "new"), "w", WRITE)),
+                        ("os.remove", (str(tmp_path / "folder" / "app.js"), -1)),
+                        # Up from a link is the folder around its target, and not the one the link is in.
+                        ("os.remove", (f"{tmp_path}/folder/../README.md", -1)),
+                        ("shutil.rmtree", (f"{tmp_path}/folder/..", None))):
+        with pytest.raises(PermissionError):
+            guard._hook(event, args)
+    toy.refused.clear()
+    (tmp_path / "file").unlink()
+    assert Path(PICTURE).exists()
+
+
+@pytest.mark.parametrize("here", ["the repository", "elsewhere"])
+def test_a_name_inside_an_open_folder_is_judged_by_that_folder(toy, tmp_path, monkeypatch, here):
+    """rmtree deletes "x" inside an open folder, and "x" alone was taken for a file of the current
+    one: a folder of the toy was refused, and one of the repository could be emptied."""
+    monkeypatch.chdir(config.ROOT if here == "the repository" else tmp_path)
+    (tmp_path / "mine" / "deeper").mkdir(parents=True)
+    (tmp_path / "mine" / "deeper" / "x").write_text("x")
+    shutil.rmtree(tmp_path / "mine")
+    assert not (tmp_path / "mine").exists()
+    folder = os.open(f"{HERE}/viewer", os.O_RDONLY)
+    try:
+        with pytest.raises(PermissionError):
+            guard._hook("os.remove", ("app.js", folder))
+    finally:
+        os.close(folder)
+    toy.refused.clear()
+
+
+def test_making_a_folder_that_is_there_already_is_no_change(toy, tmp_path):
+    """The scripts make sure of a folder before they write in it, often the test's own one. That was
+    refused, the script did not notice, and the test failed for nothing."""
+    for folder in (tmp_path, Path(HERE) / "viewer"):
+        folder.mkdir(parents=True, exist_ok=True)
+    assert not toy.refused
+    with pytest.raises(PermissionError):
+        guard._hook("os.mkdir", (f"{HERE}/viewer/zz_new", 0o777, -1))
+    toy.refused.clear()
+
+
+def test_the_guard_is_asked_and_a_refusal_that_a_script_swallowed_fails_the_test(_toy_files, tmp_path):
+    """"! drawing failed: PermissionError", and on it goes, as if nothing had been tried. This one is
+    tried for real, with a new file."""
+    with pytest.raises(AssertionError, match="not noticed by the test: .*zz_new"):
+        with pytest.MonkeyPatch.context() as patch, installed(_toy_files, tmp_path, patch):
+            with contextlib.suppress(Exception):
+                (config.ROOT / "zz_new").write_text("x")
+    assert not (config.ROOT / "zz_new").exists()
+
+
+def test_what_a_failed_script_said_is_not_lost(toy, monkeypatch, capsys):
+    monkeypatch.setattr("toy.run_script.ROOT", toy.raw)
+    (toy.raw / "scripts").mkdir()
+    (toy.raw / "scripts" / "bad.py").write_text("print('the reason')\nraise SystemExit(1)\n")
+    with pytest.raises(SystemExit):
+        toy.run("bad.py")
+    assert "the reason" in capsys.readouterr().err
+
+
+def test_a_server_that_was_not_planted_answers_404_and_reaches_nobody(toy):
+    assert requests.get("https://sensisat.org/").status_code == 404
+
+
+@pytest.mark.parametrize("island", plan.BOXES)
+def test_the_plan_and_the_package_mean_the_same_pixels(toy, island):
+    """The grid is written out twice on purpose, here and in sensisat/grid.py."""
+    _, _, height, width = plan.corner(island)
+    transform, shape = grid.for_island(island)
+    assert shape == (height, width)
+    west, _, _, north = plan.bounds(island, plan.Patch(0, 1, 0, 1))
+    assert (transform.c, transform.f) == pytest.approx((west, north), abs=1e-10)
+
+
+def test_the_area_of_a_patch_is_what_a_map_says():
+    """324 pixels of 9.983 m from south to north. From west to east a pixel is 10.0000 m at
+    the equator, and at 28.005 N the cosine of the latitude, 0.88291, makes it 8.829 m."""
+    assert plan.km2("Gran Canaria", plan.TOWN) == pytest.approx(324 * 9.98316 * 8.8291 / 1e6, rel=1e-4)

@@ -12,12 +12,15 @@ from sensisat.config import EARTH_EQUATORIAL_M_PER_DEG, EARTH_MERIDIONAL_M_PER_D
 from sensisat.grid import PIXEL_DEG
 from sensisat.raster import (
     area_km2,
+    describe,
     fraction_grid,
     iou,
+    is_geographic,
     place_tiles,
     read_window,
     resample_to,
     row_areas_m2,
+    to_web_mercator,
     write_cog,
 )
 
@@ -271,3 +274,34 @@ def test_no_nodata_is_written_as_none(tmp_path, tiny_transform):
     with rasterio.open(path) as src:
         assert src.nodata is None
         assert np.array_equal(src.read(1), arr)
+
+
+def test_only_coordinates_in_degrees_are_geographic():
+    from rasterio.crs import CRS
+
+    assert is_geographic(CRS.from_epsg(4326))
+    assert not is_geographic(CRS.from_epsg(3035)) and not is_geographic(None) and not is_geographic("EPSG:4326")
+
+
+def test_a_raster_put_on_the_webs_map_keeps_its_values_and_its_place(tiny_transform):
+    """Four quarters, each a year. Over 400 m the web's map is as good as even, so the middle
+    stays in the middle, and between 1994 and 2006 there is no 2000."""
+    from pyproj import Transformer
+
+    years = np.full((40, 40), 1994, "int32")
+    years[:, 20:] = 2006
+    years[20:] += 1                                        # the southern half: 1995 and 2007
+    to_web = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
+    west, north = to_web.transform(tiny_transform.c, tiny_transform.f)
+    east, south = to_web.transform(tiny_transform.c + 40 * PIXEL_DEG, tiny_transform.f - 40 * PIXEL_DEG)
+    out = to_web_mercator(years, tiny_transform, "EPSG:4326", (west, south, east, north), 80, 80)
+    assert out.shape == (80, 80)
+    assert [set(out[rows, columns].flat) for rows in (slice(1, 39), slice(41, 79))
+            for columns in (slice(1, 39), slice(41, 79))] == [{1994}, {2006}, {1995}, {2007}]
+
+
+def test_the_summary_of_a_file_gives_its_pixel_in_metres(tmp_path, tiny_transform):
+    """9.98 m by 8.81 m at 28.1 N: a square of the same area has a side of 9.38 m."""
+    told = describe(write_cog(tmp_path / "a.tif", np.ones((64, 64), "uint8"), tiny_transform, "EPSG:4326"))
+    assert (told["pixel_m_approx"], told["crs"], told["width"], told["nodata"]) == (9.4, "EPSG:4326", 64, 0)
+    assert told["bounds"][0] == -15.5 and told["bounds"][3] == 28.1

@@ -19,6 +19,7 @@ dependencies = [
     "pyogrio>=0.7",         # fast vector I/O backend for geopandas
     "scipy>=1.11",          # morphology helpers for change maps / flicker filtering
     "matplotlib>=3.8",
+    "tabulate>=0.9",        # pandas writes the Markdown table of analysis 01 with it
     "pillow>=10.0",
     "pyproj>=3.6",          # municipality extents come in UTM and must reach lon/lat
     "pystac>=1.10",         # M2: the STAC catalogue
@@ -94,7 +95,7 @@ xfail_strict = true
 # data files in the checkout.
 
 # Coverage ("which lines did the tests execute?"), read by pytest-cov when a run
-# passes --cov. Line coverage is what issue #42 measures; branch coverage (did both
+# passes --cov. Line coverage is what has a floor; branch coverage (did both
 # outcomes of each `if` run) is reported beside it and not used as a target.
 [tool.coverage.run]
 source = ["sensisat", "scripts"]
@@ -110,21 +111,23 @@ patch = ["subprocess"]
 # Decision D1 of issue #42 also leaves out viewer/serve.py (the local development
 # server) and docs/figures/src/*.py (the sources of the published figures); both sit
 # outside sensisat/ and scripts/, so `source` above already leaves them out.
+# The `*/` is needed: a plain path is looked for under the folder a process was started
+# in, and the tests start some in a temporary folder. Those counted all three files.
 omit = [
     # D5: the download run of milestone M0. It calls the WSF and GHSL adapters' fetch
     # functions, which are measured on their own, and prints what was fetched.
-    "scripts/fetch_m0.py",
+    "*/scripts/fetch_m0.py",
     # D5: a one-off tool that put code older than the reviewer in front of it
     # (CLAUDE.md, "Existing code"): it builds branches with git and can push them.
-    "scripts/review_sweep.py",
+    "*/scripts/review_sweep.py",
     # D5: the acceptance script of milestone M4c, which closed on 2026-09-21. It
     # rewrites the public page and restores it, so it cannot run safely as a test.
-    "scripts/verify_m4c.py",
+    "*/scripts/verify_m4c.py",
 ]
 
 [tool.coverage.report]
-# No fail_under yet: this measures, and the last pull request of issue #42 sets the
-# bar once the tests that can reach it exist.
+# No fail_under here: the floors of both languages are in coverage-floor.json, and
+# scripts/coverage_summary.py compares them (issue #107).
 precision = 1
 show_missing = true
 skip_covered = false

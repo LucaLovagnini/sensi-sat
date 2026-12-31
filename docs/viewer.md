@@ -964,7 +964,14 @@ statistics are the published ones.
 
 It is not part of `npm test`, so `pytest` and the publishing scripts do not need a browser. In CI
 it is a step of the `tests` job. A missing browser fails it, and so does a skipped test or fewer
-tests than `run.mjs` records. The clone must have the whole history of git: the test of a release,
+tests than `run.mjs` records. In Chromium it also writes down which code of the bundle the
+pages in English on a screen of 1280 × 800 ran (`viewer/browser/coverage.mjs`; every page would
+take too long), and `npm run coverage` turns that into lines of `app.js` and
+the other modules and adds the lines that `npm test` ran. The bundle under test is the one the site
+ships, byte for byte: its source map is a file of its own, which is not published. The figure counts
+a line as covered when a page or a test ran it, whether or not a test looked at the result.
+
+The clone must have the whole history of git: the test of a release,
 when a visitor can get the new script with the old page, takes that page from its commit.
 
 The tests of the map run twice, in English and in Spanish, because Spanish needs more room.
