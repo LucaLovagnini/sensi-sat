@@ -121,14 +121,21 @@ def _is_version_record(key: str) -> bool:
     return key.startswith("versions/") and key == _record_of(_version_of(key))
 
 
-def _numbers(text: str) -> dict:
+#: What index.json says in words only. The map does not read them.
+_WORDS = {"title", "measure", "sources"}
+
+
+def numbers_of(text: str) -> dict:
     """What a reader can cite from an index.json or a file of the catalogue, dates too: not its
-    words, which may change. A description holds numbers too."""
+    words, which may change. A description holds numbers too.
+
+    Of an index.json it is everything but the words, also what is added to it one day. The pages read the
+    copy in the folder of the version (viewer/app.js), which stays as it was first sent: something
+    new for the map would never reach it there, while the map on this computer had it."""
     content = json.loads(text)
     if "layers" in content:
-        return {"ground_area": content.get("ground_area"), "layers": {
-            name: {key: layer.get(key) for key in ("asset", "resolution_m", "start", "end", "stats", "headline_km2", "islands")}
-            for name, layer in content["layers"].items()}}
+        return {**content, "layers": {name: {key: value for key, value in layer.items() if key not in _WORDS}
+                                      for name, layer in content["layers"].items()}}
     about = content.get("properties", {})
     said = [content.get("description"), about.get("description"), about.get("processing:lineage")]
     return {"statistics": about.get("sensisat:statistics"), "extent": content.get("extent"),
@@ -137,7 +144,7 @@ def _numbers(text: str) -> dict:
 
 def _has_other_numbers(key: str) -> bool:
     """Would the file say another number than the one that is online?"""
-    return "statistics" not in key.split("/") and _numbers(online_text(key)) != _numbers((DATA / key).read_text())
+    return "statistics" not in key.split("/") and numbers_of(online_text(key)) != numbers_of((DATA / key).read_text())
 
 
 def closed_versions(recorded: dict[str, str]) -> set[str]:
@@ -164,7 +171,7 @@ def refusals(files: dict[str, str], recorded: dict[str, str], assets: list[str])
     for name in sorted(closed_versions(recorded)):
         if _record_of(name) in changed or any(_has_other_numbers(key) for key in changed if _version_of(key) == name):
             following = f"{name[:10]}-{int(name[11:] or 1) + 1}"
-            why.append(f"the data version {name} is online with other data or other numbers. Give this one its own "
+            why.append(f"the data version {name} is online with other data or other numbers, or its index.json has something new. Give this one its own "
                        f"name, python scripts/build.py --catalog-only --data-version {following}, and publish again")
     return why + [f"index.json names {key}, which is neither here nor online"
                   for key in assets if key not in files and key not in recorded]
@@ -229,13 +236,12 @@ def main() -> int:
     live = args.bucket == BUCKET and not args.prefix
     files = sorted(f for f in DATA.rglob("*") if f.is_file())
 
-    # SHARED: index.json is the one object BOTH the deployed viewer and any preview
-    # read, and its shape is a contract between them. The rasters are additive -- a
-    # new file cannot disturb an old one -- but overwriting index.json with a shape
-    # the deployed bundle does not understand takes the live map down while the page
-    # still returns 200 and nothing errors server-side. That happened on 2026-09-24.
-    # So it is refused unless asked for by name, or written under a prefix where the
-    # deployed viewer will not look. Compared with the one that is ONLINE, not with the
+    # SHARED: the index.json at the top is not only ours. People use it directly, and so does every
+    # page from before 2026-12-31, still open in a browser or brought back by `wrangler rollback`:
+    # later ones read the copy of their own version. A shape that a page does not understand takes
+    # its map down while the page still returns 200 and nothing errors server-side. That happened
+    # on 2026-09-24. So it is refused unless asked for by name, or written under a prefix where no
+    # page looks. Compared with the one that is ONLINE, not with the
     # record: another copy of the repository can have made a release since.
     if live and (online := online_text("index.json")) is not None:
         there = hashlib.sha256(online.encode()).hexdigest()
@@ -244,9 +250,9 @@ def main() -> int:
         # Ours is the one this copy sent last, or was sending when it was stopped, or this very one.
         elsewhere = there not in (recorded.get("index.json"), recorded.get(SENDING), here)
         if there != here and not args.allow_index:
-            print(f"REFUSING to overwrite index.json (data version online: {version}): the deployed viewer reads it, and "
-                  f"a shape it does not understand breaks the live map silently.\n"
-                  f"  --allow-index   if the viewer that reads it is being deployed too\n"
+            print(f"REFUSING to overwrite index.json (data version online: {version}): people use it directly, and "
+                  f"so do pages from before 2026-12-31, whose map a shape they do not understand breaks silently.\n"
+                  f"  --allow-index   if this data is to be the newest online\n"
                   f"  --prefix v2     to publish alongside it instead")
         if elsewhere and not args.force:
             print(f"REFUSING to upload: what is online (data version: {version}) is not what this copy of the "
