@@ -2003,8 +2003,9 @@ let drift = [0, 0], drawnBefore = null;
 map.on('postrender', ({frameState}) => {
   if (!frameState) return;
   const {center, resolution} = frameState.viewState, was = drawnBefore;
-  if (was && was.resolution !== resolution) drift = center.map((v, i) => (v - was.center[i]) / (resolution - was.resolution));
-  else if (!map.getView().getAnimating()) drift = [0, 0];
+  // First, because the last frame of a zoom can be the last one of all until the next zoom begins.
+  if (!map.getView().getAnimating()) drift = [0, 0];
+  else if (was && was.resolution !== resolution) drift = center.map((v, i) => (v - was.center[i]) / (resolution - was.resolution));
   drawnBefore = {center, resolution};
 });
 
@@ -2015,14 +2016,16 @@ map.on('postrender', ({frameState}) => {
  */
 function comeToRest() {
   const view = map.getView();
+  const draw = () => { try { map.renderSync(); } catch { /* a browser that cannot draw: showLayer() says it */ } };
   if (view.getAnimating()) {
+    draw();      // the view can be ahead of the last frame, and `drift` comes from the frames
     const {center, resolution, nextCenter, nextResolution} = view.getState();
     view.cancelAnimations();
     if (nextResolution) view.setResolution(nextResolution);
     view.setCenter(nextCenter ?? center.map((v, i) => v + drift[i] * (nextResolution - resolution)));
   }
   // Now, and not with the next frame, which would find another view and take away what is said of this one.
-  try { map.renderSync(); } catch { /* a browser that cannot draw: showLayer() says it */ }
+  draw();
 }
 
 async function copyLink() {
