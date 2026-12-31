@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from m3_old_map import ten_metre_map  # noqa: E402
+from m3_score import reference_class  # noqa: E402
 
 from sensisat.config import PROCESSED  # noqa: E402
 
@@ -58,13 +59,6 @@ def _src(layer: str, island: str) -> rasterio.DatasetReader | None:
         path = PROCESSED / layer / f"{slug}.tif"
         _OPEN[key] = rasterio.open(path) if path.exists() else None
     return _OPEN[key]
-
-
-def reference_class(a: str | None, b: str | None) -> str | None:
-    if not a or not b or "unsure" in (a, b):
-        return None
-    return "built_before_2015" if a == "built" else (
-        "new_2015_2024" if b == "built" else "not_built")
 
 
 def nearest_built_m(lon: float, lat: float, island: str, half: int = 20) -> float | None:
@@ -147,6 +141,9 @@ def main() -> None:
     # -- 2. does an independent product agree with the interpreter? -----------
     print("\n2. INDEPENDENT CHECK on the undated class (Copernicus sealing %, and the")
     print("   greenhouse parcels M0 proposed as the explanation)\n")
+    # A point where the photographs show a building in 2024 and none in 2015 is in neither group.
+    # Left as it is, because its results are history: docs/validation.md §6 quotes the medians of
+    # the run on 10 m squares, which had no such point. The run on 30 m squares had one, of 85.
     for name, pick in (
         ("photos show a building", lambda r: r["label_2015"] == "built"),
         ("photos show NOTHING built",

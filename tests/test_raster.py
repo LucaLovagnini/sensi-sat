@@ -298,6 +298,8 @@ def test_a_raster_put_on_the_webs_map_keeps_its_values_and_its_place(tiny_transf
     assert out.shape == (80, 80)
     assert [set(out[rows, columns].flat) for rows in (slice(1, 39), slice(41, 79))
             for columns in (slice(1, 39), slice(41, 79))] == [{1994}, {2006}, {1995}, {2007}]
+    # Where the years meet, a method that blends them would make up others.
+    assert set(out[1:79, 1:79].flat) == {1994, 2006, 1995, 2007}
 
 
 def test_the_summary_of_a_file_gives_its_pixel_in_metres(tmp_path, tiny_transform):
