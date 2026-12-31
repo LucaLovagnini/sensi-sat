@@ -23,6 +23,7 @@ License: CC BY 4.0 (European Union, JRC).
 
 from __future__ import annotations
 
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -112,21 +113,24 @@ def fetch_tiles(epoch: int, bbox=CANARIES_BBOX, *, quiet: bool = False) -> list[
     for row, col in tiles_for_bbox(bbox):
         url = tile_url(epoch, row, col)
         zip_path = fetch(url, dest_dir / Path(url).name, quiet=quiet).path
-        tif = _unzip_tif(zip_path, dest_dir)
-        if tif:
-            out.append(tif)
+        out.append(_unzip_tif(zip_path, dest_dir))
     return out
 
 
-def _unzip_tif(zip_path: Path, dest_dir: Path) -> Path | None:
+def _unzip_tif(zip_path: Path, dest_dir: Path) -> Path:
+    """The map inside one archive. Every tile we ask for has land in it, so one without a map is
+    an error: left out, it would read as ground where nothing was ever built."""
     with zipfile.ZipFile(zip_path) as zf:
         names = [n for n in zf.namelist() if n.lower().endswith(".tif")]
         if not names:
-            return None
+            raise ValueError(f"{zip_path} holds no map: delete it, and it is downloaded again")
         target = dest_dir / Path(names[0]).name
         if not target.exists():
-            with zf.open(names[0]) as src, target.open("wb") as dst:
-                dst.write(src.read())
+            # Under another name until it is whole, or the next run would trust half a file.
+            part = target.with_name(target.name + ".part")
+            with zf.open(names[0]) as src, part.open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+            part.replace(target)
         return target
 
 

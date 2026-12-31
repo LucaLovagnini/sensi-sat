@@ -24,9 +24,9 @@ convenience, but cog executes whatever Python a block contains — so reading th
 is the protection, not the convention.
 
 **Continuous integration** (CI: GitHub running the checks on its own machines) runs
-`ruff`, the whole `pytest` suite, the coverage reports, the viewer bundle build and the
+`ruff`, the whole `pytest` suite, the viewer bundle build and the
 browser tests on every pull request and every merge to `main`, and checks that the figure review is
-current (`.github/workflows/tests.yml`). Because the tests execute
+current and that the tests run no less of the code than before (`.github/workflows/tests.yml`). Because the tests execute
 the branch's code, cog blocks included, the workflow is triggered by `pull_request`,
 never `pull_request_target`: a pull request from a fork runs with a read-only token
 and **no secrets**, and no deploy credential exists anywhere in the workflow. Within
@@ -55,12 +55,23 @@ cannot reach `main` by being pushed. And some tests read `index.json`, which a r
 deletes until `publish.py` writes it again: in the hook they would block a push that has
 nothing wrong.
 
-**Coverage** is the share of the code the tests executed. CI prints it for Python
-(`pytest-cov`, configured under `[tool.coverage]` in `pyproject.toml`), for the viewer
-(monocart-coverage-reports, configured in `viewer/mcr.config.mjs`), and combined, for
-information: there is no threshold yet. Both count lines of code, so comments and blank
+**Coverage** is the share of the code the tests ran. CI measures it for Python
+(`pytest-cov`, configured under `[tool.coverage]` in `pyproject.toml`) and for the map
+(monocart-coverage-reports, configured in `viewer/mcr.config.mjs`), where it adds up what
+Node ran and what the browser tests ran. Both count lines of code, so comments and blank
 lines are not in either figure. A file left out of the measurement is listed in those
-two files with its reason.
+two files with its reason. A line that ran is not a line that was checked: the figure shows
+which code no test protects, and a new test must still fail when the code it covers is broken.
+
+**Coverage has a floor**, one for each language, in `coverage-floor.json`. The `tests` check
+fails when Python or the map is below its own, and names the files with more lines that no
+test runs. The same check runs on your computer: it is the last command of the list below.
+- *After adding tests, raise the floor* with `python scripts/coverage_summary.py --set-floor`,
+  after the four commands before it, so that nobody can lose them again. Do it in a fresh
+  clone: where the map files are, more tests run than on GitHub, and the command refuses.
+- *A change that deletes well-tested code* can fail too, because the share falls although no
+  test was lost. The message says so. The same command then lowers the floor; say why in the
+  pull request.
 
 ## What you need, and what a fresh copy can check
 
@@ -77,10 +88,16 @@ from about 13 GiB of downloads. What that means:
 | | in a fresh copy |
 |---|---|
 | `ruff`, the map's own tests, whether the figure review is current | run in full |
-| `pytest` | runs, except about 20 tests that read the map files or the record of downloads. They skip, and the end of the run says how many and why |
+| `pytest` | needs `jq`, which reads JSON on the command line. Runs, except about 20 tests that read the map files or the record of downloads. They skip, and the end of the run says how many and why |
 | the browser tests | run, once their browser is downloaded; they draw a small map of their own |
-| the map itself (`npm run build` in `viewer/`, then `python viewer/serve.py`) | opens, and draws the **published** layers, from `data.sensisat.org`: a local copy comes first when it has `index.json`, which `scripts/publish.py` writes and a build of the layers deletes, so run that after a build. Without a connection, or on another port than the usual one (`--port`), which that server does not answer, it says that it cannot read them. So it does for the short time between the merge of new data and its upload |
+| the map itself (`npm run build` in `viewer/`, then `python viewer/serve.py`) | opens, and draws the **published** layers, from `data.sensisat.org`: a local copy comes first when it has `index.json`, which `scripts/publish.py` writes and a build of the layers deletes, so run that after a build. Without a connection, or on another port than the usual one (`--port`), which that server does not answer, it says that it cannot read them. So it does in a checkout whose data is not uploaded yet |
 | `scripts/publish.py`, and a push with the hook enabled | refuse: they must check the map files, so they work only after `scripts/build.py`. `scripts/publish.py --pages` assembles the pages alone, and works |
+
+**The code that reads the sources is tested on a toy archipelago** (`tests/toy`): three
+invented islands of 2 km in the real format of every source, and a stand-in for the
+producers' servers. A test that asks for the fixture `toy` has the whole package at work on
+them, in a temporary folder. `tests/toy/make.py` lists what stands where, so the right answer
+can be worked out by hand before the code is run.
 
 ## Every number is accounted for
 
@@ -100,10 +117,10 @@ pip install -e ".[zarr,dev]" -c constraints.txt   # the exact versions CI tests 
 python -m pytest -q && ruff check .        # includes the figure gate
 python scripts/review_figures.py --list    # what a reviewer still judges by eye
 python -m pytest -q --cov                  # the same tests, counting the lines they ran
-(cd viewer && npm run coverage)            # the viewer's tests, counted the same way
 (cd viewer && npx playwright-core install --only-shell chromium)   # once: the browser of the next line
 (cd viewer && npm run test:browser)        # the pages at phone and desktop size (docs/viewer.md §9)
-python scripts/coverage_summary.py         # both reports summed up, and combined
+(cd viewer && npm run coverage)            # the map's lines that Node or the browser ran
+python scripts/coverage_summary.py         # both languages against their floors
 ```
 
 ## Every change is reviewed twice
@@ -113,6 +130,10 @@ python scripts/coverage_summary.py         # both reports summed up, and combine
 every review thread is resolved. Resolve a thread only after replying to it: say
 what you fixed, or why the comment is wrong. Rejecting a comment with a reason is
 fine, but clicking it away is not.
+
+**Merging is publishing.** After a merge GitHub builds the pages, tries them at a test address, and puts them on
+sensisat.org if all is right (`docs/viewer.md` §7). So a pull request that must not be online yet is not merged.
+New data is uploaded before its pull request is merged.
 
 ## Licence
 

@@ -1,9 +1,8 @@
 """Assemble the deployable site into dist/ — everything a static host needs, nothing else.
 
     python scripts/publish.py            # build dist/
-    # dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets (you run this)
-    python scripts/upload_r2.py --allow-index && npx wrangler deploy
-    python scripts/publish.py --pages    # build dist/site/ alone, also without the map files
+    python scripts/upload_r2.py --allow-index    # dist/data/ -> R2 (you run this), before the merge
+    python scripts/publish.py --pages    # build dist/site/ alone, also without the map files: GitHub does
 
 Three things happen here that do not happen in `build.py`, and each exists for a
 reason measured in `docs/design/scaling.md`:
@@ -739,6 +738,14 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
         print("data/processed/ has no catalogue — build the layers first, see scripts/build.py")
         return 1
 
+    # All the maps or none: with some of them the tests know neither whether to run nor whether to skip.
+    from sensisat.catalog import mosaic_path
+    maps = [name for name in LAYERS if mosaic_path(PROCESSED, name).exists()]
+    if pages and 0 < len(maps) < len(LAYERS):
+        print(f"  refusing to assemble dist/: data/processed/ has the maps of {len(maps)} of the {len(LAYERS)} layers "
+              f"({', '.join(maps)}). --pages needs them all, or none: use a fresh clone, which has none")
+        return 3
+
     # A stale figure only does harm once it is public, and this is the last moment
     # to stop it. Checked before anything is copied, so a failure costs nothing.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -768,8 +775,9 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
               f"({data_version.name(PROCESSED)}):\n    " + "\n    ".join(changed))
         if pages:
             # Naming it here would give the name of the pages to older maps, or the pages another version.
-            print("  Pages come from a checkout whose data is the version online. If the map files here are older than "
-                  "the statistics, use a fresh clone, which has none")
+            print("  Pages come from a checkout whose data is the version online. New data is named, "
+                  "built and uploaded first, without --pages. If only the map files here are old, use a fresh clone, "
+                  "which has none")
         else:
             print("  To name it: python scripts/build.py --catalog-only")
         return 3
@@ -781,8 +789,7 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
     # Beside the data, where a map on this computer looks for it. Before the
     # tests, because some of them read it and a rebuild deletes it.
     require_node()
-    from sensisat.catalog import mosaic_path
-    with_maps = not pages or all(mosaic_path(PROCESSED, name).exists() for name in LAYERS)
+    with_maps = not pages or bool(maps)
     if with_maps:
         index = runtime_index()
         payload = index_json(index)
@@ -837,16 +844,16 @@ def finish(broken: list[str], budget_mib: float, pages: bool) -> int:
     print(f"\n  within the {budget_mib:.0f} MiB budget (G6)")
     if pages:
         print("\nThe pages alone: the data they read is online already, and is not in dist/.")
+        print("GitHub puts them live after each merge into main. By hand, only if it cannot:")
         print("  npx wrangler deploy")
     else:
-        print("\nDeploy in two steps, the second only if the first went well. The first sends only the files that")
-        print("changed. Do not skip it because no map did: the catalogue (collection.json, the items)")
-        print("and the statistics are published there too.")
-        print("  python scripts/upload_r2.py --allow-index \\\n    && npx wrangler deploy")
-        print("(dist/data/ -> R2, index.json last; then dist/site/ -> Workers Assets)")
+        print("\nUpload the data, then merge its pull request: GitHub puts the pages live (docs/viewer.md, section 7).")
+        print("This sends only the files that changed. Do not skip it because no map did: the catalogue")
+        print("(collection.json, the items) and the statistics are published there too.")
+        print("  python scripts/upload_r2.py --allow-index")
         print("Delete nothing from R2 for a release: pages already open, and copies of index.json")
         print("in browsers, still ask for the old files (scripts/prune_r2.py, KEPT).")
-    print("Then try the site in a browser: cd viewer && npm run check:site -- https://sensisat.org --files ../dist/site")
+    print("After the release, try the site in a browser: cd viewer && npm run check:site -- https://sensisat.org --files ../dist/site")
     return 0
 
 

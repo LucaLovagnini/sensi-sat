@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import urllib.error
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -1384,6 +1385,16 @@ def test_old_maps_beside_new_pages_are_not_given_the_name_of_the_new_data(tmp_pa
     assert _pages_alone(tmp_path, monkeypatch, _as_online().get, unnamed=["a map has changed"]) == 3
     said = capsys.readouterr().out
     assert "a map has changed" in said and "fresh clone" in said and "--catalog-only" not in said
+
+
+def test_the_pages_alone_want_all_the_maps_or_none(tmp_path, monkeypatch, capsys):
+    from sensisat.catalog import mosaic_path
+    one = mosaic_path(tmp_path / "processed", "loss-events")
+    one.parent.mkdir(parents=True)
+    one.touch()
+    monkeypatch.setattr(shutil, "copytree", partial(shutil.copytree, dirs_exist_ok=True))
+    assert _pages_alone(tmp_path, monkeypatch, lambda key: pytest.fail("it went on")) == 3
+    assert "the maps of 1 of the 7 layers (loss-events)" in capsys.readouterr().out
 
 
 def test_without_the_map_files_only_the_tests_that_read_them_may_skip(monkeypatch):

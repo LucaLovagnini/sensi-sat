@@ -249,3 +249,39 @@ def test_a_partial_rebuild_that_mixes_nodata_fails_a_gate_instead_of_crashing(
     assert written == []
     assert len(gates) == 1 and not gates[0].passed and not gates[0].skipped
     assert "rebuild every island" in gates[0].detail
+
+
+# ---------------------------------------------------------------------------
+# Files that do not belong together
+# ---------------------------------------------------------------------------
+
+def test_islands_with_other_pixels_or_bands_are_not_joined(tmp_path):
+    ones = np.ones((4, 4), "uint8")
+    a = _write(tmp_path / "a.tif", ones, 0, 0)
+    for name, other, why in (
+            ("finer", _write(tmp_path / "b.tif", ones, 8, 0, px=PX / 2), "differ in pixel size"),
+            ("two bands", _write(tmp_path / "c.tif", np.stack([ones, ones]), 8, 0), "band count or dtype"),
+            ("wider numbers", _write(tmp_path / "d.tif", ones.astype("uint16"), 8, 0), "band count or dtype")):
+        with pytest.raises(ValueError, match=why):
+            mosaic([a, other], tmp_path / f"{name}.tif", resampling=Resampling.mode, blocksize=16)
+
+
+def test_the_sea_between_islands_must_mean_nothing(tmp_path):
+    """Where no island is, the file holds 0. With another number for "nothing" the sea would
+    be full of zeros that mean something."""
+    paths = [_write(tmp_path / f"{i}.tif", np.ones((4, 4), "uint8"), 8 * i, 0, nodata=255) for i in range(2)]
+    with pytest.raises(ValueError, match="assumes nodata 0 or none; islands declare 255"):
+        mosaic(paths, tmp_path / "all.tif", resampling=Resampling.mode, blocksize=16)
+
+
+def test_a_joined_file_that_is_not_of_these_islands_is_an_error_and_not_a_count(tmp_path):
+    ones = np.ones((4, 4), "uint8")
+    islands = [_write(tmp_path / "a.tif", ones, 0, 0), _write(tmp_path / "b.tif", ones, 8, 0)]
+    joined = {name: _write(tmp_path / f"{name}.tif", np.zeros(shape, "uint8"), column, 0, nodata=nodata)
+              for name, shape, column, nodata in (("smaller", (4, 8), 0, 0), ("moved", (4, 12), 1, 0),
+                                                  ("no nodata", (4, 12), 0, None))}
+    for name, why in (("smaller", "mosaic is 1x4x8 uint8, islands make 1x4x12"),
+                      ("moved", "not on the islands' grid"), ("no nodata", "declares nodata None, islands 0")):
+        with pytest.raises(ValueError, match=why):
+            differences(joined[name], islands)
+    assert differences(_write(tmp_path / "right.tif", np.zeros((4, 12), "uint8"), 0, 0), islands) == 32

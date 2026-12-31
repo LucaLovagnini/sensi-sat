@@ -207,7 +207,10 @@ def control_areas_for(island: str) -> tuple[str, gpd.GeoDataFrame]:
         raise LookupError(f"no protected area qualifies as a control on {island!r}")
 
     areas = protected_areas()
-    land = unary_union(islands().query("name == @island").geometry.values)
+    coast = islands().query("name == @island")
+    if coast.empty:
+        raise LookupError(f"no coastline for {island!r}")
+    land = unary_union(coast.geometry.values)
     for tier, label in ((ENP_TIER1, "tier 1"), (ENP_TIER1 + ENP_TIER2, "tier 1+2")):
         chosen = areas[areas["categoria"].isin(tier) & areas.geometry.intersects(land)]
         if len(chosen):
@@ -218,14 +221,13 @@ def control_areas_for(island: str) -> tuple[str, gpd.GeoDataFrame]:
 
 
 def has_negative_control(island: str) -> bool:
-    """Is there ground on this island where built-up would be an error by definition?"""
-    if island in NO_CONTROL:
-        return False
-    try:
-        control_areas_for(island)
-        return True
-    except LookupError:
-        return False
+    """Is there ground on this island where built-up would be an error by definition?
+
+    Answered from `NO_CONTROL` and not by looking for some. A search that finds nothing can
+    also mean that the register renamed its column or that the island has no coastline here,
+    and the check would then be skipped as if it did not apply. Now those make it fail.
+    """
+    return island not in NO_CONTROL
 
 
 def negative_control_for(island: str) -> tuple[str, gpd.GeoDataFrame]:

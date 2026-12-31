@@ -32,7 +32,10 @@ const SCREENS = {
   laptop: {viewport: {width: 1366, height: 768}},
   phone: {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2},
 };
+/** How long one picture, and one try of the whole, may take. A try takes about half a minute at GitHub. */
+const PICTURE = 30_000, TRY = 180_000;
 const LANGUAGES = {en: '', es: 'es/'};
+const SECURITY = ['content-security-policy', 'x-content-type-options', 'referrer-policy', 'permissions-policy'];
 const PAGES = ['about-the-data.html', 'es/about-the-data.html', 'how-it-works.html'];
 /** Two numbers for the ground of the same pixels, in km²: the statistics have three decimals. */
 const CLOSE = 0.0006;
@@ -76,8 +79,12 @@ function published(islands, {year, period}, language) {
   return [`${number(km2)} km²`];
 }
 
+/** The page that is being tried, and the layer, for the message when a try takes too long. */
+let trying = '';
+
 /** Open a page as a visitor, hand it to `use`, and then require that nothing went wrong on it. */
 async function visit(browser, address, screen, use) {
+  trying = `${address} on a ${screen}`;
   const context = await browser.newContext({...SCREENS[screen]});
   context.setDefaultTimeout(40_000);
   const problems = [];
@@ -131,8 +138,12 @@ async function sameFiles(base, folder) {
   // Nobody can ask for that file. A build that changed nothing else would look like the one before.
   if (existsSync(`${folder}/_headers`)) {
     const {headers} = await ask(base);
-    for (const [, name, value] of readFileSync(`${folder}/_headers`, 'utf8').matchAll(/^[ \t]+([\w-]+): (.+)$/gm)) {
-      must(headers.get(name) === value.trim(), `the page is not sent with the ${name} of ${folder}/_headers`);
+    // The rule for every page, "/*", ends where the next address starts.
+    const [, rule = ''] = readFileSync(`${folder}/_headers`, 'utf8').split(/^\/\*[ \t]*$/m);
+    const wanted = new Headers([...rule.split(/^[^\s#]/m)[0].matchAll(/^[ \t]+([\w-]+): (.+)$/gm)].map(([, name, value]) => [name, value]));
+    // Also those that the file does not name: one that was taken out must be gone.
+    for (const name of new Set([...wanted.keys(), ...SECURITY])) {
+      must(headers.get(name) === wanted.get(name), `the ${name} of the page is not the one in ${folder}/_headers`);
     }
   }
   for (const name of names) {
@@ -142,12 +153,13 @@ async function sameFiles(base, folder) {
   }
 }
 
-async function readingPage(page, name, version) {
+async function readingPage(page, name, {version, picture}) {
   must((await page.locator('h1').first().innerText()).trim(), 'the page has no title');
-  const missing = await page.$$eval('img', (pictures) => Promise.all(pictures.map(async (one) => {
+  const missing = await page.$$eval('img', (pictures, wait) => Promise.all(pictures.map(async (one) => {
     one.loading = 'eager';                      // those far down the page wait for the reader
-    return one.decode().then(() => null, () => one.src);
-  })));
+    const late = new Promise((done) => { setTimeout(done, wait, one.src); });
+    return Promise.race([one.decode().then(() => null, () => one.src), late]);
+  })), picture);
   must(!missing.some(Boolean), `pictures that do not load: ${missing.filter(Boolean)}`);
   if (name.includes('about')) {
     must(await page.locator(`a[href="${DATA}/versions/${version}/catalog.json"]`).count(), `the page does not lead to data version ${version}`);
@@ -161,7 +173,9 @@ async function sevenLayers(page, language, {statistics, version}) {
   must(shown === version, `the map shows data version ${shown}, and this checkout has ${version}`);
   const layers = await page.$$eval('#layer option', (options) => options.map(({value}) => value));
   must(layers.toSorted().join() === Object.keys(statistics).toSorted().join(), `the map offers the layers ${layers}`);
+  const here = trying;
   for (const layer of layers) {
+    trying = `${here}, layer ${layer}`;
     await page.selectOption('#layer', layer);
     await settled(page, layer);
     await page.waitForFunction((label) => window.sensisat.state.scope?.label === label, all);
@@ -206,9 +220,9 @@ const TOWN = '#layer=buildings-dated&year=1990&lat=28.1235&lon=-15.4363&zoom=13.
  *  whole. The view ends in the sea just south of it, before the first houses of Lanzarote. */
 const ISLAND = {name: 'La Graciosa', layer: 'buildings-dated', view: '&lat=29.29&lon=-13.51&zoom=13'};
 
-async function once(browser, base, {files, statistics, version, island}) {
+async function once(browser, base, {files, statistics, version, island, picture}) {
   if (files !== undefined) await sameFiles(base, files);
-  for (const name of PAGES) await visit(browser, base + name, 'laptop', (page) => readingPage(page, name, version));
+  for (const name of PAGES) await visit(browser, base + name, 'laptop', (page) => readingPage(page, name, {version, picture}));
   if (base.startsWith('https:')) {
     const answer = await ask(`${DATA}/versions/${version}/catalog.json`, 'HEAD');
     must(answer.ok, `data version ${version} is not online: its catalogue answers ${answer.status}`);
@@ -225,31 +239,44 @@ async function once(browser, base, {files, statistics, version, island}) {
   }
 }
 
+/** One try, in a browser of its own, which ends after `limit` whatever still has no answer. */
+async function oneTry(base, what, limit) {
+  // The map is drawn with WebGL, in software here: a CI machine has no graphics card.
+  const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
+  let timer;
+  trying = '';
+  const late = new Promise((done, fail) => {
+    timer = setTimeout(() => fail(new Error(`not ended after ${limit / 1000} seconds, at ${trying || 'the files'}`)), limit);
+  });
+  try {
+    const all = once(browser, base, what);
+    all.catch(() => {});                        // it fails when the browser closes, after `late` has spoken
+    await Promise.race([all, late]);
+  } finally {
+    clearTimeout(timer);
+    await browser.close();
+  }
+}
+
 /**
- * Is everything right at this address? Tries again until it is, for so many `minutes`.
- * The rest is for the tests of this file: other statistics, no island to count in the invented
+ * Is everything right at this address? Tries again until it is, for so many `minutes`, and the last
+ * try can end `limit` after that. The rest is for the tests of this file: other statistics, no island to count in the invented
  * map files, and what to do between two tries.
  */
 export async function checkSite(address, {files, minutes = 5, statistics = ours('layers.json'), version = ours('version.json').version,
-                                          island = ISLAND, say = console.log,
+                                          island = ISLAND, say = console.log, picture = PICTURE, limit = TRY,
                                           pause = () => new Promise((done) => { setTimeout(done, 15_000); })} = {}) {
   const base = address.replace(/\/*$/, '/'), end = Date.now() + minutes * 60_000;
-  // The map is drawn with WebGL, in software here: a CI machine has no graphics card.
-  const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
-  try {
-    for (;;) {
-      try {
-        await once(browser, base, {files: files?.replace(/\/*$/, ''), statistics, version, island});
-        say(`ALL RIGHT: ${base}, data version ${version}`);
-        return true;
-      } catch (error) {
-        say(`${new Date().toISOString().slice(11, 19)} ${error.message}`);
-        if (Date.now() >= end) { say(`WRONG: ${base}`); return false; }
-        await pause();
-      }
+  for (;;) {
+    try {
+      await oneTry(base, {files: files?.replace(/\/*$/, ''), statistics, version, island, picture}, limit);
+      say(`ALL RIGHT: ${base}, data version ${version}`);
+      return true;
+    } catch (error) {
+      say(`${new Date().toISOString().slice(11, 19)} ${error.message}`);
+      if (Date.now() >= end) { say(`WRONG: ${base}`); return false; }
+      await pause();
     }
-  } finally {
-    await browser.close();
   }
 }
 
@@ -258,7 +285,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const {values, positionals} = parseArgs({allowPositionals: true, options: {files: {type: 'string'}, minutes: {type: 'string', default: '5'}}});
   const [address] = positionals, minutes = Number(values.minutes || NaN);
   // Nothing is assumed: a script whose variable is empty must not try another site, or less of it.
-  if (positionals.length !== 1 || !/^(https:\/\/\w|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(address) || values.files === '' || !(minutes >= 0)) {
+  if (positionals.length !== 1 || !/^(https:\/\/\w|http:\/\/(localhost|127\.0\.0\.1)([:/]|$))/.test(address) || values.files === '' || !(minutes >= 0)) {
     console.error('npm run check:site -- <address> [--files <folder>] [--minutes <number>]');
     process.exit(2);
   }
