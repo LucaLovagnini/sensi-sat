@@ -31,6 +31,11 @@
   },
   {
     "file": "docs/data-evaluation.md",
+    "figure": "3.4 %",
+    "why": "land beside the roads that CORINE calls artificial (analysis 29); coincides with the share of the land in the layer from 2016"
+  },
+  {
+    "file": "docs/data-evaluation.md",
     "figure": "65.3 %",
     "why": "the surveyed greenhouses that WSF Tracker's release 2607 marks, measured by analysis 29 from the original; the layer takes the same land out, so the two agree by construction"
   },

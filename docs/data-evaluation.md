@@ -1156,24 +1156,25 @@ What a producer says it maps and what its map holds are two questions, so each w
 
 | dataset | ground of the surveyed greenhouses counted as built | paved road marked, up to 50 m from a building | paved road marked, away from buildings | land 100 m beside those roads |
 |---|---:|---:|---:|---:|
-| CORINE 2018 | 2.0 % | 61.1 % | 14.2 % | 5.4 % |
-| WSF Evolution | 9.4 % | 52.5 % | 7.6 % | 3.1 % |
-| Copernicus Imperviousness 2024 | 33.6 % | 80.6 % | 45.1 % | 1.8 % |
-| WSF Tracker | 65.3 % | 6.8 % | 0.2 % | 0.9 % |
-| Copernicus Impervious Built-Up 2024 | 6.7 % | 30.7 % | 0.6 % | 0.5 % |
+| CORINE 2018 | 2.0 % | 61.1 % | 14.2 % | 3.4 % |
+| WSF Evolution | 9.4 % | 52.5 % | 7.6 % | 2.0 % |
+| Copernicus Imperviousness 2024 | 33.6 % | 80.6 % | 45.1 % | 0.8 % |
+| WSF Tracker | 65.3 % | 6.8 % | 0.2 % | 0.6 % |
+| Copernicus Impervious Built-Up 2024 | 6.7 % | 30.7 % | 0.6 % | 0.2 % |
 | GHSL 2020 | 14.7 % | – | – | – |
 | Cadastre | 0.3 % | 1.0 % | 0.0 % | 0.0 % |
 
-The roads are the paved ones of OpenStreetMap outside tunnels: 5,508 km near buildings and
-4,172 km away from them. Near a building the figure says little about roads, because one square
-of 10 or 30 m holds the street and the house together. GHSL has no figure for roads: a cell 92 m
-wide with any building in it says nothing about the road that crosses it.
+The roads are the paved ones of OpenStreetMap outside tunnels: 5,508 km near buildings and 4,172
+km away from them. The last column is the same points moved 100 m to the side, where that leaves
+them away from every road, track and path. Near a building the figure says little about roads,
+because one square of 10 or 30 m holds the street and the house together. GHSL has no figure for
+roads: a cell 92 m wide with any building in it says nothing about the road that crosses it.
 
 **What follows from it.**
 
 1. **WSF Tracker has almost no roads, and cuts most streets out of the towns.** Our two settlement
    layers take their places from it, so they show buildings and part of the ground around them
-   (29.4 % of the land beside a building that holds no road) and few streets. The page and the
+   (31.4 % of the land beside a building that holds no building, road, track or path) and few streets. The page and the
    map said "often with their streets", which is true of WSF Evolution and not of the layers.
 2. **Copernicus Imperviousness misses more than half of the paved road away from buildings, above
    all the narrow roads.** Where OpenStreetMap gives a width, it marks 13.8 % of the roads up to

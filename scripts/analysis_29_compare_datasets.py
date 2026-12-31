@@ -13,7 +13,7 @@ what a producer says it maps and what its map holds are not always the same:
    apart near a registered building (up to 50 m) and away from all of them, because a square of
    10 or 30 m holds the street and the house beside it together. Points in tunnels and near
    greenhouses are left out. The same points moved 100 m to the side say how much of the land
-   beside the roads is marked too: a dataset that marks no more on the road than beside it does
+   beside the roads, away from every road, track and path, is marked too: a dataset that marks no more on the road than beside it does
    not see the road.
 3. **Narrow roads.** The same for Copernicus Imperviousness alone, by the width that OpenStreetMap
    gives. Only a part of the roads has one. Points up to 50 m from a motorway are left out,
@@ -23,8 +23,8 @@ what a producer says it maps and what its map holds are not always the same:
 5. **Violet places.** Of the land without a year in "Settlement extent to 2015", how much is more
    than one square of WSF Evolution (30 m) away from everything that WSF Evolution ever marks.
 6. **Between the houses.** Of the 10 m squares beside a registered building that hold neither a
-   building nor a road, how much WSF Tracker marks: yards, gardens and the like. The page says
-   that our settlement layers often include them, and few streets.
+   building nor any road, track or path, how much WSF Tracker marks: yards, gardens and the like.
+   The page says that our settlement layers include a part of it, and few streets.
 
 Each dataset is read in its own squares and at its own dates, so a greenhouse or a road newer
 than the dataset counts as one that it misses. WSF Evolution ends in 2015 and CORINE in 2018.
@@ -83,9 +83,13 @@ BESIDE_M = 100
 WIDTHS = [0, 4, 6, 40]
 
 
-def roads() -> gpd.GeoDataFrame:
-    """The paved roads outside tunnels, in metres. A main road without a surface on
-    OpenStreetMap counts as paved; a small one counts only if the map says that it is."""
+def roads() -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
+    """The paved roads outside tunnels, in metres, and every way outside tunnels.
+
+    A main road without a surface on OpenStreetMap counts as paved; a small one counts only if
+    the map says that it is. So the first set leaves out many streets, and says where a road is,
+    not where there is none. For that there is the second: streets without a surface, tracks and
+    footpaths too, but not what is only planned."""
     if not ROADS.exists():
         raise SystemExit(f"{ROADS} is missing: see the top of this file")
     lines = gpd.read_file(ROADS, layer="lines", where="highway IS NOT NULL")
@@ -94,9 +98,10 @@ def roads() -> gpd.GeoDataFrame:
         lines[key] = tags.str.extract(rf'"{key}"=>"([^"]*)"')[0]
     hard = lines["surface"].isin(HARD)
     paved = (lines["highway"].isin(MAIN) & (hard | lines["surface"].isna())) | (lines["highway"].isin(SMALL) & hard)
-    lines = lines[paved & lines["tunnel"].fillna("no").eq("no")].copy()
+    open_air = lines["tunnel"].fillna("no").eq("no")
     lines["width"] = pd.to_numeric(lines["width"].str.replace(" m", ""), errors="coerce")
-    return lines[["highway", "width", "geometry"]].to_crs(METRES)
+    lines = lines[["highway", "width", "geometry"]].to_crs(METRES)
+    return lines[paved & open_air].copy(), lines[open_air & ~lines["highway"].isin(["proposed", "planned"])].copy()
 
 
 def published(layer: str, transform, shape, parts: int = 1) -> np.ndarray:
@@ -173,7 +178,7 @@ def main() -> None:
         raise SystemExit("the figures of this analysis are of WSF Tracker's release 2607")
     corine = gpd.read_file(CORINE, layer="CLC18_ES_Canarias").to_crs(DEGREES)
     corine["code"] = corine["CODE_18"].astype(int)
-    every_road, outlines = roads(), zones.islands()
+    (paved_roads, every_way), outlines = roads(), zones.islands()
     to_degrees = Transformer.from_crs(METRES, DEGREES, always_xy=True)
     greenhouses, farmland, marked, widths = 0.0, 0.0, [], []
     on_greenhouses: dict[str, float] = {}
@@ -197,7 +202,7 @@ def main() -> None:
         far_from_evolution += area_km2(violet & (distance_m(wsf.evolution_on_grid(t, shape) > 0, t) > 30), t)
 
         whole = outlines[outlines["name"] == island].to_crs(METRES).geometry.iloc[0]
-        lines = every_road[every_road.intersects(whole)].reset_index(drop=True)
+        lines = paved_roads[paved_roads.intersects(whole)].reset_index(drop=True)
         if lines.empty:
             continue
         p = points_along(lines)
@@ -207,10 +212,10 @@ def main() -> None:
         wide = lines[lines["highway"].isin(WIDE)].to_crs(DEGREES).geometry
         to_motorway = distance_m(rasterize(((g, 1) for g in wide), shape, transform=t, dtype="uint8", all_touched=True) > 0
                                  if len(wide) else np.zeros(shape, bool), t)
-        to_road = distance_m(rasterize(((g, 1) for g in lines.to_crs(DEGREES).geometry), shape, transform=t, dtype="uint8",
-                                       all_touched=True) > 0, t)
+        ways = every_way[every_way.intersects(whole)].to_crs(DEGREES).geometry
+        to_way = distance_m(rasterize(((g, 1) for g in ways), shape, transform=t, dtype="uint8", all_touched=True) > 0, t)
         drawn = resample_to(built, fine, DEGREES, t, shape, DEGREES, resampling=rasterio.warp.Resampling.max) > 0
-        gap = land & ~drawn & (distance_m(drawn, t) < 15) & (to_road > 15)
+        gap = land & ~drawn & (distance_m(drawn, t) < 15) & (to_way > 15)
         gaps += area_km2(gap, t)
         gaps_marked += area_km2(gap & (resample_to(*sources["WSF Tracker"], t, shape, DEGREES) > 0), t)
         for where, x, y in (("road", "x", "y"), ("beside", "beside_x", "beside_y")):
@@ -223,7 +228,7 @@ def main() -> None:
                 d[name] = value_at(share, at, px, py) > 0
             keep = value_at(to_greenhouse, t, lon, lat) > NEAR_M
             if where == "beside":
-                keep &= value_at(to_road, t, lon, lat) > NEAR_M
+                keep &= value_at(to_way, t, lon, lat) > NEAR_M
             else:
                 narrow = keep & ~d["near"] & (value_at(to_motorway, t, lon, lat) > NEAR_M)
                 widths.append(d.loc[narrow, ["width", "Copernicus Imperviousness 2024"]])
