@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import pkgutil
 import shutil
 import sys
@@ -63,6 +64,40 @@ def test_nothing_in_the_repository_can_be_written_from_the_toy(toy, tmp_path):
         with pytest.raises(PermissionError, match="would have changed"):
             change()
     assert picture.read_bytes() == real
+
+
+@pytest.fixture
+def folder_of_ours():
+    """A folder in the repository with a file in it, made for the test and gone after it. Asked for
+    before `toy`, so that both can be done."""
+    folder = config.ROOT / "tests" / "toy" / "zz_made_by_a_test"
+    folder.mkdir()
+    (folder / "x").write_text("x")
+    yield folder
+    shutil.rmtree(folder)
+
+
+@pytest.mark.parametrize("here", ["the repository", "elsewhere"])
+def test_a_whole_folder_is_judged_by_its_own_place(folder_of_ours, toy, tmp_path, monkeypatch, here):
+    """rmtree deletes "x" inside an open folder, and "x" alone was taken for a file of the current
+    one: a folder of the toy was refused, and one of the repository was emptied."""
+    monkeypatch.chdir(config.ROOT if here == "the repository" else tmp_path)
+    mine = tmp_path / "mine"
+    mine.mkdir()
+    (mine / "x").write_text("x")
+    shutil.rmtree(mine)
+    assert not mine.exists()
+    with pytest.raises(PermissionError, match="would have changed"):
+        shutil.rmtree(folder_of_ours)
+    assert (folder_of_ours / "x").read_text() == "x"
+
+
+def test_a_link_to_a_file_of_the_repository_changes_nothing_there(toy, tmp_path):
+    (tmp_path / "link").symlink_to(__file__)
+    assert (tmp_path / "link").samefile(__file__)
+    for link in (os.symlink, os.link):
+        with pytest.raises(PermissionError, match="would have changed"):
+            link(tmp_path / "link", config.ROOT / "zz_link")
 
 
 def test_what_a_failed_script_said_is_not_lost(toy, monkeypatch, capsys):

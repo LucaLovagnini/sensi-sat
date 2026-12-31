@@ -203,13 +203,15 @@ def test_the_floor_is_not_set_from_a_report_that_counted_nothing(reports, tmp_pa
     assert not (tmp_path / "coverage-floor.json").exists()
 
 
-#: Comments that take code out of the count, for coverage.py and for the JavaScript tools.
-HIDING = re.compile(r"pragma:\s*no\s*(cover|branch)|(v8|c8|istanbul)\s+ignore|node:coverage\s+(disable|ignore)")
+#: Comments that take code out of the count, for coverage.py (in every spelling it accepts) and for
+#: the JavaScript tools.
+HIDING = re.compile(r"pragma[:\s]?\s*no\s*(cover|branch)|(v8|c8|istanbul)\s+ignore|node:coverage\s+(disable|ignore)", re.I)
 #: Where one may stand, "file: the line", with the reason. None today.
 HIDDEN_ON_PURPOSE: dict[str, str] = {}
 
 
-@pytest.mark.parametrize("comment", ["def f():  # pragma: no cover", "#pragma:no cover", "/* v8 ignore next 3 */",
+@pytest.mark.parametrize("comment", ["def f():  # pragma: no cover", "#pragma:no cover", "# PRAGMA: NO COVER",
+                                     "# pragma no cover", "if x:  # pragma: no branch", "/* v8 ignore next 3 */",
                                      "/* c8 ignore start */", "/* istanbul ignore if */", "/* node:coverage disable */"])
 def test_a_comment_that_hides_code_is_recognised(comment):
     assert HIDING.search(comment)
