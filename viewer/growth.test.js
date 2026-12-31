@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {addedSince, sumStats, totalAt} from './count.js';
-import {curveSvg, growthOf} from './growth.js';
+import {curveSvg, growthOf, yearAt} from './growth.js';
 
 const SLIDER = {from: 1900, to: 2026, roundYears: new Set([1980, 1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1975])};
 const islands = JSON.parse(readFileSync(new URL('../data/processed/statistics/layers.json', import.meta.url), 'utf8'))['buildings-dated'];
@@ -113,6 +113,18 @@ test('a series that begins late has nothing before its first year', () => {
   assert.ok(growth.band.upper.every(([, km2]) => km2 === 0));
   assert.match(curveSvg(growth, 1950, true), /class="dot" d="M39\.683,100\.000L/);
   close(growth.total - growth.at(1950), addedSince({2005: 3, 2020: 4}, 1950), 'Added since 1950');
+});
+
+test('the year under the finger is the nearest one to where the chart draws it', () => {
+  const growth = growthOf(ALL.Tenerife, SLIDER);
+  for (const width of [167, 304, 362]) {
+    const apart = width / 126;
+    for (const year of YEARS) {
+      const drawn = width / 100 * Number(curveSvg(growth, year, false).match(/class="dot" d="M([\d.]+),/)[1]);
+      for (const off of [-0.49, 0, 0.49]) assert.equal(yearAt(drawn + off * apart, width, SLIDER), year, `${year}, ${width} px`);
+    }
+    assert.deepEqual([-14, 0, width, width + 14].map((x) => yearAt(x, width, SLIDER)), [1900, 1900, 2026, 2026]);
+  }
 });
 
 test('with nothing to draw there is no chart', () => {

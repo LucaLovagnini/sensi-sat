@@ -69,6 +69,7 @@ test runs. The same check runs on your computer: it is the last command of the l
 - *After adding tests, raise the floor* with `python scripts/coverage_summary.py --set-floor`,
   after the four commands before it, so that nobody can lose them again. Do it in a fresh
   clone: where the map files are, more tests run than on GitHub, and the command refuses.
+  The floor stops at 80 % for each language and stays there, however much more is tested.
 - *A change that deletes well-tested code* can fail too, because the share falls although no
   test was lost. The message says so. The same command then lowers the floor; say why in the
   pull request.

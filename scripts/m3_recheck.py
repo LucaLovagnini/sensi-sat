@@ -37,6 +37,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from m3_score import claim_holds  # noqa: E402
 
 from sensisat.config import PROCESSED  # noqa: E402
 
@@ -106,16 +109,24 @@ def compare(args) -> None:
         print(f"   {s:22s} {n:3d} of {tot:3d} changed ({100 * n / tot:4.1f} %)")
 
     # Did the changes move toward the map or away from it? A blind pass should be
-    # roughly even; a strong tilt either way would mean the blinding leaked.
+    # roughly even; a strong tilt either way would mean the blinding leaked. An answer is
+    # on the map's side when it makes the claim of that class true, by the rule the
+    # accuracy is scored with. "Unsure" is on no side, so those changes are counted apart.
+    moves = Counter((claim_holds(s, *x), claim_holds(s, *y)) for _, s, x, y in changed)
     print("\nDirection of the changes (a blind pass should be roughly even):")
-    toward = sum(1 for _, s, x, y in changed
-                 if (y[0] == "built") == (s in ("built_before_2015", "undated"))
-                 and (x[0] == "built") != (s in ("built_before_2015", "undated")))
-    away = sum(1 for _, s, x, y in changed
-               if (x[0] == "built") == (s in ("built_before_2015", "undated"))
-               and (y[0] == "built") != (s in ("built_before_2015", "undated")))
-    print(f"   toward what the map claims : {toward}")
-    print(f"   away from it               : {away}")
+    print(f"   toward what the map claims : {moves[False, True]}")
+    print(f"   away from it               : {moves[True, False]}")
+    print(f"   neither                    : {moves[True, True] + moves[False, False]}")
+    print(f"   and {sum(n for pair, n in moves.items() if None in pair)} with an unsure answer in one of the passes")
+
+    # Where the doubts went. A class whose doubts all end on the map's side has a figure that
+    # rises without any new evidence: docs/validation.md, section 7.
+    print("\nThe answers with a doubt in one pass, by the side of the other one:")
+    print(f"   {'':22s} {'unsure, then decided':>32s}   {'decided, then unsure':>32s}")
+    for s in by:
+        doubts = Counter((claim_holds(s, *x), claim_holds(s, *y)) for _, t, x, y in changed if t == s)
+        then, before = ((doubts[None, True], doubts[None, False]), (doubts[True, None], doubts[False, None]))
+        print(f"   {s:22s} " + "   ".join(f"{on:3d} for the map, {off:3d} against".rjust(32) for on, off in (then, before)))
     if args.verbose:
         print("\nEvery change:")
         for p, s, x, y in sorted(changed, key=lambda t: t[1]):

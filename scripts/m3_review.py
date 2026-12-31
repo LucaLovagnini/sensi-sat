@@ -25,6 +25,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from m3_score import claim_holds  # noqa: E402
 
 from sensisat.config import PROCESSED  # noqa: E402
 
@@ -134,21 +137,14 @@ def main() -> None:
     # file carries the geometry.
     coords = {p["id"]: p for p in json.loads((PROCESSED / args.sample / "points.json").read_text())["points"]}
 
-    def disagrees(pid: str, stratum: str) -> bool:
-        r = rows[pid]
-        a, b = r.get("label_2015"), r.get("label_2024")
-        if not a or not b or "unsure" in (a, b):
-            return False
-        seen = "built_before_2015" if a == "built" else (
-            "new_2015_2024" if b == "built" else "not_built")
-        # "undated" can never be returned by a photograph; the map's claim there is
-        # only that SOMETHING is built, so the disagreement is "no building at all".
-        return seen == "not_built" if stratum == "undated" else seen != stratum
+    def holds(pid: str, stratum: str) -> bool | None:
+        """By the rule the accuracy is scored with. None for a missing or unsure answer."""
+        return claim_holds(stratum, rows[pid].get("label_2015"), rows[pid].get("label_2024"))
 
     pts = [dict(c, **coords[c["id"]]) for c in claims
            if c["stratum"] == args.stratum and c["id"] in rows and c["id"] in coords]
     if args.only == "disputed":
-        pts = [c for c in pts if disagrees(c["id"], c["stratum"])]
+        pts = [c for c in pts if holds(c["id"], c["stratum"]) is False]
     random.Random(args.seed).shuffle(pts)
 
     cards = []
@@ -158,10 +154,7 @@ def main() -> None:
         # The same rule as the --only filter, so every stratum is coloured by it.
         # A point with a missing or unsure year agrees with nothing and disagrees
         # with nothing, so it gets no colour at all.
-        a, b = r.get("label_2015"), r.get("label_2024")
-        missing = not a or not b
-        unsure = "unsure" in (a, b)
-        cls = "" if missing or unsure else ("disagree" if disagrees(c["id"], c["stratum"]) else "agree")
+        cls = {None: "", True: "agree", False: "disagree"}[holds(c["id"], c["stratum"])]
         cards.append(CARD % {
             "u2015": chip_url(c["lon"], c["lat"], False),
             "u2024": chip_url(c["lon"], c["lat"], True),

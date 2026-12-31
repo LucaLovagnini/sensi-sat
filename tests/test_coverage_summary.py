@@ -189,6 +189,25 @@ def test_the_map_may_vary_by_its_margin_and_no_more(reports, capsys):
     assert "Map 61.4 %, the floor is 61.5 %" in capsys.readouterr().out
 
 
+def test_the_floor_follows_the_figure_up_to_80_and_stays_there(reports, tmp_path, capsys):
+    """Python has 30 of 40, 75 %, and the map 9 of 10, 90 %. Above 80 nothing asks for more."""
+    ninety = {"summary": {"lines": lines(9, 10), "branches": lines(0, 0)},
+              "files": [{"sourcePath": "app.js", "summary": {"lines": lines(9, 10)}}]}
+    eighty = {"summary": {"lines": lines(8, 10), "branches": lines(0, 0)},
+              "files": [{"sourcePath": "app.js", "summary": {"lines": lines(8, 10)}}]}
+    assert reports("--set-floor", on_map=ninety) == 0
+    assert json.loads((tmp_path / "coverage-floor.json").read_text())["floor"] == {"python": 75.0, "map": 80.0}
+    capsys.readouterr()
+    assert reports(on_map=ninety) == reports(on_map=eighty) == 0
+    assert "raise it" not in capsys.readouterr().out
+    # Python at 97.5 % could have a floor of 80, 5 more than it has.
+    better = {"totals": {**PYTHON_REPORT["totals"], "covered_lines": 39},
+              "files": {**PYTHON_REPORT["files"],
+                        "scripts/build.py": {"summary": {"covered_lines": 19, "num_statements": 20}}}}
+    assert reports(on_map=ninety, python=better) == 0
+    assert "Python's floor can go up by 5.0 points" in capsys.readouterr().out
+
+
 def test_the_floor_is_not_set_where_more_tests_run_than_on_github(reports, tmp_path, capsys):
     (tmp_path / "map files").mkdir()
     assert reports("--set-floor") == 1
@@ -241,7 +260,7 @@ def test_the_floor_file_of_this_repository_is_as_the_command_writes_it():
     text = (ROOT / "coverage-floor.json").read_text()
     floor = json.loads(text)
     assert floor["floor"].keys() == floor["files"].keys() == coverage_summary.NAMES.keys()
-    assert all(0 < least <= 100 for least in floor["floor"].values())
+    assert all(0 < least <= coverage_summary.GOAL for least in floor["floor"].values())
     measured = {key: {"lines": (floor["floor"][key] + coverage_summary.MARGIN[key], 100), "files": files}
                 for key, files in floor["files"].items()}
     assert floor_text(measured) == text
