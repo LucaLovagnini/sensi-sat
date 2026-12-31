@@ -13,7 +13,7 @@
 #   - every action is pinned to a full commit SHA, as tests.yml explains.
 # tests/test_release_workflow.py checks these rules.
 name: release
-# The job "newest" tells trials from releases by this name.
+# The job "turn" tells trials from releases by this name.
 run-name: "${{ inputs.trial && inputs.trial != 'nothing is wrong' && format('trial: {0}', inputs.trial) || format('release of {0}', github.sha) }}"
 
 on:
@@ -45,16 +45,33 @@ env:
 
 concurrency:
   # One release at a time, because there is one test address. Of those that wait GitHub keeps
-  # the one that came last. After a merge that one holds the changes of the others. A trial or a
-  # repeated run does not: for those there is the job "newest".
-  group: release
+  # the one that came last, and after a merge that one holds the changes of the others. A trial
+  # does not, so it waits in a group of its own, and the job "turn" keeps the two apart.
+  group: ${{ inputs.trial && inputs.trial != 'nothing is wrong' && 'release-trial' || 'release' }}
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build the pages
+  turn:
+    name: Is it the turn of this run
     # Not in somebody's copy of the repository, and by hand on main only.
     if: github.repository == 'LucaLovagnini/sensi-sat' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read           # which other runs there are
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+      - run: .github/release/release.sh turn
+        env:
+          TRIAL: ${{ inputs.trial }}
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    name: Build the pages
+    needs: turn
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -110,6 +127,7 @@ jobs:
     environment: release
     outputs:
       version: ${{ steps.upload.outputs.version }}
+      live: ${{ steps.upload.outputs.live }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:
@@ -210,6 +228,7 @@ jobs:
       - id: live
         run: .github/release/release.sh live
         env:
+          LIVE: ${{ needs.upload.outputs.live }}
           VERSION: ${{ needs.upload.outputs.version }}
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -274,21 +293,3 @@ jobs:
           BEFORE: ${{ needs.live.outputs.before }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-  newest:
-    name: See that the newest commit has its release
-    needs: [build, upload, try, tests-passed, live, try-live, back]
-    # Not when somebody cancels the run: they want it to stop.
-    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: write          # to start a run of this workflow
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
-        with:
-          persist-credentials: false
-      - run: .github/release/release.sh newest
-        env:
-          GH_TOKEN: ${{ github.token }}

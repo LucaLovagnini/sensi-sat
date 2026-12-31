@@ -739,6 +739,14 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
         print("data/processed/ has no catalogue — build the layers first, see scripts/build.py")
         return 1
 
+    # All the maps or none: with some of them the tests know neither whether to run nor whether to skip.
+    from sensisat.catalog import mosaic_path
+    maps = [name for name in LAYERS if mosaic_path(PROCESSED, name).exists()]
+    if pages and 0 < len(maps) < len(LAYERS):
+        print(f"  refusing to assemble dist/: data/processed/ has the maps of {len(maps)} of the {len(LAYERS)} layers "
+              f"({', '.join(maps)}). --pages needs them all, or none: use a fresh clone, which has none")
+        return 3
+
     # A stale figure only does harm once it is public, and this is the last moment
     # to stop it. Checked before anything is copied, so a failure costs nothing.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -782,8 +790,7 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
     # Beside the data, where a map on this computer looks for it. Before the
     # tests, because some of them read it and a rebuild deletes it.
     require_node()
-    from sensisat.catalog import mosaic_path
-    with_maps = not pages or all(mosaic_path(PROCESSED, name).exists() for name in LAYERS)
+    with_maps = not pages or bool(maps)
     if with_maps:
         index = runtime_index()
         payload = index_json(index)

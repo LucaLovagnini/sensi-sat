@@ -520,7 +520,7 @@ follows a link to a view and the copy button, and opens the pages to read. An er
 failure. With `--files` the address must also serve exactly the files in that folder, with the headers of its `_headers`. Run it from the commit
 that is online: another version of the data is a failure too.
 
-It tries again for five minutes before it says `WRONG`, because for some minutes after a release one of
+It tries again for five minutes before it says `WRONG` (one try ends after three minutes, whatever does not answer), because for some minutes after a release one of
 Cloudflare's servers can still give the old script. IGN's servers are not asked: it puts a grey picture
 where the background would be, so a background that does not come is not seen. Its own tests are in
 `viewer/browser/release.browser.js`.
@@ -534,6 +534,7 @@ version at a test address, https://test-sensisat.ensi-at.workers.dev, and tries 
 
 | job | what it does | has the key |
 |---|---|---|
+| turn | waits for a trial to end; a trial stops here if any other run has not ended | no |
 | build | `publish.py --pages`; its files are the ones that are uploaded, tried and put live | no |
 | upload | `wrangler versions upload --preview-alias test`, which leaves sensisat.org as it is | yes |
 | try | `check:site` on the test address, which must serve exactly those files | no |
@@ -541,7 +542,6 @@ version at a test address, https://test-sensisat.ensi-at.workers.dev, and tries 
 | live | `wrangler versions deploy`, if this is still the newest commit on `main` | yes |
 | try-live | `check:site` on sensisat.org | no |
 | back | the version before, if the job above did not pass; the run is red | yes |
-| newest | starts a release of `main` if a trial or a repeated run took the place of one that waited: GitHub keeps only one | no |
 
 **`GO_LIVE` in that file is the switch.** While it is `"off"`, the run ends after `try`, and going live stays by
 hand. With `"on"`, merging into `main` is publishing.
@@ -551,6 +551,15 @@ with the new name of the data version is merged. The other way round, `build` re
 
 **The key** is a secret of the GitHub environment `release`, which only `main` can use. The jobs that have it run
 wrangler, at one exact version (`.github/release/package-lock.json`), and `release.sh`. A pull request never starts this workflow.
+It is an account token with two policies: "Editor" for the one Worker `sensisat`, and "Workers Metadata Read-Only" for the
+account, because wrangler reads the name of the workers.dev address. The log of a run is public, so of an error
+`release.sh` shows only what Cloudflare refused, not the name of the account.
+
+**Cloudflare must add nothing to the pages.** Its Web Analytics must stay off for sensisat.org: it puts a script of its own into
+the pages for visitors outside the EU, our Content Security Policy blocks it, and the check fails on the error in the console.
+
+**A merge can lose its release**, because GitHub keeps one waiting run. While a release waits, do not use "Re-run" on an old run: it
+takes the place of the one that waits. The old run then ends red and says so. Start "Run workflow" on `main`.
 
 **Two trials** are in the list of "Run workflow", on the Actions page. "A broken map at the test address" must stop at
 `try`. "A failed check of sensisat.org" puts a good version live, also while the switch is off, then says that the check failed, and the
@@ -618,7 +627,7 @@ with the new page, as the browser tests check for the page.
 "release" that have not ended. Enable it again when the revert (below) is merged, and start it by hand with "Run workflow".
 It has gone back by itself only if the job "Bring back the version before" is green **and** the summary of the run
 says "Went back: sensisat.org has version … again". GitHub lists that job in every run, also when it was skipped or failed.
-If it failed, do not use "Re-run all jobs": the wrong version is live, and would count as the one before.
+If it failed, do not use "Re-run all jobs": the wrong version is live, and that run refuses to go on. Go back by hand.
 
 **Then the pages.** Each one brings the data of its version with it, so for a visitor of the map this is all:
 

@@ -27,9 +27,9 @@ OLD, NEW, OTHER = (f"{n}0000000-0000-4000-8000-000000000000" for n in "123")
 def test_the_workflow_never_runs_for_a_pull_request():
     on = WORKFLOW[True]                                  # YAML reads the word "on" as true
     assert set(on) == {"push", "workflow_dispatch"} and on["push"] == {"branches": ["main"]}
-    assert "github.ref == 'refs/heads/main'" in JOBS["build"]["if"]
-    assert "github.repository == 'LucaLovagnini/sensi-sat'" in JOBS["build"]["if"]
-    assert all("build" in _all_needs(job) for job in JOBS if job != "build")
+    assert "github.ref == 'refs/heads/main'" in JOBS["turn"]["if"]
+    assert "github.repository == 'LucaLovagnini/sensi-sat'" in JOBS["turn"]["if"]
+    assert all("turn" in _all_needs(job) for job in JOBS if job != "turn")
 
 
 def _all_needs(job: str) -> set[str]:
@@ -103,24 +103,36 @@ def test_the_trials_are_named_alike_everywhere():
 
 WRANGLER = """#!/bin/bash
 echo "$*" >> "$HERE/asked"
+if [ -n "$REFUSED" ] && [[ "$*" == "$REFUSED"* ]]; then cat "$HERE/refusal" >&2; exit 1; fi
+echo "logged in to $ACCOUNT" >&2
 case "$*" in
-  "deployments status --json") echo "{\\"versions\\": [$(cat "$HERE/live")]}" ;;
+  "deployments status --json") echo "{\\"annotations\\": {\\"workers/message\\": \\"$MESSAGE\\"}, \\"author_email\\": \\"$ACCOUNT\\", \\"versions\\": [$(cat "$HERE/live")]}" ;;
   "versions upload --preview-alias test --message abc")
     echo '{"type": "wrangler-session"}' > "$WRANGLER_OUTPUT_FILE_PATH"
     echo "{\\"type\\": \\"version-upload\\", \\"version_id\\": \\"$UPLOADED\\"}" >> "$WRANGLER_OUTPUT_FILE_PATH"
     if [ -n "$MEANWHILE" ]; then echo "{\\"version_id\\": \\"$MEANWHILE\\"}" > "$HERE/live"; fi ;;
   "versions deploy "*"@100% --yes --message "*)
-    if [ -n "$REFUSED" ]; then echo "no permission" >&2; exit 1; fi
     version="${3%@*}"; echo "{\\"version_id\\": \\"$version\\"}" > "$HERE/live" ;;
   *) echo "not expected: $*" >&2; exit 9 ;;
 esac
+"""
+#: What wrangler said in run 52961459200, with an invented account.
+ACCOUNT = "somebody@example.org's Account"
+REFUSAL = f"""\x1b[31mX \x1b[41;31m[\x1b[41;97mERROR\x1b[41;31m]\x1b[0m A request to the Cloudflare API (/accounts/{'0123456789abcdef' * 2}/workers/subdomain) failed.
+
+  Authentication error [code: 10000]
+  Not allowed for somebody@example.org [code: 10001]
+
+You are logged in with an Account API Token, associated with email somebody@example.org.
+| Account Name                   | Account ID                       |
+| {ACCOUNT} | {'0123456789abcdef' * 2} |
+| A name without an address | {'0123456789abcdef' * 2} |
 """
 GH = """#!/bin/bash
 case "$*" in
   *check-runs*) printf '%s\\n' "$TESTS" ;;
   *commits/main*) echo "$NEWEST" ;;
   *workflows/release.yml/runs*) echo "$RUNS" ;;
-  "workflow run release.yml --repo a/b --ref main") echo "$*" >> "$HERE/asked" ;;
   *) exit 9 ;;
 esac
 """
@@ -138,13 +150,15 @@ def release(tmp_path):
     class run:
         def __init__(self, step: str, live: str = OLD, **settings):
             (tmp_path / "live").write_text(json.dumps({"version_id": live}))
+            (tmp_path / "refusal").write_text(REFUSAL)
             for name in ("out", "asked"):
                 (tmp_path / name).write_text("")
             done = subprocess.run([RELEASE / "release.sh", step], capture_output=True, text=True, timeout=20, env={
                 "PATH": f"{tmp_path}:{os.environ['PATH']}", "HERE": str(tmp_path), "GITHUB_OUTPUT": str(tmp_path / "out"),
-                "GITHUB_SHA": "abc", "GITHUB_RUN_ID": "1", "GITHUB_REPOSITORY": "a/b", "UPLOADED": NEW, "NEWEST": "abc", "MEANWHILE": "", "REFUSED": "",
+                "GITHUB_SHA": "abc", "GITHUB_RUN_ID": "1", "ACCOUNT": ACCOUNT, "MESSAGE": "", "LIVE": OLD, "GITHUB_REPOSITORY": "a/b", "UPLOADED": NEW, "NEWEST": "abc", "MEANWHILE": "", "REFUSED": "",
                 "TRIES": "2", "PAUSE": "0", **settings})
             self.code, self.said = done.returncode, done.stdout + done.stderr
+            assert ACCOUNT not in self.said and "somebody" not in self.said and "A name" not in self.said and "0123456789abcdef" not in self.said
             self.output, self.asked = (tmp_path / "out").read_text(), (tmp_path / "asked").read_text()
             self.live = json.loads((tmp_path / "live").read_text())["version_id"]
     return run
@@ -152,7 +166,7 @@ def release(tmp_path):
 
 def test_an_upload_names_its_version_and_leaves_the_live_one(release):
     done = release("upload")
-    assert (done.code, done.output, done.live) == (0, f"version={NEW}\n", OLD), done.said
+    assert (done.code, done.output, done.live) == (0, f"version={NEW}\nlive={OLD}\n", OLD), done.said
 
 
 @pytest.mark.parametrize("settings, why", [
@@ -166,19 +180,22 @@ def test_an_upload_that_is_not_what_it_should_be_stops_the_release(release, sett
 def test_going_live_says_first_what_to_go_back_to(release):
     done = release("live", VERSION=NEW)
     assert (done.code, done.output, done.live) == (0, f"before={OLD}\n", NEW), done.said
-    refused = release("live", VERSION=NEW, REFUSED="yes")
+    refused = release("live", VERSION=NEW, REFUSED="versions deploy")
     assert (refused.code != 0, refused.output, refused.live) == (True, f"before={OLD}\n", OLD)
 
 
 def test_a_repeated_job_does_not_take_its_own_version_for_the_one_before(release):
     """Going back to it would change nothing, and say that all is well."""
-    done = release("live", live=NEW, VERSION=NEW)
-    assert (done.code, done.output) == (1, "") and "live already" in done.said
+    for settings, why in (({"live": NEW}, f"had {OLD} when this release started"),
+                          ({"live": OTHER, "LIVE": OTHER, "MESSAGE": "abc"}, "This commit is live already")):
+        done = release("live", VERSION=NEW, **settings)
+        assert (done.code, done.output) == (1, "") and why in done.said and "versions deploy" not in done.asked
 
 
 def test_an_older_commit_does_not_go_live(release):
     done = release("live", VERSION=NEW, NEWEST="def")
     assert (done.code, done.output, done.live) == (0, "", OLD) and "newer commit" in done.said
+    assert release("live", VERSION=NEW, NEWEST="def", GITHUB_RUN_ATTEMPT="2").code == 1       # "Re-run failed jobs" skips "turn"
 
 
 def test_nothing_goes_live_or_back_without_a_version(release):
@@ -204,30 +221,52 @@ def test_a_version_whose_tests_did_not_pass_does_not_go_live(release, tests, cod
     assert ("did not pass" in done.said) == (code and tests.startswith("completed"))   # at once, not after the wait
 
 
-def _run(number: int, status="completed", conclusion="success", sha="new", title="release of new") -> dict:
-    return {"id": number, "status": status, "conclusion": conclusion, "head_sha": sha, "display_title": title}
+@pytest.mark.parametrize("step", ["deployments status", "versions upload", "versions deploy"])
+def test_an_error_of_wrangler_says_what_was_refused_and_not_whose_account_it_is(release, step):
+    """The log is public. `release` looks for the account in everything that any step prints."""
+    done = release("live" if step == "versions deploy" else "upload", VERSION=NEW, REFUSED=step)
+    assert done.code != 0 and f"wrangler {step} failed" in done.said
+    assert "/workers/subdomain) failed" in done.said and "Authentication error [code: 10000]" in done.said
+    assert "Not allowed for (address) [code: 10001]" in done.said
 
 
-THIS = _run(1, "in_progress", None, "old", "release of old")
-LOST = _run(2, conclusion="cancelled")
+def test_wrangler_is_only_called_where_its_answer_is_hidden():
+    lines = [line.strip() for line in (RELEASE / "release.sh").read_text().splitlines()]
+    assert [line for line in lines if re.search(r"(^|[(|;] *)wrangler ", line)] == []
+    assert [line for line in lines if "if wrangler" in line] == ['if wrangler "$@" > "$answer" 2> "$log"; then cat "$answer"; return; fi']
 
 
-@pytest.mark.parametrize("runs, starts", [
-    ([_run(1, "in_progress", None)], False),
-    ([THIS, LOST], True),
-    ([THIS], True),
-    ([_run(1, "in_progress", None, title="trial: a broken map"), LOST], True),
-    ([THIS, LOST, _run(3, "pending", None, title="trial: a broken map")], False),
-    ([THIS, LOST, _run(3, title="trial: a broken map")], True),
-    ([THIS, _run(2, conclusion="failure")], False),
-], ids=["this is the newest", "the newest was cancelled", "the newest has none", "a trial took its place", "a trial still waits",
-        "a trial is no release", "the newest failed"])
-def test_a_merge_whose_waiting_release_was_lost_gets_another(release, runs, starts):
-    done = release("newest", NEWEST="new", RUNS=json.dumps({"workflow_runs": runs}))
-    assert done.code == 0 and ("workflow run" in done.asked) == starts, done.said
+def _runs(*others: tuple[str, str]) -> str:
+    me = {"id": 1, "status": "in_progress", "display_title": "trial: me"}
+    return json.dumps({"workflow_runs": [me, *({"id": n, "status": status, "display_title": title}
+                                               for n, (status, title) in enumerate(others, 2))]})
 
 
-def test_the_last_job_waits_for_all_others_and_leaves_a_cancelled_run_alone():
-    assert _all_needs("newest") == set(JOBS) - {"newest"} and "!cancelled()" in JOBS["newest"]["if"]
-    assert [name for name, job in JOBS.items() if "write" in job.get("permissions", {}).values()] == ["newest"]
-    assert "format('trial: {0}', inputs.trial)" in WORKFLOW["run-name"]       # release.sh looks for "trial:"
+@pytest.mark.parametrize("trial, others, goes", [
+    ("a broken map at the test address", [("completed", "release of a"), ("completed", "trial: a")], True),
+    ("a broken map at the test address", [("in_progress", "release of a")], False),
+    ("a broken map at the test address", [("pending", "release of a")], False),
+    ("a broken map at the test address", [("queued", "trial: a")], False),
+    ("", [("completed", "trial: a")], True),
+    ("nothing is wrong", [("pending", "release of a")], True),
+    ("", [("in_progress", "trial: a")], False),
+])
+def test_a_trial_and_a_release_never_run_together(release, trial, others, goes):
+    done = release("turn", TRIAL=trial, RUNS=_runs(*others))
+    assert (done.code == 0) == goes, done.said
+    assert ("Waiting" in done.said) == (not goes and not trial)          # a release waits for a trial, and a trial for nothing
+
+
+@pytest.mark.parametrize("attempt, newest, code", [("1", "def", 0), ("2", "abc", 0), ("2", "def", 1)])
+def test_a_repeated_run_of_an_old_commit_stops_in_red(release, attempt, newest, code):
+    """GitHub can have cancelled the waiting release of the newer one for it, and green would hide that."""
+    done = release("turn", GITHUB_RUN_ATTEMPT=attempt, NEWEST=newest, RUNS=_runs())
+    assert done.code == code and ('start "Run workflow" on main' in done.said) == bool(code)
+
+
+def test_a_trial_takes_the_place_of_no_release():
+    trial = "inputs.trial && inputs.trial != 'nothing is wrong' && "
+    assert f"{trial}'release-trial' || 'release'" in WORKFLOW["concurrency"]["group"]
+    assert f"{trial}format('trial: {{0}}', inputs.trial)" in WORKFLOW["run-name"]        # release.sh looks for "trial:"
+    assert not WORKFLOW["concurrency"]["cancel-in-progress"]
+    assert not [name for name, job in JOBS.items() if "write" in job.get("permissions", {}).values()]
