@@ -1285,8 +1285,8 @@ squares are faded (§4).
 Anything else that cannot be read is left out: a place that is not on the Earth, or a layer that does not
 exist, and then its year too, because on another layer it would give a number nobody asked for. A line at
 the top of the panel says that a part of the link could not be read, until the visitor changes something.
-It is one line long, because it pushes down the number and the warning about it. A link in which another program wrote `&amp;` or
-`%26` for "&", or `%3D` for "=", is read as it was, also when a second one wrote `%25` for "%". Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
+It is one line long, because it pushes down the number and the warning about it. A link in which another program wrote `&amp;`, `&#38;` or
+`%26` for "&", or `%3D` for "=", is read as it was, also when a second one did the same with the "&" or the "%" of those. Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
 a number, so nothing from an address is written into the page.
 
 **The address is replaced, not added to.** The Back button leaves the map, as before, and coming back
@@ -1305,7 +1305,9 @@ archipelago.
 **The button** is under the chart and says in words what happened, to a screen reader too. Where the browser
 does not let a page copy, the link appears in a field, selected. On the site it gives the canonical address,
 without `www.` and without what other sites add after a "?". While the years are playing, it stops them.
-For a moment after a move, the number is still that of the place before. The button then puts the number of
+While the map still glides or zooms, the button ends the movement at once, where it would come to rest: the
+place on the way is one that nobody chose. For a moment after a move, or a change of the window's size, the
+number is still that of the ground before. The button then puts the number of
 the whole islands of the new place there at once, with their names, so that nobody takes a link and the
 number of another place. A browser can answer late whether it copied; if the view has changed by then,
 nothing is said, because it would be about the view before.

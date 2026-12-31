@@ -149,6 +149,13 @@ test('a link that programs encoded once, twice or three times is read as it was'
   assert.equal(read('#layer%253Dgone').readable, false, 'a part that cannot be read is not said');
 });
 
+test('a link is read whole however its "&" was written for a web page, once or twice', () => {
+  const link = '#layer=settlement-era-b&since=2019-07&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=pnoa', seen = read(link);
+  for (const and of ['&amp;', '&AMP;', '&amp;amp;', '&#38;', '&#x26;', '&amp;#38;', '&#38;amp;', '%26amp%3B', '%26%2338%3B', '%2526amp%253B']) {
+    assert.deepEqual(read(link.replaceAll('&', and)), seen, and);
+  }
+});
+
 test('nothing from a link comes out as it went in, but for a word of ours or a number', () => {
   const poison = '"><img src=x onerror=alert(1)>', names = ['layer', 'year', 'since', 'period', 'lat', 'lon', 'zoom', 'basemap', 'x'];
   const view = read(`#${new URLSearchParams(names.map((name) => [name, poison]))}`);
@@ -171,7 +178,7 @@ test('a browser without a clipboard is one that refuses, not an error', async ()
 
 test('everything a visitor can do to the view reaches the address', () => {
   const after = (start, end) => { const at = CODE.indexOf(start); assert.ok(at >= 0, start); return CODE.slice(at, CODE.indexOf(end, at)); };
-  for (const [start, end] of [["map.on('moveend'", '\n'], ['b.onclick = () => { setBasemap', '\n'], ['layerSel.onchange', '\n'],
+  for (const [start, end] of [["map.on('moveend', () => { scheduleScope();", '\n'], ['b.onclick = () => { setBasemap', '\n'], ['layerSel.onchange', '\n'],
                               ['state.mode = b.dataset.mode;', '\n    };'], ["el('year').oninput", '\n  };'], ['b.onclick = () => { setPeriod', '\n']]) {
     assert.ok(after(start, end).includes('noteView()'), `${start} does not`);
   }

@@ -1097,16 +1097,79 @@ test('a link copied just after a move has the number of the new place beside it'
   assert.match(await page.evaluate(() => window.copied), /&lat=28\.0+&lon=-15\.60*&/);
   // And then the count, as after any move.
   await page.waitForFunction((words) => document.querySelector('#readout').innerText.includes(words), where.inView);
+  // The same place in a larger window is more ground.
+  await page.evaluate(() => new Promise((done) => { window.resized = new Promise((go) => {
+    window.sensisat.map.once('change:size', () => { document.querySelector('#copy-link').click(); go(document.querySelector('#readout').innerText); });
+  }); done(); }));
+  await page.setViewportSize({width: 1500, height: 900});
+  const larger = await page.evaluate(() => window.resized);
+  assert.ok(larger.includes('Gran Canaria') && !larger.includes(where.inView), `beside the link stands "${larger}"`);
+}));
+
+for (const [name, move, wanted] of [
+  // What OpenLayers does after a flick, and with its own button.
+  ['gliding', () => window.sensisat.map.getView().animate({center: [-15.6, 28], duration: 600}), {lat: 28, lon: -15.6}],
+  ['zooming in', () => document.querySelector('.ol-zoom-in').click(), {lat: 28.3, lon: -16.5}],
+]) {
+  test(`a link copied while the map is ${name} is of the place where it comes to rest, as are the map and the number`, () => openMap(DESKTOP, async (page) => {
+    const {link, where} = textsOf('en');
+    await clipboard(page, 'says yes');
+    await moveTo(page, TENERIFE, 0.05, 'near');
+    const zoom = await page.evaluate(() => window.sensisat.map.getView().getZoom());
+    await page.evaluate(move);
+    await page.waitForTimeout(100);
+    const now = () => page.evaluate(() => {
+      const view = window.sensisat.map.getView();
+      return {animating: view.getAnimating(), centre: view.getCenter().map((v) => v.toFixed(5)), zoom: view.getZoom().toFixed(2), readout: document.querySelector('#readout').innerText};
+    });
+    assert.equal((await now()).animating, true, 'it has come to rest already, so this test sees nothing');
+    const pressed = await page.evaluate(() => { document.querySelector('#copy-link').click(); return document.querySelector('#readout').innerText; });
+    assert.ok(!pressed.includes(where.inView), `beside the link stands "${pressed}"`);
+    const at = await now(), copied = new URLSearchParams(new URL(await page.evaluate(() => window.copied)).hash.slice(1));
+    assert.equal(at.animating, false);
+    for (const [part, value] of Object.entries(wanted)) assert.ok(Math.abs(copied.get(part) - value) < 1e-3, `${part} is ${copied.get(part)}, and not ${value}`);
+    assert.ok(Math.abs(copied.get('zoom') - (name === 'gliding' ? zoom : zoom + 1)) < 0.02, `zoom ${copied.get('zoom')}, from ${zoom}`);
+    // A second later the map is where it was, the answer still stands, and the address is the link.
+    await page.waitForFunction((words) => document.querySelector('#readout').innerText.includes(words), where.inView);
+    await page.waitForTimeout(1000);
+    const later = await now();
+    assert.deepEqual([later.centre, later.zoom], [at.centre, at.zoom]);
+    assert.equal(await page.locator('#copy-note').innerText(), link.copied);
+    assert.equal(await addressOf(page), new URL(await page.evaluate(() => window.copied)).hash);
+  }));
+}
+
+test('the slider leaves the table of the decades alone, also just after a count', () => openMap(DESKTOP, async (page) => {
+  await page.evaluate(() => {
+    window.written = 0;
+    new MutationObserver(() => { window.written += 1; }).observe(document.querySelector('#growth-decades'), {childList: true});
+  });
+  for (const place of [TENERIFE, [-15.6, 28]]) {
+    await moveTo(page, place, 0.05, 'near');
+    assert.ok(await page.evaluate(() => window.written) > 0, 'the count did not write it, so this test sees nothing');
+    await page.evaluate(() => { window.written = 0; });
+    for (const year of [1960, 1980]) await slideTo(page, year);
+    assert.equal(await page.evaluate(() => window.written), 0);
+  }
 }));
 
 test('a map dragged round the world is the same place on the first round, with its layer, its number and a link that opens', () => openMap(DESKTOP, async (page) => {
   await moveTo(page, [-15.6, 28], 0.2, 'near');
   const seen = await viewOf(page), written = await addressOf(page);
+  // Every address on the way too: whoever takes it from the bar can take it at any moment.
+  await page.evaluate(() => {
+    const replace = history.replaceState;
+    window.addresses = [];
+    history.replaceState = function (...what) { window.addresses.push(what[2]); return replace.apply(this, what); };
+  });
   for (const rounds of [-5, 1]) {
+    await moveTo(page, [-15.7 + 360 * rounds, 28], 0.2, 'near');
     await moveTo(page, [-15.6 + 360 * rounds, 28], 0.2, 'near');
     assert.deepEqual(await viewOf(page), seen, `${rounds} times round`);
     assert.equal(await addressOf(page), written);
   }
+  const addresses = await page.evaluate(() => window.addresses);
+  assert.ok(addresses.length >= 2 && addresses.every((address) => /&lon=-15\.[67]/.test(address)), addresses.join('  '));
 }));
 
 test('another layer is shown where the map is, and a link without a place shows all the islands', () => openMap({...DESKTOP, expected: CANVASES}, async (page) => {

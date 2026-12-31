@@ -774,6 +774,8 @@ const here = () => {
   const view = map.getView(), [lon, lat] = view.getCenter();
   return placeText({lat, lon, zoom: view.getZoom()});
 };
+/** The ground on screen, by its place and the size of the map: what a number was counted over. */
+const ground = () => `${here()} ${map.getSize()}`;
 const placeNow = () => Object.fromEntries([...new URLSearchParams(here())].map(([name, text]) => [name, Number(text)]));
 
 /** Where the whole archipelago is, in the same words, on a screen of this size. */
@@ -1281,7 +1283,7 @@ let scopeToken = 0;
 let moveTimer = null;
 
 async function updateScope(atOnce = false) {
-  const token = ++scopeToken, place = here();
+  const token = ++scopeToken, over = ground();
   const entry = state.catalog?.[state.layer];
   if (!entry) return;
   const def = LAYERS[state.layer];
@@ -1291,8 +1293,8 @@ async function updateScope(atOnce = false) {
 
   const settle = (scope) => {
     if (token !== scopeToken) return;      // a later view has already superseded this
-    state.scope = {...scope, place};
-    renderReadout(scope);
+    state.scope = {...scope, over};
+    renderReadout(state.scope);      // the very same: the table of the decades is written once for each
   };
   const zero = () => emptyStats(def.kind, seriesKeys(entry, def));
   const far = () => ({
@@ -1987,17 +1989,35 @@ function openView(hash) {
   if (!link.readable && el('link-warning')) el('link-warning').textContent = T.link.unreadable;
 }
 
+/**
+ * End a movement of the map at once, where it would come to rest: after a flick it glides for half a
+ * second, and it takes a moment to zoom. The place on the way is one that nobody chose.
+ */
+function comeToRest() {
+  const view = map.getView();
+  if (view.getAnimating()) {
+    const {nextCenter, nextResolution} = view.getState();
+    view.cancelAnimations();
+    if (nextCenter) view.setCenter(nextCenter);
+    if (nextResolution) view.setResolution(nextResolution);
+  }
+  // Now, and not with the next frame, which would find another view and take away what is said of this one.
+  try { map.renderSync(); } catch { /* a browser that cannot draw: showLayer() says it */ }
+}
+
 async function copyLink() {
   const field = el('copied-link'), note = el('copy-note');
   // The next year would take the answer away at once, and it is this year that is wanted.
   if (state.playing) el('play').click();
+  comeToRest();
   // Always the whole link, also where the address is clean: the map opens on another year after
   // the next update of the data.
   const view = viewLink();
   const link = `${pageAddress(location, document.querySelector('link[rel=canonical]')?.href)}#${view}`;
-  // For a moment after a move the number is still that of the place before. Whoever takes the link
-  // may take the number too: that of the whole islands of this place is there at once.
-  if (state.scope?.place !== here()) { clearTimeout(moveTimer); updateScope(true); }
+  // For a moment after a move, or a change of the window's size, the number is still that of the ground
+  // before. Whoever takes the link may take the number too: that of the whole islands on screen is
+  // there at once.
+  if (state.scope?.over !== ground()) { clearTimeout(moveTimer); updateScope(true); }
   note.textContent = '';
   field.hidden = true;
   const copied = await copyText(link).then(() => true, () => false);
@@ -2022,16 +2042,17 @@ function init(catalog) {
   }
   const layerSel = el('layer');
 
-  // The readout follows the map. `moveend` rather than `change:center` because a
-  // pan fires hundreds of the latter, and the only view worth measuring is the one
-  // the user stops on; the debounce then absorbs a flick of the wheel.
-  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); syncBackground(); el('caption').textContent = caption(); noteView(); reading?.watch.look(); });
   // Dragged round the world, the background comes again and the layers do not. The same place on the
-  // first round has both, and a longitude that a link can hold.
+  // first round has both, and a longitude that a link can hold. Before all that is done with a new place.
   map.on('moveend', () => {
     const view = map.getView(), [lon, lat] = view.getCenter();
     if (Math.abs(lon) > 180) view.setCenter([lon - 360 * Math.round(lon / 360), lat]);
   });
+
+  // The readout follows the map. `moveend` rather than `change:center` because a
+  // pan fires hundreds of the latter, and the only view worth measuring is the one
+  // the user stops on; the debounce then absorbs a flick of the wheel.
+  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); syncBackground(); el('caption').textContent = caption(); noteView(); reading?.watch.look(); });
   // A window that changes its size, or a phone that is turned, goes on showing the whole
   // archipelago if it did, and otherwise stays where it is. `home` is another place on the new
   // size either way: kept, it would call a map that cuts islands off the whole archipelago.
