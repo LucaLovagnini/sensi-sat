@@ -93,6 +93,12 @@ from about 13 GiB of downloads. What that means:
 | the map itself (`npm run build` in `viewer/`, then `python viewer/serve.py`) | opens, and draws the **published** layers, from `data.sensisat.org`: a local copy comes first when it has `index.json`, which `scripts/publish.py` writes and a build of the layers deletes, so run that after a build. Without a connection, or on another port than the usual one (`--port`), which that server does not answer, it says that it cannot read them |
 | `scripts/publish.py`, and a push with the hook enabled | refuse: they must check the map files, so they work only after `scripts/build.py` |
 
+**The code that reads the sources is tested on a toy archipelago** (`tests/toy`): three
+invented islands of 2 km in the real format of every source, and a stand-in for the
+producers' servers. A test that asks for the fixture `toy` has the whole package at work on
+them, in a temporary folder. `tests/toy/make.py` lists what stands where, so the right answer
+can be worked out by hand before the code is run.
+
 ## Every number is accounted for
 
 Adding a number to any document makes the figure gate fail until you say where it
