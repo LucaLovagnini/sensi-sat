@@ -6,6 +6,7 @@ import importlib
 import pkgutil
 import shutil
 import sys
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from types import FunctionType, SimpleNamespace
@@ -16,7 +17,7 @@ import requests
 import sensisat
 from sensisat.config import DATA, FIGURES, ISLAND_AREA_KM2, ISLAND_BBOX, ROOT
 
-from .guard import repository_is_read_only
+from .guard import only_its_own_folder
 from .make import BOXES, LAND, Toy, km2
 from .run_script import forget_scripts, runner
 from .server import Server
@@ -75,7 +76,7 @@ def installed(made: Toy, folder: Path, patch: pytest.MonkeyPatch):
     known = set(sys.modules)
     try:
         toy = install(made, folder, patch)
-        with repository_is_read_only():
+        with only_its_own_folder(folder) as toy.refused:
             yield toy
     finally:
         forget_scripts(known)
@@ -132,6 +133,12 @@ def install(made: Toy, folder: Path, patch: pytest.MonkeyPatch) -> SimpleNamespa
     clock = Clock()
     patch.setattr(zones, "time", clock)
     patch.setitem(zones._LAST_CALL, "t", 0.0)
+
+    # What code of ours puts in the system's temporary folder comes here too (guard.py).
+    (folder / "temporary").mkdir()
+    patch.setattr(tempfile, "tempdir", str(folder / "temporary"))
+    # matplotlib writes a list of the fonts beside its settings, in the home folder, the first time.
+    patch.setenv("MPLCONFIGDIR", str(folder / "matplotlib"))
 
     server = Server(made.online)
     for method in ("get", "head", "post"):

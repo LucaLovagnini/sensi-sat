@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import os
 import pkgutil
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pytest
 import requests
+from toy import guard
 from toy import make as plan
 from toy.install import installed, islands_as_they_were
 from toy.run_script import forget_scripts
@@ -53,51 +55,76 @@ def test_the_islands_come_back_after_a_test_that_changed_them_too(_toy_files, tm
     assert (list(config.ISLAND_BBOX.items()), list(config.ISLAND_AREA_KM2.items())) == before
 
 
-def test_nothing_in_the_repository_can_be_written_from_the_toy(toy, tmp_path):
-    """layer_pictures.py draws the pictures of the public page into viewer/pictures."""
-    picture = config.ROOT / "viewer" / "pictures" / "place.jpg"
-    real = picture.read_bytes()
-    for change in (lambda: picture.write_bytes(b"x"), picture.unlink, lambda: picture.open("a"),
-                   lambda: (tmp_path / "x").rename(picture), lambda: (config.ROOT / "new").mkdir(),
-                   lambda: shutil.copy(__file__, picture)):
-        (tmp_path / "x").write_bytes(b"x")
-        with pytest.raises(PermissionError, match="would have changed"):
-            change()
-    assert picture.read_bytes() == real
+# The guard is asked what it would say, and nothing is really tried on the repository: if it were
+# wrong, the test would do the damage.
+HERE = str(config.ROOT)
+PICTURE = f"{HERE}/viewer/pictures/place.jpg"
+WRITE = os.O_WRONLY | os.O_CREAT
 
 
-@pytest.fixture
-def folder_of_ours():
-    """A folder in the repository with a file in it, made for the test and gone after it. Asked for
-    before `toy`, so that both can be done."""
-    folder = config.ROOT / "tests" / "toy" / "zz_made_by_a_test"
-    folder.mkdir()
-    (folder / "x").write_text("x")
-    yield folder
-    shutil.rmtree(folder)
+@pytest.mark.parametrize("event, args", [
+    ("open", (PICTURE, "w", WRITE)), ("open", (PICTURE.encode(), None, WRITE)), ("open", ("README.md", "a", WRITE)),
+    ("os.remove", (PICTURE, -1)), ("os.rename", (PICTURE, "TMP/x", -1, -1)), ("os.rename", ("TMP/x", PICTURE, -1, -1)),
+    ("os.mkdir", (f"{HERE}/new", 0o777, -1)), ("os.truncate", (PICTURE, 0)), ("os.symlink", ("TMP/x", f"{HERE}/new", -1)),
+    ("os.link", ("TMP/x", f"{HERE}/new", -1, -1)), ("os.link", (PICTURE, "TMP/x", -1, -1)),
+    *((event, (folder, None)) for event in ("shutil.rmtree", "os.rmdir")
+      for folder in (HERE, f"{HERE}/", f"{HERE}/viewer/..", str(config.ROOT.parent), "/", f"{HERE}/data")),
+    ("os.rename", (HERE, "TMP/x", -1, -1)), ("os.rename", (str(config.ROOT.parent), "TMP/x", -1, -1)),
+    *(("shutil.rmtree", (folder, None)) for folder in ("TMP", "TMP/", "TMP/..", "TMP/x/..", "TMP/x/../..")), ("open", (str(Path.home() / "zz_new"), "w", WRITE)), ("shutil.rmtree", (str(Path.home()), None)),
+], ids=lambda value: value if isinstance(value, str) else str(value[0]).replace(HERE, "ROOT")[-40:])
+def test_only_the_tests_own_folder_can_change(toy, tmp_path, monkeypatch, event, args):
+    """layer_pictures.py draws the pictures of the public page into viewer/pictures. And a wrong
+    path that is the repository itself, or a folder around it, would take the downloads with it."""
+    monkeypatch.chdir(config.ROOT)
+    with pytest.raises(PermissionError, match="would have changed"):
+        guard._hook(event, tuple(a.replace("TMP", str(tmp_path)) if isinstance(a, str) else a for a in args))
+    assert len(toy.refused) == 1
+    toy.refused.clear()
+
+
+def test_a_write_is_judged_by_the_file_behind_the_link(toy, tmp_path):
+    """The link is in the test's own folder, and may be made and taken away. The file is not."""
+    for name, target in (("file", PICTURE), ("folder", f"{HERE}/viewer")):
+        (tmp_path / name).symlink_to(target)
+    for event, args in (("open", (str(tmp_path / "file"), "w", WRITE)), ("os.truncate", (str(tmp_path / "file"), 0)),
+                        ("open", (str(tmp_path / "folder" / "new"), "w", WRITE)),
+                        ("os.remove", (str(tmp_path / "folder" / "app.js"), -1)),
+                        # Up from a link is the folder around its target, and not the one the link is in.
+                        ("os.remove", (f"{tmp_path}/folder/../README.md", -1)),
+                        ("shutil.rmtree", (f"{tmp_path}/folder/..", None))):
+        with pytest.raises(PermissionError):
+            guard._hook(event, args)
+    toy.refused.clear()
+    (tmp_path / "file").unlink()
+    assert Path(PICTURE).exists()
 
 
 @pytest.mark.parametrize("here", ["the repository", "elsewhere"])
-def test_a_whole_folder_is_judged_by_its_own_place(folder_of_ours, toy, tmp_path, monkeypatch, here):
+def test_a_name_inside_an_open_folder_is_judged_by_that_folder(toy, tmp_path, monkeypatch, here):
     """rmtree deletes "x" inside an open folder, and "x" alone was taken for a file of the current
-    one: a folder of the toy was refused, and one of the repository was emptied."""
+    one: a folder of the toy was refused, and one of the repository could be emptied."""
     monkeypatch.chdir(config.ROOT if here == "the repository" else tmp_path)
-    mine = tmp_path / "mine"
-    mine.mkdir()
-    (mine / "x").write_text("x")
-    shutil.rmtree(mine)
-    assert not mine.exists()
-    with pytest.raises(PermissionError, match="would have changed"):
-        shutil.rmtree(folder_of_ours)
-    assert (folder_of_ours / "x").read_text() == "x"
+    (tmp_path / "mine" / "deeper").mkdir(parents=True)
+    (tmp_path / "mine" / "deeper" / "x").write_text("x")
+    shutil.rmtree(tmp_path / "mine")
+    assert not (tmp_path / "mine").exists()
+    folder = os.open(f"{HERE}/viewer", os.O_RDONLY)
+    try:
+        with pytest.raises(PermissionError):
+            guard._hook("os.remove", ("app.js", folder))
+    finally:
+        os.close(folder)
+    toy.refused.clear()
 
 
-def test_a_link_to_a_file_of_the_repository_changes_nothing_there(toy, tmp_path):
-    (tmp_path / "link").symlink_to(__file__)
-    assert (tmp_path / "link").samefile(__file__)
-    for link in (os.symlink, os.link):
-        with pytest.raises(PermissionError, match="would have changed"):
-            link(tmp_path / "link", config.ROOT / "zz_link")
+def test_the_guard_is_asked_and_a_refusal_that_a_script_swallowed_fails_the_test(_toy_files, tmp_path):
+    """"! drawing failed: PermissionError", and on it goes, as if nothing had been tried. This one is
+    tried for real, with a new file."""
+    with pytest.raises(AssertionError, match="not noticed by the test: .*zz_new"):
+        with pytest.MonkeyPatch.context() as patch, installed(_toy_files, tmp_path, patch):
+            with contextlib.suppress(Exception):
+                (config.ROOT / "zz_new").write_text("x")
+    assert not (config.ROOT / "zz_new").exists()
 
 
 def test_what_a_failed_script_said_is_not_lost(toy, monkeypatch, capsys):
