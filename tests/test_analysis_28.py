@@ -6,6 +6,8 @@ The settlement layer holds the half-year in which each square of 10 m was first 
 
 from __future__ import annotations
 
+import shutil
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -113,8 +115,44 @@ def test_each_release_beside_the_map_of_another_producer(releases):
         assert table.loc[release, "agreement_with_copernicus_2021"] == pytest.approx(
             (ours & theirs).area / ((ours | theirs).area + others), abs=.006)
     square = plan.km2(GC, plan.Patch(90, 91, 0, 1))
-    assert table["first_seen_by_2025-07_km2"].tolist() == pytest.approx([18 * square] * 2, abs=6e-4)
-    assert table["first_seen_by_2026-01_km2"].tolist() == pytest.approx([36 * square, 252 * square], abs=6e-4)
+    assert table["first_seen_in_2025-07_km2"].tolist() == pytest.approx([18 * square] * 2, abs=6e-4)
+    assert table["first_seen_in_2026-01_km2"].tolist() == pytest.approx([36 * square, 252 * square], abs=6e-4)
+
+
+def test_the_next_release_is_compared_before_it_is_built(releases):
+    """From our two copies. 2701 is 2607 without HAMLET, 81 squares of July 2016, and with 72 squares of its own
+    half-year. It gives the greenhouses that date too, and they are taken out of both."""
+    folder = releases.raw / "wsf_tracker"
+    shutil.copytree(folder / "World_WSF_2607", folder / "World_WSF_2701")
+    with rasterio.open(folder / "World_WSF_2701" / "gran-canaria.tif", "r+") as file:
+        data = file.read(1)
+        data[plan.HAMLET.cells], data[NEWEST.cells] = 0, 22
+        data[plan.GREENHOUSES.cells] = 22
+        file.write(data, 1)
+    run = releases.run(SCRIPT, "--releases", "World_WSF_2607", "World_WSF_2701")
+    square = plan.km2(GC, plan.Patch(90, 91, 0, 1))
+    row = run.table("wsf_tracker_releases_2607_2701.csv").set_index("island").loc[GC]
+    assert row["dropped_km2"] == row["dropped_from_first_map_km2"] == pytest.approx(81 * square, abs=6e-4)
+    assert row["newest_half_year_km2"] == pytest.approx(72 * square, abs=6e-4)
+    assert row["old_km2"] - row["new_km2"] == pytest.approx(9 * square, abs=2e-3)
+    assert row["added_to_the_same_dates_km2"] == row["another_date_km2"] == 0
+    checks = run.table("wsf_tracker_checks_2607_2701.csv")
+    assert list(checks["release"]) == ["World_WSF_2607", "World_WSF_2701"]
+    assert list(checks.columns[2:]) == ["first_seen_in_2026-01_km2", "first_seen_in_2026-07_km2"]
+    # The join is that of the new one, and the evidence of an earlier choice is not touched.
+    assert {f.name for f in (releases.figures / "data").iterdir()} == {
+        *(f"wsf_tracker_{name}_2607_2701.csv" for name in ("releases", "dropped", "checks")), "seam_2701.csv"}
+    seam = run.table("seam_2701.csv").set_index("island").loc[GC]
+    assert seam["trk_e1_nogh"] == pytest.approx((765 - 81) * square, abs=6e-4)
+
+
+@pytest.mark.parametrize("names, says", [(("World_WSF_2701", "World_WSF_2607"), "older one first"),
+                                         (("World_WSF_2607", "World_WSF_2701"), "fetch_wsf_tracker.py --release World_WSF_2701")])
+def test_a_comparison_that_cannot_be_made_says_what_is_missing(releases, capsys, names, says):
+    with pytest.raises(SystemExit) as stop:
+        releases.run(SCRIPT, "--releases", *names)
+    assert says in str(stop.value) + capsys.readouterr().err
+    assert list((releases.figures / "data").iterdir()) == []
 
 
 def test_the_join_measured_from_the_tiles_themselves(sources):

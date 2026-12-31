@@ -289,9 +289,19 @@ than the old one: 0.419 against 0.415, as the area both call built over the area
 The newest half-years move most: the last two went from 0.55 and 0.63 km² to 0.38 and 0.37.
 
 **To move to another release:** `python scripts/fetch_wsf_tracker.py --release World_WSF_YYMM`
-saves it beside this one. Read the producer's README again for the encoding. Compare the two
-(analysis 28 is the model). Then change `RELEASE` and the checksums, give the changed files a
-new name (`LayerSpec.mosaic_name`, and `KEPT` in `scripts/prune_r2.py`), and build everything.
+saves it beside this one. Do it soon after it comes out. It checks that the release reaches its
+own last half-year, and that no block of the producer's store is empty where our copy of the
+release in use has settlement: a block that is missing there reads as "no settlement", without
+an error. If it refuses, it says what to do, and the islands that were right are not downloaded
+again. If it says NOT CHECKED, our copy of the release in use is missing or damaged: put it back
+and run it again.
+
+Read the producer's README again for the encoding. Compare the two before you choose:
+`python scripts/analysis_28_tracker_2607.py --releases World_WSF_2607 World_WSF_YYMM` needs no
+build of the new one, and also measures the join of 2015/2016 on it, which `scripts/verify_m2.py`
+looks for once the release is in use. Then change `RELEASE` and the checksums, give the changed
+files a new name (`LayerSpec.mosaic_name`, and `KEPT` in `scripts/prune_r2.py`), and build
+everything.
 
 ## 4. The checks that run on every build
 <!-- figures: sensisat/qa.py @ 2026-09-19 -->
