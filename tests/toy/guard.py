@@ -23,6 +23,9 @@ _WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 #: relative one starts from.
 _CHANGES = {"os.remove": [(0, 1)], "os.rmdir": [(0, 1)], "os.mkdir": [(0, 2)], "os.rename": [(0, 2), (1, 3)],
             "os.symlink": [(1, 2)], "os.link": [(1, 3)], "shutil.rmtree": [(0, 1)]}
+#: These change the file behind a link: its rights, its owner, its dates.
+_THROUGH_A_LINK = {"os.chmod": (0, 2), "os.chown": (0, 3), "os.utime": (0, 3)}
+_real_open = os.open
 _state = {"on": False, "installed": False, "mine": "", "attempts": []}
 
 
@@ -37,8 +40,9 @@ def _from(folder: int | None) -> str:
 
 
 def _itself(path: str) -> str:
-    """Where a name really is. When it is a link, the link: that is what is moved or deleted."""
-    before, name = os.path.split(path.rstrip(os.sep) or os.sep)
+    """Where a name really is. When it is a link, the link: that is what is moved or deleted. But
+    "link/", with a slash at the end, is the folder behind it on macOS."""
+    before, name = os.path.split(path)
     return os.path.realpath(path) if name in ("", ".", "..") else os.path.join(os.path.realpath(before), name)
 
 
@@ -62,15 +66,31 @@ def _hook(event: str, args: tuple) -> None:
         real = [os.path.realpath(os.fsdecode(args[0]))]     # writing goes through a link
     elif event == "os.truncate":
         real = [] if isinstance(args[0], int) else [os.path.realpath(os.fsdecode(args[0]))]
+    elif event in _THROUGH_A_LINK:
+        path, folder = (args[i] for i in _THROUGH_A_LINK[event])
+        real = [] if isinstance(path, int) else [os.path.realpath(os.path.join(_from(folder), os.fsdecode(path)))]
+    elif event == "sqlite3.connect":                        # it makes the file, and others beside it
+        name = os.fsdecode(args[0]).removeprefix("file:").split("?")[0]
+        real = [] if name in ("", ":memory:") else [os.path.realpath(name)]
     else:
         real = [_itself(os.path.join(_from(args[folder]), os.fsdecode(args[path])))
                 for path, folder in _CHANGES.get(event, ())]
         if event == "os.link":                              # one file with two names: writing to one changes both
             real.append(os.path.realpath(os.path.join(_from(args[2]), os.fsdecode(args[0]))))
+    if event == "os.mkdir":                                 # one that is there changes nothing: Python then
+        real = [path for path in real if not os.path.lexists(path)]     # says so, and many scripts expect it
     for path in real:
         if not _allowed(path):
             _state["attempts"].append(f"{event}: {path}")
             raise PermissionError(errno.EPERM, f"a test on the toy archipelago would have changed it ({event})", path)
+
+
+def _open(path, flags, mode=0o777, *, dir_fd=None):
+    """`os.open`. Of a name inside an open folder Python tells the guard only the name, so a file to
+    write in is opened by its whole path."""
+    if dir_fd is not None and flags & _WRITES:
+        path, dir_fd = os.path.join(_from(dir_fd), os.fsdecode(path)), None
+    return _real_open(path, flags, mode, dir_fd=dir_fd)
 
 
 @contextmanager
@@ -82,9 +102,9 @@ def only_its_own_folder(folder: Path):
         sys.addaudithook(_hook)                             # for good: Python cannot take one away
         _state["installed"] = True
     _state["mine"] = os.path.realpath(folder)
-    _state["on"], _state["attempts"] = True, []
+    _state["on"], _state["attempts"], os.open = True, [], _open
     try:
         yield _state["attempts"]
     finally:
-        _state["on"] = False
+        _state["on"], os.open = False, _real_open
     assert not _state["attempts"], f"refused on the toy, and not noticed by the test: {_state['attempts']}"

@@ -77,7 +77,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from m3_score import reference_class  # noqa: E402
+from m3_score import HOLDS, reference_class  # noqa: E402
 
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED  # noqa: E402
 
@@ -90,9 +90,6 @@ CLASSES = ["not_built", "built_before_2015", "new_2015_2024", "undated"]
 #: of the assessment: the sample was not drawn from such squares, and no claim about them
 #: is scored. A few squares move into it, so the new map needs a name for it.
 LATER = "after_2024"
-#: What the photographs must show for the claim to hold. "undated" says only that a
-#: building is there, so a building of either age makes it right (as in m3_score.py).
-HOLDS = {"undated": {"built_before_2015", "new_2015_2024"}}
 UNIT_PX = 3                 # a judged square is 3 x 3 shared 10 m pixels
 FEWEST = 30                 # usable squares below which a part is not scored
 WHOLE = 0.99                # share of a class its scored parts must cover

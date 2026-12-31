@@ -3,12 +3,14 @@ the sheet to look at, and the check without anybody's judgements."""
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import sys
 
 import numpy as np
 import pytest
+from scipy.ndimage import uniform_filter
 from toy import m3
 from toy import make as plan
 
@@ -198,21 +200,41 @@ def test_to_doubt_is_no_direction(compared):
     assert direction(said) == (0, 0) and "4 with an unsure answer" in said
 
 
-def test_the_two_real_readings_contradict_each_other_ten_times(monkeypatch, tmp_path, capsys):
-    """docs/validation.md, section 7: 228 squares read twice, 173 the same, 10 flat contradictions."""
+def doubts(said: str, name: str) -> list[int]:
+    """[decided for the map, against it, was for it, was against it], of the answers with one doubt."""
+    table = said[said.index("The answers with a doubt"):]
+    return [int(n) for n in re.findall(r"(\d+) (?:for|against)", next(r for r in table.splitlines() if name in r))]
+
+
+def test_the_doubts_are_told_apart_by_where_they_went(compared):
+    """New: two doubts became a new building and one an old one, and one new building became a doubt.
+    Undated: a building of any age is on the map's side."""
+    said = compared({"n0": (UNSURE, NEWER), "n1": (UNSURE, NEWER), "n2": (UNSURE, OLDER), "n3": (NEWER, UNSURE),
+                     "u0": (UNSURE, OLDER), "u1": (UNSURE, NEWER), "u2": (NONE, UNSURE), "u3": (OLDER, NONE)})
+    assert doubts(said, "new_2015_2024") == [2, 1, 1, 0]
+    assert doubts(said, "undated") == [2, 0, 0, 1]
+
+
+def test_the_two_real_readings_are_as_the_document_says(monkeypatch, tmp_path, capsys):
+    """docs/validation.md, section 7: 228 squares read twice, 173 the same, 10 flat contradictions.
+    Of the new class 17 doubts were decided, 16 on the map's side; of the undated one 6 with nothing
+    built, 4 with an old building and 3 with a new one."""
     data = ROOT / "docs" / "figures" / "data"
     first, second = (json.loads((data / f"m3_labels_30m{n}.json").read_text())["labels"] for n in ("", "_pass2"))
     monkeypatch.setattr(m3_recheck, "PROCESSED", tmp_path)
     (tmp_path / "m3_30m").mkdir()
-    # Which of the two classes each square was of is not in git, and is not asked here.
+    # Which class each square was of is not in git. The draw numbered them class by class, 114 of
+    # each: 115 to 228 are the new ones, and 229 to 342 the undated.
     (tmp_path / "m3_30m" / "map_claims.json").write_text(json.dumps(
-        {"claims": [{"id": r["id"], "stratum": "undated"} for r in second]}))
+        {"claims": [{"id": r["id"], "stratum": "new_2015_2024" if int(r["id"][1:]) <= 228 else "undated"}
+                    for r in second]}))
     monkeypatch.setattr(sys, "argv", ["m3_recheck.py", "--compare", "--pass1", str(data / "m3_labels_30m.json"),
                                       "--pass2", str(data / "m3_labels_30m_pass2.json")])
     m3_recheck.main()
     said = capsys.readouterr().out
     assert "228 points judged in both passes" in said and re.search(r"changed +: +55  \(24\.1 %\)", said)
-    assert "45 with an unsure answer" in said
+    assert "45 with an unsure answer" in said and direction(said) == (6, 2)
+    assert doubts(said, "new_2015_2024")[:2] == [16, 1] and doubts(said, "undated")[:2] == [4 + 3, 6]
     answer = {r["id"]: (r["label_2015"], r["label_2024"]) for r in first}
     pairs = [(answer[r["id"]], (r["label_2015"], r["label_2024"])) for r in second]
     assert sum(a != b and "unsure" not in a + b for a, b in pairs) == 10
@@ -232,8 +254,9 @@ def test_a_picture_is_asked_for_with_the_latitude_first(monkeypatch):
 
 
 def test_the_sheet_hides_the_answers_and_colours_them_by_the_claim(toy, tmp_path):
-    """Undated: any building makes the claim true. Unsure is neither right nor wrong."""
-    answers = {"u0": OLDER, "u1": NEWER, "u2": NONE, "u3": UNSURE, "n0": OLDER}
+    """Undated: any building makes the claim true. Unsure is neither right nor wrong. A building
+    that was there and is gone bears out no claim of the map of today."""
+    answers = {"u0": OLDER, "u1": NEWER, "u2": NONE, "u3": UNSURE, "n0": OLDER, "z": ("built", "not")}
     write_sample(toy.processed / "m3_30m", SECOND)
     labels, out = write_labels(tmp_path / "labels.json", answers), tmp_path / "sheet.html"
     said = toy.run("m3_review.py", "--labels", labels, "--out", str(out)).said
@@ -247,6 +270,8 @@ def test_the_sheet_hides_the_answers_and_colours_them_by_the_claim(toy, tmp_path
     assert re.findall(r'class="id">(\w+) ', out.read_text()) == ["u2"]
     toy.run("m3_review.py", "--labels", labels, "--out", str(out), "--stratum", "new_2015_2024")
     assert re.findall(r'class="id">(\w+) .*?class="answer (\w*)"', out.read_text(), re.S) == [("n0", "disagree")]
+    toy.run("m3_review.py", "--labels", labels, "--out", str(out), "--stratum", "not_built")
+    assert re.findall(r'class="id">(\w+) .*?class="answer (\w*)"', out.read_text(), re.S) == [("z", "disagree")]
 
 
 # ------------------------------------------------------- the check without the interpreter
@@ -259,19 +284,32 @@ def dating(toy):
 
 
 def test_the_share_that_was_there_already_is_read_between_two_anchors(dating, monkeypatch, capsys):
-    """In every band of density: how often WSF 2015, a satellite map, sees something on the new
-    buildings, against how often on old ones and on empty ground. Made up here: it sees 8 in ten of
-    the old ones, 1 in ten of the empty places, where nothing stands, and 45 in a hundred of the
-    new. That is half of the way from 10 to 80 %, so half of them were there already."""
+    """In every band of density, the share of old buildings in the 7 x 7 pixels around: how often WSF
+    2015, a satellite map, sees something on the new buildings, against how often on old ones and on
+    empty ground. Made up here, and not the same in the country as in the town:
+
+    under 20 %: 6 in ten of the old, 2 of the empty, 3 of the new. From 2 to 6, 3 is a quarter.
+    from 20 % on: 9 in ten of the old, 1 of the empty, 7 of the new. From 1 to 9, 7 is three quarters.
+    """
     rows, columns = plan.LAND[GC].cells
     years, seen = (np.zeros(plan.corner(GC)[2:], kind) for kind in ("uint8", bool))
     # Scattered by chance: in regular rows, the old and the new ones would each have a density of
     # their own, and only the edges would be compared.
     chance = np.random.default_rng(3)
-    years[rows, columns] = chance.choice([71, 119, 0, 255], years[rows, columns].shape, p=[.25, .49, .25, .01])
-    for code, share in ((71, .8), (0, .1), (119, .45)):
-        places = np.flatnonzero(years == code)
-        seen.flat[chance.permutation(places)[:round(share * places.size)]] = True
+    height, width = years[rows, columns].shape
+    country = chance.choice([71, 119, 0, 255], (height, width // 2), p=[.10, .44, .45, .01])
+    town = chance.choice([71, 119, 0, 255], (height, width - width // 2), p=[.40, .39, .20, .01])
+    years[rows, columns] = np.hstack([country, town])
+    density = uniform_filter((years == 71).astype("float32"), size=7, mode="constant")
+    edges, land = dating.BINS, np.zeros_like(seen)
+    land[rows, columns] = True
+    shares = {}
+    for low, high in itertools.pairwise(edges):
+        old, empty, new = (.6, .2, .3) if high <= .20 else (.9, .1, .7)
+        for code, share in ((71, old), (0, empty), (119, new)):
+            places = np.flatnonzero((years == code) & land & (density >= low) & (density < high))
+            seen.flat[chance.permutation(places)[:round(share * places.size)]] = True
+            shares[low, code] = places.size
 
     from sensisat.grid import CRS, for_island
     transform, shape = for_island(GC)
@@ -285,10 +323,14 @@ def test_the_share_that_was_there_already_is_read_between_two_anchors(dating, mo
     monkeypatch.setattr(dating, "wsf2015_on_grid", lambda *grid: seen)
     dating.main()
     said = capsys.readouterr().out
-    share = float(re.search(r"weighted by pixel count: ([\d.]+)%", said)[1])
-    assert share == pytest.approx(50, abs=1.5)
-    assert re.search(r"built by 2015 +WSF 2015 fires on +80\.0 %", said)
-    assert re.search(r"NEW 2016-2024 +WSF 2015 fires on +45\.0 %", said)
+    bands = {int(low) / 100: (int(count.replace(",", "")), float(share)) for low, count, share in re.findall(
+        r"^ +(\d+)%-\d+% +([\d,]+) .* ([\d.]+)%$", said, re.M)}
+    assert {.05, .10, .20, .35} <= set(bands), "too few places in a band for the script to use it"
+    for low, (count, share) in bands.items():
+        assert count == shares[low, 119] and share == pytest.approx(25 if low < .20 else 75, abs=4)
+    pooled = float(re.search(r"weighted by pixel count: ([\d.]+)%", said)[1])
+    whole = sum(count for count, _ in bands.values())
+    assert pooled == pytest.approx(sum(count * (25 if low < .20 else 75) for low, (count, _) in bands.items()) / whole, abs=1.5)
 
 
 def test_the_satellite_map_is_put_on_our_grid_from_every_tile(dating):

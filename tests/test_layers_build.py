@@ -104,8 +104,9 @@ def test_the_sealed_ground_is_a_percentage_without_the_greenhouses(toy, monkeypa
     from sensisat.datasets import crops
     over_all = np.ones(built.data.shape, "uint8")
     monkeypatch.setattr(crops, "greenhouse_mask", lambda island, **k: (over_all, None, None))
-    covered = layers.build("density-current", GC).properties
-    assert covered["sealed_km2"] == 0 and covered["sealed_km2_including_greenhouses"] == p["sealed_km2"]
+    covered = layers.build("density-current", GC)
+    assert not covered.data.any() and covered.properties["sealed_km2"] == 0
+    assert covered.properties["sealed_km2_including_greenhouses"] == p["sealed_km2"]
 
 
 def test_the_built_surface_keeps_the_producers_square_metres(toy):

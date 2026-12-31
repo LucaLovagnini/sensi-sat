@@ -7,6 +7,7 @@ import importlib
 import os
 import pkgutil
 import shutil
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -69,6 +70,8 @@ WRITE = os.O_WRONLY | os.O_CREAT
     ("os.link", ("TMP/x", f"{HERE}/new", -1, -1)), ("os.link", (PICTURE, "TMP/x", -1, -1)),
     *((event, (folder, None)) for event in ("shutil.rmtree", "os.rmdir")
       for folder in (HERE, f"{HERE}/", f"{HERE}/viewer/..", str(config.ROOT.parent), "/", f"{HERE}/data")),
+    ("os.chmod", (PICTURE, 0o600, -1)), ("os.chown", (PICTURE, 1, 1, -1)), ("os.utime", (PICTURE, None, None, -1)),
+    *(("sqlite3.connect", (name,)) for name in (f"{HERE}/new.db", f"file:{HERE}/new.db?mode=rwc", "new.db")),
     ("os.rename", (HERE, "TMP/x", -1, -1)), ("os.rename", (str(config.ROOT.parent), "TMP/x", -1, -1)),
     *(("shutil.rmtree", (folder, None)) for folder in ("TMP", "TMP/", "TMP/..", "TMP/x/..", "TMP/x/../..")), ("open", (str(Path.home() / "zz_new"), "w", WRITE)), ("shutil.rmtree", (str(Path.home()), None)),
 ], ids=lambda value: value if isinstance(value, str) else str(value[0]).replace(HERE, "ROOT")[-40:])
@@ -91,7 +94,11 @@ def test_a_write_is_judged_by_the_file_behind_the_link(toy, tmp_path):
                         ("os.remove", (str(tmp_path / "folder" / "app.js"), -1)),
                         # Up from a link is the folder around its target, and not the one the link is in.
                         ("os.remove", (f"{tmp_path}/folder/../README.md", -1)),
-                        ("shutil.rmtree", (f"{tmp_path}/folder/..", None))):
+                        ("shutil.rmtree", (f"{tmp_path}/folder/..", None)),
+                        # With a slash at the end, macOS takes the folder itself.
+                        ("os.rename", (f"{tmp_path}/folder/", str(tmp_path / "moved"), -1, -1)),
+                        ("os.rmdir", (f"{tmp_path}/folder/", -1)), ("os.chmod", (str(tmp_path / "file"), 0o600, -1)),
+                        ("os.utime", (str(tmp_path / "file"), None, None, -1))):
         with pytest.raises(PermissionError):
             guard._hook(event, args)
     toy.refused.clear()
@@ -117,14 +124,71 @@ def test_a_name_inside_an_open_folder_is_judged_by_that_folder(toy, tmp_path, mo
     toy.refused.clear()
 
 
-def test_the_guard_is_asked_and_a_refusal_that_a_script_swallowed_fails_the_test(_toy_files, tmp_path):
-    """"! drawing failed: PermissionError", and on it goes, as if nothing had been tried. This one is
-    tried for real, with a new file."""
+def test_what_a_script_does_in_its_own_folder_is_allowed(toy, tmp_path):
+    (tmp_path / "x").write_text("x")
+    (tmp_path / "x").chmod(0o600)
+    os.utime(tmp_path / "x", (0, 0))
+    shutil.copy2(tmp_path / "x", tmp_path / "y")
+    (tmp_path / "a").mkdir()
+    os.rename(f"{tmp_path}/a/", f"{tmp_path}/b/")
+    for name in (str(tmp_path / "own.db"), ":memory:", f"file:{tmp_path}/own.db"):
+        sqlite3.connect(name, uri=name.startswith("file:")).close()
+    assert not toy.refused
+
+
+def test_making_a_folder_that_is_there_already_is_no_change(toy, tmp_path):
+    """The scripts make sure of a folder before they write in it, often the test's own one. That was
+    refused, the script did not notice, and the test failed for nothing."""
+    for folder in (tmp_path, Path(HERE) / "viewer"):
+        folder.mkdir(parents=True, exist_ok=True)
+    assert not toy.refused
+    with pytest.raises(PermissionError):
+        guard._hook("os.mkdir", (f"{HERE}/viewer/zz_new", 0o777, -1))
+    toy.refused.clear()
+
+
+@pytest.fixture
+def elsewhere(tmp_path_factory):
+    """A second temporary folder, which is not the test's own: here things are tried for real.
+    To be asked for before `toy`, which would not let it be made."""
+    folder = tmp_path_factory.mktemp("elsewhere")
+    (folder / "x").write_text("x")
+    return folder
+
+
+@pytest.mark.parametrize("here", ["there", "in its own folder"])
+def test_what_is_tried_for_real_outside_the_own_folder_changes_nothing(elsewhere, toy, tmp_path, monkeypatch, here):
+    monkeypatch.chdir(elsewhere if here == "there" else tmp_path)
+    x, inside = elsewhere / "x", os.open(elsewhere, os.O_RDONLY)
+    (tmp_path / "link").symlink_to(x)
+    (tmp_path / "own").write_text("own")
+    tries = [lambda: x.write_text("y"), lambda: (tmp_path / "link").write_text("y"), x.unlink, lambda: x.chmod(0o777),
+             lambda: x.rename(tmp_path / "x"), lambda: shutil.rmtree(elsewhere), lambda: shutil.copy(tmp_path / "own", x),
+             lambda: os.unlink("x", dir_fd=inside), lambda: os.open("x", os.O_WRONLY | os.O_TRUNC, dir_fd=inside),
+             lambda: os.open("new", WRITE, dir_fd=inside), lambda: sqlite3.connect(elsewhere / "new.db")]
+    try:
+        for number, attempt in enumerate(tries):
+            with pytest.raises(PermissionError, match="would have changed"):
+                attempt()
+            assert len(toy.refused) == number + 1
+        assert [p.name for p in elsewhere.iterdir()] == ["x"] and x.read_text() == "x"
+        # And by the same way into the own folder, from wherever the test stands.
+        mine = os.open(tmp_path, os.O_RDONLY)
+        os.close(os.open("new", WRITE, dir_fd=mine))
+        os.close(mine)
+        assert (tmp_path / "new").exists() and len(toy.refused) == len(tries)
+    finally:
+        os.close(inside)
+        toy.refused.clear()
+
+
+def test_a_refusal_that_a_script_swallowed_fails_the_test(_toy_files, tmp_path, elsewhere):
+    """"! drawing failed: PermissionError", and on it goes, as if nothing had been tried."""
     with pytest.raises(AssertionError, match="not noticed by the test: .*zz_new"):
         with pytest.MonkeyPatch.context() as patch, installed(_toy_files, tmp_path, patch):
             with contextlib.suppress(Exception):
-                (config.ROOT / "zz_new").write_text("x")
-    assert not (config.ROOT / "zz_new").exists()
+                (elsewhere / "zz_new").write_text("x")
+    assert not (elsewhere / "zz_new").exists() and os.open is guard._real_open
 
 
 def test_what_a_failed_script_said_is_not_lost(toy, monkeypatch, capsys):
