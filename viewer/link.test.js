@@ -138,6 +138,17 @@ test('what is wrong in a link is left out or put at the nearest, and said', () =
   }
 });
 
+test('a link that programs encoded once, twice or three times is read as it was', () => {
+  const link = 'layer=settlement-era-b&since=2019-07&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=pnoa', seen = read(`#${link}`);
+  assert.equal(seen.layer, 'settlement-era-b');
+  let again = link;
+  for (let times = 1; times <= 3; times++) {
+    again = encodeURIComponent(again);
+    assert.deepEqual(read(`#${again}`), seen, again);
+  }
+  assert.equal(read('#layer%253Dgone').readable, false, 'a part that cannot be read is not said');
+});
+
 test('nothing from a link comes out as it went in, but for a word of ours or a number', () => {
   const poison = '"><img src=x onerror=alert(1)>', names = ['layer', 'year', 'since', 'period', 'lat', 'lon', 'zoom', 'basemap', 'x'];
   const view = read(`#${new URLSearchParams(names.map((name) => [name, poison]))}`);

@@ -609,6 +609,28 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await paintedAgain(page);
     }));
 
+  test(`${name}: a link to the layer that is still on its way does not say that it tries again`, () =>
+    visit(screen, only('covered-agriculture'), 'hold', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      const open = (basemap) => page.evaluate((to) => { location.hash = to; }, `#layer=covered-agriculture&basemap=${basemap}`);
+      await open('light');
+      await page.waitForFunction(() => window.sensisat.state.layer === 'covered-agriculture');
+      const {asked} = files;
+      await listen(page);
+      await open('pnoa');
+      await until(page, 'the link did not read the layer again', () => files.asked > asked);
+      assert.deepEqual(await heard(page), []);
+      // Once something is said, it is a new try.
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      await open('light');
+      await says(page, problems.again);
+      files.now = 'pass';
+      await files.release();
+      await drawn(page, 'covered-agriculture');
+      await says(page, null);
+    }));
+
   test(`${name}: a link to a layer that never came reads it from the start`, () =>
     visit(screen, RASTER, 'hold', async (page, files, {problems}) => {
       await page.waitForFunction(() => window.sensisat);

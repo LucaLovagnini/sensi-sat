@@ -1058,6 +1058,54 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   }));
 }
 
+test('an answer about the link that comes late says nothing about the view that is there by then', () => openMap(DESKTOP, async (page) => {
+  const {link} = textsOf('en'), said = page.locator('#copy-note');
+  for (const answer of ['yes', 'no']) {
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: () =>
+        new Promise((yes, no) => { window.answer = {yes, no: () => no(new DOMException('no', 'NotAllowedError'))}; })}});
+    });
+    for (const moved of [false, true]) {
+      await slideTo(page, 1950);
+      await page.click('#copy-link');
+      if (moved) await slideTo(page, 1960);
+      await page.evaluate((how) => window.answer[how](), answer);
+      await page.waitForTimeout(100);
+      assert.equal(await said.innerText(), moved ? '' : answer === 'yes' ? link.copied : link.refused, `${answer}, ${moved}`);
+      assert.equal(await page.locator('#copied-link').isVisible(), !moved && answer === 'no');
+      await slideTo(page, 1970);
+    }
+  }
+}));
+
+test('a link copied just after a move has the number of the new place beside it', () => openMap(DESKTOP, async (page) => {
+  const {where} = textsOf('en');
+  await clipboard(page, 'says yes');
+  await moveTo(page, TENERIFE, 0.05, 'near');
+  const before = await page.locator('#readout').innerText();
+  assert.ok(before.includes(where.inView));
+  // At once: the count of the new place has not even begun.
+  const beside = await page.evaluate(() => new Promise((done) => {
+    const {map} = window.sensisat;
+    map.once('moveend', () => { document.querySelector('#copy-link').click(); done(document.querySelector('#readout').innerText); });
+    map.getView().setCenter([-15.6, 28]);
+  }));
+  assert.ok(beside.includes('Gran Canaria') && !beside.includes(where.inView), `beside the link stands "${beside}"`);
+  assert.match(await page.evaluate(() => window.copied), /&lat=28\.0+&lon=-15\.60*&/);
+  // And then the count, as after any move.
+  await page.waitForFunction((words) => document.querySelector('#readout').innerText.includes(words), where.inView);
+}));
+
+test('a map dragged round the world is the same place on the first round, with its layer, its number and a link that opens', () => openMap(DESKTOP, async (page) => {
+  await moveTo(page, [-15.6, 28], 0.2, 'near');
+  const seen = await viewOf(page), written = await addressOf(page);
+  for (const rounds of [-5, 1]) {
+    await moveTo(page, [-15.6 + 360 * rounds, 28], 0.2, 'near');
+    assert.deepEqual(await viewOf(page), seen, `${rounds} times round`);
+    assert.equal(await addressOf(page), written);
+  }
+}));
+
 test('another layer is shown where the map is, and a link without a place shows all the islands', () => openMap({...DESKTOP, expected: CANVASES}, async (page) => {
   const opened = await viewOf(page);
   await chooseLayer(page, 'density-current');

@@ -951,7 +951,11 @@ async function showLayer(again = false) {
   const drawn = again && !lost && picture() !== 'lost' && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
   if (fresh || !canDraw) beginReading();
   if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);
-  else if (fresh) tell(again ? 'again' : null, again && retryLayer);
+  else if (fresh) {
+    // A link can ask for a layer that is still on its way: nothing has failed then.
+    const failed = again && problems.layer[0];
+    tell(failed ? 'again' : null, failed && retryLayer);
+  }
   if (!drawn) for (const canvas of canvases()) givenUp.add(canvas);
   for (const old of [dataLayer, kept]) if (old && old !== drawn) map.removeLayer(old);
   kept = drawn;
@@ -1267,8 +1271,8 @@ function seriesKeys(entry, def) {
 let scopeToken = 0;
 let moveTimer = null;
 
-async function updateScope() {
-  const token = ++scopeToken;
+async function updateScope(atOnce = false) {
+  const token = ++scopeToken, place = here();
   const entry = state.catalog?.[state.layer];
   if (!entry) return;
   const def = LAYERS[state.layer];
@@ -1278,7 +1282,7 @@ async function updateScope() {
 
   const settle = (scope) => {
     if (token !== scopeToken) return;      // a later view has already superseded this
-    state.scope = scope;
+    state.scope = {...scope, place};
     renderReadout(scope);
   };
   const zero = () => emptyStats(def.kind, seriesKeys(entry, def));
@@ -1296,6 +1300,7 @@ async function updateScope() {
   // intermediate state. If it is not, the island figure goes up rather than leaving
   // the PREVIOUS view's number sitting there — it is correct, merely coarser, and
   // its caption says which islands it covers. The counted answer then replaces it.
+  if (atOnce) settle(far());
   const slow = setTimeout(() => settle(far()), 250);
   const opened = fullResImage(entry.asset, reading.stop.signal);
   try {
@@ -1979,19 +1984,22 @@ async function copyLink() {
   if (state.playing) el('play').click();
   // Always the whole link, also where the address is clean: the map opens on another year after
   // the next update of the data.
-  const link = `${pageAddress(location, document.querySelector('link[rel=canonical]')?.href)}#${viewLink()}`;
+  const view = viewLink();
+  const link = `${pageAddress(location, document.querySelector('link[rel=canonical]')?.href)}#${view}`;
+  // For a moment after a move the number is still that of the place before. Whoever takes the link
+  // may take the number too: that of the whole islands of this place is there at once.
+  if (state.scope?.place !== here()) { clearTimeout(moveTimer); updateScope(true); }
   note.textContent = '';
   field.hidden = true;
-  try {
-    await copyText(link);
-    note.textContent = T.link.copied;
-  } catch {
-    field.value = link;
-    field.hidden = false;
-    field.focus();
-    field.setSelectionRange(0, link.length);
-    note.textContent = T.link.refused;
-  }
+  const copied = await copyText(link).then(() => true, () => false);
+  // A browser that asks the visitor first can answer late, about a view that is gone.
+  if (viewLink() !== view) return;
+  note.textContent = copied ? T.link.copied : T.link.refused;
+  if (copied) return;
+  field.value = link;
+  field.hidden = false;
+  field.focus();
+  field.setSelectionRange(0, link.length);
 }
 
 function init(catalog) {
@@ -2009,6 +2017,12 @@ function init(catalog) {
   // pan fires hundreds of the latter, and the only view worth measuring is the one
   // the user stops on; the debounce then absorbs a flick of the wheel.
   map.on('moveend', () => { scheduleScope(); syncBasemapNote(); syncBackground(); el('caption').textContent = caption(); noteView(); reading?.watch.look(); });
+  // Dragged round the world, the background comes again and the layers do not. The same place on the
+  // first round has both, and a longitude that a link can hold.
+  map.on('moveend', () => {
+    const view = map.getView(), [lon, lat] = view.getCenter();
+    if (Math.abs(lon) > 180) view.setCenter([lon - 360 * Math.round(lon / 360), lat]);
+  });
   // A window that changes its size, or a phone that is turned, goes on showing the whole
   // archipelago if it did, and otherwise stays where it is. `home` is another place on the new
   // size either way: kept, it would call a map that cuts islands off the whole archipelago.

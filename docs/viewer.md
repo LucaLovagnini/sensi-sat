@@ -1251,7 +1251,7 @@ does see which squares it is asked for, also when it is a link that chooses the 
 address and the `hreflang` links (which tell a search engine that the page exists in another language) are right as they are. The price is
 that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. A
 link to another year or place of the layer on the map keeps its picture and reads the file only for ground
-that was not on screen before. If anything is wrong with that picture, the link does what "Try again" does. And a
+that was not on screen before. The GHSL layer does read it for another year, because each of its years is a part of the file. If anything is wrong with that picture, the link does what "Try again" does. And a
 program that keeps the canonical address of a page, instead of the one in the bar, keeps the map without
 the view. The button gives the right one.
 
@@ -1270,6 +1270,9 @@ place as the link gives it (`extentOnScreen`), before anybody copies one. On a s
 link then gives the same number, by construction and not by luck. Ten views of the published
 layer agreed in every year.
 
+**A map dragged round the world goes back to the first round.** The background repeats and the layers do not, so
+the same place one round further has the islands and no buildings, and its longitude, 360 degrees away, cannot be read from a link.
+
 **What a link does not carry.** The size of the screen, because it cannot be given to another one. The
 other mode's year, which is not on screen. Whether the note or the decades are open. How far the
 squares are faded (§4).
@@ -1279,7 +1282,7 @@ Anything else that cannot be read is left out: a place that is not on the Earth,
 exist, and then its year too, because on another layer it would give a number nobody asked for. A line at
 the top of the panel says that a part of the link could not be read, until the visitor changes something.
 It is one line long, because it pushes down the number and the warning about it. A link in which another program wrote `&amp;` or
-`%26` for "&", or `%3D` for "=", is read as it was. Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
+`%26` for "&", or `%3D` for "=", is read as it was, also when a second one wrote `%25` for "%". Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
 a number, so nothing from an address is written into the page.
 
 **The address is replaced, not added to.** The Back button leaves the map, as before, and coming back
@@ -1298,6 +1301,10 @@ archipelago.
 **The button** is under the chart and says in words what happened, to a screen reader too. Where the browser
 does not let a page copy, the link appears in a field, selected. On the site it gives the canonical address,
 without `www.` and without what other sites add after a "?". While the years are playing, it stops them.
+For a moment after a move, the number is still that of the place before. The button then puts the number of
+the whole islands of the new place there at once, with their names, so that nobody takes a link and the
+number of another place. A browser can answer late whether it copied; if the view has changed by then,
+nothing is said, because it would be about the view before.
 
 ### What to cite
 
