@@ -59,6 +59,8 @@ case "${1:-}" in
       exit 0
     fi
     before=$(now_live)
+    # A repeated job, after one that stopped halfway: the version before is not known any more.
+    [[ $before != "$VERSION" ]] || stop "version $VERSION is live already. Look at the site, and go back by hand if it is wrong."
     # Written first: if the next command fails halfway, the way back is known.
     echo "before=$before" >> "$GITHUB_OUTPUT"
     wrangler versions deploy "$VERSION@100%" --yes --message "$GITHUB_SHA"

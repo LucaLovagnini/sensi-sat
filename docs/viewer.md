@@ -477,6 +477,9 @@ With both files of the building layer there, the same view of Las Palmas in ever
 So no order of upload and deploy shows a wrong number. Data first and the site straight
 after keeps the time short in which the number is for the whole island.
 
+This holds for pages from before 31 December 2026. Later ones read only their own version (next section), so
+their data has to be online first.
+
 ### Each page reads its own version of the data
 <!-- figures: viewer/app.js; scripts/publish.py; viewer/browser/check-site.mjs @ 2026-12-31 -->
 
@@ -514,7 +517,7 @@ in `viewer/`, opens an address in Chromium: sensisat.org, or any other that the 
 laptop and on a phone, in both languages, it opens the seven layers and compares each number with the
 statistics of this checkout, added up in its own way. It has the map count La Graciosa in the real map file,
 follows a link to a view and the copy button, and opens the pages to read. An error in the console is a
-failure. With `--files` the address must also serve exactly the files in that folder. Run it from the commit
+failure. With `--files` the address must also serve exactly the files in that folder, with the headers of its `_headers`. Run it from the commit
 that is online: another version of the data is a failure too.
 
 It tries again for five minutes before it says `WRONG`, because for some minutes after a release one of
@@ -550,7 +553,8 @@ wrangler, at one exact version (`.github/release/package-lock.json`), and `relea
 
 **Two trials** are in the list of "Run workflow", on the Actions page. "A broken map at the test address" must stop at
 `try`. "A failed check of sensisat.org" puts a good version live, also while the switch is off, then says that the check failed, and the
-version before must come back. Both runs end red: that is right.
+version before must come back. Both runs end red: that is right. (The second ends green and does nothing if `main` gets a
+newer commit meanwhile.) After the first, the test address has the broken map until the next run.
 
 ### The version of the data
 <!-- figures: sensisat/data_version.py; scripts/publish.py; scripts/upload_r2.py; measured:the copy of version 2026-12-25 as publish.keep_version writes it, and the seven map files, 2026-12-26; list-price:the 10 GB that R2 stores for free, docs/design/scaling.md §6; measured:HEAD requests against data.sensisat.org, 2026-12-26; external:Cloudflare, "Gradual rollouts" of static assets, read 2026-12-26 @ 2026-12-26 -->
@@ -608,17 +612,21 @@ with the new page, as the browser tests check for the page.
 ### Going back to the release before
 <!-- figures: scripts/upload_r2.py; tests/test_data_version.py @ 2026-12-26 -->
 
-**The pages first.** Each one brings the data of its version with it, so for a visitor of the map this is all:
+**First stop what GitHub makes**, or the next merge brings the wrong pages back: on the
+[Actions page](https://github.com/LucaLovagnini/sensi-sat/actions/workflows/release.yml), cancel the runs of "release" that have not ended, then
+"…", "Disable workflow". Enable it again when the revert (below) is merged, and start it by hand with "Run workflow".
+If a run already says "Bring back the version before", it has gone back by itself.
+
+**Then the pages.** Each one brings the data of its version with it, so for a visitor of the map this is all:
 
 ```bash
 npx wrangler deployments list            # what was live, and when
 npx wrangler rollback <version id>       # the version that was live before
 ```
 
-Always give the version id. Without one, wrangler takes the version that was *uploaded* before the newest, and one
-that was only tried at a test address was uploaded too.
+Always give the version id, and read the list first: after a way back, the one before is the wrong one.
 
-**Then the files at the top** (`index.json`, the catalogue, the statistics), only if the release brought new
+**Last the files at the top** (`index.json`, the catalogue, the statistics), only if the release brought new
 data. People use them directly, and pages from before 31 December 2026 read that `index.json`.
 `upload_r2.py` keeps what it has put online in `releases/`, one folder for each upload, named after the
 moment. The map files are not in it, because they are still on the server.
@@ -646,7 +654,7 @@ the wanted one.
   here: use that folder, if it is the wanted one, with `--allow-index --force`, which replaces what is online.
 - The withdrawn version stays under `versions/`, because someone may have cited it.
 
-Then revert the pull request, and do not publish from `main` until that is merged. The data in
+Then revert the pull request. Until that is merged, do not publish from `main`, and leave the workflow disabled. The data in
 `data/processed` is still the withdrawn one: build the old one again, or put back a copy. **Copy
 `data/processed` before a build that changes the data**, because a source can disappear (issue #58).
 

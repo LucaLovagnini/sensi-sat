@@ -47,7 +47,17 @@ def test_only_three_jobs_have_the_key_and_they_run_wrangler_alone():
         assert "secrets." not in json.dumps([before, last["run"]]), f"{name}: the key is there before the step that needs it"
         assert last["run"] == f".github/release/release.sh {name}"
         [install] = [step["run"] for step in before if "run" in step]
-        assert install.startswith("npm ci --ignore-scripts\n") and "secrets" not in JOBS[name].get("env", {})
+        assert install.startswith("npm ci --ignore-scripts\n")
+        # Nowhere else in the job either: a key in the env of the job would reach every step.
+        assert json.dumps(JOBS[name]).count("secrets.") == json.dumps(last["env"]).count("secrets.") == 2
+    assert "build" not in json.loads(re.sub(r"(?m)^\s*//.*$", "", (ROOT / "wrangler.jsonc").read_text())), \
+        "wrangler would run that command beside the key"
+
+
+def test_no_installed_package_is_in_git():
+    """`git add -A` on a branch whose .gitignore did not name the folder took 593 files, one over GitHub's limit."""
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+    assert tracked and not [path for path in tracked if "node_modules" in path.split("/")]
 
 
 def test_everything_that_runs_beside_the_key_is_one_exact_version():
@@ -153,6 +163,12 @@ def test_going_live_says_first_what_to_go_back_to(release):
     assert (done.code, done.output, done.live) == (0, f"before={OLD}\n", NEW), done.said
     refused = release("live", VERSION=NEW, REFUSED="yes")
     assert (refused.code != 0, refused.output, refused.live) == (True, f"before={OLD}\n", OLD)
+
+
+def test_a_repeated_job_does_not_take_its_own_version_for_the_one_before(release):
+    """Going back to it would change nothing, and say that all is well."""
+    done = release("live", live=NEW, VERSION=NEW)
+    assert (done.code, done.output) == (1, "") and "live already" in done.said
 
 
 def test_an_older_commit_does_not_go_live(release):

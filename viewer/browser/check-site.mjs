@@ -15,11 +15,12 @@
  * IGN, whose maps are the background, is not asked: this answers with a grey picture. Its bad
  * day must not stop a release of ours, and a test should not load its servers.
  */
-import {readFileSync, readdirSync, realpathSync} from 'node:fs';
+import {existsSync, readFileSync, readdirSync, realpathSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {chromium} from 'playwright-core';
 import {signedChange} from '../change.js';
+import {pageAddress} from '../link.js';
 import {numberFormat} from '../number.js';
 import {textsOf} from '../text.js';
 
@@ -39,7 +40,15 @@ const CLOSE = 0.0006;
 const HEADERS = {'User-Agent': 'sensisat-check/1 (+https://sensisat.org)', 'Cache-Control': 'no-cache'};
 
 /** One file, as the server has it now, and not for ever if it does not answer. */
-const ask = (url, method = 'GET') => fetch(url, {method, headers: HEADERS, signal: AbortSignal.timeout(30_000)});
+async function ask(url, method = 'GET') {
+  const answer = await fetch(url, {method, headers: HEADERS, signal: AbortSignal.timeout(30_000)});
+  stayed(url, answer.url);
+  return answer;
+}
+/** An address that only leads to another site would have that one checked in its place. */
+function stayed(from, to) {
+  must(new URL(to).origin === new URL(from).origin, `${from} leads to another site, ${to}`);
+}
 /** Is this number in the text, and not only a part of a longer one? */
 const states = (text, number) => new RegExp(`(?<![\\d.,\u202f])${RegExp.escape(number)}(?![.,]?\\d)`).test(text);
 
@@ -85,6 +94,7 @@ async function visit(browser, address, screen, use) {
     page.on('response', (answer) => answer.status() >= 400 && note(`${answer.status()} ${answer.url()}`, answer.url()));
     const answer = await page.goto(address, {waitUntil: 'load'});
     must(!answer || answer.ok(), `the page answers ${answer?.status()}`);
+    stayed(address, page.url());
     await use(page);
     must(!problems.length, 'the page had problems');
   } catch (error) {
@@ -112,12 +122,19 @@ async function countedOnScreen(page, layer) {
   await message(page);
 }
 
-/** The files that the address serves are the ones in this folder, to the byte. */
+/** The files that the address serves are the ones in this folder, to the byte, and sent as `_headers` says. */
 async function sameFiles(base, folder) {
   const names = readdirSync(folder, {recursive: true, withFileTypes: true})
     .filter((entry) => entry.isFile() && entry.name !== '_headers')
     .map((entry) => `${entry.parentPath}/${entry.name}`.slice(folder.length + 1));
   must(names.includes('index.html'), `${folder} holds no site: run scripts/publish.py first`);
+  // Nobody can ask for that file. A build that changed nothing else would look like the one before.
+  if (existsSync(`${folder}/_headers`)) {
+    const {headers} = await ask(base);
+    for (const [, name, value] of readFileSync(`${folder}/_headers`, 'utf8').matchAll(/^[ \t]+([\w-]+): (.+)$/gm)) {
+      must(headers.get(name) === value.trim(), `the page is not sent with the ${name} of ${folder}/_headers`);
+    }
+  }
   for (const name of names) {
     const answer = await ask(new URL(name, base));
     must(answer.ok, `${name} answers ${answer.status}`);
@@ -175,7 +192,7 @@ async function linkToAView(page, base, visitAgain) {
     await page.locator('#copy-link').click();
     await page.waitForFunction((said) => document.querySelector('#copy-note').textContent === said, textsOf('en').link.copied);
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    must(copied === `${base}${hash}`, `the copied link is ${copied}`);
+    must(copied === `${pageAddress(new URL(base), 'https://sensisat.org/')}${hash}`, `the copied link is ${copied}`);
   }
   await visitAgain(`${base}es/${hash}`, async (spanish) => {
     await countedOnScreen(spanish, 'buildings-dated');
@@ -241,7 +258,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const {values, positionals} = parseArgs({allowPositionals: true, options: {files: {type: 'string'}, minutes: {type: 'string', default: '5'}}});
   const [address] = positionals, minutes = Number(values.minutes || NaN);
   // Nothing is assumed: a script whose variable is empty must not try another site, or less of it.
-  if (positionals.length !== 1 || !/^https?:\/\/\w/.test(address) || values.files === '' || !(minutes >= 0)) {
+  if (positionals.length !== 1 || !/^(https:\/\/\w|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(address) || values.files === '' || !(minutes >= 0)) {
     console.error('npm run check:site -- <address> [--files <folder>] [--minutes <number>]');
     process.exit(2);
   }

@@ -5,6 +5,7 @@
 import test, {after, before} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import http from 'node:http';
 import {mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -74,7 +75,7 @@ test('the site reads the data of its own version, also when a newer one is onlin
 
 test('where its version is not online, the site says so, and shows no numbers of another one', async () => {
   const {top} = await indexes();
-  const gone = [/^console: Failed to load resource: [^]*404/, /^console: Error: no catalogue found in/];
+  const gone = [/^console: Failed to load resource: [^]*404/, /^console: Error(: no catalogue found in| \()/];      // Firefox says less
   await asTheSite({'/index.json': top, '/catalog.json': {links: []}}, async (page, asked) => {
     await page.waitForFunction((said) => document.querySelector('#map-message').textContent.includes(said), textsOf('en').problems.data);
     assert.equal(await page.locator('#readout').innerText(), '');
@@ -112,6 +113,10 @@ test('the check passes a site with nothing wrong, and waits for a server that st
       writeFileSync(join(folder, name), Buffer.from(await (await fetch(`${address()}/${name}`)).arrayBuffer()));
     }
     const built = readFileSync(script);
+    const headers = readFileSync(new URL('../_headers', import.meta.url), 'utf8');
+    writeFileSync(join(folder, '_headers'), headers);               // the invented site sends only one of them
+    assert.match((await check({files: folder})).said, /not sent with the X-Content-Type-Options of/);
+    writeFileSync(join(folder, '_headers'), headers.replace(/^ {2}(?!Content-Security).*$/gm, ''));
     writeFileSync(script, 'of another release');
     const never = await check({files: folder});
     assert.equal(never.right, false);
@@ -128,12 +133,24 @@ test('the check passes a site with nothing wrong, and waits for a server that st
   }
 });
 
+test('an address that only leads to another site is not checked in its place', async () => {
+  const other = http.createServer((request, response) => response.writeHead(302, {Location: address() + request.url}).end());
+  await new Promise((done) => other.listen(0, '127.0.0.1', done));
+  try {
+    const said = [];
+    assert.equal(await checkSite(`http://127.0.0.1:${other.address().port}`, {minutes: 0, island: null, say: (line) => said.push(line)}), false);
+    assert.match(said.join(), /leads to another site/);
+  } finally {
+    other.close();
+  }
+});
+
 test('the check, started without an address or with an empty value, refuses and tries nothing', () => {
   const script = fileURLToPath(new URL('check-site.mjs', import.meta.url)), folder = mkdtempSync(join(tmpdir(), 'sensisat-'));
   const link = join(folder, 'link.mjs');
   try {
     symlinkSync(script, link);
-    for (const [file, ...values] of [[script], [link], [script, ''], [script, 'sensisat.org'], [script, address(), '--files', ''],
+    for (const [file, ...values] of [[script], [link], [script, ''], [script, 'sensisat.org'], [script, 'http://sensisat.org'], [script, address(), '--files', ''],
                                      [script, address(), '--minutes', '']]) {
       const {status, stderr} = spawnSync(process.execPath, [file, ...values], {encoding: 'utf8', timeout: 20_000});
       assert.deepEqual([status, /npm run check:site -- <address>/.test(stderr)], [2, true], values.join(' '));
