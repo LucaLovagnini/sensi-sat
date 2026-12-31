@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import os
 import pkgutil
@@ -63,7 +64,17 @@ def test_nothing_in_the_repository_can_be_written_from_the_toy(toy, tmp_path):
         (tmp_path / "x").write_bytes(b"x")
         with pytest.raises(PermissionError, match="would have changed"):
             change()
-    assert picture.read_bytes() == real
+    assert picture.read_bytes() == real and len(toy.refused) == 6
+    toy.refused.clear()
+
+
+def test_a_refusal_that_a_script_swallowed_fails_the_test(_toy_files, tmp_path):
+    """"! drawing failed: PermissionError", and on it goes, as if nothing had been tried."""
+    with pytest.raises(AssertionError, match="not noticed by the test: .*zz_new"):
+        with pytest.MonkeyPatch.context() as patch, installed(_toy_files, tmp_path, patch):
+            with contextlib.suppress(Exception):
+                (config.ROOT / "zz_new").write_text("x")
+    assert not (config.ROOT / "zz_new").exists()
 
 
 @pytest.fixture
@@ -90,6 +101,7 @@ def test_a_whole_folder_is_judged_by_its_own_place(folder_of_ours, toy, tmp_path
     with pytest.raises(PermissionError, match="would have changed"):
         shutil.rmtree(folder_of_ours)
     assert (folder_of_ours / "x").read_text() == "x"
+    toy.refused.clear()
 
 
 def test_a_link_to_a_file_of_the_repository_changes_nothing_there(toy, tmp_path):
@@ -98,6 +110,7 @@ def test_a_link_to_a_file_of_the_repository_changes_nothing_there(toy, tmp_path)
     for link in (os.symlink, os.link):
         with pytest.raises(PermissionError, match="would have changed"):
             link(tmp_path / "link", config.ROOT / "zz_link")
+    toy.refused.clear()
 
 
 def test_what_a_failed_script_said_is_not_lost(toy, monkeypatch, capsys):

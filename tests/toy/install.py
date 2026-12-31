@@ -75,7 +75,7 @@ def installed(made: Toy, folder: Path, patch: pytest.MonkeyPatch):
     known = set(sys.modules)
     try:
         toy = install(made, folder, patch)
-        with repository_is_read_only():
+        with repository_is_read_only() as toy.refused:
             yield toy
     finally:
         forget_scripts(known)

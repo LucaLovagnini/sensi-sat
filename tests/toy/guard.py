@@ -23,7 +23,7 @@ _CHANGES = {"os.remove": [(0, 1)], "os.rmdir": [(0, 1)], "os.mkdir": [(0, 2)], "
             "os.rename": [(0, 2), (1, 3)], "os.link": [(1, 3)], "os.symlink": [(1, 2)],
             # It deletes by names inside open folders, which say nothing. This one says which folder.
             "shutil.rmtree": [(0, 1)]}
-_state = {"on": False, "installed": False}
+_state = {"on": False, "installed": False, "attempts": []}
 
 
 def _refused(path) -> bool:
@@ -44,17 +44,21 @@ def _hook(event: str, args: tuple) -> None:
                  if folder is None or args[folder] in (None, -1) or os.path.isabs(args[path])]
     for path in paths:
         if _refused(path):
+            _state["attempts"].append(f"{event}: {os.fsdecode(path)}")
             raise PermissionError(errno.EPERM, f"a test on the toy archipelago would have changed it ({event})",
                                   os.fsdecode(path))
 
 
 @contextmanager
 def repository_is_read_only():
+    """Gives the list of what was refused. One that is still in it at the end fails the test: many of
+    the scripts catch every error, say "failed" and go on. A test that tries on purpose empties it."""
     if not _state["installed"]:
         sys.addaudithook(_hook)                             # for good: Python cannot take one away
         _state["installed"] = True
-    _state["on"] = True
+    _state["on"], _state["attempts"] = True, []
     try:
-        yield
+        yield _state["attempts"]
     finally:
         _state["on"] = False
+    assert not _state["attempts"], f"refused on the toy, and not noticed by the test: {_state['attempts']}"
