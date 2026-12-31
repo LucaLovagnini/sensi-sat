@@ -27,7 +27,8 @@ from pyproj import Transformer
 from shapely.geometry import Polygon, box, mapping
 from shapely.ops import transform as project
 
-from sensisat.config import ROOT
+from sensisat.config import ISLAND_BBOX, ROOT
+from sensisat.datasets import wsf
 
 from . import make as plan
 
@@ -159,6 +160,17 @@ def paint(path: Path, island: str, cells: dict[plan.Patch, int]) -> None:
             c0, c1 = (max(0, round((x - t.c) / t.a)) for x in (west, east))
             data[r0:r1, c0:c1] = value
         file.write(data, 1)
+
+
+def see_evolution(toy, years: dict[str, dict[plan.Patch, int]]) -> None:
+    """WSF Evolution with other settlements than the toy's: {island: {patch: year first seen}}."""
+    folder = toy.raw / "wsf_evolution"
+    for island, tiles in ((GC, "-16"), ("Lanzarote", "-14")):
+        wsf.fetch_tiles("wsf_evolution", ISLAND_BBOX[island], quiet=True)
+        for path in folder.glob(f"*_{tiles}_*.tif"):
+            paint(path, island, {plan.Patch(0, 225, 0, 225): 0, **years.get(island, {})})
+            if tiles == "-14":
+                paint(path, "La Graciosa", years.get("La Graciosa", {}))
 
 
 def published(path: Path, cells: dict[str, dict[plan.Patch, int]], parts: int = 1, dtype: str = "uint8") -> Path:
