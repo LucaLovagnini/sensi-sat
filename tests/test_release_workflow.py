@@ -103,7 +103,9 @@ def test_the_trials_are_named_alike_everywhere():
 
 WRANGLER = """#!/bin/bash
 echo "$*" >> "$HERE/asked"
-if [ -n "$REFUSED" ] && [[ "$*" == "$REFUSED"* ]]; then cat "$HERE/refusal" >&2; exit 1; fi
+if [ -n "$REFUSED" ] && [[ "$*" == "$REFUSED"* ]] && [ "$(grep -c "^$REFUSED" "$HERE/asked")" -le "${TIMES:-99}" ]; then
+  cat "$HERE/refusal" >&2; exit 1
+fi
 echo "logged in to $ACCOUNT" >&2
 case "$*" in
   "deployments status --json") echo "{\\"annotations\\": {\\"workers/message\\": \\"$MESSAGE\\"}, \\"author_email\\": \\"$ACCOUNT\\", \\"versions\\": [$(cat "$HERE/live")]}" ;;
@@ -189,9 +191,15 @@ def test_going_live_says_first_what_to_go_back_to(release):
 def test_a_repeated_job_does_not_take_its_own_version_for_the_one_before(release):
     """Going back to it would change nothing, and say that all is well."""
     for settings, why in (({"live": NEW}, f"had {OLD} when this release started"),
-                          ({"live": OTHER, "LIVE": OTHER, "MESSAGE": "abc"}, "This commit is live already")):
+                          ({"live": OTHER, "LIVE": OTHER, "MESSAGE": "abc", "GITHUB_RUN_ATTEMPT": "2"}, "go back by hand")):
         done = release("live", VERSION=NEW, **settings)
         assert (done.code, done.output) == (1, "") and why in done.said and "versions deploy" not in done.asked
+
+
+def test_a_release_of_what_is_live_already_ends_in_green_and_changes_nothing(release):
+    done = release("live", VERSION=NEW, MESSAGE="abc")
+    assert (done.code, done.output, done.live) == (0, "", OLD) and "Nothing to do" in done.said
+    assert "versions deploy" not in done.asked
 
 
 def test_the_trial_of_the_way_back_works_with_the_commit_that_is_live(release):
@@ -286,3 +294,17 @@ def test_a_trial_takes_the_place_of_no_release():
     assert f"{trial}format('trial: {{0}}', inputs.trial)" in WORKFLOW["run-name"]        # release.sh looks for "trial:"
     assert not WORKFLOW["concurrency"]["cancel-in-progress"]
     assert not [name for name, job in JOBS.items() if "write" in job.get("permissions", {}).values()]
+
+
+@pytest.mark.parametrize("step", ["deployments status", "versions deploy"])
+def test_going_back_is_tried_more_than_once(release, step):
+    done = release("back", live=NEW, VERSION=NEW, BEFORE=OLD, REFUSED=step, TIMES="2")
+    assert (done.code, done.live) == (0, OLD) and f"Went back: sensisat.org has version {OLD} again" in done.said, done.said
+
+
+@pytest.mark.parametrize("step, live", [("deployments status", "a version that Cloudflare does not name"), ("versions deploy", NEW)])
+def test_a_way_back_that_never_works_says_what_is_live_and_what_to_type(release, step, live):
+    done = release("back", live=NEW, VERSION=NEW, BEFORE=OLD, REFUSED=step)
+    assert (done.code, done.live) == (1, NEW) and "Went back" not in done.said
+    assert f"COULD NOT GO BACK. sensisat.org has {live}; the version that failed is {NEW}." in done.said
+    assert f"npx wrangler versions deploy {OLD}@100% --yes" in done.said

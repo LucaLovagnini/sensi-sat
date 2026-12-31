@@ -559,7 +559,8 @@ account, because wrangler reads the name of the workers.dev address. The log of 
 the pages for visitors outside the EU, our Content Security Policy blocks it, and the check fails on the error in the console.
 
 **A merge can lose its release**, because GitHub keeps one waiting run. While a release waits, do not use "Re-run" on an old run: it
-takes the place of the one that waits. The old run then ends red and says so. Start "Run workflow" on `main`.
+takes the place of the one that waits. The old run then ends red and says so. Start "Run workflow" on `main`. **Never re-run a run from before the release job "turn"
+existed** (before the merge of `feat/go-live`, 31 December 2026): GitHub runs the old workflow again, without these rules.
 
 **Two trials** are in the list of "Run workflow", on the Actions page. "A broken map at the test address" must stop at
 `try`. "A failed check of sensisat.org" puts a good version live, also while the switch is off, then says that the check failed, and the
@@ -628,7 +629,8 @@ with the new page, as the browser tests check for the page.
 "release" that have not ended. Enable it again when the revert (below) is merged, and start it by hand with "Run workflow".
 It has gone back by itself only if the job "Bring back the version before" is green **and** the summary of the run
 says "Went back: sensisat.org has version … again". GitHub lists that job in every run, also when it was skipped or failed.
-If it failed, do not use "Re-run all jobs": the wrong version is live, and that run refuses to go on. Go back by hand.
+If it failed, do not use "Re-run all jobs": the wrong version is live, and that run refuses to go on. Go back by hand: the summary has the command. A new "Run workflow" on a commit that is live
+already ends green and changes nothing, so it does not say that the site is right.
 
 **Then the pages.** Each one brings the data of its version with it, so for a visitor of the map this is all:
 

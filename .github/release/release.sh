@@ -124,8 +124,12 @@ case "${1:-}" in
     # very commit, and it must not become the one to go back to. The trial of the way back is made
     # with the commit that is live, after somebody has seen that it is right.
     commit=$(quietly deployments status --json | jq -r '.annotations["workers/message"] // ""')
-    [[ $commit != "$GITHUB_SHA" || ${TRIAL:-} == "a failed check of sensisat.org" ]] \
-      || stop "This commit is live already, as version $before, and nothing was changed. If the site is wrong, go back by hand."
+    if [[ $commit == "$GITHUB_SHA" && ${TRIAL:-} != "a failed check of sensisat.org" ]]; then
+      already="This commit is live already, as version $before, and nothing was changed."
+      (( ${GITHUB_RUN_ATTEMPT:-1} == 1 )) || stop "$already If the run before could not go back, sensisat.org is still wrong: go back by hand."
+      say "$already Nothing to do."
+      exit 0
+    fi
     # Written first: if the next command fails halfway, the way back is known.
     echo "before=$before" >> "$GITHUB_OUTPUT"
     quietly versions deploy "$VERSION@100%" --yes --message "$GITHUB_SHA" > /dev/null
@@ -134,16 +138,26 @@ case "${1:-}" in
 
   back)
     is_version "$BEFORE" || stop "no version to go back to: $BEFORE"
-    now=$(now_live)
-    if [[ $now == "$BEFORE" ]]; then
-      say "sensisat.org has the version before, $BEFORE. Nothing to do."
-    elif [[ $now == "$VERSION" ]]; then
-      # Not `wrangler rollback`: this is the command that has just worked with this key.
-      quietly versions deploy "$BEFORE@100%" --yes --message "back from $GITHUB_SHA" > /dev/null
-      say "Went back: sensisat.org has version $BEFORE again."
-    else
-      stop "sensisat.org has version $now, which this release did not put there. Somebody has to look."
-    fi
+    # More than once: until this works, visitors have a version that failed its check.
+    told=""
+    for _ in 1 2 3 4 5 6; do
+      now=$(now_live) || now="a version that Cloudflare does not name"
+      if [[ $now == "$BEFORE" ]]; then
+        if [[ $told ]]; then say "Went back: sensisat.org has version $BEFORE again."
+        else say "sensisat.org has the version before, $BEFORE. Nothing to do."; fi
+        exit 0
+      elif [[ $now == "$VERSION" ]]; then
+        # Not `wrangler rollback`: this is the command that has just worked with this key.
+        if quietly versions deploy "$BEFORE@100%" --yes --message "back from $GITHUB_SHA" > /dev/null; then
+          told=yes
+          continue                                 # and read at once whether it is so
+        fi
+      elif is_version "$now"; then
+        stop "sensisat.org has version $now, which this release did not put there. Somebody has to look."
+      fi
+      sleep "${PAUSE:-20}"
+    done
+    stop "COULD NOT GO BACK. sensisat.org has $now; the version that failed is $VERSION. Go back by hand: npx wrangler versions deploy $BEFORE@100% --yes"
     ;;
 
   *) stop "release.sh turn | upload | tests | live | back" ;;
