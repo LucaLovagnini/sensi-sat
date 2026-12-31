@@ -474,15 +474,13 @@ def toy(_toy_files, tmp_path, monkeypatch: pytest.MonkeyPatch):
     """The package at work on three invented islands (tests/toy): `raw`, `zones` and `processed`
     are its folders, `figures` is where the scripts write their evidence, `server` answers for
     every producer, `clock` is the time it waits by, and `run` runs a script."""
-    from toy.install import install
+    from toy.install import clear_caches, install
     from toy.run_script import forget_scripts
-
-    from sensisat.datasets import wsf_tracker
 
     known = set(sys.modules)
     yield install(_toy_files, tmp_path, monkeypatch)
     forget_scripts(known)
-    wsf_tracker._island.cache_clear()            # or the next test would read this one's islands
+    clear_caches()                               # or the next test would read this one's islands
 
 @pytest.fixture
 def tiny_transform():
