@@ -462,3 +462,17 @@ def test_the_build_refuses_to_size_another_tree_with_the_real_index(tmp_path):
     with pytest.raises(ValueError, match="index_bytes"):
         build.write_sizes(tmp_path)
     assert not (tmp_path / "statistics").exists()
+
+
+@pytest.mark.parametrize("installed, told", [(True, "9.9"), (False, "0.1.0")])
+def test_the_version_is_known_whether_or_not_the_package_is_installed(monkeypatch, installed, told):
+    """GitHub installs it and a plain copy does not. With only one of the two tested, the coverage
+    was two lines lower there, enough to be under its floor."""
+    from importlib import metadata
+
+    def version(name):
+        if not installed:
+            raise metadata.PackageNotFoundError(name)
+        return "9.9"
+    monkeypatch.setattr(metadata, "version", version)
+    assert catalog._version() == told
