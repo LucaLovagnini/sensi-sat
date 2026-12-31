@@ -260,6 +260,33 @@ def test_a_refused_file_is_accepted_after_somebody_has_looked(saving, capsys):
     assert saving.run() == 1
 
 
+def test_an_accepting_run_that_was_stopped_says_how_to_go_on(saving, monkeypatch, capsys):
+    """Stopped when the files had their names and SOURCE.json was not there: the same command names a file
+    that is gone. The run without the option prints one that works, and the producer is not needed."""
+    import shlex
+
+    from sensisat import download
+
+    def command() -> list[str]:
+        return shlex.split(capsys.readouterr().out.splitlines()[-1])[2:]
+
+    def stop(*args):
+        raise KeyboardInterrupt
+    saving.theirs["El Hierro"][block("El Hierro", (1, 1))] = 0
+    assert saving.run() == 1
+    first = command()
+    saving.deleted()
+    with monkeypatch.context() as broken:
+        broken.setattr(download, "_record", stop)
+        with pytest.raises(KeyboardInterrupt):
+            saving.run(*first)
+    with pytest.raises(SystemExit):
+        saving.run(*first)
+    assert "run this without --accept-refused" in capsys.readouterr().err
+    assert saving.run() == 1
+    assert saving.run(*command()) == 0 and set(files(saving.folder)) == WHOLE
+
+
 def test_a_release_that_ends_too_early_can_be_accepted_with_a_hole_in_it(saving, capsys):
     """Two refusals one after the other: the second command names the file of the first again."""
     import shlex

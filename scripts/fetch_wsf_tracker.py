@@ -173,7 +173,8 @@ def accepted_files(names: list[str], release: str, error) -> dict[str, Path]:
         island = next((i for i in ISLAND_BBOX if file.parent == (path := wt.island_path(i, release)).parent.resolve()
                        and (file.name == path.name or file.name.startswith(path.name + REFUSED))), None)
         if island is None or not file.exists():
-            error(f"{file} is not a refused file of {release}")
+            error(f"{file} is not a refused file of {release}. If an accepting run was stopped, it may have its own "
+                  "name already: run this without --accept-refused, which says what to do")
         path = wt.island_path(island, release)
         if island in chosen or (file.name != path.name and path.exists()):
             error(f"there is more than one file for {island}: {file} and {chosen.get(island, path)}")
