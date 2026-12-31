@@ -1775,7 +1775,7 @@ for (const [name, screen] of both({'a phone': PHONE})) {
 
 test('for the keyboard and a screen reader the chart is a picture, and the slider the only control of the year', () => openMap(DESKTOP, async (page) => {
   await page.mouse.move(...await onChart(page, 1960));       // with the year of the mouse written in it
-  assert.equal(await page.getByRole('slider').count(), 1);
+  assert.deepEqual(await page.getByRole('slider').evaluateAll((all) => all.map(({id}) => id)), ['fade', 'year']);
   assert.equal(await page.locator('#growth-curve').getAttribute('role'), 'img');
   assert.equal(await page.locator('#growth-curve :is(a, button, input, [tabindex], [role], [aria-live])').count(), 0);
   assert.equal(await page.locator('#growth-pointed').evaluate((e) => Boolean(e.closest('[role=img]'))), true);

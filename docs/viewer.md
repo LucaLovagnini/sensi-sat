@@ -167,9 +167,10 @@ over, or when another year or layer is chosen. A screen reader is told nothing, 
 
 **Nothing moves when it lights up.** The warning of a round year has more lines than that of the
 years between, and from 1981 there is none, so the legend and the chart used to jump at each of them.
-Now the warning takes the room of its longest text the first time it is needed, on a year up to 1980 or
-when Play is pressed, and keeps it until another layer is chosen. Not from the start: as the map opens,
-that room would push the legend out of sight on a low phone, and the chart on a laptop (§9). `style.css`
+Now the warning takes the room of its longest text the first time it is needed, when a visitor moves the
+year to or from one up to 1980 or presses Play, and keeps it until another layer is chosen. Not before: as
+the map or "Added since" opens, that room would push the legend out of sight on a low phone and on a large
+desktop, and the chart on a laptop (§9). `style.css`
 draws that text unseen behind the one on show, so the room is right in every language, width and font.
 The room comes under the slider and Play, so it moves neither while a finger is on it.
 

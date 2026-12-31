@@ -1068,14 +1068,15 @@ function precisionNote() {
 
 /**
  * Write that warning. On the building layer it takes the room of its longest text (style.css draws
- * `data-room`, unseen) from the first time it is needed, or the legend and the chart would jump at
- * every year that has more to say, or less. Not before: as the map opens, that room is the legend's.
+ * `data-room`, unseen) from when the year first changes and there is a warning before or after, or the
+ * legend and the chart would jump at every year that has more to say, or less. Not before: as the
+ * map or "Added since" opens, that room is the legend's.
  */
-function showPrecision() {
-  const note = el('precision-note');
+function showPrecision({opening = false} = {}) {
+  const note = el('precision-note'), had = note.textContent;
   note.textContent = precisionNote();
   if (state.layer !== 'buildings-dated') delete note.dataset.room;
-  else if (state.playing || note.textContent) note.dataset.room = T.precision.roundYear(CADASTRE_BUCKETED_UNTIL);
+  else if (!opening && (state.playing || had || note.textContent)) note.dataset.room = T.precision.roundYear(CADASTRE_BUCKETED_UNTIL);
 }
 
 /** The year or epoch "Added since" counts from, as the reader should see it named. */
@@ -1610,7 +1611,7 @@ function syncTimeControls() {
   // Before the early return, so a layer without a slider does not keep the previous
   // layer's "Added since" note, or its warning, in the (hidden) controls.
   el('mode-note').innerHTML = modeNote();
-  showPrecision();
+  showPrecision({opening: true});
   if (!timed) { renderLegend(); return; }
 
   const slider = el('year');
