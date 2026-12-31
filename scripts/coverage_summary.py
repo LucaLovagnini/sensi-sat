@@ -54,7 +54,8 @@ MAP_FILES = ROOT / "data" / "processed" / "buildings-dated"
 NAMES = {"python": "Python", "map": "Map"}
 #: How far under the measured figure --set-floor puts the floor, in points. Python's
 #: tests run the same lines each time and on every machine. What a page runs can depend
-#: on the machine: on its letters, which decide what has room, and on its speed.
+#: on the machine: on its letters, which decide what has room, and on its speed. In three
+#: runs of the same code the figure moved by 1 line of 1,999.
 MARGIN = {"python": 0.0, "map": 0.5}
 
 #: What one language's report says: lines and branches as (covered, total), and the

@@ -1,0 +1,8 @@
+{
+  "name": "sensisat-release",
+  "private": true,
+  "description": "The one program that runs beside the Cloudflare key (release.yml), at one exact version, with the digest of every package in package-lock.json",
+  "dependencies": {
+    "wrangler": "4.135.0"
+  }
+}

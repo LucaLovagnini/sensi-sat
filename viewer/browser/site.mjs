@@ -19,6 +19,7 @@ import * as playwright from 'playwright-core';
 import {writeArrayBuffer} from 'geotiff';
 import {textsOf} from '../text.js';
 import * as coverage from './coverage.mjs';
+import {BASEMAPS, GREY} from './check-site.mjs';
 
 const viewer = new URL('../', import.meta.url);
 const read = (url) => readFileSync(fileURLToPath(url));
@@ -71,9 +72,11 @@ for (const [id, islands] of Object.entries(statistics)) {
 }
 // The ground a pixel covers. Its size also sets how wide a view is still counted (budgetBlock
 // in count.js): with half a pixel of the site, a town is, and three islands together are not.
-files.set('/data/index.json', Buffer.from(JSON.stringify({
-  version: '2000-01-02', layers, ground_area: {lat0: 27.5, step: 2.1, pixel_deg: 180 / 4007501.6686, values: [22.1, 21.7]},
+/** Give the data a version. It is not the one of this checkout unless a test says so, to see whose name the map shows. */
+export const publishAs = (version) => files.set('/data/index.json', Buffer.from(JSON.stringify({
+  version, layers, ground_area: {lat0: 27.5, step: 2.1, pixel_deg: 180 / 4007501.6686, values: [22.1, 21.7]},
 })));
+publishAs('2000-01-02');
 
 /** The km² of one layer that the map must show: every island's last total up to `key`. */
 export function publishedTotal(id, series, key) {
@@ -135,9 +138,6 @@ const server = http.createServer((request, response) => {
 
 /* ------------------------------------------------------------------- the browser */
 
-const BASEMAPS = ['www.ign.es'];
-const GREY = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4ceIsAAS5Al5VkNNHAAAAAElFTkSuQmCC', 'base64');
-
 /** CI runs Chromium. The others, for a check by hand: `SENSISAT_BROWSER=webkit npm run test:browser`. */
 export const ENGINE = process.env.SENSISAT_BROWSER || 'chromium';
 
@@ -145,6 +145,8 @@ export const ENGINE = process.env.SENSISAT_BROWSER || 'chromium';
 const BEFORE = 'ea2f64a';
 
 let browser, origin;
+/** Where the site of this file is, for a test that opens it in another way. */
+export const address = () => origin;
 
 export async function start() {
   if (!existsSync(new URL('app.bundle.js', viewer))) {
@@ -172,7 +174,7 @@ export async function stop() {
  * where they can be, and say in the console that there is none. Each message whole, as the
  * browsers write it: of the last one, Firefox says only "Error".
  */
-const LIST = String.raw`(http://127\.0\.0\.1:\d+/data(/processed)?|https://data\.sensisat\.org)/(index|catalog)\.json`;
+const LIST = String.raw`(http://127\.0\.0\.1:\d+/data(/processed)?|https://data\.sensisat\.org/versions/[\d-]+)/(index|catalog)\.json`;
 const NO_DATA = [
   String.raw`a request to another machine: ${LIST}`,
   String.raw`console: Failed to load resource: net::ERR_FAILED \(${LIST}\)`,
