@@ -197,7 +197,8 @@ These each cost real time to find. Read before touching the data code.
    GeoTIFF fails `rio cogeo validate --strict`.
 7. **The 2015/2016 seam is declared, never blended.** Measured on the two source
    products, the masked 10 m Tracker baseline reads 28–52 % less than WSF Evolution's
-   30 m map (26–52 % in M0, on a release that no longer exists), because the method changed. On the published layers it shows as
+   30 m map on the five largest islands (26–52 % in M0, on a release that no longer exists), because
+   the method changed. On the published layers it shows as
    era-a's undated class, not as a drop. See `docs/design/seam-harmonization.md`.
 8. **Greenhouses read as buildings to radar.** WSF Tracker flags 69 % of Gran
    Canaria's greenhouse parcels as built-up (72 % in M0). They are masked out of the urban
