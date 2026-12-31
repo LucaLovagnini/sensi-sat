@@ -52,10 +52,10 @@ export default {
       legendUndated: 'En el Catastro, sin año. Puede que algunos no sean edificios',
       // en 24a37f9f 660cd344: (year) => `Built or comprehensively rebuilt after ${year}`
       legendAfter: (year) => `Construido o rehabilitado integralmente después de ${year}`,
-      // en 78566b16 7604030c: (year) => `Showing only what was built or comprehensively rebuilt after ${year}.`
-      onlyAfter: (year) => `Solo se muestra lo que se construyó o se rehabilitó integralmente después de ${year}.`,
-      // en b59c9ab6 588671df: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).'
-      sinceNote: 'Una parte no es terreno nuevo: un edificio rehabilitado integralmente recibe otro año (<a href="about-the-data.html#accuracy">Sobre los datos</a>).',
+      // en d994e70c 007134de: (year) => `Only what was built or comprehensively rebuilt after ${year}.`
+      onlyAfter: (year) => `Solo lo construido o rehabilitado integralmente después de ${year}.`,
+      // en 25dc4515 c8d5a983: 'Red does not mean the land was empty before: some of these buildings replaced an older one, and a rebuilt one takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).'
+      sinceNote: 'El rojo no significa que antes el terreno estuviera vacío: algunos de estos edificios sustituyeron a otro más antiguo, y uno rehabilitado integralmente recibe otro año (<a href="about-the-data.html#accuracy">Sobre los datos</a>).',
       // en 37ab8746 58d9c2f7: ({year, where, undated}) => clauses( `buildings built or comprehensively rebuilt by ${year}, ${where}`, undated && `plus ${undated} km² of outlines without a year`)
       areaBy: ({year, where, undated}) => clauses(
         `edificios construidos o rehabilitados integralmente hasta ${year}, ${where}`,

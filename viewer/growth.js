@@ -139,3 +139,11 @@ export function curveSvg({from, to, total, at, band, line}, year, since) {
     // A line of no length with round ends: a dot that stays round in a stretched box.
     + `<path class="dot" d="${path([now, now])}"/>`;
 }
+
+/**
+ * The year under a finger or the mouse, `x` from the left end of the chart: the nearest one, and
+ * past an end the year of that end. The other way round of where curveSvg draws a year.
+ */
+export function yearAt(x, width, {from, to}) {
+  return from + Math.round((to - from) * Math.min(1, Math.max(0, x / width)));
+}

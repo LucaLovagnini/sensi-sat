@@ -179,7 +179,7 @@ const NO_DATA = [
   String.raw`a request to another machine: ${LIST}`,
   String.raw`console: Failed to load resource: net::ERR_FAILED \(${LIST}\)`,
   String.raw`console: \[JavaScript Error: "Cross-Origin Request Blocked: [^"]* at ${LIST}\. \(Reason: [^"]*"\] \(\)`,
-  String.raw`console: Error(: no catalogue found in [^]*)? \(http://127\.0\.0\.1:\d+/app\.bundle\.js\)`,
+  String.raw`console: Error(: (no catalogue found in|no se encontró ningún catálogo en) [^]*)? \(http://127\.0\.0\.1:\d+/app\.bundle\.js\)`,
 ].map((message) => new RegExp(`^${message}$`));
 
 /**

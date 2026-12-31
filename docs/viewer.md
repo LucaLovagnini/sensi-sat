@@ -122,6 +122,7 @@ the real host must provide, and every static host we would use (Cloudflare's R2 
 storage, S3 + CloudFront, GitHub Pages) provides it.
 
 ## 4. What the viewer shows
+<!-- figures: viewer/app.js @ 2026-12-26 -->
 
 All seven layers over the whole archipelago, each drawn from its single mosaic, and
 nothing hard-coded: the layer picker is populated by what the catalogue actually
@@ -141,9 +142,12 @@ description of each layer), which is slower but never stale (CLAUDE.md #20).
 That sentence is shown on `settlement-era-a` only, the layer it was measured on.
 It used to appear on every timed layer, including the cadastre, where it is not
 true: there the same island and years give two maps that do not look alike
-(issue #30). The cadastre's own "added since" note says instead that some of what
-it colours is renovation: its year means "built or comprehensively rebuilt". The
-mode is not offered on the GHSL trend layer, whose map does not draw it, and every
+(issue #30). The cadastre's own "added since" note says instead that red
+does not mean the land was empty before: some of these buildings replaced an older one, and
+a rebuilt one takes a new year. Without it, a building under a red square in an old
+photograph looks like a mistake (issue #113). The panel does not
+repeat it in "State at year", where the list under the chart says that demolished buildings
+are missing. The mode is not offered on the GHSL trend layer, whose map does not draw it, and every
 layer opens in "State at year".
 
 **The round button plays the years**, and goes round again after the last one. While they play it
@@ -151,6 +155,48 @@ is called "Stop", and its picture and its name change in one step (`setPlaying` 
 Moving the slider does not stop it: the years play on from there. Another layer does, because it
 opens on a year of its own, and some layers have no button to stop it with. A screen reader is
 not given the years that go by (`aria-live`), only the one where it stops.
+
+**Play waits at ten round years on purpose, and shows it** (issue #108). The years the register rounded
+to (`docs/data-evaluation.md` §10) add many buildings at once, which looks like a building boom that never
+was. So Play stays 1.5 s on each of them, time to read the warning under the number, and 0.13 s on any
+other year. While it waits, the year and the warning light up: a frame and a pale tint come and go in
+that time. The frame is there so that it is not said by colour alone, and it is what high contrast
+leaves. The letters keep their colour, so they are as easy to read at every moment. A visitor who has asked for less movement gets
+the frame and the tint at once, without the animation. It ends when Play is stopped, when the wait is
+over, or when another year or layer is chosen. A screen reader is told nothing, as of the years that go by.
+
+**Nothing moves when it lights up.** The warning of a round year has more lines than that of the
+years between, and from 1981 there is none, so the legend and the chart used to jump at each of them.
+Now the warning takes the room of its longest text the first time it is needed, when a visitor moves the
+year to or from one up to 1980 or presses Play, and keeps it until another layer is chosen. Not before: as
+the map or "Added since" opens, that room would push the legend out of sight on a low phone and on a large
+desktop, and the chart on a laptop (§9). `style.css`
+draws that text unseen behind the one on show, so the room is right in every language, width and font.
+The room comes under the slider and Play, so it moves neither while a finger is on it.
+
+**Pressing Play scrolls the panel as far as the warning needs**, because on a low phone it is below the
+edge, but never so far that the year and the button are out of sight. The panel moves only once the finger
+is lifted. The button is then higher, so on those phones a second press on the same spot does not stop the years.
+
+**"Layer opacity", a slider under the background buttons, fades the coloured squares**, so that
+the photograph under them can be seen (issue #113). It is one rule for every layer and
+background: `strength()` in `app.js` turns it into the opacity of the layer, and whatever draws
+a layer must ask it. It reads nothing from the file and changes no number, and the legend keeps
+its full colours. Its lowest value, `min` in `index.html`, is not zero: a layer that is gone
+would seem to be missing. It is one lowest value for all the layers, and it is chosen for the
+photograph. The palest squares, such as ground that is hardly sealed, are close to invisible
+there, as they are pale at full strength too. The setting stays when the layer or the background
+changes. A link does not carry it, and opening one puts it back, so that whoever opens a link
+sees the colours of the legend. It is `hidden` in the page and `showLayer` shows it, so nobody
+can move it while nothing answers: before the data has come, without WebGL, or in the minutes
+after a release when a browser can have the new page and the script before it. The slider stands
+above the note about the photograph, whose length changes with the year: below it, Play would
+move it under the finger.
+
+The panel has no room to spare, and nothing may leave the screen for this slider: so "View" and
+"Period" stand beside their buttons, as on a phone, the space between the blocks is smaller, and
+where a finger can touch the screen the slider answers over a larger area than it takes. Measure
+the panel again before adding a line to it.
 
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented
@@ -922,11 +968,13 @@ screen keeps the old order, with three changes:
   the panel, and now it is in sight, in "Added since" too, down to 1366 × 650. From 1080 px of
   height up the note is open and there is no button, except where the screen is up to 760 px wide.
 - **What can still need a scroll on a low laptop**, with the usual letters: at 1366 × 650 the end
-  of the legend, on the round years of "Buildings, dated" up to 1980, and the note about "Added
+  of the legend, on "Buildings, dated" once the warning about rounded years has its room (§4), and the note about "Added
   since". At 1536 × 730 and on a tablet of 1133 × 744 the legend is in sight at every year, and
   that note can be below the edge.
 - **The button is hidden until `app.js` can answer it.** Without the script, the note and the
   link in it are simply there.
+- **The warning about rounded years has no room as the map opens** (§4). With its empty lines from the
+  start, the legend would be out of sight at 360 × 640, and the curve at 1280 × 800.
 - **Warnings that depend on the year or the zoom are never folded.** When there is more below,
   the bottom edge of the panel is lighter on a small screen, because phones show no scroll bar.
 - **With forced colours** (high contrast, where the system replaces the colours of the page) the
@@ -1105,7 +1153,8 @@ ends where the slider does, until the page is loaded again.
 
 **What moves when the map does.** The slider, the number and the legend never do. The chart moves
 only when a warning comes or goes above it: the one about a zoomed-out picture, or, in "Added
-since", the one about recent buildings, from 2014 to 2023. The warnings matter more. It has a fixed height,
+since", the one about recent buildings, from 2014 to 2023. It also moves down once, the first time that the warning about
+rounded years needs its room (§4), and then stays there. The warnings matter more. It has a fixed height,
 and on every layer, with a chart or without, the number's caption keeps room for the most lines it
 needs: three, or four in Spanish on "Zonas construidas, 2016 →" and the GHSL layer. On a screen up
 to 350 px wide or 500 px high only this layer keeps room, four lines, for its chart. With no building in view there is no chart.
@@ -1143,6 +1192,37 @@ without a browser. Compressed, the bundle grew by 1.6 KB, chart and texts togeth
   gives both amounts, and two bars side by side would invite the comparison the legend warns
   against.
 - **Greenhouses** and **sealed surface** have one date each, so there is nothing to draw.
+
+### Touching the chart chooses the year
+<!-- figures: viewer/app.js; viewer/style.css; measured:the place of the chart at 1950, 1955 and 1995 on panels of 1366, 1280, 1440, 390, 360, 844 and 320 px screens, in both languages, with usual and wide letters, in Chromium, 2026-12-26 (issue #105) @ 2026-12-26 -->
+
+A click or a touch on the chart chooses the nearest year, and dragging along it moves the year, in both
+views (issue #105). It moves the slider and lets the slider do the rest (`slideTo` in `app.js`), so there is
+one way to change the year, and the map, the number and the address follow as they always did.
+
+- **A mouse chooses when its button goes down.** Before that, a dashed line and a year under the chart
+  say which year a click would choose. It takes the place of a year of the axis that it would touch.
+- **A finger chooses with a tap, or from when it has moved 8 px sideways.** Until then it may be
+  about to scroll the panel, and a scroll must not change the year. The browser says what a tap is, with a
+  `click`: a touch that only stops a panel that is still gliding is none. Up and down is left to the browser
+  (`touch-action: pan-y`), and so are two fingers, which enlarge the page, also when only one is on the chart. The year stays written under the
+  chart after a touch, because on a phone the large one is then above the edge of the panel.
+- **There are 54 px to touch**, the height of the chart, so nothing had to grow. On the two sides the place
+  that answers is 14 px wider than the picture, or the first and the last year would be hard to touch. In
+  Safari on a Mac the scroll bar can take that room on the right after a scroll.
+- **The chart stays under the finger, as far as the panel can scroll.** A warning that comes or goes above it would push it away by up
+  to 113 px, twice its own height, and the next touch would land on something else. The panel is scrolled by
+  as much. It cannot be where the panel is at its top and a warning goes, or on a screen so high that
+  nothing scrolls. Then the chart moves once, by up to 113 px, and the next press is somewhere else.
+- **Play goes on from the year that is chosen**, as it does after the slider. While the chart is held the years wait,
+  so that they do not run away from under a finger that is still. Let go on a round year, it waits there
+  the whole 1.5 s.
+- **For the keyboard and for a screen reader the chart is still a picture.** The slider beside the year is
+  their control, and a second one for the same thing would be one more stop on the way. So the chart takes no focus and
+  announces nothing.
+
+What the tests do not see: a real iPhone. In Chromium the finger of the tests is the browser's own and
+really scrolls the panel. In the engines of Safari and Firefox the tests send the page what they would send.
 
 ## 11. The link to a view
 <!-- figures: viewer/link.js; measured:ten views of the published building layer opened again from their address in Chromium, at 1280 × 800 and 390 × 844, 2026-12-26 (issue #67); measured:history.replaceState called until it refused, in WebKit 27.2, 2026-12-26: 100 calls in 10 seconds; measured:the place of the map as it opens at 1280 × 800, on a map of 390 × 338, with the published boxes of the islands, 2026-12-26 @ 2026-12-26 -->
@@ -1196,7 +1276,8 @@ link then gives the same number, by construction and not by luck. Ten views of t
 layer agreed in every year.
 
 **What a link does not carry.** The size of the screen, because it cannot be given to another one. The
-other mode's year, which is not on screen. Whether the note or the decades are open.
+other mode's year, which is not on screen. Whether the note or the decades are open. How far the
+squares are faded (§4).
 
 **A wrong link opens a map that works, and says so.** A year outside the layer goes to the nearest one.
 Anything else that cannot be read is left out: a place that is not on the Earth, or a layer that does not

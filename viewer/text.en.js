@@ -72,8 +72,8 @@ export default {
       // (30 %) of the squares checked against photographs held no building: so not "built".
       legendUndated: 'In the register without a year. Some may not be buildings',
       legendAfter: (year) => `Built or comprehensively rebuilt after ${year}`,
-      onlyAfter: (year) => `Showing only what was built or comprehensively rebuilt after ${year}.`,
-      sinceNote: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).',
+      onlyAfter: (year) => `Only what was built or comprehensively rebuilt after ${year}.`,
+      sinceNote: 'Red does not mean the land was empty before: some of these buildings replaced an older one, and a rebuilt one takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).',
       areaBy: ({year, where, undated}) => clauses(
         `buildings built or comprehensively rebuilt by ${year}, ${where}`,
         undated && `plus ${undated} km² of outlines without a year`),
