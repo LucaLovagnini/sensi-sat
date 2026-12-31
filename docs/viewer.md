@@ -1306,12 +1306,15 @@ archipelago.
 does not let a page copy, the link appears in a field, selected. On the site it gives the canonical address,
 without `www.` and without what other sites add after a "?". While the years are playing, it stops them.
 While the map still glides or zooms, the button ends the movement at once, where it would come to rest: the
-place on the way is one that nobody chose. Around the pointer, with the wheel or a double click, OpenLayers does
-not say where a zoom ends, and `app.js` works it out from the last two frames. For a moment after a move, or a change of the window's size, the
-number is still that of the ground before. The button then puts the number of
-the whole islands of the new place there at once, with their names, so that nobody takes a link and the
-number of another place. A browser can answer late whether it copied; if the view has changed by then,
-nothing is said, because it would be about the view before.
+place on the way is one that nobody chose. With the wheel or a double click the map zooms around the pointer.
+OpenLayers does not say where such a zoom ends, and `app.js` works it out from the last two frames, to less than
+a pixel. Pressed before the first frame of the zoom is drawn, it cannot, and the map can end somewhere else. A zoom on a
+trackpad follows the fingers and has no end of its own, so the map stays where it is.
+
+For a moment after a move, or a change of the window's size, the number is still that of the ground before. The
+button then puts the number of the whole islands of the new place there at once, with their names, so that nobody
+takes a link and the number of another place. A browser can answer late whether it copied; if the view has changed
+by then, nothing is said, because it would be about the view before.
 
 ### What to cite
 
