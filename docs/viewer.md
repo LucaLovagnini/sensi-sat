@@ -846,8 +846,9 @@ statistics are the published ones.
 
 It is not part of `npm test`, so `pytest` and the publishing scripts do not need a browser. In CI
 it is a step of the `tests` job. A missing browser fails it, and so does a skipped test or fewer
-tests than `run.mjs` records. In Chromium it also writes down which code of the bundle each page
-ran (`viewer/browser/coverage.mjs`), and `npm run coverage` turns that into lines of `app.js` and
+tests than `run.mjs` records. In Chromium it also writes down which code of the bundle the
+pages in English on a screen of 1280 × 800 ran (`viewer/browser/coverage.mjs`; every page would
+take too long), and `npm run coverage` turns that into lines of `app.js` and
 the other modules and adds the lines that `npm test` ran. The bundle under test is the one the site
 ships, byte for byte: its source map is a file of its own, which is not published. The figure counts
 a line as covered when a page or a test ran it, whether or not a test looked at the result.

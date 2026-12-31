@@ -26,7 +26,7 @@ function site(t) {
   return {path, write, home: pathToFileURL(`${path}/`)};
 }
 /** V8's record of sign(): the function ran, and these pieces of its text did not. */
-const ran = (...not) => [{functionName: 'sign', isBlockCoverage: true, ranges: [
+const ran = (...not) => [{functionName: '', isBlockCoverage: true, ranges: [{startOffset: 0, endOffset: MODULE.length, count: 1}]}, {functionName: 'sign', isBlockCoverage: true, ranges: [
   {startOffset: MODULE.indexOf('function'), endOffset: MODULE.lastIndexOf('}') + 1, count: 1},
   ...not.map((text) => ({startOffset: MODULE.indexOf(text), endOffset: MODULE.indexOf(text) + text.length, count: 0})),
 ]}];
@@ -59,6 +59,14 @@ test('what two pages ran is added up', async (t) => {
   assert.deepEqual(await linesNotRun(here), []);
 });
 
+test('what is left of a page that went on to another one is not a record', (t) => {
+  const here = site(t), whole = newRun(here.home), [, sign] = ran();
+  here.write('coverage-browser/1-1.json', JSON.stringify([ran(MINUS)]));
+  here.write('coverage-browser/2-1.json', JSON.stringify([[sign], ran(PLUS)]));
+  whole();
+  assert.deepEqual([...pages(here.home)].map(({functions}) => functions), [ran(MINUS), ran(PLUS)]);
+});
+
 test('no figure without a whole run of the browser tests on this very code', (t) => {
   const here = site(t), all = () => [...pages(here.home)];
   assert.throws(all, /no record of browser tests that all passed/);
@@ -70,6 +78,8 @@ test('no figure without a whole run of the browser tests on this very code', (t)
   here.write('sign.js', `${MODULE}// changed\n`);
   assert.throws(all, /changed since the browser tests ran: sign\.js/);
   here.write('sign.js', MODULE);
+  here.write('coverage-browser/1-2.json', JSON.stringify([[{ranges: [{startOffset: 0, endOffset: MODULE.length - 1, count: 1}]}]]));
+  assert.throws(all, /1-2\.json is the record of another bundle/);
   newRun(here.home)();
   assert.throws(all, /left no record/, 'a new run forgets the one before');
 });

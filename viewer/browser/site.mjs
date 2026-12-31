@@ -276,7 +276,7 @@ export async function open(path, {width, height, touch = false, wide = false, wi
                           (route) => route.fulfill({headers: headersFor(name), body}));
     }
     const page = await context.newPage();
-    await coverage.start(page);
+    await coverage.start(page, path, {width, height, touch, wide, cached});
     page.on('console', (m) => { if (m.type() === 'error') note(`console: ${m.text()} (${m.location().url})`); });
     page.on('pageerror', (error) => note(`uncaught: ${error.message}`));
     await prepare?.(page);

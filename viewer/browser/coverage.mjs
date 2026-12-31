@@ -1,7 +1,7 @@
 /**
  * Which code of the map the browser tests ran, for `npm run coverage`.
  *
- * Chromium keeps a record, for each page, of the parts of app.bundle.js that ran. start() asks
+ * Chromium keeps a record, for a page, of the parts of app.bundle.js that ran. start() asks
  * for it, stop() writes it to `coverage-browser/`, and pages() gives it to
  * monocart-coverage-reports (mcr.config.mjs), which turns places in the bundle into lines of
  * app.js and the other modules with the bundle's source map, and adds what `node --test` ran.
@@ -33,11 +33,22 @@ export function newRun(home = viewer) {
 const records = process.env.SENSISAT_RECORDS === '1';
 
 /**
+ * Only the pages in English on the usual large screen are recorded, about one in five. Recording is
+ * slow, and the same test on another screen or in Spanish runs the same code: with every page
+ * recorded, the tests took half as long again and 8 lines more of 1,999 counted (issue #107). A line
+ * that only a phone runs is therefore not counted, although it is tested.
+ *
+ * A `cached` page gets a bundle without IGN's address (site.mjs), where every place is another one.
+ */
+const counts = (path, {width, height, touch, wide, cached}) => width === 1280 && height === 800 && !touch && !wide && !cached
+  && !path.startsWith('/es/');
+
+/**
  * Asked of Chromium itself, and not with Playwright's `page.coverage`: that one counts how often
  * each part ran, which costs twice the time, and it cannot open a page without JavaScript.
  */
-export async function start(page) {
-  if (!records) return;
+export async function start(page, path, screen) {
+  if (!records || !counts(path, screen)) return;
   const profiler = await page.context().newCDPSession(page);
   await profiler.send('Profiler.enable');
   await profiler.send('Profiler.startPreciseCoverage', {callCount: false, detailed: true});
@@ -47,7 +58,7 @@ const profilers = new WeakMap();
 
 let written = 0;
 export async function stop(page) {
-  if (!records) return;
+  if (!profilers.has(page)) return;
   const {result} = await profilers.get(page).send('Profiler.takePreciseCoverage');
   const ran = result.filter(({url}) => url.endsWith('/app.bundle.js'));
   written += 1;
@@ -72,7 +83,13 @@ export function* pages(home = viewer) {
   for (const name of readdirSync(of('.'))) {
     if (!/^\d+-\d+\.json$/.test(name)) continue;
     for (const functions of JSON.parse(read(of(name)))) {
+      // The first range is the whole script. When a page has gone on to another one, Chromium has
+      // forgotten it and keeps a few functions at most: all the rest would pass for code that ran.
+      const [{ranges: [{startOffset, endOffset}]}] = functions;
+      if (startOffset !== 0) continue;
       any = true;
+      // Another length is another script, with other places in it.
+      if (endOffset !== source.length) throw new Error(`${name} is the record of another bundle, of ${endOffset} characters and not ${source.length}`);
       yield {url, source, sourceMap, functions};
     }
   }
