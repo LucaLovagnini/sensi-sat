@@ -201,6 +201,14 @@ def test_a_repeated_job_does_not_take_its_own_version_for_the_one_before(release
         assert (done.code, done.output) == (1, "") and why in done.said and "versions deploy" not in done.asked
 
 
+@pytest.mark.parametrize("settings", [{"live": NEW}, {"live": OTHER, "LIVE": OTHER, "MESSAGE": "abc"}],
+                         ids=["its version is live", "its commit is live"])
+def test_a_repeated_job_says_that_the_site_is_wrong_also_while_a_trial_runs(release, settings):
+    """"Try again later" would hide that visitors have a version that failed its check."""
+    done = release("live", VERSION=NEW, GITHUB_RUN_ATTEMPT="2", RUNS=_runs(("in_progress", "trial: a")), **settings)
+    assert (done.code, done.output) == (1, "") and "go back by hand" in done.said and "versions deploy" not in done.asked
+
+
 def test_a_release_of_what_is_live_already_ends_in_green_and_changes_nothing(release):
     done = release("live", VERSION=NEW, MESSAGE="abc")
     assert (done.code, done.output, done.live) == (0, "", OLD) and "Nothing to do" in done.said

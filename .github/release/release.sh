@@ -74,7 +74,7 @@ alone_if_repeated() {
   (( other == 0 )) && return
   local again='start "Run workflow" on main'
   if is_trial; then again+=", and choose the trial \"$TRIAL\" there"; fi
-  stop "Another run has not ended, so this job did nothing, and sensisat.org was not changed. When that run has ended, $again."
+  stop "Another run has not ended, so this job changed nothing. When that run has ended, $again."
 }
 
 case "${1:-}" in
@@ -127,7 +127,6 @@ case "${1:-}" in
 
   live)
     is_version "$VERSION" || stop "no version to put live: $VERSION"
-    alone_if_repeated
     newest=$(newest_on_main)
     if [[ $newest != "$GITHUB_SHA" ]]; then
       (( ${GITHUB_RUN_ATTEMPT:-1} == 1 )) || stop "$REPEATED"
@@ -146,6 +145,8 @@ case "${1:-}" in
       say "$already Nothing to do."
       exit 0
     fi
+    # After the questions above, which only read: "go back by hand" is more urgent than "try again later".
+    alone_if_repeated
     # Written first: if the next command fails halfway, the way back is known.
     echo "before=$before" >> "$GITHUB_OUTPUT"
     quietly versions deploy "$VERSION@100%" --yes --message "$GITHUB_SHA" > /dev/null
