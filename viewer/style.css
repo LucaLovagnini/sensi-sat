@@ -260,9 +260,9 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   }
   .ticks { margin-top: -10px; pointer-events: none; }
 
-  /* Beside the map the panel is full. The slider that fades the layer answers the finger over 44 px
-     here too, but takes the room of what is drawn: the rest lies over the gaps and the words
-     around it, and over no control. */
+  /* Beside the map the panel is full. The slider that fades the layer takes only the room of
+     what is drawn, and answers the finger over 37 px: the rest lies over the gaps and the words
+     around it, which cover the last 7 px of its 44, and over no control. */
   @media (min-width: 761px) and (min-height: 501px) {
     #fade { margin: -5px 0 -11px; }
     #fade-field > span { position: relative; top: 3px; }
