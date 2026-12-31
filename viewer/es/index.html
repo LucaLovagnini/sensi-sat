@@ -64,6 +64,13 @@
     <!-- en 1d43d772 4e40a02c: Basemap -->
     <span>Mapa de fondo</span>
     <div class="modes modes-wrap" id="basemaps"></div>
+    <!-- Shown by app.js once it can draw a layer. Never down to nothing, or the layer would seem
+         to be missing. -->
+    <label class="field" id="fade-field" hidden>
+      <!-- en fd109541 0258e921: Layer opacity -->
+      <span>Opacidad de la capa</span>
+      <input type="range" id="fade" min="15" max="100" value="100" step="5">
+    </label>
     <p id="basemap-note" class="note"></p>
   </div>
 

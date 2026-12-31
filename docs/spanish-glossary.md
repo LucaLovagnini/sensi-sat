@@ -58,6 +58,7 @@ between extent and surface. So "superficie" is never written alone.
 | round year | año redondo | |
 | aerial photograph | fotografía aérea | clearer than "ortofoto" for most readers |
 | basemap | mapa de fondo | |
+| layer opacity | opacidad de la capa | the slider that fades the coloured squares |
 | lava flow | colada | the word used in the Canaries |
 | village (Todoque) | barrio | it was a "barrio" of Los Llanos de Aridane |
 | how often it is right | cuántas veces acierta | "precisión" and "exactitud" are two different things in statistics, and neither is needed. "Exactitud" stands only where the page cites the method |
