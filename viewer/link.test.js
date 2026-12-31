@@ -151,7 +151,7 @@ test('a link that programs encoded once, twice or three times is read as it was'
 
 test('a link is read whole however its "&" was written for a web page, once or twice', () => {
   const link = '#layer=settlement-era-b&since=2019-07&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=pnoa', seen = read(link);
-  for (const and of ['&amp;', '&AMP;', '&amp;amp;', '&#38;', '&#x26;', '&amp;#38;', '&#38;amp;', '%26amp%3B', '%26%2338%3B', '%2526amp%253B']) {
+  for (const and of ['&amp;', '&AMP;', '&amp;amp;', '&#38;', '&#038;', '&#x26;', '&#x0026;', '&amp;#38;', '&#38;amp;', '%26amp%3B', '%26%2338%3B', '%2526amp%253B']) {
     assert.deepEqual(read(link.replaceAll('&', and)), seen, and);
   }
 });

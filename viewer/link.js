@@ -100,9 +100,9 @@ export function writeLink({layer, kind, mode, year, period, place, basemap}) {
  * the one the map opens on. `periodsOf` gives the periods of a layer.
  */
 export function readLink(hash, {layers, basemaps, periodsOf, maxZoom}) {
-  // Some programs write "&" as "&amp;" or "&#38;", or "&" and "=" as "%26" and "%3D", and the next one
+  // Some programs write "&" as "&amp;", "&#38;" or "&#038;", or "&" and "=" as "%26" and "%3D", and the next one
   // does the same with the "&" or the "%" of those. No value of ours has any.
-  const whole = hash.replace(/^#/, '').replace(/%(25)+/g, '%').replace(/%26/g, '&').replace(/%3D/gi, '=').replace(/&((amp|(#|%23)(38|x26))(;|%3B))+/gi, '&');
+  const whole = hash.replace(/^#/, '').replace(/%(25)+/g, '%').replace(/%26/g, '&').replace(/%3D/gi, '=').replace(/&((amp|(#|%23)(0*38|x0*26))(;|%3B))+/gi, '&');
   const given = new URLSearchParams(whole);
   const view = {layer: Object.keys(layers)[0], basemap: Object.keys(basemaps)[0], readable: true};
   const wrong = () => { view.readable = false; };

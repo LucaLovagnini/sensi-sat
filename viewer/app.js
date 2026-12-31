@@ -1821,7 +1821,10 @@ function listenToChart() {
     else if (event.pointerType === 'mouse') { Object.assign(pointed, {year: yearUnder(event), mouse: true}); drawPointed(); }
   });
   plot.addEventListener('click', (event) => { if (tap) choose(event); });
-  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) plot.addEventListener(end, letGo);
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    // Of the one that holds it: a finger can have taken over from a mouse whose button goes up only now.
+    plot.addEventListener(end, (event) => { if (event.pointerId === press?.id) letGo(); });
+  }
   plot.addEventListener('pointerleave', () => {
     if (!pointed.mouse) return;
     Object.assign(pointed, {year: null, mouse: false});
@@ -2027,6 +2030,9 @@ async function copyLink() {
   // The next year would take the answer away at once, and it is this year that is wanted.
   if (state.playing) el('play').click();
   comeToRest();
+  // After a zoom on a trackpad OpenLayers says only later that the map has moved. What is said now
+  // would go away then.
+  noteView();
   // Always the whole link, also where the address is clean: the map opens on another year after
   // the next update of the data.
   const view = viewLink();

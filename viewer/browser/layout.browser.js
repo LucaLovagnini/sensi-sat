@@ -1185,6 +1185,22 @@ for (const [name, turn] of [['the wheel', (page) => page.mouse.wheel(0, -240)], 
   }));
 }
 
+test('a link copied just after a zoom on a trackpad is said to be copied, and goes on being so', () => openMap(DESKTOP, async (page) => {
+  const {link} = textsOf('en');
+  await clipboard(page, 'says yes');
+  await moveTo(page, TENERIFE, 0.05, 'near');
+  const box = await page.locator('#map').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.3);
+  // Small steps are a trackpad's. OpenLayers takes the map as held until 0.4 s after the last one.
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -3);
+  await page.waitForFunction(() => window.sensisat.map.getView().getInteracting());
+  await page.evaluate(() => document.querySelector('#copy-link').click());
+  assert.equal(await page.evaluate(() => window.sensisat.map.getView().getInteracting()), true, 'it is not held any more, so this test sees nothing');
+  await page.waitForTimeout(1200);
+  assert.equal(await page.locator('#copy-note').innerText(), link.copied);
+  assert.equal(await addressOf(page), new URL(await page.evaluate(() => window.copied)).hash);
+}));
+
 test('the slider leaves the table of the decades alone, also just after a count', () => openMap(DESKTOP, async (page) => {
   await page.evaluate(() => {
     window.written = 0;
@@ -1872,6 +1888,22 @@ test('a mouse that moves over the chart does not take it from a finger', () => o
   assert.deepEqual([await chosen(page), await written(page)], [1970, '1970'], 'the mouse chose or pointed');
   await tellPointer(page, 'touch', [['pointermove', end], ['pointerup', end]]);
   assert.equal(await chosen(page), 1950, 'the finger was let go');
+}));
+
+test('a mouse button that goes up does not take the chart from the finger that came after it', () => openMap(TOUCH_LAPTOP, async (page) => {
+  const [first, from, to, end] = [await onChart(page, 2010), await onChart(page, 1990), await onChart(page, 1970), await onChart(page, 1950)];
+  for (const over of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    await tellPointer(page, 'mouse', [['pointerdown', first]]);
+    assert.equal(await chosen(page), 2010);
+    await tellPointer(page, 'touch', [['pointerdown', from], ['pointermove', to]]);
+    assert.equal(await chosen(page), 1970);
+    await tellPointer(page, 'mouse', [[over, first, 0]]);
+    await tellPointer(page, 'touch', [['pointermove', end]]);
+    assert.equal(await chosen(page), 1950, `${over}: the finger was let go`);
+    // And its own end is heard.
+    await tellPointer(page, 'touch', [[over, end, 0], ['pointermove', first]]);
+    assert.equal(await chosen(page), 1950, `${over}: the finger still holds it`);
+  }
 }));
 
 test('a pen that goes up beside the chart does not leave it held', () => openMap(DESKTOP, async (page) => {

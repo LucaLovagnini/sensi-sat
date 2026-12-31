@@ -1285,7 +1285,7 @@ squares are faded (§4).
 Anything else that cannot be read is left out: a place that is not on the Earth, or a layer that does not
 exist, and then its year too, because on another layer it would give a number nobody asked for. A line at
 the top of the panel says that a part of the link could not be read, until the visitor changes something.
-It is one line long, because it pushes down the number and the warning about it. A link in which another program wrote `&amp;`, `&#38;` or
+It is one line long, because it pushes down the number and the warning about it. A link in which another program wrote `&amp;`, `&#38;`, `&#038;` or
 `%26` for "&", or `%3D` for "=", is read as it was, also when a second one did the same with the "&" or the "%" of those. Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
 a number, so nothing from an address is written into the page.
 
