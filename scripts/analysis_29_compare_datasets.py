@@ -38,7 +38,8 @@ than the dataset counts as one that it misses. WSF Evolution ends in 2015 and CO
 
 Needs a build, and the roads: the extract "Canary Islands" of
 https://download.geofabrik.de/africa/canary-islands.html (© OpenStreetMap contributors, ODbL)
-saved as data/raw/osm/canary-islands-2026-12-31.osm.pbf. The one measured has SHA-256 c4f2300333ec….
+saved as data/raw/osm/canary-islands-2026-12-31.osm.pbf. Only the file measured is accepted
+(ROADS_SHA256): Geofabrik replaces it every day, so ours is kept with the other source data.
 
     python scripts/analysis_29_compare_datasets.py
 
@@ -48,6 +49,7 @@ datasets_page_claims.csv
 
 from __future__ import annotations
 
+import hashlib
 import sys
 from pathlib import Path
 
@@ -77,6 +79,7 @@ from sensisat.stats import zone_masks  # noqa: E402
 
 OUT = FIGURES / "data"
 ROADS = RAW / "osm" / "canary-islands-2026-12-31.osm.pbf"
+ROADS_SHA256 = "c4f2300333ecc2c4b4fa2441ba6444ea2bac223b90ef2fd65b12a6ab073220a9"
 CORINE = RAW / "corine" / "CLC2018" / "CLC2018_ES.gpkg"
 METRES = "EPSG:32628"                            # UTM zone 28 north: metres, right for these islands
 DEGREES = "EPSG:4326"
@@ -100,6 +103,9 @@ def roads() -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
     footpaths too, but not what is only planned."""
     if not ROADS.exists():
         raise SystemExit(f"{ROADS} is missing: see the top of this file")
+    with ROADS.open("rb") as fh:
+        if hashlib.file_digest(fh, "sha256").hexdigest() != ROADS_SHA256:
+            raise SystemExit(f"{ROADS} is not the file that was measured, so its figures would be others")
     lines = gpd.read_file(ROADS, layer="lines", where="highway IS NOT NULL")
     tags = lines["other_tags"].fillna("")
     for key in ("surface", "width", "tunnel"):

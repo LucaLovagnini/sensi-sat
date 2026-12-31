@@ -122,7 +122,7 @@ export default {
     },
     'density-current': {
       title: 'Sealed surface, 2024',
-      note: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. It misses many roads outside towns, especially narrow ones, because the satellite sees squares of 10 m. So a road that is not coloured may still be paved. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`,
+      note: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. It misses many roads outside towns, especially narrow ones, because the satellite sees squares of 10 m. So a road that is not coloured may still be paved. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`,
       area: areaOf('sealed surface, 2024'),
     },
     'density-trend': {

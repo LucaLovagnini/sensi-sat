@@ -104,9 +104,9 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 ]]]-->
 | surface | unit of accounting | today |
 |---|---|---|
-| `viewer/about-the-data.html` — the public page | every token | 103 declared tokens, plus generated regions |
+| `viewer/about-the-data.html` — the public page | every token | 104 declared tokens, plus generated regions |
 | `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |
-| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 103 declared tokens, plus 45 generated regions |
+| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 104 declared tokens, plus 45 generated regions |
 | `viewer/es/index.html` — in Spanish, against the same registry | every token | 0 declared tokens, plus 0 generated regions |
 | `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
@@ -122,7 +122,7 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 | `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |
 | `docs/**/*.md` and `CLAUDE.md` | the section | 90 sections carrying figures, 104 declarations |
 | generated regions, all prose | `cog` from `facts.py` | 131 |
-| `sensisat/provenance.HISTORICAL` | the registry | 104 entries |
+| `sensisat/provenance.HISTORICAL` | the registry | 105 entries |
 | `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |
 | `docs/figures/data/` | a script that names the file, or the manifest | 60 files, 13 in the manifest |
 <!--[[[end]]]-->

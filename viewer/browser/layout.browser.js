@@ -737,6 +737,7 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a small phone': 
         }));
         if (screen === DESKTOP) {
           assert.ok(cells.every(({top}) => top === cells[0].top), `${id}: the cells of a row are side by side`);
+          assert.equal(await table.locator('.label:visible').count(), 0, `${id}: the header is enough here`);
           continue;
         }
         for (const [i, cell] of cells.slice(0, 3).entries()) {
@@ -744,6 +745,8 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a small phone': 
           assert.ok(cell.width >= 240, `${id}: cell ${i + 1} is ${cell.width} px wide`);
         }
         if (id !== 'table-3') continue;
+        // `innerText` gives a hidden text too, so first: are they in sight?
+        assert.ok(await table.locator('.label').evaluateAll((all) => all.every((e) => e.offsetWidth > 0)), 'labels not in sight');
         // Its values say nothing alone, so on a phone the name of the column stands before each one.
         const [header, ...labels] = await table.evaluate((t) => {
           const words = (e) => e.innerText.trim().replace(/:$/, '').toLowerCase();

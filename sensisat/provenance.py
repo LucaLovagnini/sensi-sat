@@ -187,6 +187,8 @@ HISTORICAL: dict[str, str] = {
     "5 years": "the time between two dates of GHSL (sensisat/datasets/ghsl.py, EPOCHS)",
     "8 %": "paved road away from buildings that WSF Evolution marks, 7.6 % (analysis 29)",
     "45 %": "the same for Copernicus Imperviousness, 45.1 % (analysis 29)",
+    "42 %": "the same for Copernicus Imperviousness, with the small roads whose surface OpenStreetMap does not "
+            "give, 42.2 % (analysis 29)",
     "0.2 %": "the same for WSF Tracker (analysis 29)",
     "26 %": "violet land in the picture of the layer to 2015 that lies beside a greenhouse and no building, 26.2 %; "
             "nearly all of it touches a square taken out as a greenhouse (analysis 29, datasets_page_claims.csv). "
@@ -199,7 +201,8 @@ HISTORICAL: dict[str, str] = {
     "15 %": "the mean share of it that GHSL calls built in 2020, 14.7 % (analysis 29)",
     "0.3 %": "covered by a building in the cadastre (analysis 29)",
     "50 m": "how far from a registered building a road is \"outside towns\" (analysis 29, NEAR_M)",
-    "2": "violet spots that stand out in the picture of the building layer: 4,522 and 3,385 m², and the "
+    # A bare number, so a test allows it in one sentence of the page and nowhere else.
+    "2": "\"Only 2 violet spots are large enough to stand out in this picture\", of the building layer: 4,522 and 3,385 m², and the "
          "next one 683 (analysis 29, docs/figures/data/datasets_page_claims.csv)",
 
     # --- viewer/text.en.js: structural constants, not measurements ------------

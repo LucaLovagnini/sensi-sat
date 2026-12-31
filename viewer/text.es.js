@@ -117,7 +117,7 @@ export default {
       // en 4a2f1be7 35ee4a13: 'Sealed surface, 2024'
       title: 'Suelo sellado, 2024',
       // en 0d0319fb bdb3b696: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. It misses many roads outside towns, especially narrow ones, because the satellite sees squares of 10 m. So a road that is not coloured may still be paved. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`
-      note: `Porcentaje de cada píxel que está sellado por algo impermeable: edificios, carreteras, aparcamientos o pavimento. Se le escapan muchas carreteras fuera de las localidades, sobre todo las estrechas, porque el satélite ve cuadrados de 10 m. Por eso, una carretera que no está coloreada puede estar pavimentada. En total, el suelo sellado es unas ${FACTS.sealed_vs_built} veces la superficie cubierta por edificios según GHSL.`,
+      note: `Porcentaje de cada píxel que está sellado por algo impermeable: edificios, carreteras, aparcamientos o pavimento. Se le escapan muchas carreteras fuera de las localidades, sobre todo las estrechas, porque el satélite ve cuadrados de 10 m. Por eso, una carretera que no está coloreada puede estar pavimentada. En total, el suelo sellado es unas ${FACTS.sealed_vs_built} veces la superficie cubierta por edificios según GHSL.`,
       // en 25cfb6b0 1ef08513: areaOf('sealed surface, 2024')
       area: areaOf('suelo sellado, 2024'),
     },

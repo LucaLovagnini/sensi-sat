@@ -1202,6 +1202,13 @@ cell 92 m wide with any building in it says nothing about the road that crosses 
    side look like one. Only 2 stand out, 4,522 and 3,385 m²; the next one has 683 m². Both are
    near the left edge, away from the coast.
 
+**CORINE and the roads.** Its own class for roads needs a strip 100 m wide, and few roads here have
+one. Most of the 14.2 % is road inside an area drawn as a town or as industry.
+
+**The crop survey** is made in the field: the first basis of its
+[method](https://opendata.sitcan.es/upload/medio-rural/gobcan_mapa-cultivos_metodologia.pdf) is
+"Observación de los cultivos en campo".
+
 **Limits.** OpenStreetMap is made by volunteers: a road missing there is not counted, and few roads
 have a width. A greenhouse or a road newer than a dataset counts as one it misses, and WSF Evolution
 ends in 2015.

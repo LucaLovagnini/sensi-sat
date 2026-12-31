@@ -966,7 +966,8 @@ def test_the_violet_square_in_the_text_is_the_violet_of_the_map():
     square = re.search(r"\.violet \{([^}]*)\}", (VIEWER / "about.css").read_text())[1]
     assert f"background: #{red:02x}{green:02x}{blue:02x};" in square
     for page in ("about-the-data.html", "es/about-the-data.html"):
-        assert (VIEWER / page).read_text().count('violet" aria-hidden="true"></span>') >= 1
+        shown = re.sub(r"(?s)<!--.*?-->", "", (VIEWER / page).read_text())    # a comment holds the English
+        assert re.search(r'violeta? <span class="violet" aria-hidden="true"></span>', shown), page
 
 
 def test_the_page_calls_new_and_lost_ground_by_the_colours_of_the_map():
