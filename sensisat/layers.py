@@ -20,7 +20,7 @@ renovation touches. Only the first is "or comprehensively rebuilt".
 
 **Why two settlement layers rather than one merged timeline.** The 2015/2016 join
 is a change of instrument, resolution and definition all at once: measured on the
-two SOURCE products, the masked 10 m Tracker baseline reads 26-52 % less than WSF
+two SOURCE products in September 2026, the masked 10 m Tracker baseline read 26-52 % less than WSF
 Evolution's 30 m map, although nothing was demolished. (On the published layers it
 does not show as a drop: era-a stands on the same Tracker footprint as era-b's
 baseline and takes only its years from Evolution, so the method change appears as
@@ -32,7 +32,7 @@ alongside. This is decision 13, and it follows the CEOS land-product validation
 practice of describing a discontinuity rather than blending across it.
 
 **Why greenhouses come out of three layers and get one of their own.** Radar reads
-plastic as structure, so WSF Tracker calls 72 % of Gran Canaria's greenhouse
+plastic as structure, so in M0 WSF Tracker called 72 % of Gran Canaria's greenhouse
 parcels built-up and Copernicus Imperviousness reports 43.7 % mean sealing inside
 them. Leaving that in would put 17 km2 of tomatoes in the urban total on one
 island alone. Taking it out without publishing it would lose real ground cover
@@ -43,7 +43,6 @@ with the call can add it back exactly.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -54,6 +53,7 @@ from rasterio.warp import Resampling
 from . import derive
 from . import encoding as enc
 from .config import ISLAND_BBOX, PROCESSED
+from .datasets import wsf_tracker
 from .grid import NOMINAL_M, PIXEL_DEG, for_island, same_grid, snap, split
 from .raster import area_km2, row_areas_m2, weighted_km2
 
@@ -120,7 +120,7 @@ class LayerSpec:
     # it said 2020-12-31 for a layer holding 2026, so a catalogue search for
     # anything after 2020 did not find it (issue #31).
     start: str = "1975-01-01"
-    end: str | None = "2026-01-01"
+    end: str | None = None
     # The day the source was read, for a layer whose end is its source's own. The
     # newest year's data cannot reach past it: the cadastre copy was read in
     # September 2026, so a span ending 2026-12-31 claimed three months no data could
@@ -146,7 +146,8 @@ class LayerSpec:
     # can read a newer file: reproduced with the 5 m building layer, it reported four
     # times the buildings, and a map left open while the file was replaced lost them
     # (issue #86). `KEPT` in scripts/prune_r2.py says which old names must stay.
-    mosaic_name: str = "archipelago"
+    # The name says when the file last changed. All seven did in December 2026.
+    mosaic_name: str = "archipelago-2026-12"
     # The TIFF "predictor" of the mosaic: 2 stores each pixel as its difference from the
     # one before, which helps DEFLATE on smooth values and hurts it on scattered ones.
     # Measured on the building layer at 5 m, one band, 512 blocks: 14.3 MB without it
@@ -344,8 +345,7 @@ def _settlement_era_a(island: str) -> Built:
     from .datasets import wsf
 
     transform, shape = for_island(island)
-    footprint = first_map(island)
-    year = first_map_survey_year(island)
+    footprint, facts = first_map(island)
     evo = wsf.evolution_on_grid(transform, shape)
     evo = np.where(evo > 2015, 0, evo)          # 2015 is Evolution's last year
 
@@ -358,7 +358,7 @@ def _settlement_era_a(island: str) -> Built:
         properties={
             "footprint_source": "WSF Tracker epoch 1 (built by 2016-07), greenhouse-masked",
             "date_source": "WSF Evolution 1985-2015 (30 m)",
-            **({"greenhouse_survey_year": year} if year else {}),       # absent = unknown
+            **facts,                                    # one the file does not give is unknown, and absent
             "footprint_km2": round(area_km2(years > 0, transform), 3),
             "extent_by_year": extent_by_year(years, transform),
             **derive.provenance_summary(provenance, transform),
@@ -366,28 +366,34 @@ def _settlement_era_a(island: str) -> Built:
     )
 
 
-def first_map_survey_year(island: str) -> int | None:
-    """The year of the crop map that took the greenhouses out of `first_map`, or None.
-
-    From the record of the build that made those places, in layers.json. Asking the crop maps
-    again would name the newest survey on disk, which may not be the one that was used, and
-    would download it if there were none. `build.py` writes the record of a layer before it
-    draws another one from it.
-    """
-    path = PROCESSED / "statistics" / "layers.json"
-    record = json.loads(path.read_text()) if path.exists() else {}
-    return record.get("settlement-era-b", {}).get(island, {}).get("properties", {}).get("greenhouse_survey_year")
+#: Facts about one island's file that another layer, or a person who opens it, needs from the
+#: file itself: the property's name, and what kind of value it is.
+FILE_FACTS = {"greenhouse_survey_year": int, "source_release": str}
 
 
-def first_map(island: str) -> np.ndarray:
+def file_labels(layer: str, island: str, properties: dict) -> dict[str, str]:
+    """The labels written inside one island's file. `mosaic.labels_of` makes the published
+    file's from them."""
+    from .mosaic import DRAWING_TAG, ISLAND_TAG
+
+    spec = LAYERS[layer]
+    return {"sensisat_layer": layer, ISLAND_TAG: island,
+            "sensisat_measure": spec.measure, "sensisat_encoding": spec.encoding,
+            **{f"sensisat_{key}": str(properties[key]) for key in FILE_FACTS if key in properties},
+            **({DRAWING_TAG: spec.drawing} if spec.drawing else {})}
+
+
+def first_map(island: str) -> tuple[np.ndarray, dict]:
     """The places of `settlement-era-a`: what WSF Tracker's first map (July 2016) calls built,
     without the greenhouses and clipped to the island.
 
     Read from the island's file of `settlement-era-b`, where they are code 1, and not from
-    WSF Tracker. The two layers must stand on the same places, and the producer deletes each
-    release of WSF Tracker when the next one comes out (issue #58): the release behind the
-    published layers is gone, and this keeps the years possible to draw again without it.
-    `qa.same_places` checks the two published files against each other.
+    WSF Tracker, because the two layers must stand on the same places. `qa.same_places` checks
+    the two published files against each other.
+
+    With them comes what that file says about itself (`FILE_FACTS`): the release its places come
+    from, and the year of the crop map that took the greenhouses out. Asking the crop maps again
+    would name the newest survey on disk, which may not be the one that was used.
     """
     import rasterio
 
@@ -400,7 +406,9 @@ def first_map(island: str) -> np.ndarray:
     with rasterio.open(path) as src:
         if not same_grid((src.transform, src.shape), for_island(island)):
             raise ValueError(f"{path} is not on the island's published grid")
-        return src.read(1) == 1
+        tags = src.tags()
+        facts = {key: kind(tags[f"sensisat_{key}"]) for key, kind in FILE_FACTS.items() if f"sensisat_{key}" in tags}
+        return src.read(1) == 1, facts
 
 
 # ---------------------------------------------------------------------------
@@ -408,27 +416,28 @@ def first_map(island: str) -> np.ndarray:
 # ---------------------------------------------------------------------------
 def _settlement_era_b(island: str) -> Built:
     from .datasets import crops
-    from .datasets import wsf_tracker as wt
 
     transform, shape = for_island(island)
-    trk, t_trk, _ = wt.load(ISLAND_BBOX[island])
+    trk, _, _ = wsf_tracker.load(ISLAND_BBOX[island])
     gh, _, _ = crops.greenhouse_mask(island, transform=transform, shape=shape)
     land = derive.island_mask(island, transform, shape, "EPSG:4326")
 
-    epochs = np.where(land & ~gh.astype(bool), np.clip(trk, 0, wt.N_EPOCHS), 0).astype("uint8")
+    last = wsf_tracker.N_EPOCHS
+    epochs = np.where(land & ~gh.astype(bool), trk, 0).astype("uint8")
     return Built(
         data=epochs, transform=transform, crs="EPSG:4326",
-        band_descriptions=["epoch first built (1 = 2016-07 ... 20 = 2026-01; 0 = not built)"],
+        band_descriptions=[f"epoch first built (1 = 2016-07 ... {last} = {wsf_tracker.LAST_LABEL}; 0 = not built)"],
         properties={
-            "epochs": wt.N_EPOCHS,
-            "epoch_labels": {i: wt.epoch_to_label(i) for i in range(1, wt.N_EPOCHS + 1)},
+            "epochs": last,
+            "epoch_labels": {i: wsf_tracker.epoch_to_label(i) for i in range(1, last + 1)},
+            "source_release": wsf_tracker.RELEASE,
             "greenhouse_masked": True,
             "greenhouse_survey_year": crops.survey_year(island),
             "greenhouse_removed_km2": round(
                 area_km2((trk > 0) & gh.astype(bool) & land, transform), 3),
             "footprint_km2": round(area_km2(epochs > 0, transform), 3),
             "baseline_km2": round(area_km2(epochs == 1, transform), 3),
-            "extent_by_epoch": extent_by_epoch(epochs, transform, wt.N_EPOCHS),
+            "extent_by_epoch": extent_by_epoch(epochs, transform, last),
         },
     )
 
@@ -588,6 +597,10 @@ def _loss_events(island: str) -> Built:
 
 
 # ---------------------------------------------------------------------------
+#: The mark of the layers whose sources were read out of place until 2026-12 (issue #69).
+#: The files from before have the same bands and pixels, and other values.
+IN_PLACE = "each source square in its own place"
+
 LAYERS: dict[str, LayerSpec] = {
     "buildings-dated": LayerSpec(
         "buildings-dated", "Buildings, dated by the cadastre", "surface", "year first built", 5,
@@ -602,7 +615,6 @@ LAYERS: dict[str, LayerSpec] = {
         "comes out right, but a very small building may cover none, and neighbours merge, "
         "so do not count buildings.",
         start="1900-01-01", end=None, read="2026-09-19", mosaic_predictor=1,
-        mosaic_name="archipelago-5m",
     ),
     "settlement-era-a": LayerSpec(
         "settlement-era-a", "Settlement extent to 2015", "extent", "year first built", 10,
@@ -611,15 +623,14 @@ LAYERS: dict[str, LayerSpec] = {
         "from 30 m onto the 10 m footprint. The {undated_pct} % that cannot inherit a "
         "year is kept as an explicit undated class rather than given an invented one.",
         start="1985-01-01", end="2016-07-01", bands=2, drawn_from="settlement-era-b",
-        # `archipelago.tif` holds the same places with some years up to 30 m away (issue #69).
-        mosaic_name="archipelago-aligned", drawing="each WSF Evolution tile in its own place",
+        drawing=f"each WSF Evolution tile in its own place, on the places of {wsf_tracker.RELEASE}",
     ),
     "settlement-era-b": LayerSpec(
         "settlement-era-b", "Settlement extent 2016 onward", "extent", "epoch first built", 10,
         ["WSF Tracker", "Mapa de Cultivos"], _settlement_era_b,
-        "Twice-yearly settlement extent from 2016-07 to 2026-01, greenhouse-masked. "
+        f"Twice-yearly settlement extent from 2016-07 to {wsf_tracker.LAST_LABEL}, greenhouse-masked. "
         "Growth-only: a pixel keeps the epoch it was first seen built.",
-        start="2016-07-01", end="2026-01-01",
+        start="2016-07-01", end=f"{wsf_tracker.LAST_LABEL}-01", drawing=wsf_tracker.RELEASE,
     ),
     "covered-agriculture": LayerSpec(
         "covered-agriculture", "Covered agriculture (greenhouses)", "extent", "binary", 10,
@@ -633,7 +644,7 @@ LAYERS: dict[str, LayerSpec] = {
         ["Copernicus Imperviousness Density 2024"], _density_current,
         "Percent of each pixel sealed by any impermeable cover — buildings, roads, car "
         "parks, paving. The broadest and finest measure in the project.",
-        start="2024-01-01", end="2024-12-31",
+        start="2024-01-01", end="2024-12-31", drawing=IN_PLACE,
     ),
     "density-trend": LayerSpec(
         "density-trend", "Built surface trend, 1975-2020", "surface", "amount", 92,
@@ -649,14 +660,14 @@ LAYERS: dict[str, LayerSpec] = {
         # Ten pixel-interleaved uint16 epochs: a 1024 tile would decode 20 MB to
         # answer a question about one epoch. The archipelago image is coarse enough
         # (~92 m) that 256 costs little header anyway.
-        mosaic_blocksize=256, bands=len(TREND_EPOCHS), native_pixel_deg=1 / 1200,
+        mosaic_blocksize=256, bands=len(TREND_EPOCHS), native_pixel_deg=1 / 1200, drawing=IN_PLACE,
     ),
     "loss-events": LayerSpec(
         "loss-events", "Built-up gained and lost", "change", "classes", 20,
         ["Copernicus Impervious Built-Up Change"], _loss_events,
         "Purpose-built change layers for 2018-2021 and 2021-2024, the only source here "
         "able to record built-up disappearing.",
-        start="2018-01-01", end="2024-12-31", bands=len(LOSS_PERIODS),
+        start="2018-01-01", end="2024-12-31", bands=len(LOSS_PERIODS), drawing=IN_PLACE,
     ),
 }
 

@@ -1344,19 +1344,19 @@
   },
   "density-current": {
     "El Hierro": {
-      "file_MiB": 0.225,
-      "headline_km2": 2.688,
+      "file_MiB": 0.219,
+      "headline_km2": 2.684,
       "properties": {
         "greenhouse_masked": true,
         "low_confidence_share_pct": 4.52,
         "mean_confidence_pct": 96.0,
         "note": "sealing = buildings + roads + paving; ~2.2x GHSL built surface",
-        "sealed_km2": 2.688,
-        "sealed_km2_including_greenhouses": 2.816
+        "sealed_km2": 2.684,
+        "sealed_km2_including_greenhouses": 2.815
       },
       "zones": [
         {
-          "density_current_km2": 2.688,
+          "density_current_km2": 2.684,
           "measure": "surface",
           "share_pct": 1.0,
           "zone": "El Hierro",
@@ -1365,19 +1365,19 @@
       ]
     },
     "Fuerteventura": {
-      "file_MiB": 1.625,
-      "headline_km2": 37.238,
+      "file_MiB": 1.585,
+      "headline_km2": 37.239,
       "properties": {
         "greenhouse_masked": true,
         "low_confidence_share_pct": 0.69,
         "mean_confidence_pct": 99.6,
         "note": "sealing = buildings + roads + paving; ~2.2x GHSL built surface",
-        "sealed_km2": 37.238,
-        "sealed_km2_including_greenhouses": 37.535
+        "sealed_km2": 37.239,
+        "sealed_km2_including_greenhouses": 37.551
       },
       "zones": [
         {
-          "density_current_km2": 37.238,
+          "density_current_km2": 37.239,
           "measure": "surface",
           "share_pct": 2.24,
           "zone": "Fuerteventura",
@@ -1386,19 +1386,19 @@
       ]
     },
     "Gran Canaria": {
-      "file_MiB": 3.26,
-      "headline_km2": 110.62,
+      "file_MiB": 3.207,
+      "headline_km2": 110.609,
       "properties": {
         "greenhouse_masked": true,
         "low_confidence_share_pct": 5.37,
-        "mean_confidence_pct": 96.4,
+        "mean_confidence_pct": 96.3,
         "note": "sealing = buildings + roads + paving; ~2.2x GHSL built surface",
-        "sealed_km2": 110.62,
-        "sealed_km2_including_greenhouses": 122.411
+        "sealed_km2": 110.609,
+        "sealed_km2_including_greenhouses": 122.43
       },
       "zones": [
         {
-          "density_current_km2": 110.62,
+          "density_current_km2": 110.609,
           "measure": "surface",
           "share_pct": 7.06,
           "zone": "Gran Canaria",
@@ -1407,19 +1407,19 @@
       ]
     },
     "La Gomera": {
-      "file_MiB": 0.342,
-      "headline_km2": 4.684,
+      "file_MiB": 0.332,
+      "headline_km2": 4.687,
       "properties": {
         "greenhouse_masked": true,
         "low_confidence_share_pct": 2.45,
         "mean_confidence_pct": 97.7,
         "note": "sealing = buildings + roads + paving; ~2.2x GHSL built surface",
-        "sealed_km2": 4.684,
-        "sealed_km2_including_greenhouses": 4.702
+        "sealed_km2": 4.687,
+        "sealed_km2_including_greenhouses": 4.704
       },
       "zones": [
         {
-          "density_current_km2": 4.684,
+          "density_current_km2": 4.687,
           "measure": "surface",
           "share_pct": 1.27,
           "zone": "La Gomera",
@@ -1429,39 +1429,39 @@
     },
     "La Graciosa": {
       "file_MiB": 0.012,
-      "headline_km2": 0.182,
+      "headline_km2": 0.181,
       "properties": {
         "greenhouse_masked": true,
-        "low_confidence_share_pct": 0.93,
+        "low_confidence_share_pct": 0.92,
         "mean_confidence_pct": 99.6,
         "note": "sealing = buildings + roads + paving; ~2.2x GHSL built surface",
-        "sealed_km2": 0.182,
-        "sealed_km2_including_greenhouses": 0.182
+        "sealed_km2": 0.181,
+        "sealed_km2_including_greenhouses": 0.181
       },
       "zones": [
         {
-          "density_current_km2": 0.182,
+          "density_current_km2": 0.181,
           "measure": "surface",
-          "share_pct": 0.68,
+          "share_pct": 0.67,
           "zone": "La Graciosa",
           "zone_km2": 26.9
         }
       ]
     },
     "La Palma": {
-      "file_MiB": 0.835,
-      "headline_km2": 12.461,
+      "file_MiB": 0.81,
+      "headline_km2": 12.45,
       "properties": {
         "greenhouse_masked": true,
         "low_confidence_share_pct": 3.55,
         "mean_confidence_pct": 97.7,
         "note": "sealing = buildings + roads + paving; ~2.2x GHSL built surface",
-        "sealed_km2": 12.461,
-        "sealed_km2_including_greenhouses": 13.736
+        "sealed_km2": 12.45,
+        "sealed_km2_including_greenhouses": 13.751
       },
       "zones": [
         {
-          "density_current_km2": 12.461,
+          "density_current_km2": 12.45,
           "measure": "surface",
           "share_pct": 1.76,
           "zone": "La Palma",
@@ -1470,19 +1470,19 @@
       ]
     },
     "Lanzarote": {
-      "file_MiB": 1.15,
-      "headline_km2": 33.649,
+      "file_MiB": 1.142,
+      "headline_km2": 33.662,
       "properties": {
         "greenhouse_masked": true,
-        "low_confidence_share_pct": 5.13,
+        "low_confidence_share_pct": 5.14,
         "mean_confidence_pct": 96.8,
         "note": "sealing = buildings + roads + paving; ~2.2x GHSL built surface",
-        "sealed_km2": 33.649,
-        "sealed_km2_including_greenhouses": 33.658
+        "sealed_km2": 33.662,
+        "sealed_km2_including_greenhouses": 33.671
       },
       "zones": [
         {
-          "density_current_km2": 33.649,
+          "density_current_km2": 33.662,
           "measure": "surface",
           "share_pct": 4.16,
           "zone": "Lanzarote",
@@ -1491,19 +1491,19 @@
       ]
     },
     "Tenerife": {
-      "file_MiB": 4.175,
-      "headline_km2": 119.426,
+      "file_MiB": 4.059,
+      "headline_km2": 119.409,
       "properties": {
         "greenhouse_masked": true,
         "low_confidence_share_pct": 5.3,
         "mean_confidence_pct": 96.8,
         "note": "sealing = buildings + roads + paving; ~2.2x GHSL built surface",
-        "sealed_km2": 119.426,
-        "sealed_km2_including_greenhouses": 127.039
+        "sealed_km2": 119.409,
+        "sealed_km2_including_greenhouses": 127.044
       },
       "zones": [
         {
-          "density_current_km2": 119.426,
+          "density_current_km2": 119.409,
           "measure": "surface",
           "share_pct": 5.86,
           "zone": "Tenerife",
@@ -1514,8 +1514,8 @@
   },
   "density-trend": {
     "El Hierro": {
-      "file_MiB": 0.114,
-      "headline_km2": 1.622,
+      "file_MiB": 0.116,
+      "headline_km2": 1.626,
       "properties": {
         "caveat": "growth-only by construction: JRC's process can never show a decrease",
         "epochs": [
@@ -1544,32 +1544,32 @@
           "2020": "near-observed"
         },
         "surface_km2": {
-          "1975": 0.862,
-          "1980": 1.035,
-          "1985": 1.215,
-          "1990": 1.403,
-          "1995": 1.45,
-          "2000": 1.496,
-          "2005": 1.523,
-          "2010": 1.55,
-          "2015": 1.581,
-          "2020": 1.622
+          "1975": 0.863,
+          "1980": 1.038,
+          "1985": 1.219,
+          "1990": 1.408,
+          "1995": 1.454,
+          "2000": 1.5,
+          "2005": 1.527,
+          "2010": 1.554,
+          "2015": 1.585,
+          "2020": 1.626
         },
         "why_native": "the values are square metres per cell, so changing the cell size would require rescaling every value; keeping GHSL's own grid keeps the numbers exactly as JRC published them"
       },
       "zones": [
         {
-          "density_trend_km2": 0.862,
+          "density_trend_km2": 0.863,
           "measure": "surface",
           "share_pct": 0.32,
           "zone": "El Hierro",
-          "zone_km2": 268.2
+          "zone_km2": 268.1
         }
       ]
     },
     "Fuerteventura": {
-      "file_MiB": 0.822,
-      "headline_km2": 14.776,
+      "file_MiB": 0.842,
+      "headline_km2": 14.82,
       "properties": {
         "caveat": "growth-only by construction: JRC's process can never show a decrease",
         "epochs": [
@@ -1598,22 +1598,22 @@
           "2020": "near-observed"
         },
         "surface_km2": {
-          "1975": 3.326,
-          "1980": 3.888,
-          "1985": 4.486,
-          "1990": 5.114,
-          "1995": 7.138,
-          "2000": 9.584,
-          "2005": 10.783,
-          "2010": 12.06,
-          "2015": 13.386,
-          "2020": 14.776
+          "1975": 3.334,
+          "1980": 3.896,
+          "1985": 4.494,
+          "1990": 5.123,
+          "1995": 7.154,
+          "2000": 9.608,
+          "2005": 10.814,
+          "2010": 12.097,
+          "2015": 13.429,
+          "2020": 14.82
         },
         "why_native": "the values are square metres per cell, so changing the cell size would require rescaling every value; keeping GHSL's own grid keeps the numbers exactly as JRC published them"
       },
       "zones": [
         {
-          "density_trend_km2": 3.326,
+          "density_trend_km2": 3.334,
           "measure": "surface",
           "share_pct": 0.2,
           "zone": "Fuerteventura",
@@ -1622,8 +1622,8 @@
       ]
     },
     "Gran Canaria": {
-      "file_MiB": 1.5,
-      "headline_km2": 49.048,
+      "file_MiB": 1.521,
+      "headline_km2": 49.125,
       "properties": {
         "caveat": "growth-only by construction: JRC's process can never show a decrease",
         "epochs": [
@@ -1652,32 +1652,32 @@
           "2020": "near-observed"
         },
         "surface_km2": {
-          "1975": 21.362,
-          "1980": 23.324,
-          "1985": 25.381,
-          "1990": 27.526,
-          "1995": 29.138,
-          "2000": 30.847,
-          "2005": 34.677,
-          "2010": 38.811,
-          "2015": 43.343,
-          "2020": 49.048
+          "1975": 21.39,
+          "1980": 23.353,
+          "1985": 25.41,
+          "1990": 27.555,
+          "1995": 29.17,
+          "2000": 30.882,
+          "2005": 34.722,
+          "2010": 38.868,
+          "2015": 43.41,
+          "2020": 49.125
         },
         "why_native": "the values are square metres per cell, so changing the cell size would require rescaling every value; keeping GHSL's own grid keeps the numbers exactly as JRC published them"
       },
       "zones": [
         {
-          "density_trend_km2": 21.362,
+          "density_trend_km2": 21.39,
           "measure": "surface",
-          "share_pct": 1.36,
+          "share_pct": 1.37,
           "zone": "Gran Canaria",
-          "zone_km2": 1566.2
+          "zone_km2": 1566.0
         }
       ]
     },
     "La Gomera": {
-      "file_MiB": 0.172,
-      "headline_km2": 2.251,
+      "file_MiB": 0.176,
+      "headline_km2": 2.246,
       "properties": {
         "caveat": "growth-only by construction: JRC's process can never show a decrease",
         "epochs": [
@@ -1706,32 +1706,32 @@
           "2020": "near-observed"
         },
         "surface_km2": {
-          "1975": 1.103,
-          "1980": 1.357,
-          "1985": 1.626,
-          "1990": 1.911,
-          "1995": 1.966,
-          "2000": 2.023,
-          "2005": 2.078,
-          "2010": 2.135,
-          "2015": 2.192,
-          "2020": 2.251
+          "1975": 1.101,
+          "1980": 1.354,
+          "1985": 1.623,
+          "1990": 1.908,
+          "1995": 1.962,
+          "2000": 2.018,
+          "2005": 2.073,
+          "2010": 2.13,
+          "2015": 2.187,
+          "2020": 2.246
         },
         "why_native": "the values are square metres per cell, so changing the cell size would require rescaling every value; keeping GHSL's own grid keeps the numbers exactly as JRC published them"
       },
       "zones": [
         {
-          "density_trend_km2": 1.103,
+          "density_trend_km2": 1.101,
           "measure": "surface",
           "share_pct": 0.3,
           "zone": "La Gomera",
-          "zone_km2": 368.5
+          "zone_km2": 368.6
         }
       ]
     },
     "La Graciosa": {
       "file_MiB": 0.007,
-      "headline_km2": 0.084,
+      "headline_km2": 0.086,
       "properties": {
         "caveat": "growth-only by construction: JRC's process can never show a decrease",
         "epochs": [
@@ -1766,10 +1766,10 @@
           "1990": 0.02,
           "1995": 0.032,
           "2000": 0.046,
-          "2005": 0.056,
-          "2010": 0.067,
-          "2015": 0.077,
-          "2020": 0.084
+          "2005": 0.057,
+          "2010": 0.068,
+          "2015": 0.079,
+          "2020": 0.086
         },
         "why_native": "the values are square metres per cell, so changing the cell size would require rescaling every value; keeping GHSL's own grid keeps the numbers exactly as JRC published them"
       },
@@ -1777,15 +1777,15 @@
         {
           "density_trend_km2": 0.015,
           "measure": "surface",
-          "share_pct": 0.05,
+          "share_pct": 0.06,
           "zone": "La Graciosa",
           "zone_km2": 27.0
         }
       ]
     },
     "La Palma": {
-      "file_MiB": 0.473,
-      "headline_km2": 9.331,
+      "file_MiB": 0.478,
+      "headline_km2": 9.367,
       "properties": {
         "caveat": "growth-only by construction: JRC's process can never show a decrease",
         "epochs": [
@@ -1814,22 +1814,22 @@
           "2020": "near-observed"
         },
         "surface_km2": {
-          "1975": 5.368,
-          "1980": 6.201,
-          "1985": 7.068,
-          "1990": 7.972,
-          "1995": 8.271,
-          "2000": 8.568,
-          "2005": 8.758,
-          "2010": 8.95,
-          "2015": 9.142,
-          "2020": 9.331
+          "1975": 5.387,
+          "1980": 6.224,
+          "1985": 7.095,
+          "1990": 8.002,
+          "1995": 8.301,
+          "2000": 8.598,
+          "2005": 8.789,
+          "2010": 8.983,
+          "2015": 9.177,
+          "2020": 9.367
         },
         "why_native": "the values are square metres per cell, so changing the cell size would require rescaling every value; keeping GHSL's own grid keeps the numbers exactly as JRC published them"
       },
       "zones": [
         {
-          "density_trend_km2": 5.368,
+          "density_trend_km2": 5.387,
           "measure": "surface",
           "share_pct": 0.76,
           "zone": "La Palma",
@@ -1838,8 +1838,8 @@
       ]
     },
     "Lanzarote": {
-      "file_MiB": 0.604,
-      "headline_km2": 17.465,
+      "file_MiB": 0.616,
+      "headline_km2": 17.454,
       "properties": {
         "caveat": "growth-only by construction: JRC's process can never show a decrease",
         "epochs": [
@@ -1868,32 +1868,32 @@
           "2020": "near-observed"
         },
         "surface_km2": {
-          "1975": 4.024,
-          "1980": 4.39,
-          "1985": 4.771,
-          "1990": 5.165,
-          "1995": 7.512,
-          "2000": 10.203,
+          "1975": 4.027,
+          "1980": 4.393,
+          "1985": 4.773,
+          "1990": 5.167,
+          "1995": 7.516,
+          "2000": 10.207,
           "2005": 11.711,
-          "2010": 13.311,
-          "2015": 15.091,
-          "2020": 17.465
+          "2010": 13.305,
+          "2015": 15.08,
+          "2020": 17.454
         },
         "why_native": "the values are square metres per cell, so changing the cell size would require rescaling every value; keeping GHSL's own grid keeps the numbers exactly as JRC published them"
       },
       "zones": [
         {
-          "density_trend_km2": 4.024,
+          "density_trend_km2": 4.027,
           "measure": "surface",
           "share_pct": 0.5,
           "zone": "Lanzarote",
-          "zone_km2": 808.8
+          "zone_km2": 808.9
         }
       ]
     },
     "Tenerife": {
-      "file_MiB": 1.917,
-      "headline_km2": 58.289,
+      "file_MiB": 1.936,
+      "headline_km2": 58.356,
       "properties": {
         "caveat": "growth-only by construction: JRC's process can never show a decrease",
         "epochs": [
@@ -1922,26 +1922,26 @@
           "2020": "near-observed"
         },
         "surface_km2": {
-          "1975": 40.01,
-          "1980": 43.519,
-          "1985": 47.209,
-          "1990": 51.116,
-          "1995": 53.134,
-          "2000": 55.193,
-          "2005": 55.951,
-          "2010": 56.725,
-          "2015": 57.507,
-          "2020": 58.289
+          "1975": 40.063,
+          "1980": 43.575,
+          "1985": 47.267,
+          "1990": 51.176,
+          "1995": 53.195,
+          "2000": 55.254,
+          "2005": 56.014,
+          "2010": 56.79,
+          "2015": 57.574,
+          "2020": 58.356
         },
         "why_native": "the values are square metres per cell, so changing the cell size would require rescaling every value; keeping GHSL's own grid keeps the numbers exactly as JRC published them"
       },
       "zones": [
         {
-          "density_trend_km2": 40.01,
+          "density_trend_km2": 40.063,
           "measure": "surface",
           "share_pct": 1.96,
           "zone": "Tenerife",
-          "zone_km2": 2038.6
+          "zone_km2": 2038.9
         }
       ]
     }
@@ -1949,15 +1949,15 @@
   "loss-events": {
     "El Hierro": {
       "file_MiB": 0.04,
-      "headline_km2": 1.561,
+      "headline_km2": 1.573,
       "properties": {
         "change_km2": {
           "2018-2021": {
             "loss_of_cover_km2": 0.0,
-            "new_cover_km2": 0.0526
+            "new_cover_km2": 0.0509
           },
           "2021-2024": {
-            "loss_of_cover_km2": 0.0004,
+            "loss_of_cover_km2": 0.0007,
             "new_cover_km2": 0.0
           }
         },
@@ -1980,16 +1980,16 @@
     },
     "Fuerteventura": {
       "file_MiB": 0.215,
-      "headline_km2": 13.718,
+      "headline_km2": 13.715,
       "properties": {
         "change_km2": {
           "2018-2021": {
-            "loss_of_cover_km2": 0.0112,
-            "new_cover_km2": 0.3772
+            "loss_of_cover_km2": 0.0102,
+            "new_cover_km2": 0.373
           },
           "2021-2024": {
-            "loss_of_cover_km2": 0.0028,
-            "new_cover_km2": 0.2801
+            "loss_of_cover_km2": 0.0025,
+            "new_cover_km2": 0.2773
           }
         },
         "classes": {
@@ -2011,16 +2011,16 @@
     },
     "Gran Canaria": {
       "file_MiB": 0.324,
-      "headline_km2": 56.177,
+      "headline_km2": 56.157,
       "properties": {
         "change_km2": {
           "2018-2021": {
             "loss_of_cover_km2": 0.0967,
-            "new_cover_km2": 0.5283
+            "new_cover_km2": 0.5343
           },
           "2021-2024": {
-            "loss_of_cover_km2": 0.0113,
-            "new_cover_km2": 0.3037
+            "loss_of_cover_km2": 0.013,
+            "new_cover_km2": 0.3072
           }
         },
         "classes": {
@@ -2042,16 +2042,16 @@
     },
     "La Gomera": {
       "file_MiB": 0.047,
-      "headline_km2": 2.139,
+      "headline_km2": 2.142,
       "properties": {
         "change_km2": {
           "2018-2021": {
-            "loss_of_cover_km2": 0.0007,
-            "new_cover_km2": 0.0595
+            "loss_of_cover_km2": 0.0,
+            "new_cover_km2": 0.062
           },
           "2021-2024": {
-            "loss_of_cover_km2": 0.0053,
-            "new_cover_km2": 0.019
+            "loss_of_cover_km2": 0.006,
+            "new_cover_km2": 0.0173
           }
         },
         "classes": {
@@ -2073,7 +2073,7 @@
     },
     "La Graciosa": {
       "file_MiB": 0.004,
-      "headline_km2": 0.191,
+      "headline_km2": 0.195,
       "properties": {
         "change_km2": {
           "2018-2021": {
@@ -2104,15 +2104,15 @@
     },
     "La Palma": {
       "file_MiB": 0.117,
-      "headline_km2": 7.629,
+      "headline_km2": 7.654,
       "properties": {
         "change_km2": {
           "2018-2021": {
             "loss_of_cover_km2": 0.0,
-            "new_cover_km2": 0.0049
+            "new_cover_km2": 0.0046
           },
           "2021-2024": {
-            "loss_of_cover_km2": 0.0687,
+            "loss_of_cover_km2": 0.068,
             "new_cover_km2": 0.0494
           }
         },
@@ -2134,17 +2134,17 @@
       "zones": null
     },
     "Lanzarote": {
-      "file_MiB": 0.156,
-      "headline_km2": 25.145,
+      "file_MiB": 0.155,
+      "headline_km2": 25.149,
       "properties": {
         "change_km2": {
           "2018-2021": {
-            "loss_of_cover_km2": 0.0189,
-            "new_cover_km2": 0.3505
+            "loss_of_cover_km2": 0.0206,
+            "new_cover_km2": 0.3494
           },
           "2021-2024": {
-            "loss_of_cover_km2": 0.0017,
-            "new_cover_km2": 0.1977
+            "loss_of_cover_km2": 0.0024,
+            "new_cover_km2": 0.1956
           }
         },
         "classes": {
@@ -2166,16 +2166,16 @@
     },
     "Tenerife": {
       "file_MiB": 0.396,
-      "headline_km2": 60.63,
+      "headline_km2": 60.569,
       "properties": {
         "change_km2": {
           "2018-2021": {
-            "loss_of_cover_km2": 0.1337,
-            "new_cover_km2": 0.5724
+            "loss_of_cover_km2": 0.1277,
+            "new_cover_km2": 0.572
           },
           "2021-2024": {
-            "loss_of_cover_km2": 0.0039,
-            "new_cover_km2": 0.5956
+            "loss_of_cover_km2": 0.0032,
+            "new_cover_km2": 0.604
           }
         },
         "classes": {
@@ -2198,220 +2198,224 @@
   },
   "settlement-era-a": {
     "El Hierro": {
-      "file_MiB": 0.112,
-      "headline_km2": 2.482,
+      "file_MiB": 0.109,
+      "headline_km2": 2.285,
       "properties": {
         "date_source": "WSF Evolution 1985-2015 (30 m)",
-        "dated by the source": 0.599,
-        "dated_share_pct": 24.1,
+        "dated by the source": 0.566,
+        "dated_share_pct": 24.8,
         "extent_by_year": {
-          "1985": 0.538,
-          "1986": 0.538,
-          "1987": 0.538,
-          "1988": 0.538,
-          "1989": 0.538,
-          "1990": 0.538,
-          "1991": 0.538,
-          "1992": 0.538,
-          "1993": 0.538,
-          "1994": 0.538,
-          "1995": 0.538,
-          "1996": 0.538,
-          "1997": 0.538,
-          "1998": 0.538,
-          "1999": 0.538,
-          "2000": 0.538,
-          "2001": 0.539,
-          "2002": 0.546,
-          "2003": 0.549,
-          "2004": 0.55,
-          "2005": 0.551,
-          "2006": 0.552,
-          "2007": 0.552,
-          "2008": 0.554,
-          "2009": 0.556,
-          "2010": 0.566,
-          "2011": 0.577,
-          "2012": 0.586,
-          "2013": 0.59,
-          "2014": 0.594,
-          "2015": 0.599
+          "1985": 0.51,
+          "1986": 0.51,
+          "1987": 0.51,
+          "1988": 0.51,
+          "1989": 0.51,
+          "1990": 0.51,
+          "1991": 0.51,
+          "1992": 0.51,
+          "1993": 0.51,
+          "1994": 0.51,
+          "1995": 0.51,
+          "1996": 0.51,
+          "1997": 0.51,
+          "1998": 0.51,
+          "1999": 0.51,
+          "2000": 0.51,
+          "2001": 0.51,
+          "2002": 0.518,
+          "2003": 0.52,
+          "2004": 0.521,
+          "2005": 0.522,
+          "2006": 0.523,
+          "2007": 0.523,
+          "2008": 0.524,
+          "2009": 0.526,
+          "2010": 0.536,
+          "2011": 0.546,
+          "2012": 0.555,
+          "2013": 0.558,
+          "2014": 0.562,
+          "2015": 0.566
         },
-        "footprint_km2": 2.482,
+        "footprint_km2": 2.285,
         "footprint_source": "WSF Tracker epoch 1 (built by 2016-07), greenhouse-masked",
         "greenhouse_survey_year": 2022,
-        "pre-2016, undated": 1.883
+        "pre-2016, undated": 1.719,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_a_km2": 2.482,
-          "share_pct": 0.93,
+          "settlement_era_a_km2": 2.285,
+          "share_pct": 0.85,
           "zone": "El Hierro",
           "zone_km2": 268.1
         }
       ]
     },
     "Fuerteventura": {
-      "file_MiB": 0.738,
-      "headline_km2": 23.259,
+      "file_MiB": 0.727,
+      "headline_km2": 22.489,
       "properties": {
         "date_source": "WSF Evolution 1985-2015 (30 m)",
-        "dated by the source": 16.012,
-        "dated_share_pct": 68.8,
+        "dated by the source": 15.701,
+        "dated_share_pct": 69.8,
         "extent_by_year": {
-          "1985": 3.727,
-          "1986": 3.745,
-          "1987": 3.788,
-          "1988": 4.034,
-          "1989": 4.129,
-          "1990": 4.201,
-          "1991": 4.24,
-          "1992": 4.317,
-          "1993": 4.324,
-          "1994": 8.082,
-          "1995": 8.744,
-          "1996": 9.425,
-          "1997": 9.564,
-          "1998": 10.649,
-          "1999": 11.525,
-          "2000": 14.604,
-          "2001": 14.837,
-          "2002": 15.496,
-          "2003": 15.554,
-          "2004": 15.645,
-          "2005": 15.715,
-          "2006": 15.854,
-          "2007": 15.898,
-          "2008": 15.911,
-          "2009": 15.921,
-          "2010": 15.932,
-          "2011": 15.939,
-          "2012": 15.962,
-          "2013": 15.987,
-          "2014": 15.998,
-          "2015": 16.012
+          "1985": 3.731,
+          "1986": 3.748,
+          "1987": 3.792,
+          "1988": 4.039,
+          "1989": 4.133,
+          "1990": 4.206,
+          "1991": 4.245,
+          "1992": 4.321,
+          "1993": 4.329,
+          "1994": 8.063,
+          "1995": 8.696,
+          "1996": 9.341,
+          "1997": 9.474,
+          "1998": 10.513,
+          "1999": 11.356,
+          "2000": 14.303,
+          "2001": 14.532,
+          "2002": 15.187,
+          "2003": 15.245,
+          "2004": 15.337,
+          "2005": 15.407,
+          "2006": 15.545,
+          "2007": 15.588,
+          "2008": 15.601,
+          "2009": 15.612,
+          "2010": 15.622,
+          "2011": 15.629,
+          "2012": 15.651,
+          "2013": 15.676,
+          "2014": 15.687,
+          "2015": 15.701
         },
-        "footprint_km2": 23.259,
+        "footprint_km2": 22.489,
         "footprint_source": "WSF Tracker epoch 1 (built by 2016-07), greenhouse-masked",
         "greenhouse_survey_year": 2025,
-        "pre-2016, undated": 7.247
+        "pre-2016, undated": 6.788,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_a_km2": 23.259,
-          "share_pct": 1.4,
+          "settlement_era_a_km2": 22.489,
+          "share_pct": 1.35,
           "zone": "Fuerteventura",
           "zone_km2": 1663.1
         }
       ]
     },
     "Gran Canaria": {
-      "file_MiB": 1.151,
-      "headline_km2": 75.426,
+      "file_MiB": 1.123,
+      "headline_km2": 72.649,
       "properties": {
         "date_source": "WSF Evolution 1985-2015 (30 m)",
-        "dated by the source": 51.311,
-        "dated_share_pct": 68.0,
+        "dated by the source": 50.544,
+        "dated_share_pct": 69.6,
         "extent_by_year": {
-          "1985": 47.156,
-          "1986": 47.161,
-          "1987": 47.264,
-          "1988": 47.302,
-          "1989": 47.64,
-          "1990": 48.007,
-          "1991": 48.332,
-          "1992": 48.383,
-          "1993": 48.451,
-          "1994": 48.528,
-          "1995": 48.743,
-          "1996": 48.84,
-          "1997": 48.869,
-          "1998": 48.988,
-          "1999": 49.034,
-          "2000": 49.17,
-          "2001": 49.22,
-          "2002": 49.399,
-          "2003": 49.583,
-          "2004": 49.766,
-          "2005": 50.072,
-          "2006": 50.26,
-          "2007": 50.42,
-          "2008": 50.577,
-          "2009": 50.752,
-          "2010": 50.823,
-          "2011": 50.872,
-          "2012": 50.95,
-          "2013": 51.1,
-          "2014": 51.224,
-          "2015": 51.311
+          "1985": 46.486,
+          "1986": 46.491,
+          "1987": 46.593,
+          "1988": 46.631,
+          "1989": 46.955,
+          "1990": 47.309,
+          "1991": 47.629,
+          "1992": 47.68,
+          "1993": 47.747,
+          "1994": 47.821,
+          "1995": 48.033,
+          "1996": 48.126,
+          "1997": 48.153,
+          "1998": 48.27,
+          "1999": 48.316,
+          "2000": 48.447,
+          "2001": 48.496,
+          "2002": 48.673,
+          "2003": 48.853,
+          "2004": 49.032,
+          "2005": 49.332,
+          "2006": 49.514,
+          "2007": 49.672,
+          "2008": 49.828,
+          "2009": 50.0,
+          "2010": 50.07,
+          "2011": 50.119,
+          "2012": 50.195,
+          "2013": 50.34,
+          "2014": 50.459,
+          "2015": 50.544
         },
-        "footprint_km2": 75.426,
+        "footprint_km2": 72.649,
         "footprint_source": "WSF Tracker epoch 1 (built by 2016-07), greenhouse-masked",
         "greenhouse_survey_year": 2024,
-        "pre-2016, undated": 24.115
+        "pre-2016, undated": 22.105,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_a_km2": 75.426,
-          "share_pct": 4.82,
+          "settlement_era_a_km2": 72.649,
+          "share_pct": 4.64,
           "zone": "Gran Canaria",
           "zone_km2": 1566.0
         }
       ]
     },
     "La Gomera": {
-      "file_MiB": 0.116,
-      "headline_km2": 3.217,
+      "file_MiB": 0.113,
+      "headline_km2": 3.044,
       "properties": {
         "date_source": "WSF Evolution 1985-2015 (30 m)",
-        "dated by the source": 0.692,
-        "dated_share_pct": 21.5,
+        "dated by the source": 0.687,
+        "dated_share_pct": 22.6,
         "extent_by_year": {
-          "1985": 0.605,
-          "1986": 0.605,
-          "1987": 0.605,
-          "1988": 0.605,
-          "1989": 0.605,
-          "1990": 0.609,
-          "1991": 0.623,
-          "1992": 0.623,
-          "1993": 0.624,
-          "1994": 0.624,
-          "1995": 0.628,
-          "1996": 0.632,
-          "1997": 0.635,
-          "1998": 0.64,
-          "1999": 0.64,
-          "2000": 0.643,
-          "2001": 0.648,
-          "2002": 0.65,
-          "2003": 0.651,
-          "2004": 0.654,
-          "2005": 0.678,
-          "2006": 0.681,
-          "2007": 0.683,
-          "2008": 0.683,
-          "2009": 0.685,
-          "2010": 0.687,
-          "2011": 0.688,
-          "2012": 0.688,
-          "2013": 0.689,
-          "2014": 0.69,
-          "2015": 0.692
+          "1985": 0.6,
+          "1986": 0.6,
+          "1987": 0.6,
+          "1988": 0.6,
+          "1989": 0.6,
+          "1990": 0.604,
+          "1991": 0.618,
+          "1992": 0.618,
+          "1993": 0.619,
+          "1994": 0.62,
+          "1995": 0.624,
+          "1996": 0.628,
+          "1997": 0.63,
+          "1998": 0.635,
+          "1999": 0.635,
+          "2000": 0.638,
+          "2001": 0.643,
+          "2002": 0.646,
+          "2003": 0.646,
+          "2004": 0.649,
+          "2005": 0.673,
+          "2006": 0.676,
+          "2007": 0.678,
+          "2008": 0.679,
+          "2009": 0.68,
+          "2010": 0.682,
+          "2011": 0.683,
+          "2012": 0.683,
+          "2013": 0.684,
+          "2014": 0.685,
+          "2015": 0.687
         },
-        "footprint_km2": 3.217,
+        "footprint_km2": 3.044,
         "footprint_source": "WSF Tracker epoch 1 (built by 2016-07), greenhouse-masked",
         "greenhouse_survey_year": 2023,
-        "pre-2016, undated": 2.525
+        "pre-2016, undated": 2.357,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_a_km2": 3.217,
-          "share_pct": 0.87,
+          "settlement_era_a_km2": 3.044,
+          "share_pct": 0.83,
           "zone": "La Gomera",
           "zone_km2": 368.6
         }
@@ -2438,13 +2442,13 @@
           "1995": 0.032,
           "1996": 0.035,
           "1997": 0.035,
-          "1998": 0.037,
+          "1998": 0.038,
           "1999": 0.04,
-          "2000": 0.097,
+          "2000": 0.096,
           "2001": 0.12,
           "2002": 0.137,
           "2003": 0.138,
-          "2004": 0.139,
+          "2004": 0.138,
           "2005": 0.139,
           "2006": 0.14,
           "2007": 0.141,
@@ -2460,7 +2464,8 @@
         "footprint_km2": 0.16,
         "footprint_source": "WSF Tracker epoch 1 (built by 2016-07), greenhouse-masked",
         "greenhouse_survey_year": 2025,
-        "pre-2016, undated": 0.012
+        "pre-2016, undated": 0.012,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
@@ -2474,164 +2479,167 @@
     },
     "La Palma": {
       "file_MiB": 0.341,
-      "headline_km2": 11.397,
+      "headline_km2": 11.35,
       "properties": {
         "date_source": "WSF Evolution 1985-2015 (30 m)",
-        "dated by the source": 4.187,
-        "dated_share_pct": 36.7,
+        "dated by the source": 4.189,
+        "dated_share_pct": 36.9,
         "extent_by_year": {
-          "1985": 3.973,
-          "1986": 3.973,
-          "1987": 3.973,
-          "1988": 3.973,
-          "1989": 3.973,
-          "1990": 3.973,
-          "1991": 3.973,
-          "1992": 3.973,
-          "1993": 3.973,
-          "1994": 3.973,
-          "1995": 3.973,
-          "1996": 3.973,
-          "1997": 3.973,
-          "1998": 3.973,
-          "1999": 3.973,
-          "2000": 3.974,
-          "2001": 3.98,
-          "2002": 4.007,
-          "2003": 4.03,
-          "2004": 4.042,
-          "2005": 4.064,
-          "2006": 4.072,
-          "2007": 4.092,
-          "2008": 4.097,
-          "2009": 4.101,
-          "2010": 4.113,
-          "2011": 4.124,
-          "2012": 4.138,
-          "2013": 4.157,
-          "2014": 4.176,
-          "2015": 4.187
+          "1985": 3.975,
+          "1986": 3.975,
+          "1987": 3.975,
+          "1988": 3.975,
+          "1989": 3.975,
+          "1990": 3.975,
+          "1991": 3.975,
+          "1992": 3.975,
+          "1993": 3.975,
+          "1994": 3.975,
+          "1995": 3.975,
+          "1996": 3.975,
+          "1997": 3.975,
+          "1998": 3.975,
+          "1999": 3.975,
+          "2000": 3.976,
+          "2001": 3.981,
+          "2002": 4.009,
+          "2003": 4.032,
+          "2004": 4.044,
+          "2005": 4.065,
+          "2006": 4.073,
+          "2007": 4.093,
+          "2008": 4.098,
+          "2009": 4.102,
+          "2010": 4.115,
+          "2011": 4.125,
+          "2012": 4.139,
+          "2013": 4.158,
+          "2014": 4.177,
+          "2015": 4.189
         },
-        "footprint_km2": 11.397,
+        "footprint_km2": 11.35,
         "footprint_source": "WSF Tracker epoch 1 (built by 2016-07), greenhouse-masked",
         "greenhouse_survey_year": 2022,
-        "pre-2016, undated": 7.21
+        "pre-2016, undated": 7.161,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_a_km2": 11.397,
-          "share_pct": 1.61,
+          "settlement_era_a_km2": 11.35,
+          "share_pct": 1.6,
           "zone": "La Palma",
           "zone_km2": 708.5
         }
       ]
     },
     "Lanzarote": {
-      "file_MiB": 0.601,
-      "headline_km2": 28.067,
+      "file_MiB": 0.596,
+      "headline_km2": 27.765,
       "properties": {
         "date_source": "WSF Evolution 1985-2015 (30 m)",
-        "dated by the source": 23.886,
-        "dated_share_pct": 85.1,
+        "dated by the source": 23.749,
+        "dated_share_pct": 85.5,
         "extent_by_year": {
-          "1985": 8.908,
-          "1986": 8.921,
-          "1987": 9.016,
-          "1988": 9.486,
-          "1989": 9.635,
-          "1990": 9.866,
-          "1991": 9.936,
-          "1992": 10.034,
-          "1993": 10.044,
-          "1994": 15.581,
-          "1995": 16.137,
-          "1996": 16.481,
-          "1997": 16.606,
-          "1998": 17.725,
-          "1999": 18.352,
-          "2000": 21.924,
-          "2001": 22.553,
-          "2002": 22.767,
-          "2003": 22.884,
-          "2004": 23.092,
-          "2005": 23.188,
-          "2006": 23.302,
-          "2007": 23.359,
-          "2008": 23.398,
-          "2009": 23.42,
-          "2010": 23.452,
-          "2011": 23.473,
-          "2012": 23.493,
-          "2013": 23.737,
-          "2014": 23.77,
-          "2015": 23.886
+          "1985": 8.887,
+          "1986": 8.9,
+          "1987": 8.995,
+          "1988": 9.466,
+          "1989": 9.614,
+          "1990": 9.845,
+          "1991": 9.915,
+          "1992": 10.012,
+          "1993": 10.022,
+          "1994": 15.506,
+          "1995": 16.054,
+          "1996": 16.394,
+          "1997": 16.518,
+          "1998": 17.622,
+          "1999": 18.24,
+          "2000": 21.793,
+          "2001": 22.422,
+          "2002": 22.635,
+          "2003": 22.752,
+          "2004": 22.961,
+          "2005": 23.056,
+          "2006": 23.17,
+          "2007": 23.227,
+          "2008": 23.266,
+          "2009": 23.286,
+          "2010": 23.318,
+          "2011": 23.339,
+          "2012": 23.358,
+          "2013": 23.602,
+          "2014": 23.635,
+          "2015": 23.749
         },
-        "footprint_km2": 28.067,
+        "footprint_km2": 27.765,
         "footprint_source": "WSF Tracker epoch 1 (built by 2016-07), greenhouse-masked",
         "greenhouse_survey_year": 2025,
-        "pre-2016, undated": 4.182
+        "pre-2016, undated": 4.016,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_a_km2": 28.067,
-          "share_pct": 3.47,
+          "settlement_era_a_km2": 27.765,
+          "share_pct": 3.43,
           "zone": "Lanzarote",
           "zone_km2": 808.9
         }
       ]
     },
     "Tenerife": {
-      "file_MiB": 1.589,
-      "headline_km2": 95.049,
+      "file_MiB": 1.572,
+      "headline_km2": 92.931,
       "properties": {
         "date_source": "WSF Evolution 1985-2015 (30 m)",
-        "dated by the source": 55.547,
-        "dated_share_pct": 58.4,
+        "dated by the source": 54.994,
+        "dated_share_pct": 59.2,
         "extent_by_year": {
-          "1985": 51.608,
-          "1986": 51.608,
-          "1987": 51.608,
-          "1988": 51.608,
-          "1989": 51.609,
-          "1990": 52.042,
-          "1991": 52.53,
-          "1992": 52.585,
-          "1993": 52.614,
-          "1994": 52.764,
-          "1995": 53.182,
-          "1996": 53.32,
-          "1997": 53.404,
-          "1998": 53.529,
-          "1999": 53.604,
-          "2000": 54.055,
-          "2001": 54.162,
-          "2002": 54.404,
-          "2003": 54.568,
-          "2004": 54.663,
-          "2005": 54.873,
-          "2006": 54.941,
-          "2007": 55.016,
-          "2008": 55.04,
-          "2009": 55.116,
-          "2010": 55.171,
-          "2011": 55.243,
-          "2012": 55.328,
-          "2013": 55.423,
-          "2014": 55.491,
-          "2015": 55.547
+          "1985": 51.101,
+          "1986": 51.101,
+          "1987": 51.101,
+          "1988": 51.101,
+          "1989": 51.102,
+          "1990": 51.527,
+          "1991": 52.009,
+          "1992": 52.064,
+          "1993": 52.092,
+          "1994": 52.241,
+          "1995": 52.654,
+          "1996": 52.79,
+          "1997": 52.872,
+          "1998": 52.996,
+          "1999": 53.07,
+          "2000": 53.518,
+          "2001": 53.623,
+          "2002": 53.863,
+          "2003": 54.025,
+          "2004": 54.119,
+          "2005": 54.328,
+          "2006": 54.396,
+          "2007": 54.469,
+          "2008": 54.493,
+          "2009": 54.568,
+          "2010": 54.621,
+          "2011": 54.693,
+          "2012": 54.778,
+          "2013": 54.872,
+          "2014": 54.94,
+          "2015": 54.994
         },
-        "footprint_km2": 95.049,
+        "footprint_km2": 92.931,
         "footprint_source": "WSF Tracker epoch 1 (built by 2016-07), greenhouse-masked",
         "greenhouse_survey_year": 2021,
-        "pre-2016, undated": 39.502
+        "pre-2016, undated": 37.937,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_a_km2": 95.049,
-          "share_pct": 4.66,
+          "settlement_era_a_km2": 92.931,
+          "share_pct": 4.56,
           "zone": "Tenerife",
           "zone_km2": 2038.9
         }
@@ -2640,10 +2648,10 @@
   },
   "settlement-era-b": {
     "El Hierro": {
-      "file_MiB": 0.092,
-      "headline_km2": 2.713,
+      "file_MiB": 0.089,
+      "headline_km2": 2.491,
       "properties": {
-        "baseline_km2": 2.482,
+        "baseline_km2": 2.285,
         "epoch_labels": {
           "1": "2016-07",
           "10": "2021-01",
@@ -2658,6 +2666,7 @@
           "19": "2025-07",
           "2": "2017-01",
           "20": "2026-01",
+          "21": "2026-07",
           "3": "2017-07",
           "4": "2018-01",
           "5": "2018-07",
@@ -2666,49 +2675,51 @@
           "8": "2020-01",
           "9": "2020-07"
         },
-        "epochs": 20,
+        "epochs": 21,
         "extent_by_epoch": {
-          "1": 2.482,
-          "10": 2.639,
-          "11": 2.658,
-          "12": 2.666,
-          "13": 2.678,
-          "14": 2.682,
-          "15": 2.685,
-          "16": 2.692,
-          "17": 2.698,
-          "18": 2.705,
-          "19": 2.706,
-          "2": 2.496,
-          "20": 2.713,
-          "3": 2.516,
-          "4": 2.528,
-          "5": 2.561,
-          "6": 2.571,
-          "7": 2.598,
-          "8": 2.614,
-          "9": 2.631
+          "1": 2.285,
+          "10": 2.422,
+          "11": 2.44,
+          "12": 2.446,
+          "13": 2.457,
+          "14": 2.461,
+          "15": 2.464,
+          "16": 2.471,
+          "17": 2.476,
+          "18": 2.483,
+          "19": 2.484,
+          "2": 2.297,
+          "20": 2.489,
+          "21": 2.491,
+          "3": 2.313,
+          "4": 2.322,
+          "5": 2.353,
+          "6": 2.363,
+          "7": 2.387,
+          "8": 2.4,
+          "9": 2.415
         },
-        "footprint_km2": 2.713,
+        "footprint_km2": 2.491,
         "greenhouse_masked": true,
-        "greenhouse_removed_km2": 0.303,
-        "greenhouse_survey_year": 2022
+        "greenhouse_removed_km2": 0.283,
+        "greenhouse_survey_year": 2022,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_b_km2": 2.713,
-          "share_pct": 1.01,
+          "settlement_era_b_km2": 2.491,
+          "share_pct": 0.93,
           "zone": "El Hierro",
           "zone_km2": 268.1
         }
       ]
     },
     "Fuerteventura": {
-      "file_MiB": 0.554,
-      "headline_km2": 26.398,
+      "file_MiB": 0.544,
+      "headline_km2": 25.506,
       "properties": {
-        "baseline_km2": 23.259,
+        "baseline_km2": 22.489,
         "epoch_labels": {
           "1": "2016-07",
           "10": "2021-01",
@@ -2723,6 +2734,7 @@
           "19": "2025-07",
           "2": "2017-01",
           "20": "2026-01",
+          "21": "2026-07",
           "3": "2017-07",
           "4": "2018-01",
           "5": "2018-07",
@@ -2731,49 +2743,51 @@
           "8": "2020-01",
           "9": "2020-07"
         },
-        "epochs": 20,
+        "epochs": 21,
         "extent_by_epoch": {
-          "1": 23.259,
-          "10": 25.464,
-          "11": 25.61,
-          "12": 25.699,
-          "13": 25.952,
-          "14": 26.047,
-          "15": 26.105,
-          "16": 26.176,
-          "17": 26.212,
-          "18": 26.269,
-          "19": 26.31,
-          "2": 24.063,
-          "20": 26.398,
-          "3": 24.354,
-          "4": 24.49,
-          "5": 24.692,
-          "6": 24.841,
-          "7": 25.053,
-          "8": 25.202,
-          "9": 25.372
+          "1": 22.489,
+          "10": 24.578,
+          "11": 24.715,
+          "12": 24.804,
+          "13": 25.051,
+          "14": 25.145,
+          "15": 25.203,
+          "16": 25.273,
+          "17": 25.308,
+          "18": 25.367,
+          "19": 25.401,
+          "2": 23.265,
+          "20": 25.454,
+          "21": 25.506,
+          "3": 23.542,
+          "4": 23.669,
+          "5": 23.861,
+          "6": 24.01,
+          "7": 24.206,
+          "8": 24.345,
+          "9": 24.493
         },
-        "footprint_km2": 26.398,
+        "footprint_km2": 25.506,
         "greenhouse_masked": true,
-        "greenhouse_removed_km2": 0.626,
-        "greenhouse_survey_year": 2025
+        "greenhouse_removed_km2": 0.58,
+        "greenhouse_survey_year": 2025,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_b_km2": 26.398,
-          "share_pct": 1.59,
+          "settlement_era_b_km2": 25.506,
+          "share_pct": 1.53,
           "zone": "Fuerteventura",
           "zone_km2": 1663.1
         }
       ]
     },
     "Gran Canaria": {
-      "file_MiB": 1.002,
-      "headline_km2": 82.279,
+      "file_MiB": 0.964,
+      "headline_km2": 78.83,
       "properties": {
-        "baseline_km2": 75.426,
+        "baseline_km2": 72.649,
         "epoch_labels": {
           "1": "2016-07",
           "10": "2021-01",
@@ -2788,6 +2802,7 @@
           "19": "2025-07",
           "2": "2017-01",
           "20": "2026-01",
+          "21": "2026-07",
           "3": "2017-07",
           "4": "2018-01",
           "5": "2018-07",
@@ -2796,49 +2811,51 @@
           "8": "2020-01",
           "9": "2020-07"
         },
-        "epochs": 20,
+        "epochs": 21,
         "extent_by_epoch": {
-          "1": 75.426,
-          "10": 79.67,
-          "11": 80.114,
-          "12": 80.379,
-          "13": 80.943,
-          "14": 81.073,
-          "15": 81.197,
-          "16": 81.377,
-          "17": 81.59,
-          "18": 81.813,
-          "19": 82.031,
-          "2": 76.026,
-          "20": 82.279,
-          "3": 76.635,
-          "4": 77.004,
-          "5": 77.726,
-          "6": 78.029,
-          "7": 78.585,
-          "8": 78.905,
-          "9": 79.362
+          "1": 72.649,
+          "10": 76.459,
+          "11": 76.879,
+          "12": 77.11,
+          "13": 77.638,
+          "14": 77.764,
+          "15": 77.885,
+          "16": 78.053,
+          "17": 78.249,
+          "18": 78.46,
+          "19": 78.567,
+          "2": 73.174,
+          "20": 78.693,
+          "21": 78.83,
+          "3": 73.719,
+          "4": 74.055,
+          "5": 74.723,
+          "6": 75.011,
+          "7": 75.506,
+          "8": 75.786,
+          "9": 76.179
         },
-        "footprint_km2": 82.279,
+        "footprint_km2": 78.83,
         "greenhouse_masked": true,
-        "greenhouse_removed_km2": 19.633,
-        "greenhouse_survey_year": 2024
+        "greenhouse_removed_km2": 18.682,
+        "greenhouse_survey_year": 2024,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_b_km2": 82.279,
-          "share_pct": 5.25,
+          "settlement_era_b_km2": 78.83,
+          "share_pct": 5.03,
           "zone": "Gran Canaria",
           "zone_km2": 1566.0
         }
       ]
     },
     "La Gomera": {
-      "file_MiB": 0.109,
-      "headline_km2": 3.642,
+      "file_MiB": 0.104,
+      "headline_km2": 3.413,
       "properties": {
-        "baseline_km2": 3.217,
+        "baseline_km2": 3.044,
         "epoch_labels": {
           "1": "2016-07",
           "10": "2021-01",
@@ -2853,6 +2870,7 @@
           "19": "2025-07",
           "2": "2017-01",
           "20": "2026-01",
+          "21": "2026-07",
           "3": "2017-07",
           "4": "2018-01",
           "5": "2018-07",
@@ -2861,39 +2879,41 @@
           "8": "2020-01",
           "9": "2020-07"
         },
-        "epochs": 20,
+        "epochs": 21,
         "extent_by_epoch": {
-          "1": 3.217,
-          "10": 3.55,
-          "11": 3.565,
-          "12": 3.571,
-          "13": 3.588,
-          "14": 3.592,
-          "15": 3.597,
-          "16": 3.601,
-          "17": 3.609,
-          "18": 3.618,
-          "19": 3.623,
-          "2": 3.285,
-          "20": 3.642,
-          "3": 3.383,
-          "4": 3.406,
-          "5": 3.464,
-          "6": 3.485,
-          "7": 3.505,
-          "8": 3.526,
-          "9": 3.54
+          "1": 3.044,
+          "10": 3.339,
+          "11": 3.352,
+          "12": 3.357,
+          "13": 3.373,
+          "14": 3.376,
+          "15": 3.381,
+          "16": 3.385,
+          "17": 3.393,
+          "18": 3.402,
+          "19": 3.404,
+          "2": 3.104,
+          "20": 3.41,
+          "21": 3.413,
+          "3": 3.189,
+          "4": 3.21,
+          "5": 3.263,
+          "6": 3.281,
+          "7": 3.299,
+          "8": 3.317,
+          "9": 3.33
         },
-        "footprint_km2": 3.642,
+        "footprint_km2": 3.413,
         "greenhouse_masked": true,
-        "greenhouse_removed_km2": 0.05,
-        "greenhouse_survey_year": 2023
+        "greenhouse_removed_km2": 0.045,
+        "greenhouse_survey_year": 2023,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_b_km2": 3.642,
-          "share_pct": 0.99,
+          "settlement_era_b_km2": 3.413,
+          "share_pct": 0.93,
           "zone": "La Gomera",
           "zone_km2": 368.6
         }
@@ -2918,6 +2938,7 @@
           "19": "2025-07",
           "2": "2017-01",
           "20": "2026-01",
+          "21": "2026-07",
           "3": "2017-07",
           "4": "2018-01",
           "5": "2018-07",
@@ -2926,21 +2947,22 @@
           "8": "2020-01",
           "9": "2020-07"
         },
-        "epochs": 20,
+        "epochs": 21,
         "extent_by_epoch": {
           "1": 0.16,
           "10": 0.165,
           "11": 0.165,
-          "12": 0.166,
+          "12": 0.165,
           "13": 0.166,
           "14": 0.166,
-          "15": 0.167,
-          "16": 0.167,
-          "17": 0.167,
-          "18": 0.167,
+          "15": 0.166,
+          "16": 0.166,
+          "17": 0.166,
+          "18": 0.166,
           "19": 0.167,
           "2": 0.162,
           "20": 0.167,
+          "21": 0.167,
           "3": 0.163,
           "4": 0.163,
           "5": 0.163,
@@ -2952,7 +2974,8 @@
         "footprint_km2": 0.167,
         "greenhouse_masked": true,
         "greenhouse_removed_km2": 0.0,
-        "greenhouse_survey_year": 2025
+        "greenhouse_survey_year": 2025,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
@@ -2965,10 +2988,10 @@
       ]
     },
     "La Palma": {
-      "file_MiB": 0.303,
-      "headline_km2": 12.582,
+      "file_MiB": 0.304,
+      "headline_km2": 12.56,
       "properties": {
-        "baseline_km2": 11.397,
+        "baseline_km2": 11.35,
         "epoch_labels": {
           "1": "2016-07",
           "10": "2021-01",
@@ -2983,6 +3006,7 @@
           "19": "2025-07",
           "2": "2017-01",
           "20": "2026-01",
+          "21": "2026-07",
           "3": "2017-07",
           "4": "2018-01",
           "5": "2018-07",
@@ -2991,49 +3015,51 @@
           "8": "2020-01",
           "9": "2020-07"
         },
-        "epochs": 20,
+        "epochs": 21,
         "extent_by_epoch": {
-          "1": 11.397,
-          "10": 12.083,
-          "11": 12.151,
-          "12": 12.201,
-          "13": 12.276,
-          "14": 12.364,
-          "15": 12.397,
-          "16": 12.452,
-          "17": 12.49,
-          "18": 12.518,
-          "19": 12.529,
-          "2": 11.496,
-          "20": 12.582,
-          "3": 11.571,
-          "4": 11.658,
-          "5": 11.742,
-          "6": 11.796,
-          "7": 11.9,
-          "8": 11.994,
-          "9": 12.048
+          "1": 11.35,
+          "10": 12.033,
+          "11": 12.1,
+          "12": 12.149,
+          "13": 12.223,
+          "14": 12.312,
+          "15": 12.347,
+          "16": 12.403,
+          "17": 12.442,
+          "18": 12.477,
+          "19": 12.487,
+          "2": 11.447,
+          "20": 12.525,
+          "21": 12.56,
+          "3": 11.521,
+          "4": 11.607,
+          "5": 11.691,
+          "6": 11.746,
+          "7": 11.85,
+          "8": 11.945,
+          "9": 11.999
         },
-        "footprint_km2": 12.582,
+        "footprint_km2": 12.56,
         "greenhouse_masked": true,
-        "greenhouse_removed_km2": 3.663,
-        "greenhouse_survey_year": 2022
+        "greenhouse_removed_km2": 3.7,
+        "greenhouse_survey_year": 2022,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_b_km2": 12.582,
-          "share_pct": 1.78,
+          "settlement_era_b_km2": 12.56,
+          "share_pct": 1.77,
           "zone": "La Palma",
           "zone_km2": 708.5
         }
       ]
     },
     "Lanzarote": {
-      "file_MiB": 0.392,
-      "headline_km2": 30.51,
+      "file_MiB": 0.388,
+      "headline_km2": 30.208,
       "properties": {
-        "baseline_km2": 28.067,
+        "baseline_km2": 27.765,
         "epoch_labels": {
           "1": "2016-07",
           "10": "2021-01",
@@ -3048,6 +3074,7 @@
           "19": "2025-07",
           "2": "2017-01",
           "20": "2026-01",
+          "21": "2026-07",
           "3": "2017-07",
           "4": "2018-01",
           "5": "2018-07",
@@ -3056,49 +3083,51 @@
           "8": "2020-01",
           "9": "2020-07"
         },
-        "epochs": 20,
+        "epochs": 21,
         "extent_by_epoch": {
-          "1": 28.067,
-          "10": 29.646,
-          "11": 29.817,
-          "12": 29.906,
-          "13": 30.169,
-          "14": 30.222,
-          "15": 30.256,
-          "16": 30.316,
-          "17": 30.373,
-          "18": 30.41,
-          "19": 30.454,
-          "2": 28.497,
-          "20": 30.51,
-          "3": 28.717,
-          "4": 28.824,
-          "5": 29.006,
-          "6": 29.112,
-          "7": 29.319,
-          "8": 29.428,
-          "9": 29.59
+          "1": 27.765,
+          "10": 29.287,
+          "11": 29.455,
+          "12": 29.544,
+          "13": 29.809,
+          "14": 29.862,
+          "15": 29.897,
+          "16": 29.957,
+          "17": 30.018,
+          "18": 30.057,
+          "19": 30.1,
+          "2": 28.185,
+          "20": 30.149,
+          "21": 30.208,
+          "3": 28.397,
+          "4": 28.5,
+          "5": 28.677,
+          "6": 28.782,
+          "7": 28.975,
+          "8": 29.081,
+          "9": 29.233
         },
-        "footprint_km2": 30.51,
+        "footprint_km2": 30.208,
         "greenhouse_masked": true,
-        "greenhouse_removed_km2": 0.057,
-        "greenhouse_survey_year": 2025
+        "greenhouse_removed_km2": 0.053,
+        "greenhouse_survey_year": 2025,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_b_km2": 30.51,
-          "share_pct": 3.77,
+          "settlement_era_b_km2": 30.208,
+          "share_pct": 3.73,
           "zone": "Lanzarote",
           "zone_km2": 808.9
         }
       ]
     },
     "Tenerife": {
-      "file_MiB": 1.362,
-      "headline_km2": 104.191,
+      "file_MiB": 1.341,
+      "headline_km2": 101.817,
       "properties": {
-        "baseline_km2": 95.049,
+        "baseline_km2": 92.931,
         "epoch_labels": {
           "1": "2016-07",
           "10": "2021-01",
@@ -3113,6 +3142,7 @@
           "19": "2025-07",
           "2": "2017-01",
           "20": "2026-01",
+          "21": "2026-07",
           "3": "2017-07",
           "4": "2018-01",
           "5": "2018-07",
@@ -3121,39 +3151,41 @@
           "8": "2020-01",
           "9": "2020-07"
         },
-        "epochs": 20,
+        "epochs": 21,
         "extent_by_epoch": {
-          "1": 95.049,
-          "10": 101.237,
-          "11": 101.893,
-          "12": 102.249,
-          "13": 102.847,
-          "14": 103.072,
-          "15": 103.204,
-          "16": 103.391,
-          "17": 103.608,
-          "18": 103.798,
-          "19": 104.031,
-          "2": 95.987,
-          "20": 104.191,
-          "3": 96.766,
-          "4": 97.257,
-          "5": 98.543,
-          "6": 99.078,
-          "7": 99.782,
-          "8": 100.326,
-          "9": 100.898
+          "1": 92.931,
+          "10": 98.844,
+          "11": 99.482,
+          "12": 99.827,
+          "13": 100.402,
+          "14": 100.627,
+          "15": 100.76,
+          "16": 100.943,
+          "17": 101.155,
+          "18": 101.359,
+          "19": 101.542,
+          "2": 93.821,
+          "20": 101.637,
+          "21": 101.817,
+          "3": 94.549,
+          "4": 95.016,
+          "5": 96.248,
+          "6": 96.77,
+          "7": 97.444,
+          "8": 97.965,
+          "9": 98.515
         },
-        "footprint_km2": 104.191,
+        "footprint_km2": 101.817,
         "greenhouse_masked": true,
-        "greenhouse_removed_km2": 18.419,
-        "greenhouse_survey_year": 2021
+        "greenhouse_removed_km2": 17.987,
+        "greenhouse_survey_year": 2021,
+        "source_release": "World_WSF_2607"
       },
       "zones": [
         {
           "measure": "extent",
-          "settlement_era_b_km2": 104.191,
-          "share_pct": 5.11,
+          "settlement_era_b_km2": 101.817,
+          "share_pct": 4.99,
           "zone": "Tenerife",
           "zone_km2": 2038.9
         }

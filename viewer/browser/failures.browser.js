@@ -6,7 +6,7 @@
  */
 import test, {after, before} from 'node:test';
 import assert from 'node:assert/strict';
-import {drawn, open, publishedTotal, start, stop, wire} from './site.mjs';
+import {CANVASES, ENGINE, drawn, open, publishedTotal, start, stop, wire} from './site.mjs';
 import {numberFormat} from '../number.js';
 import {textsOf} from '../text.js';
 
@@ -313,13 +313,13 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     }));
 
   test(`${name}: a link opens on its view, also when the files come only at the third try`, () => {
-    const hash = '#layer=settlement-era-b&since=2019-07&lat=28.3&lon=-16.5&zoom=13&basemap=satellite';
+    const hash = '#layer=settlement-era-b&since=2019-07&lat=28.3&lon=-16.5&zoom=13&basemap=pnoa';
     return visit({...screen, hash}, /\.json$|\.tif$/, 'fail', async (page, files, {problems}) => {
       const view = () => page.evaluate(() => {
         const {map, state} = window.sensisat, {layer, mode, sinceYear, basemap} = state;
         return {layer, mode, sinceYear, basemap, place: [...map.getView().getCenter(), map.getView().getZoom()].map((v) => v.toFixed(3))};
       });
-      const wanted = {layer: 'settlement-era-b', mode: 'since', sinceYear: 2019.5, basemap: 'satellite', place: ['-16.500', '28.300', '13.000']};
+      const wanted = {layer: 'settlement-era-b', mode: 'since', sinceYear: 2019.5, basemap: 'pnoa', place: ['-16.500', '28.300', '13.000']};
       const address = async () => { await page.waitForTimeout(700); return new URL(page.url()).hash; };
       await says(page, problems.data);
       assert.equal(await address(), hash);
@@ -365,7 +365,9 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
         files.now = 'pass';
         await go(`#layer=${id}&${first}`);
         await drawn(page, id);
-        await page.waitForFunction(() => !window.sensisat.map.getLoadingOrNotReady() && window.sensisat.state.scope);
+        await page.waitForFunction(() => window.sensisat.state.scope);
+        await paintedAgain(page);
+        for (let last = -1; last !== files.asked;) { last = files.asked; await page.waitForTimeout(400); }
         await page.evaluate(() => { window.picture = window.sensisat.layer; });
         files.now = 'fail';
         const {asked} = files;
@@ -380,13 +382,240 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       }
     }));
 
+  test(`${name}: a link to the layer on the map reads it again if anything is wrong with it`, () =>
+    visit({...screen, opens: true, also: [WEBGL_FRAME, /shader compilation failed/i]}, RASTER, 'pass', async (page, files, {problems}) => {
+      const TOWN = 'lat=28.3&lon=-16.5', ANOTHER = 'lat=28&lon=-15.6';
+      const complete = async () => {
+        await drawn(page, 'buildings-dated');
+        await says(page, null);
+        await paintedAgain(page);
+      };
+      /** Open a link to a place, and find there a picture that was read again. */
+      const go = async (place, found = complete) => {
+        await page.evaluate((to) => { window.picture = window.sensisat.layer; location.hash = to; },
+                            `#layer=buildings-dated&year=1987&${place}&zoom=13`);
+        await page.waitForFunction(() => window.sensisat.layer !== window.picture).catch(() => assert.fail(`${place}: it was not read again`));
+        await found();
+      };
+      // The invented file is one piece, so that a piece of another town is missing has to be said for it.
+      const lacks = () => page.evaluate(() => window.sensisat.layer.getSource()
+        .dispatchEvent({type: 'tileloaderror', tile: {getError: () => null}}));
+      await complete();
+      await lacks();
+      await says(page, problems.part);
+      await go(TOWN);
+
+      // Tried again, and not even the start of the file comes: the old picture is back on the map,
+      // and can never load another piece.
+      await lacks();
+      await says(page, problems.part);
+      files.opens = false; files.now = 'fail';
+      await press(page, screen);
+      await says(page, problems.part);
+      await page.waitForFunction(() => window.sensisat.layer?.get('ready'));
+      files.opens = true; files.now = 'pass';
+      await go(ANOTHER);
+
+      // The picture hangs.
+      files.now = 'hold';
+      await page.selectOption('#layer', 'covered-agriculture');
+      await page.selectOption('#layer', 'buildings-dated');
+      await page.waitForFunction(() => window.sensisat.layer?.get('ready'));
+      await page.waitForTimeout(500);         // a frame, in which the map asks for its pieces
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      files.now = 'pass';
+      await go(TOWN);
+
+      // The browser takes WebGL away: said already, and in the seconds before that. One time in ten
+      // Safari's engine, as Playwright has it, gives no working one again. Then the map says that.
+      for (const [place, wait] of [[ANOTHER, 4000], [TOWN, 0]]) {
+        await lose(page);
+        if (wait) { await page.clock.fastForward(wait); await says(page, problems.lost); }
+        await go(place, async () => {
+          await page.waitForTimeout(1000);
+          await page.clock.fastForward(4000);
+          if (ENGINE === 'webkit' && !await painted(page)) { await says(page, problems.lost); return true; }
+          return complete();
+        });
+        if (!await painted(page)) return;
+      }
+    }));
+
+  test(`${name}: a link to another year, when nothing can be read, never leaves the year before under its name`, () =>
+    visit(screen, RASTER, 'pass', async (page, files, {problems}) => {
+      const lacks = async () => {
+        await page.evaluate(() => window.sensisat.layer.getSource().dispatchEvent({type: 'tileloaderror', tile: {getError: () => null}}));
+        await says(page, problems.part);
+      };
+      const open = (view) => page.evaluate((to) => { location.hash = to; }, `#layer=${view}`);
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      await lacks();
+      files.now = 'fail';
+      // Everything in the invented file is of 1900: after it, nothing is added.
+      await open('buildings-dated&since=1950');
+      await paintedAgain(page, false);
+      await says(page, problems.part);
+      assert.equal(await painted(page), 0);
+      await open('buildings-dated&year=1950');
+      await paintedAgain(page);
+
+      // Each year of the trend is a part of the file of its own.
+      files.now = 'pass';
+      await open('density-trend&year=1990');
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      await lacks();
+      files.now = 'fail';
+      await open('density-trend&year=1990');
+      await says(page, problems.part);
+      await paintedAgain(page);
+      await open('density-trend&year=2000');
+      await says(page, problems.layer);
+      await paintedAgain(page, false);
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'density-trend');
+      await says(page, null);
+      await paintedAgain(page);
+    }));
+
+  test(`${name}: a browser that has WebGL and cannot draw with it says so, and trying again draws`, () =>
+    visit({...screen, also: [/shader compilation failed/i, /^console: Error \(/]}, RASTER, 'pass', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await paintedAgain(page);
+      await page.evaluate(() => {
+        const {getShaderParameter} = WebGLRenderingContext.prototype;
+        window.broken = true;
+        WebGLRenderingContext.prototype.getShaderParameter = function (...asked) {
+          return window.broken ? false : getShaderParameter.apply(this, asked);
+        };
+      });
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await page.waitForTimeout(300);
+      await page.clock.fastForward(4000);
+      await says(page, problems.lost);
+      assert.equal(await painted(page), 0);
+      // It says that the numbers are still right: they, and the address, follow the map.
+      const [figure, address] = [await number(page), page.url()];
+      await moveTo(page, [-15.6, 28], 0.2);
+      await page.waitForFunction((old) => document.querySelector('#readout .big').innerText !== old, figure);
+      await page.clock.fastForward(1000);
+      await page.waitForFunction((old) => location.href !== old, address);
+      await says(page, problems.lost);
+      // A year of the trend after the message, and a layer opened over the sea, are no exception.
+      const follows = async (to) => {
+        await page.waitForTimeout(300);
+        await page.clock.fastForward(4000);
+        await says(page, problems.lost);
+        const before = await number(page);
+        await moveTo(page, to, 0.2);
+        await page.waitForFunction((old) => document.querySelector('#readout .big').innerText !== old, before);
+      };
+      await page.selectOption('#layer', 'density-trend');
+      await drawn(page, 'density-trend');
+      await follows(TENERIFE);
+      await setYear(page, 5);
+      await drawn(page, 'density-trend');
+      await follows([-15.6, 28]);
+      await moveTo(page, [-14.8, 29.2], 0.05);
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      await follows([-15.6, 28]);
+      await page.evaluate(() => { window.broken = false; });
+      await press(page, screen);
+      await drawn(page, 'covered-agriculture');
+      await says(page, null);
+      await paintedAgain(page);
+      await page.clock.fastForward(16_000);
+      await says(page, null);
+    }));
+
+  test(`${name}: a year left before it came, and chosen again, is not an empty map without a word`, () =>
+    visit({...screen, opens: true}, only('density-trend'), 'hold', async (page, files, {problems}) => {
+      const asks = async (what) => {
+        const {asked} = files;
+        await what();
+        for (let k = 0; files.asked === asked && k < 20; k++) await page.waitForTimeout(50);
+        return files.asked > asked;
+      };
+      await drawn(page, 'buildings-dated');
+      assert.ok(await asks(() => page.selectOption('#layer', 'density-trend')), 'nothing is held back, so this test sees nothing');
+      files.now = 'pass';
+      await setYear(page, 5);
+      await drawn(page, 'density-trend');
+      await paintedAgain(page);
+      files.now = 'hold';
+      assert.ok(await asks(() => setYear(page, 9)), 'the first year is not asked for again');
+      await paintedAgain(page, false);
+      await says(page, null);
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      files.now = 'pass';
+      await press(page, screen);
+      await drawn(page, 'density-trend');
+      await says(page, null);
+      await paintedAgain(page);
+    }));
+
+  test(`${name}: pieces that never come and leave no place for others are said, and stopped by trying again`, () =>
+    visit({...screen, opens: true, also: CANVASES}, only('density-trend'), 'hold', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await page.selectOption('#layer', 'density-trend');
+      // Our limit is far more pieces than the years of this layer have, so the test sets OpenLayers' own.
+      assert.equal(await page.evaluate(() => {
+        const {map} = window.sensisat, ours = map.maxTilesLoading_;
+        map.maxTilesLoading_ = 16;
+        return ours;
+      }), 1024);
+      let quiet = 0;
+      for (let step = 0; quiet < 3 && step < 40; step++) {
+        const {asked} = files;
+        await setYear(page, step % 9);
+        await drawn(page, 'density-trend');
+        await page.waitForTimeout(150);
+        quiet = files.asked === asked ? quiet + 1 : 0;
+      }
+      assert.equal(quiet, 3, 'there is still a place, so this test sees nothing');
+      files.now = 'pass';
+      const {asked} = files;
+      await setYear(page, 9);
+      await drawn(page, 'density-trend');
+      await page.waitForTimeout(500);
+      assert.equal(files.asked, asked, 'there was a place for the last year');
+      assert.equal(await painted(page), 0);
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      await press(page, screen);
+      await drawn(page, 'density-trend');
+      await says(page, null);
+      await paintedAgain(page);
+    }));
+
+  test(`${name}: years whose pieces never come leave the year on the map its place`, () =>
+    visit({...screen, opens: true, also: CANVASES}, only('density-trend'), 'hold', async (page, files) => {
+      await drawn(page, 'buildings-dated');
+      await page.selectOption('#layer', 'density-trend');
+      for (let step = 0; step < 18; step++) {
+        await setYear(page, step % 9);
+        await drawn(page, 'density-trend');
+        await page.waitForTimeout(150);
+      }
+      assert.ok(files.asked > 16, `only ${files.asked} pieces are held, and OpenLayers' own limit is 16`);
+      files.now = 'pass';
+      await setYear(page, 9);
+      await paintedAgain(page);
+    }));
+
   test(`${name}: a link to a layer that never came reads it from the start`, () =>
     visit(screen, RASTER, 'hold', async (page, files, {problems}) => {
       await page.waitForFunction(() => window.sensisat);
       await page.clock.fastForward(16_000);
       await says(page, problems.slow);
       await page.evaluate(() => { location.hash = '#layer=buildings-dated&year=1950'; });
-      await says(page, null);
+      await says(page, problems.again);
       await page.clock.fastForward(16_000);
       await says(page, problems.slow);
       files.now = 'pass';
@@ -959,3 +1188,361 @@ test('by keyboard: when the button goes, the focus is on the menu of the layers'
     await says(page, null);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'layer');
   }));
+
+
+/* ------------------------------------------------------------------ the background */
+
+/** The map with IGN in the hands of the test: `lost(url)` says which squares do not come. */
+function visitWithout({language = 'en', ...screen}, lost, use, also = []) {
+  const ign = {lost, asked: []};
+  // Each browser says in its own way that a square did not come.
+  const expected = [/^console: [^]*(Failed to load resource|Cross-Origin Request Blocked)[^]*www\.ign\.es[^]*$/, ...FAILED, ...also];
+  return open(language === 'en' ? '/' : `/${language}/`, {...screen, expected, prepare: (page) =>
+    page.route(/^https:\/\/www\.ign\.es\//, (route) => {
+      const url = new URL(route.request().url());
+      ign.asked.push(url);
+      return ign.lost(url) ? route.abort() : route.fallback();
+    })}, (page) => use(page, ign, textsOf(language)));
+}
+/** The colour of the map's corner, where there is sea and no layer. */
+const cornerOf = async (page) => {
+  const png = (await page.locator('#map').screenshot()).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const context = new OffscreenCanvas(1, 1).getContext('2d');
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }, png);
+};
+const chooseBackground = (page, id) => page.locator(`#basemaps [data-base=${id}]`).click();
+
+for (const [name, screen] of both(SCREENS)) {
+  test(`${name}: without the background the layer is over white, and the map says so where it is seen`, () =>
+    visitWithout(screen, () => true, async (page, ign, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      await says(page, problems.background);
+      await readable(page, screen);
+      assert.deepEqual(await cornerOf(page), [255, 255, 255], 'the map is not white where the background is missing');
+      ign.lost = () => false;
+      await press(page, screen);
+      await says(page, null);
+    }));
+}
+
+test('what is asked of IGN, and how it is drawn', () => visitWithout(DESKTOP, () => false, async (page, ign) => {
+  await drawn(page, 'buildings-dated');
+  const asks = async (wanted) => {
+    for (let i = 0; i < 100 && !ign.asked.some(wanted); i++) await page.waitForTimeout(50);
+    assert.ok(ign.asked.some(wanted), `not asked: ${ign.asked.slice(-3).join('  ')}`);
+  };
+  // The test's squares are (200, 200, 205). The map is at 65 % over white, a photograph is as it is.
+  await turns(page, [219, 219, 222]);
+  await chooseBackground(page, 'pnoa');
+  await asks((url) => url.pathname === '/wms-inspire/pnoa-ma' && url.searchParams.get('LAYERS') === 'fondo,OI.OrthoimageCoverage');
+  await turns(page, PHOTOGRAPH);
+  await chooseBackground(page, 'light');
+  await page.evaluate(() => {
+    const view = window.sensisat.map.getView();
+    view.setCenter([-15.42, 28.14]);
+    view.setResolution(180 / 256 / 2 ** 14);
+  });
+  // A square of IGN's grid in degrees, the port of Las Palmas: opened by hand on 2026-12-26.
+  await asks((url) => url.href === 'https://www.ign.es/wmts/ign-base?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=IGNBase-gris'
+    + '&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=EPSG:4258&TILEMATRIX=14&TILEROW=5630&TILECOL=14980');
+}));
+
+test('photographs that do not come are said like the map, and only while they are on it', () =>
+  visitWithout(DESKTOP, (url) => !url.pathname.startsWith('/wmts/'), async (page, ign, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    for (const id of ['pnoa', 'pnoaYear']) {
+      await chooseBackground(page, id);
+      await says(page, problems.background);
+      await chooseBackground(page, 'light');
+      await says(page, null);
+    }
+    // The photograph of another year is another photograph.
+    await chooseBackground(page, 'pnoaYear');
+    await says(page, problems.background);
+    ign.lost = () => false;
+    await setYear(page, 2009);
+    await says(page, null);
+  }));
+
+/** The photograph asked for: the year in the name of its layer. */
+const photographOf = (url) => url.searchParams.get('LAYERS');
+const NEAR_BLACK = [11, 15, 20], PHOTOGRAPH = [200, 200, 205];
+/** Wait until the sea on the map has this colour. */
+const turns = async (page, wanted) => {
+  let colour;
+  for (let i = 0; i < 40; i++) {
+    colour = await cornerOf(page);
+    if (colour.every((v, k) => Math.abs(v - wanted[k]) <= 2)) return;
+    await page.waitForTimeout(100);
+  }
+  assert.fail(`the sea is ${colour}, not ${wanted}`);
+};
+/** From now on, squares of the photograph `hold.year` wait in `hold.routes`. */
+const holdYear = async (page, year) => {
+  const hold = {year, routes: []};
+  await page.route(/^https:\/\/www\.ign\.es\/wms\/pnoa-historico/, (route) => {
+    if (photographOf(new URL(route.request().url())) !== hold.year) return route.fallback();
+    hold.routes.push(route);
+    return undefined;
+  });
+  hold.some = async () => {
+    for (let i = 0; i < 100 && hold.routes.length < 4; i++) await page.waitForTimeout(50);
+    assert.ok(hold.routes.length >= 4, 'the squares are not held, so this test sees nothing');
+  };
+  return hold;
+};
+/** Count the squares that come or fail of the source now on the map. */
+const countAnswers = (page) => page.evaluate(() => {
+  window.answered = 0;
+  window.sensisat.map.getLayers().item(0).getSource().on(['tileloadend', 'tileloaderror'], () => { window.answered += 1; });
+});
+const answered = (page, number) => page.waitForFunction((n) => window.answered >= n, number);
+
+test('late squares of the year before say nothing about the year on the map', () => {
+  let gone = () => false;
+  return visitWithout(DESKTOP, (url) => gone(url), async (page, ign, {problems}) => {
+    const hold = await holdYear(page, 'PNOA2015');
+    await drawn(page, 'buildings-dated');
+    await setYear(page, 2015);
+    await chooseBackground(page, 'pnoaYear');
+    await hold.some();
+    await countAnswers(page);
+    await setYear(page, 2012);
+    await turns(page, PHOTOGRAPH);
+    // Those of 2015 fail now, and 2012 is complete.
+    await listen(page);
+    let late = hold.routes.splice(0);
+    await Promise.all(late.map((route) => route.abort()));
+    await answered(page, late.length);
+    await says(page, null);
+    assert.deepEqual(await heard(page), []);
+    await turns(page, PHOTOGRAPH);
+
+    // The other way round: those of 2009 arrive, and squares of 2018 are missing.
+    hold.year = 'PNOA2009';
+    await setYear(page, 2009);
+    await hold.some();
+    await countAnswers(page);
+    gone = (url) => photographOf(url) === 'PNOA2018';
+    await setYear(page, 2018);
+    await says(page, problems.background);
+    late = hold.routes.splice(0);
+    await Promise.all(late.map((route) => route.fallback()));
+    await answered(page, late.length);
+    await says(page, problems.background);
+    await turns(page, NEAR_BLACK);
+  });
+});
+
+test('a year whose photograph fails is dark and says so, also after going to another year and back', () => {
+  let gone = (url) => photographOf(url) === 'PNOA2015';
+  return visitWithout(DESKTOP, (url) => gone(url), async (page, ign, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    await setYear(page, 2015);
+    await chooseBackground(page, 'pnoaYear');
+    await says(page, problems.background);
+    await turns(page, NEAR_BLACK);
+    for (let i = 0; i < 2; i++) {
+      await setYear(page, 2012);
+      await turns(page, PHOTOGRAPH);
+      await says(page, null);
+      await setYear(page, 2015);
+      await says(page, problems.background);
+      await turns(page, NEAR_BLACK);                     // and not the photograph of 2012
+    }
+    await setYear(page, 2012);
+    await turns(page, PHOTOGRAPH);
+    gone = () => false;
+    await setYear(page, 2015);                           // asked for again, and there
+    await turns(page, PHOTOGRAPH);
+    await says(page, null);
+  });
+});
+
+test('while the years go by and no photograph comes, it is said once, and the button keeps the focus', () =>
+  visitWithout(DESKTOP, (url) => !url.pathname.startsWith('/wmts/'), async (page, ign, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    await setYear(page, 2004);
+    await listen(page);
+    await chooseBackground(page, 'pnoaYear');
+    await says(page, problems.background);
+    await retry(page).focus();
+    const focused = () => retry(page).evaluate((button) => button === document.activeElement);
+    for (let year = 2005; year <= 2026; year++) {
+      await setYear(page, year);
+      await page.waitForTimeout(130);
+      assert.ok(await focused(), `the focus is lost at ${year}`);
+    }
+    assert.ok(new Set(ign.asked.map(photographOf)).size >= 6, 'the photographs did not change, so this test sees nothing');
+    assert.deepEqual(await heard(page), [problems.background]);
+    // Trying again says that, and then how it went. With the key, because Safari never leaves the
+    // focus on a button that is clicked.
+    await retry(page).press('Enter');
+    await says(page, problems.background);
+    assert.ok(await focused());
+    assert.deepEqual(await heard(page), [problems.background, problems.again, problems.background]);
+    ign.lost = () => false;
+    await retry(page).click();
+    await says(page, null);
+    await turns(page, PHOTOGRAPH);
+  }));
+
+test('moving the map while no background comes repeats nothing, and the button keeps the focus', () =>
+  visitWithout(DESKTOP, () => true, async (page, ign, {problems}) => {
+    // Each square takes its time to fail, as with a server in trouble.
+    await page.route(/^https:\/\/www\.ign\.es\//, async (route) => {
+      await new Promise((done) => setTimeout(done, 150));
+      return route.fallback();
+    });
+    await drawn(page, 'buildings-dated');
+    for (const id of ['light', 'pnoa']) {
+      await chooseBackground(page, id);
+      await says(page, problems.background);
+      await page.waitForTimeout(500);
+      await retry(page).focus();
+      await listen(page);
+      const asked = ign.asked.length;
+      for (const [lon, zoom] of [[-15.6, 12], [-16.6, 12], [-16.6, 13], [-14, 13], [-14, 9]]) {
+        await page.evaluate(([to, level]) => {
+          const view = window.sensisat.map.getView();
+          view.setCenter([to, 28.2]);
+          view.setZoom(level);
+        }, [lon, zoom]);
+        await page.waitForTimeout(400);
+        assert.ok(await retry(page).evaluate((button) => button === document.activeElement), `${id}: the focus is lost at ${lon}, ${zoom}`);
+      }
+      assert.ok(ign.asked.length > asked, 'nothing new was asked for, so this test sees nothing');
+      assert.deepEqual(await heard(page), [], id);
+    }
+    ign.lost = () => false;
+    await retry(page).click();
+    await says(page, null);
+  }));
+
+test('a photograph that never comes does not leave that of another year in its place', () =>
+  visitWithout(DESKTOP, () => false, async (page) => {
+    const hold = await holdYear(page, 'PNOA2015');
+    await drawn(page, 'buildings-dated');
+    await setYear(page, 2012);
+    await chooseBackground(page, 'pnoaYear');
+    await turns(page, PHOTOGRAPH);
+    await setYear(page, 2015);
+    await hold.some();
+    await turns(page, NEAR_BLACK);
+  }));
+
+/** From now on, count the frames, and those in which no background is drawn in the map's corner. */
+const countFrames = (page) => page.evaluate(() => {
+  window.frames = {all: 0, dark: 0};
+  window.sensisat.map.on('postrender', () => {
+    const drawnThere = [...document.querySelectorAll('#map canvas')].some((canvas) =>
+      canvas.getContext('2d')?.getImageData(5, 5, 1, 1).data[3] === 255);
+    window.frames.all += 1;
+    if (!drawnThere) window.frames.dark += 1;
+  });
+});
+
+test('another year while the map is dragged: the photograph before stays until all the new one is there', () =>
+  visitWithout(DESKTOP, () => false, async (page) => {
+    let quick = 2;                                       // OpenLayers asks for two at a time in a drag
+    await page.route(/^https:\/\/www\.ign\.es\/wms\/pnoa-historico/, async (route) => {
+      if (photographOf(new URL(route.request().url())) === 'PNOA2015' && (quick -= 1) < 0) {
+        await new Promise((done) => setTimeout(done, 150));
+      }
+      return route.fallback();
+    });
+    await drawn(page, 'buildings-dated');
+    await setYear(page, 2012);
+    await chooseBackground(page, 'pnoaYear');
+    await turns(page, PHOTOGRAPH);
+    // Up and to the left, so that what comes into view is not in the corner that is looked at.
+    await page.mouse.move(700, 600);
+    await page.mouse.down();
+    await page.mouse.move(690, 590, {steps: 3});
+    await countFrames(page);
+    await setYear(page, 2015);
+    for (let i = 1; i <= 30; i++) {
+      await page.mouse.move(690 - 3 * i, 590 - 3 * i);
+      await page.waitForTimeout(20);
+    }
+    await page.mouse.up();
+    await turns(page, PHOTOGRAPH);
+    const frames = await page.evaluate(() => window.frames);
+    assert.ok(quick < -2, 'the photograph did not change, so this test sees nothing');
+    assert.ok(frames.all > 15 && frames.dark === 0, `${frames.dark} dark frames of ${frames.all}`);
+  }));
+
+test('while the years go by, one photograph takes the place of another without a dark moment', () =>
+  visitWithout(DESKTOP, () => false, async (page, ign) => {
+    await page.route(/^https:\/\/www\.ign\.es\/wms/, async (route) => {
+      await new Promise((done) => setTimeout(done, 60));
+      return route.fallback();
+    });
+    await drawn(page, 'buildings-dated');
+    await setYear(page, 2004);
+    await chooseBackground(page, 'pnoaYear');
+    await turns(page, PHOTOGRAPH);
+    await countFrames(page);
+    for (let year = 2005; year <= 2026; year++) {
+      await setYear(page, year);
+      await page.waitForTimeout(130);
+    }
+    await turns(page, PHOTOGRAPH);
+    const frames = await page.evaluate(() => window.frames);
+    assert.ok(new Set(ign.asked.map(photographOf)).size >= 6, 'the photographs did not change, so this test sees nothing');
+    assert.ok(frames.all > 20 && frames.dark === 0, `${frames.dark} dark frames of ${frames.all}`);
+  }));
+
+test('one square that did not come is said where it is missing, and nowhere else', () => {
+  const at = ({searchParams: s}) => ['TILEMATRIX', 'TILEROW', 'TILECOL'].map((k) => s.get(k)).join();
+  let gone;
+  return visitWithout(DESKTOP, (url) => at(url) === gone, async (page, ign, {problems, basemaps, basemapNotes}) => {
+    await drawn(page, 'buildings-dated');
+    // Straight over the squares of one level of IGN's grid, where the map asks for that level.
+    const over = (center, level) => page.evaluate(([to, resolution]) => {
+      const view = window.sensisat.map.getView();
+      view.setCenter(to);
+      view.setResolution(resolution);
+    }, [center, 180 / 256 / 2 ** level]);
+    const [lon, lat] = [-15.42, 28.14], wide = 180 / 2 ** 14;
+    gone = [14, Math.floor((90 - lat) / wide), Math.floor((lon + 180) / wide)].join();
+    await over([lon, lat], 14);
+    await says(page, problems.background);
+    await over([-16.6, 28.3], 14);
+    await says(page, null);
+    await over([lon, lat], 14);                          // it is not asked for again
+    await says(page, problems.background);
+    // Closer, on other squares: nothing is missing, and the other note has its place.
+    await over([lon, lat], 17);
+    await says(page, null);
+    const note = await page.locator('#basemap-note').textContent();
+    assert.ok(note.startsWith(basemapNotes.stretched({title: basemaps.light, deeper: []})), note);
+  });
+});
+
+test('a message about the layer comes before one about the background', () =>
+  visitWithout(DESKTOP, () => true, async (page, ign, {problems}) => {
+    await says(page, problems.background);
+    await page.route(only('covered-agriculture'), (route) => route.abort());
+    await page.selectOption('#layer', 'covered-agriculture');
+    await says(page, problems.layer);
+    await page.waitForTimeout(300);
+    await says(page, problems.layer);
+    await page.selectOption('#layer', 'buildings-dated');
+    await says(page, problems.background);
+  }));
+
+test('a background server that never answers does not hold the layer back', () => {
+  let held = 0;
+  // For Firefox a page has not loaded while a picture it asked for is on its way, and these never come.
+  return open('/', {...DESKTOP, until: 'domcontentloaded',
+                    prepare: (page) => page.route(/^https:\/\/www\.ign\.es\//, () => { held += 1; })}, async (page) => {
+    await drawn(page, 'buildings-dated');
+    await paintedAgain(page);
+    assert.ok(held > 16, `only ${held} squares are held, and OpenLayers' own limit is 16`);
+  });
+});

@@ -22,11 +22,14 @@ import View from 'ol/View.js';
 import { defaults as defaultControls } from 'ol/control/defaults.js';
 import TileLayer from 'ol/layer/Tile.js';
 import WebGLTileLayer from 'ol/layer/WebGLTile.js';
+import TileGrid from 'ol/tilegrid/TileGrid.js';
 import XYZ from 'ol/source/XYZ.js';
 import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
 import { setLevel as setLogLevel } from 'ol/console.js';
-import { createEmpty, extend, getCenter, getForViewAndSize, isEmpty } from 'ol/extent.js';
+import { getUid } from 'ol/util.js';
+import { createEmpty, extend, getCenter, getForViewAndSize, intersects, isEmpty } from 'ol/extent.js';
+import { get, transformExtent } from 'ol/proj.js';
 import { getContext as webglContext } from 'ol/webgl.js';
 // geotiff.js directly, for COUNTING rather than drawing. It is already here as
 // OpenLayers' own dependency, so this costs no bundle weight. OL's GeoTIFF source
@@ -134,7 +137,8 @@ const LAYERS = {
     growth: true,     // the only layer with a chart: docs/viewer.md §10 says why
   },
   'settlement-era-a': {about: 'method-change', kind: 'year', min: 1985, max: 2015, start: 2015},
-  'settlement-era-b': {about: 'method-change', kind: 'epoch', min: 2016.5, max: 2026, start: 2026},
+  // `max` and `start` come from the published statistics: followTracker().
+  'settlement-era-b': {about: 'method-change', kind: 'epoch', min: 2016.5},
   'covered-agriculture': {about: 'greenhouses', kind: 'binary'},
   'density-current': {about: 'definitions', kind: 'percent'},
   'density-trend': {
@@ -160,8 +164,17 @@ notice.id = 'map-message';
 notice.innerHTML = '<div role="status"></div><button type="button" hidden></button>';
 el('panel').prepend(notice);
 
-/** Show one of T.problems, with a button if there is something to `retry`; null takes it away. */
-function tell(problem, retry) {
+/** What is wrong with the layer, and with the background: [one of T.problems, what tries again]. */
+const problems = {layer: [null, null], background: [null, null]};
+
+/** Say one of T.problems, with a button if there is something to `retry`; null takes it away. */
+function tell(problem, retry, about = 'layer') {
+  problems[about] = [problem, retry];
+  // One place for both. The layer comes first: the background only helps to find one's way.
+  showProblem(...(problems.layer[0] ? problems.layer : problems.background));
+}
+
+function showProblem(problem, retry) {
   const [words, button] = notice.children;
   const said = problem ? T.problems[problem] : '';
   if (words.textContent !== said) words.textContent = said;       // written again, it is read out again
@@ -227,6 +240,7 @@ async function loadCatalog(signal) {
     // never work the value out for itself (CLAUDE.md #2), so its absence disables
     // the counting path rather than licensing a guess.
     state.areaTable = index.ground_area || null;
+    state.version = index.version;
     const out = {};
     for (const [id, layer] of Object.entries(index.layers)) {
       // One asset per layer: the map draws the whole archipelago from a single COG,
@@ -258,6 +272,7 @@ async function loadCatalogFromStac(signal) {
     } catch { /* try the next layout */ }
   }
   if (!root) throw new Error(T.status.catalogueNotFound(DATA_CANDIDATES));
+  state.version = root.version;
   const out = {};
   for (const link of root.links.filter((l) => l.rel === 'child')) {
     const colUrl = resolve(rootUrl, link.href);
@@ -337,8 +352,25 @@ function colourFor(name) {
   return ['case', ['>', band, 0], C.built, NONE];
 }
 
+/** The number of WSF Tracker's newest map: 21 is July 2026. */
+let lastEpoch = 1;
+
+/**
+ * Take the newest map's date from the published statistics, and end the slider there.
+ *
+ * Not a number typed here. A browser can hand this script a copy of the index.json of the
+ * release before, and a slider that ends after its data shows "undefined".
+ */
+function followTracker(catalog) {
+  const name = 'settlement-era-b', entry = catalog[name] || {};
+  const epochs = [entry, ...Object.values(entry.islands || {})]
+    .flatMap((e) => Object.keys(e.stats?.extent_by_epoch || {}).map(Number));
+  lastEpoch = Math.max(1, ...epochs);
+  LAYERS[name].max = LAYERS[name].start = 2016 + lastEpoch / 2;
+}
+
 /** Slider year -> WSF Tracker epoch. One rule, used by the shader and the readout. */
-const toEpoch = (y) => Math.max(1, Math.min(20, Math.round((y - 2016) / 0.5)));
+const toEpoch = (y) => Math.max(1, Math.min(lastEpoch, Math.round((y - 2016) / 0.5)));
 
 /** The epoch's published name, e.g. 2016-07. Falls back to the raw number. */
 function epochLabel(e) {
@@ -361,7 +393,7 @@ function variables() {
   }
   if (def.kind === 'epoch') {
     return since
-      ? {lo: toEpoch(state.sinceYear) + 1, hi: 20, since}
+      ? {lo: toEpoch(state.sinceYear) + 1, hi: lastEpoch, since}
       : {lo: 1, hi: toEpoch(state.year), since};
   }
   if (def.kind === 'change') return {band: bandOf(changePeriods(), state.period)};
@@ -388,8 +420,8 @@ function variables() {
  * are comparing what we say was built by 2010 against what the aeroplane saw in
  * 2010. Outside that range it clamps to the nearest available year and says so.
  *
- * Esri's global mosaic stays as the fallback that works outside Spain, which
- * matters the day this is pointed at anywhere else.
+ * All of them are IGN's. A satellite mosaic of Esri's was the fourth, under Esri's own licence;
+ * in Las Palmas and in Tejeda, where the two were compared, it was the same photograph (issue #68).
  */
 /**
  * The cadastre bucketed unknown construction dates onto round years until 1980.
@@ -429,45 +461,55 @@ const PNOA_YEARS = [2005, 2009, 2012, 2015, 2018, 2021, 2024];
 const PNOA_FIRST_YEAR = PNOA_YEARS[0];
 const PNOA_LAST_YEAR = PNOA_YEARS[PNOA_YEARS.length - 1];
 
+/**
+ * The squares in which IGN cuts its map for a view in degrees, which ours is. The usual web
+ * maps are cut for another projection, and the browser then has to bend them: that blurs the
+ * street names and left thin lines between the squares. Its service calls the grid EPSG:4258,
+ * the European system of coordinates; it differs from ours, EPSG:4326, by less than a metre.
+ *
+ * Sixteen levels and not the twenty it offers. From the seventeenth on, most squares are drawn
+ * when they are asked for, and take 4 to 7 s each (measured 2026-12-26; the others, 0.2 s).
+ * The deepest one that is ready is stretched instead, and the note under the buttons says so.
+ */
+const VIEW = 'EPSG:4326';
+const IGN_DEGREES = new TileGrid({
+  extent: [-180, -90, 180, 90], origin: [-180, 90], tileSize: 256,
+  resolutions: Array.from({length: 16}, (_, z) => 180 / 256 / 2 ** z),
+});
+
 /*
  * The names on the buttons are in text.en.js.
  *
- * Each basemap's credit is the provider's OWN string, not our paraphrase: Esri's
- * from the service's `copyrightText` (MapServer?f=json), IGN's from the WMS
- * capabilities' <AccessConstraints>, all read 2026-12-01. Esri's Light Gray carries
- * OpenStreetMap data, so it names OSM too. Plain text, no links: a URL inside an
+ * Each basemap's credit is the provider's OWN string, not our paraphrase: the
+ * <AccessConstraints> of its capabilities, which is what IGN's licence asks for a service. Read
+ * 2026-12-01, and the grey map's 2026-12-26. Plain text, no links: a URL inside an
  * attribution would also swallow the "CC" of the licence next to it for the figure
  * gate's reader, which only exempts "CC BY 4.0" written whole.
  */
 const BASEMAPS = {
   light: {
     kind: 'xyz',
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    attributions: 'Esri, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community',
-    // Light Gray Canvas is a GENERALISED basemap and stops at z16. Past that it
-    // answers 200 with a 2,521-byte "Map data not yet available" image — the same
-    // bytes at z17, z18 and z19 — so nothing errors and the map simply fills with
-    // that notice. Declaring the real limit makes OpenLayers stretch the deepest
-    // tile it has instead of asking for one that does not exist. Esri's own service
-    // metadata is no help: it advertises LODs 0-23.
-    maxZoom: 16,
+    url: 'https://www.ign.es/wmts/ign-base?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=IGNBase-gris'
+      + '&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=EPSG:4258&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+    attributions: 'Mapa Base © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
+    degrees: true,           // cut into IGN_DEGREES
+    maxZoom: 16,             // of the view: the last level of the grid above
+    // Drawn over white, so paler than IGN draws it. Its names and its relief are dark enough
+    // to compete with the layer; like this the layers stand out as they did on Esri's map.
+    opacity: 0.65,
   },
   pnoa: {
     kind: 'wms',
     url: 'https://www.ign.es/wms-inspire/pnoa-ma',
-    layers: 'OI.OrthoimageCoverage',
-    attributions: 'PNOA © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
+    // `fondo`, "background", is a world picture by NASA: the sea and Africa, where there is no
+    // photograph. Without it they are black.
+    layers: 'fondo,OI.OrthoimageCoverage',
+    attributions: 'PNOA © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es · NASA',
   },
   pnoaYear: {
     kind: 'wms-year',
     url: 'https://www.ign.es/wms/pnoa-historico',
     attributions: 'PNOA histórico © Instituto Geográfico Nacional de España, CC BY 4.0 scne.es',
-  },
-  satellite: {
-    kind: 'xyz',
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attributions: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
-    maxZoom: 19,     // verified: real imagery at z19 over Las Palmas, 14.8 KiB
   },
 };
 
@@ -481,8 +523,9 @@ function pnoaYearFor(year) {
 function basemapSource(key) {
   const b = BASEMAPS[key];
   if (b.kind === 'xyz') {
-    return new XYZ({url: b.url, attributions: b.attributions,
-                    maxZoom: b.maxZoom ?? 19, crossOrigin: 'anonymous'});
+    const source = new XYZ({url: b.url, attributions: b.attributions, maxZoom: b.maxZoom, crossOrigin: 'anonymous',
+                            ...(b.degrees && {projection: VIEW, tileGrid: IGN_DEGREES})});
+    return watched(source);
   }
   // The most recent slot uses the CURRENT mosaic, not the historical PNOA2024
   // layer: measured, that layer sits 20 m east and 10 m north of every other year,
@@ -491,7 +534,7 @@ function basemapSource(key) {
   const useCurrent = b.kind === 'wms-year' && wantYear >= PNOA_LAST_YEAR;
   const url = useCurrent ? 'https://www.ign.es/wms-inspire/pnoa-ma' : b.url;
   const layers = !b.kind.startsWith('wms-year') ? b.layers
-    : useCurrent ? 'OI.OrthoimageCoverage' : `PNOA${wantYear}`;
+    : useCurrent ? BASEMAPS.pnoa.layers : `PNOA${wantYear}`;
   // No `serverType`. It makes OpenLayers send GeoServer vendor parameters and ask
   // for hi-dpi tiles, and IGN does not run GeoServer — every tile request then
   // fails, with nothing in the console to say so.
@@ -501,17 +544,71 @@ function basemapSource(key) {
     attributions: useCurrent ? BASEMAPS.pnoa.attributions : b.attributions,
     crossOrigin: 'anonymous',
     params: {LAYERS: layers, FORMAT: 'image/jpeg'},
-    transition: 250, ratio: 1,
+    // One year takes the place of another at once: fading in, it would show the dark behind both.
+    transition: b.kind === 'wms-year' ? 0 : 250, ratio: 1,
   });
-  source.on('tileloaderror', () => {
-    el('basemap-note').textContent = T.basemapNotes.unavailable;
+  return watched(source);
+}
+
+/**
+ * Of each background's source: the squares that did not come (where they are, and their level), and
+ * the names of those that came or failed.
+ */
+const squares = new WeakMap();
+/** The photographs name no projection: they are asked for in that of the view. */
+const projectionOf = (source) => source.getProjection() ?? get(VIEW);
+
+function watched(source) {
+  const its = {missing: new Map(), over: new Set()};
+  squares.set(source, its);
+  source.on(['tileloadend', 'tileloaderror'], ({type, tile}) => {
+    const {tileCoord} = tile, failed = type === 'tileloaderror', grid = source.getTileGridForProjection(projectionOf(source));
+    if (failed) its.missing.set(String(tileCoord), {level: tileCoord[0], grid, extent: grid.getTileCoordExtent(tileCoord)});
+    else its.missing.delete(String(tileCoord));
+    its.over.add(tile.getKey());
+    if (source !== base.getSource()) return;
+    if (failed || answered(source)) forgetPhotograph();
+    syncBackground();
   });
   return source;
 }
 
-/** The basemap layer, looked up from the map rather than held in a variable. */
-function baseLayer() {
-  return map.getLayers().item(0);
+/**
+ * Whether every square that the map needs of it now has come or failed. Not every one that was asked
+ * for: while the map is dragged, OpenLayers asks for two at a time. And now, not once: a move of the
+ * map needs others.
+ */
+function answered(source) {
+  const wanted = wantedPieces[getUid(source)], {over} = squares.get(source);
+  return Boolean(wanted) && Object.keys(wanted).every((name) => over.has(name));
+}
+
+/**
+ * Say so when a square of the background is missing from what is on the screen now.
+ *
+ * Every time the map stops, because a square that failed is not asked for again: it is missing
+ * whenever the map comes back to it, and not elsewhere, nor at another level of detail.
+ *
+ * What is said stays until the squares of a new source, or of a new place, have their answers. That nothing has failed yet does not mean
+ * that all is well: with every year of Play the message would go and come back, be read out again,
+ * and take the focus away from its button.
+ */
+function syncBackground() {
+  const source = base.getSource(), projection = projectionOf(source), view = map.getView();
+  const size = map.getSize(), {missing} = squares.get(source);
+  if (!size) return;
+  const seen = transformExtent(view.calculateExtent(size), VIEW, projection);
+  const resolution = view.getResolution() * get(VIEW).getMetersPerUnit() / projection.getMetersPerUnit();
+  const gone = [...missing.values()].some(({level, grid, extent}) =>
+    level === grid.getZForResolution(resolution) && intersects(extent, seen));
+  if (gone) tell('background', retryBackground, 'background');
+  else if (answered(source)) tell(null, null, 'background');
+}
+
+/** A new source asks for every square again. */
+function retryBackground() {
+  setBasemap(activeBasemap());
+  tell('again', retryBackground, 'background');
 }
 
 /** Which basemap is selected — read from the lit button, the thing the user can see. */
@@ -526,33 +623,59 @@ function activeYear() {
   return sliderYear();
 }
 
+/** The photograph of the year before, still behind the one that is on its way. */
+let leaving = null, leavingTimer = null;
+/** How long at most, in milliseconds: the note already names the new year. */
+const LEAVES_WITHIN = 1000;
+
+function forgetPhotograph() {
+  clearTimeout(leavingTimer);
+  if (leaving) map.removeLayer(leaving);
+  leaving = null;
+}
+
+/**
+ * Put the photograph of another year on the map, as a layer and a source of its own.
+ *
+ * As one source whose year was changed, OpenLayers went on drawing the squares of the year before
+ * wherever one of the new year had failed: 2012 stood under the name of 2015. The one before stays
+ * only until the new one is there, so that Play does not flash, and goes at the first failure
+ * (`watched`).
+ */
+function changePhotograph(source) {
+  const next = new TileLayer({source});
+  map.getLayers().insertAt(0, next);
+  // If one is still leaving, the one after it has not come either, and is of no use.
+  if (leaving) map.removeLayer(base);
+  else {
+    leaving = base;
+    leaving.setZIndex(-1);
+    leavingTimer = setTimeout(forgetPhotograph, LEAVES_WITHIN);
+  }
+  base = next;
+}
+
 /** Keep the year-following aerial in step with the slider. */
 function syncBasemapYear() {
   if (activeBasemap() !== 'pnoaYear') return;
-  // The newest slot and the older ones are two different services (see
-  // basemapSource), so a change of LAYERS alone is not enough: crossing that line
-  // needs a new source, or `pnoa-ma` is asked for a layer it does not have — or
-  // `pnoa-historico` serves the offset PNOA2024 the comment there rejects.
+  const photograph = (source) => `${source.getUrls()[0]} ${source.getParams().LAYERS}`;
   const wanted = basemapSource('pnoaYear');
-  const source = baseLayer().getSource();
-  if (source?.getUrls?.()?.[0] !== wanted.getUrls()[0]) {
-    baseLayer().setSource(wanted);
-  } else if (source.getParams().LAYERS !== wanted.getParams().LAYERS) {
-    source.updateParams({LAYERS: wanted.getParams().LAYERS});
-  }
+  if (photograph(base.getSource()) !== photograph(wanted)) changePhotograph(wanted);
   const asked = Math.round(activeYear());
   const shown = pnoaYearFor(asked);
   el('basemap-note').textContent = shown === asked
     ? T.basemapNotes.photograph(shown)
     : T.basemapNotes.nearestPhotograph({year: shown, flights: PNOA_YEARS});
+  syncBackground();
 }
 
 function setBasemap(key) {
   el('basemaps').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.base === key));
   state.basemap = key;
   el('basemap-note').textContent = '';
-  baseLayer().setSource(basemapSource(key));
+  drawBasemap(key);
   syncBasemapNote();
+  syncBackground();
   map.renderSync();
 }
 
@@ -575,14 +698,23 @@ function syncBasemapNote() {
       ? T.basemapNotes.stretched({title: T.basemaps[key], deeper}) : '';
 }
 
-const base = new TileLayer({source: basemapSource('light')});
+let base = new TileLayer();
+
+function drawBasemap(key) {
+  forgetPhotograph();
+  base.setSource(basemapSource(key));
+  base.setOpacity(BASEMAPS[key].opacity ?? 1);
+  // White under the grey map, which also keeps the layer readable where the map did not load.
+  base.setBackground(BASEMAPS[key].opacity ? '#fff' : undefined);
+}
+drawBasemap('light');
 
 /**
  * The view is EPSG:4326 — the projection our COGs are already in — and NOT the
  * usual EPSG:3857. This is forced, not a preference: a WebGLTileLayer cannot
  * reproject, so a GeoTIFF source whose projection differs from the view simply
- * never renders, with no error to say why. The basemap is the piece that gets
- * reprojected instead, which an ordinary raster TileLayer does support.
+ * never renders, with no error to say why. The basemap does not have to be: an ordinary
+ * raster TileLayer can bend it to the view, though IGN gives its map in degrees already.
  *
  * The attribution control is made NON-collapsible. OpenLayers' default starts
  * collapsed behind a small "i" button, so no basemap credit was visible until a
@@ -592,6 +724,10 @@ const base = new TileLayer({source: basemapSource('light')});
  */
 const map = new OLMap({
   target: 'map', layers: [base],
+  // How many squares can be on their way at once, counted over all the layers. OpenLayers' own
+  // limit is 16. A server that takes requests and never answers held all sixteen places with the
+  // background, and the layer never came. A screen of 3840 × 2160 can ask for some 250.
+  maxTilesLoading: 1024,
   // OpenLayers has English words of its own for these buttons, so ours are passed in.
   controls: defaultControls({
     zoomOptions: {zoomInTipLabel: T.controls.zoomIn, zoomOutTipLabel: T.controls.zoomOut},
@@ -599,7 +735,7 @@ const map = new OLMap({
     attributionOptions: {collapsible: false, tipLabel: T.controls.attributions},
   }),
   // North is always up: neither two fingers nor Alt, Shift and the mouse can turn the map.
-  view: new View({projection: 'EPSG:4326', center: [-15.6, 28.0], zoom: 9, maxZoom: 19, enableRotation: false}),
+  view: new View({projection: VIEW, center: [-15.6, 28.0], zoom: 9, maxZoom: 19, enableRotation: false}),
 });
 
 /** The place on screen, in the words of a link (link.js), and as its numbers. */
@@ -724,6 +860,12 @@ function readyText() {
  * browser opens only so many connections. With any of these, "Try again" did nothing.
  */
 let reading = null;
+/** How many files were opened so far. */
+let sources = 0;
+/** The pieces that the last frame of the map needed, by source: also those it could not ask for yet. */
+let wantedPieces = {};
+// Before `postrender` comes `moveend`, and what is done then has to know the new place.
+map.on(['moveend', 'postrender'], ({frameState}) => { if (frameState) wantedPieces = frameState.wantedTiles; });
 
 function beginReading() {
   reading?.watch.end();                // first, so that stopping it is not taken for a failure
@@ -759,7 +901,7 @@ async function showLayer(again = false) {
   // It can have been taken away for good, or be back.
   if (fresh || lost || picture() === 'lost') canDraw = hasWebGL();
   if (canDraw) couldDraw = true;
-  const drawn = again && !lost && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
+  const drawn = again && !lost && picture() !== 'lost' && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
   if (fresh || !canDraw) beginReading();
   if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);
   else if (fresh) tell(again ? 'again' : null, again && retryLayer);
@@ -796,9 +938,10 @@ async function showLayer(again = false) {
                loader: (url, headers) => fetch(url, {headers, signal})}],
     normalize: false, interpolate: false, convertToRGB: false,
   });
-  // The years of the trend are bands of one file. OpenLayers knows a piece by the name of its
-  // source, and would not ask for one while the year before is waiting for the same.
-  source.setKey(`${entry.asset}#${bands}`);
+  // OpenLayers knows a piece by the name of its source, and does not ask for one while another
+  // source is waiting for the same. So each has a name of its own: the years of the trend are bands
+  // of one file, and one can be left before it came and chosen again.
+  source.setKey(`${entry.asset}#${++sources}`);
   const layer = new WebGLTileLayer({
     source, style: {color: colourFor(state.layer), variables: variables()}, opacity: 0.92,
   });
@@ -807,13 +950,24 @@ async function showLayer(again = false) {
   map.addLayer(layer);
 
   try {
-    await watch.follow(source, {ifItFails: kept ? 'part' : 'layer', complete: forgetKept});
+    await watch.follow(source, {ifItFails: kept ? 'part' : 'layer', complete: forgetKept,
+                                wanted: () => Object.keys(wantedPieces[getUid(source)] ?? {})});
     // Another layer was chosen while this file was opening: its own call writes the
     // status line, and this one must not name the old layer.
     if (dataLayer !== layer) return;
     // The finest level of the file is its own pixel, in degrees (zoomedOut).
     entry.pixelDeg = lastOf(source.getTileGrid().getResolutions());
     layer.set('ready', true);
+    // A browser can also say that it has WebGL and then not draw with it. OpenLayers then fails in
+    // every frame that has the layer, before it says that the map has moved: the number and the
+    // address would stay at the old place. Not before a first frame, for a tab out of sight.
+    requestAnimationFrame(() => setTimeout(() => {
+      if (dataLayer !== layer) return;
+      try { map.renderSync(); return; } catch { /* no frame can be drawn with this layer */ }
+      for (const canvas of canvases()) givenUp.add(canvas);
+      map.removeLayer(layer);
+      if (!lost) setLost(true);
+    }, GIVEN_BACK_WITHIN));
     el('caption').textContent = caption();      // it can say "zoomed out" from here on
     status(readyText());
   } catch (err) {
@@ -1622,7 +1776,7 @@ function listenToChart() {
 /** Show a layer as it opens, or with what a link chose: a year, or the year of "Added since", or a period. */
 function setLayer(name, {year, since, period} = {}) {
   // A link can ask for the layer that is on the map already.
-  const same = name === state.layer, before = state.year;
+  const same = name === state.layer && Boolean(reading), before = state.year;
   state.layer = name;
   // It would go on under a layer without a slider, where the button to stop it is not shown.
   setPlaying(false);
@@ -1638,7 +1792,9 @@ function setLayer(name, {year, since, period} = {}) {
   clearTimeout(moveTimer);
   const def = LAYERS[name];
   if (def.kind === 'trend') state.year = def.start;
-  else if (def.kind === 'year' || def.kind === 'epoch') state.year = Math.floor(def.start ?? def.max);
+  else if (def.kind === 'year') state.year = Math.floor(def.start ?? def.max);
+  // Not rounded: 2026.5 is July 2026, and rounded down the layer would open one map too early.
+  else if (def.kind === 'epoch') state.year = def.start;
   state.sinceYear = def.kind ? Math.floor(((def.min ?? 1900) + (def.max ?? 2020)) / 2) : 2000;
   // Every layer opens in "State at year". The "since" year is re-derived per layer
   // just above, so a mode carried over would show a year nobody chose — and on the
@@ -1651,18 +1807,25 @@ function setLayer(name, {year, since, period} = {}) {
   buildPeriodControl(period);
   syncTimeControls();
   syncBasemapNote();      // the photograph that follows the year: this layer has another one
-  const drawn = same && (kept ?? (dataLayer?.get('ready') ? dataLayer : null));
-  if (drawn && (def.kind !== 'trend' || state.year === before)) {
-    // Another year or place of the picture that is there. Read again, it would be lost without a
-    // connection. The trend has a file part for each year, and does as with its slider.
-    for (const layer of [dataLayer, kept]) layer?.updateStyleVariables(variables());
+  // Nothing at all is wrong with the picture that is there: it is open, it can load more, and the
+  // browser has not taken it away.
+  const good = same && dataLayer?.get('ready') && !kept && !reading.problem && !lost && picture() !== 'lost';
+  if (good && (def.kind !== 'trend' || state.year === before)) {
+    // Another year or place of it. Read again, it would be lost without a connection.
+    dataLayer.updateStyleVariables(variables());
     renderReadout(scope());
     renderLegend();
-    if (dataLayer?.get('ready')) status(readyText());
-  } else {
-    // Nothing drawn yet: the reading that failed, or is not answered, is stopped (showLayer).
-    if (same && !drawn && reading) reading.layer = null;
+    status(readyText());
+  } else if (def.kind === 'trend' && state.year !== before) {
+    // Another year of the trend is another part of the file, as with its slider. The picture of the
+    // year before must not stay under this one's name. If something was wrong, from the start.
+    if (same && !good) reading.layer = null;
     showLayer();
+  } else {
+    // What "Try again" does: what is drawn stays until the new one is complete, and shows the year,
+    // or the period, of the link meanwhile.
+    if (same) for (const layer of [dataLayer, kept]) layer?.updateStyleVariables(variables());
+    showLayer(same);
   }
   // The map stays where it is, so no moveend asks for the number of this place. Not after the
   // file is open: it can be slow, and until then the number would be that of all the islands.
@@ -1734,21 +1897,23 @@ function noteView() {
 
 /** Open the view an address asks for: all of it, some of it, or the one the map opens on. */
 function openView(hash) {
-  // Opening draws the map, and that calls noteView() too. The address stays as it was given, with
-  // what is wrong in it, so that the page says so again when it is loaded again.
-  opening = true;
   const published = Object.fromEntries(Object.entries(LAYERS).filter(([id]) => state.catalog[id]));
   const link = readLink(hash, {layers: published, basemaps: BASEMAPS, maxZoom: map.getView().getMaxZoom(),
                                periodsOf: (id) => periodsOf(state.catalog[id])});
   const goHome = findHome();
-  if (link.place) {
-    map.getView().setCenter([link.place.lon, link.place.lat]);
-    map.getView().setZoom(link.place.zoom);
-  } else goHome();
-  el('layer').value = link.layer;
-  setLayer(link.layer, link);
-  if (link.basemap !== activeBasemap()) setBasemap(link.basemap);
-  opening = false;
+  // Opening draws the map, and that calls noteView() too. The address stays as it was given, with
+  // what is wrong in it, so that the page says so again when it is loaded again. In a browser that
+  // cannot draw the layer a frame throws: the address must follow the map after that too.
+  opening = true;
+  try {
+    if (link.place) {
+      map.getView().setCenter([link.place.lon, link.place.lat]);
+      map.getView().setZoom(link.place.zoom);
+    } else goHome();
+    el('layer').value = link.layer;
+    setLayer(link.layer, link);
+    if (link.basemap !== activeBasemap()) setBasemap(link.basemap);
+  } finally { opening = false; }
   clearTimeout(addressTimer);
   addressTimer = null;
   addressIsOld = false;
@@ -1782,12 +1947,19 @@ async function copyLink() {
 
 function init(catalog) {
   state.catalog = catalog;
+  followTracker(catalog);
+  // The name to cite, from the file the numbers come from. An index.json or an index.html
+  // from before 2026-12-26 has none, and then the line stays hidden.
+  if (state.version && el('version')) {
+    el('version').textContent = state.version;
+    el('version').parentElement.hidden = false;
+  }
   const layerSel = el('layer');
 
   // The readout follows the map. `moveend` rather than `change:center` because a
   // pan fires hundreds of the latter, and the only view worth measuring is the one
   // the user stops on; the debounce then absorbs a flick of the wheel.
-  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); el('caption').textContent = caption(); noteView(); });
+  map.on('moveend', () => { scheduleScope(); syncBasemapNote(); syncBackground(); el('caption').textContent = caption(); noteView(); reading?.watch.look(); });
   // A window that changes its size, or a phone that is turned, goes on showing the whole
   // archipelago if it did, and otherwise stays where it is. `home` is another place on the new
   // size either way: kept, it would call a map that cuts islands off the whole archipelago.

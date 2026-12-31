@@ -57,6 +57,7 @@ DOCUMENTS = [
     "docs/design/seam-harmonization.md",
     "docs/design/figure-provenance.md",
     "CLAUDE.md",
+    "CITATION.cff",
     # NOT sensisat/layers.py: its STAC descriptions are templates filled by
     # catalog.py at write time, because a figure written into the module lags the
     # build that produced it by one run (see catalog._fill).

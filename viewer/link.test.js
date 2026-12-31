@@ -11,6 +11,8 @@ const CODE = readFileSync(new URL('./app.js', import.meta.url), 'utf8')
 const table = (name) => new Function('CADASTRE_LAST_YEAR',
   `return ${CODE.match(new RegExp(`^const ${name} = (\\{[\\s\\S]*?\\n\\});`, 'm'))[1]}`)(2026);
 const layers = table('LAYERS'), basemaps = table('BASEMAPS');
+// The map reads this layer's newest date from the published statistics (followTracker in app.js).
+layers['settlement-era-b'].max = layers['settlement-era-b'].start = 2026.5;
 const periodsOf = (id) => (id === 'loss-events' ? ['2018-2021', '2021-2024'] : []);
 const read = (hash) => readLink(hash, {layers, basemaps, periodsOf, maxZoom: 19});
 
@@ -27,14 +29,18 @@ test('links that somebody has kept open the same view, for ever', () => {
       {year: 1990, place: LAS_PALMAS, basemap: 'pnoa'},
     '#layer=buildings-dated&since=1990&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=pnoaYear':
       {since: 1990, place: LAS_PALMAS, basemap: 'pnoaYear'},
-    '#layer=settlement-era-a&since=2000&basemap=satellite': {layer: 'settlement-era-a', since: 2000, basemap: 'satellite'},
+    '#layer=settlement-era-a&since=2000&basemap=satellite': {layer: 'settlement-era-a', since: 2000, basemap: 'pnoa'},
     '#layer=settlement-era-b&year=2016-07&basemap=light': {layer: 'settlement-era-b', year: 2016.5},
     '#layer=settlement-era-b&since=2019-01&basemap=light': {layer: 'settlement-era-b', since: 2019},
+    // Copied when January 2026 was the newest map, and it must not move to July with the data.
+    '#layer=settlement-era-b&year=2026-01&basemap=light': {layer: 'settlement-era-b', year: 2026},
+    '#layer=settlement-era-b&year=2026-07&basemap=light': {layer: 'settlement-era-b', year: 2026.5},
     '#layer=covered-agriculture&basemap=light': {layer: 'covered-agriculture'},
     '#layer=density-current&lat=28.1235&lon=-15.4363&zoom=13.5&basemap=light': {layer: 'density-current', place: LAS_PALMAS},
     '#layer=density-trend&year=1975&basemap=light': {layer: 'density-trend', year: 1975},
     '#layer=loss-events&period=2018-2021&basemap=light': {layer: 'loss-events', period: '2018-2021'},
   };
+  assert.ok(!('satellite' in basemaps), 'the background is back, and the link of it opens another');
   for (const [link, view] of Object.entries(kept)) assert.deepEqual(read(link), {...OPENING, ...view}, link);
 });
 
@@ -60,7 +66,7 @@ test('every view the map can show is written in a link that opens it', () => {
       }
     }
   }
-  assert.ok(views > 2500, `only ${views} views`);
+  assert.ok(views > 2000, `only ${views} views`);
 });
 
 test('the year is always in the link, because the one the map opens on moves with the data', () => {

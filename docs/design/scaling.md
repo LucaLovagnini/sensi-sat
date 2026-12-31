@@ -75,7 +75,9 @@ things that actually break are **other people's servers**:
   national mapping agency. They have no contract with us and no reason to absorb a
   traffic spike. Hammering them is a courtesy and terms-of-use problem, and the
   realistic outcome is being blocked — which breaks the feature for everyone.
-- **Esri's tile service.** Same shape, commercial terms.
+- ~~**Esri's tile service.** Same shape, commercial terms.~~ Not used since December 2026. The grey
+  map is IGN's too, already cut into squares and kept by its cache for a year
+  (`docs/viewer.md` §12). So every background now depends on one provider.
 - **esm.sh.** The viewer imports OpenLayers as ES modules, which costs **248
   module requests** on a cold load `[measured]`. That is a third party on the
   critical path of every page load, and a performance problem before it is
@@ -125,12 +127,13 @@ being up. Built with esbuild via `npm run build` in `viewer/`.
 **G4 — Immutable caching.** Serve the published layers with
 `Cache-Control: public, max-age=31536000, immutable` on versioned paths, so the
 CDN answers essentially every request and the origin is touched once per edge per
-version. **Status: not done — the dev server deliberately sends `no-cache`.** The first
+version. **Status: `scripts/upload_r2.py` sends it with every map file since 2026-12-26** (issue #74),
+and tells browsers to ask for the other files at each visit. The dev server deliberately sends `no-cache`. The first
 versioned name exists since the building layer changed its pixels: `LayerSpec.mosaic_name`,
 with the old file left in place (`docs/viewer.md` §7).
 
 **G5 — Do not default to someone else's aerial imagery.** The default basemap
-stays the light map; PNOA and Esri are opt-in per session, which is already how the
+stays the grey map; the photographs are opt-in per session, which is already how the
 viewer behaves. If traffic ever justifies it, cache tiles at our own edge rather
 than proxying more load onto IGN. **Status: done.**
 

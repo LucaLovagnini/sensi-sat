@@ -64,6 +64,13 @@ function readPlace(given) {
 /* -------------------------------------------------------------------- the link */
 
 /**
+ * The backgrounds that are gone, each with the one that its links open now: the closest. A name
+ * stays here for good, and is never given to another background. "Satellite" showed the same
+ * photographs as "Aerial" (docs/viewer.md §12).
+ */
+const GONE = {satellite: 'pnoa'};
+
+/**
  * The link to a view, without the "#". `place` is a placeText, or null for the whole
  * archipelago, which every screen then fits to its own size.
  *
@@ -101,7 +108,9 @@ export function readLink(hash, {layers, basemaps, periodsOf, maxZoom}) {
 
   const basemap = given.get('basemap');
   if (basemap !== null) {
-    if (has(basemaps, basemap)) view.basemap = basemap; else wrong();
+    if (has(basemaps, basemap)) view.basemap = basemap;
+    else if (has(GONE, basemap)) view.basemap = GONE[basemap];
+    else wrong();
   }
 
   if (['lat', 'lon', 'zoom'].some((name) => given.has(name))) {

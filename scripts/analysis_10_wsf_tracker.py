@@ -53,7 +53,7 @@ def per_island() -> pd.DataFrame:
         z = isl[isl["name"] == name]
         if z.empty:
             continue
-        data, transform, crs = wt.load(bbox)
+        data, transform, crs = wt.load(bbox, release=wt.M0_RELEASE)
         mask_island = zone_masks(z, transform, data.shape, crs)[name]
         data = np.where(mask_island, data, 0)
 
@@ -107,7 +107,7 @@ def lava_checks() -> pd.DataFrame:
         gdf = zones.nominatim_polygon(query, key=key.lower().replace(" ", "_"), want=want).assign(name=key)
         minx, miny, maxx, maxy = gdf.total_bounds
         pad = 0.02
-        data, transform, crs = wt.load((minx - pad, miny - pad, maxx + pad, maxy + pad))
+        data, transform, crs = wt.load((minx - pad, miny - pad, maxx + pad, maxy + pad), release=wt.M0_RELEASE)
         mask = zone_masks(gdf, transform, data.shape, crs)[key]
         inside = np.where(mask, data, 0)
         total = area_km2(inside > 0, transform)
@@ -127,12 +127,7 @@ def lava_checks() -> pd.DataFrame:
 
 
 def run() -> None:
-    print("WSF Tracker array metadata:")
-    meta = wt.describe()
-    print(f"  shape {meta['shape']}, dtype {meta['dtype']}, valid {meta['valid_range']}")
-    print(f"  {meta['long_name']}")
-
-    print("\n--- per island ---")
+    print("--- per island ---")
     df = per_island()
     OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT_CSV, index=False)

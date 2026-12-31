@@ -9,7 +9,7 @@
 import test, {after, before} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ENGINE, drawn, open, openMap, publishedTotal, start, stop} from './site.mjs';
+import {CANVASES, ENGINE, drawn, open, openMap, publishedTotal, start, stop} from './site.mjs';
 import {numberFormat} from '../number.js';
 import {textsOf} from '../text.js';
 
@@ -360,14 +360,15 @@ test('a browser that does not know :focus-visible still starts the map', () =>
     assert.deepEqual(await hidden(page, ['#year', '#readout', '#legend']), []);
   }));
 
-for (const colours of ['none', 'active']) {
-  test(`the slider and the basemap are drawn, with forced colours: ${colours}`, () => openMap(PHONE, async (page) => {
-    await page.emulateMedia({forcedColors: colours});
+for (const [colours, scheme] of [['none', 'light'], ['active', 'light'], ['active', 'dark']]) {
+  test(`the slider and the basemap are drawn, with forced colours: ${colours}, ${scheme}`, () => openMap(PHONE, async (page) => {
+    await page.emulateMedia({forcedColors: colours, colorScheme: scheme});
     await page.waitForTimeout(300);
     const {others} = await picture(page, '#year');
     assert.ok(others > 500, `only ${others} pixels of the slider differ from what is behind it`);
     const {corner} = await picture(page, '#map');
-    assert.ok(corner.every((v) => v > 150), `the map's corner is ${corner}, not the grey of the basemap`);
+    // The grey of the test's squares (200, 200, 205), at 65 % over white.
+    assert.ok(corner.every((v) => v > 210 && v < 230), `the map's corner is ${corner}, not the grey of the basemap`);
   }));
 }
 
@@ -633,7 +634,7 @@ test('turning a tablet, or resizing a window, puts the blocks in order both ways
   assert.deepEqual(await all(), opened);
 }));
 
-for (const [name, control] of Object.entries({'a basemap button': '#basemaps [data-base=satellite]',
+for (const [name, control] of Object.entries({'a basemap button': '#basemaps [data-base=pnoa]',
                                              'the link in a note': '#mode-note a', 'the decades': '#growth summary'})) {
   test(`turning a tablet, or resizing a window, leaves the keyboard on ${name}, in sight`, () => openMap(TABLET.across, async (page) => {
     await page.click('#viewmodes [data-mode=since]');
@@ -653,7 +654,7 @@ for (const [name, control] of Object.entries({'a basemap button': '#basemaps [da
 }
 
 test('turning a tablet after a tap on a basemap leaves the panel at its top', () => openMap(TABLET.across, async (page) => {
-  await page.tap('#basemaps [data-base=satellite]');
+  await page.tap('#basemaps [data-base=pnoa]');
   // More than once: the focus given back by the script must not count as the keyboard's.
   for (const screen of [TABLET.upright, TABLET.across, TABLET.upright]) {
     await page.setViewportSize(screen);
@@ -661,7 +662,7 @@ test('turning a tablet after a tap on a basemap leaves the panel at its top', ()
                                screen === TABLET.upright);
     assert.equal(await page.locator('#panel').evaluate((panel) => panel.scrollTop), 0);
     // Safari does not give the focus to a button that is tapped.
-    if (ENGINE !== 'webkit') assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'satellite');
+    if (ENGINE !== 'webkit') assert.equal(await page.evaluate(() => document.activeElement.dataset.base), 'pnoa');
   }
 }));
 
@@ -770,6 +771,13 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a phone on its s
       });
     }
   });
+}
+
+for (const [language, name] of [['en', 'Data version 2000-01-02.'], ['es', 'Versión de los datos: 2000-01-02.']]) {
+  test(`the map says which version of the data it shows, from the file it read (${language})`, () =>
+    openMap({...DESKTOP, language}, async (page) => {
+      assert.ok((await page.locator('footer').innerText()).includes(name));
+    }));
 }
 
 test('two fingers zoom the map, and nothing turns it', () => openMap(PHONE, async (page) => {
@@ -931,7 +939,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     const before = await page.evaluate(() => history.length);
     const views = [
       ['buildings-dated', 'near', '#viewmodes [data-mode=since]', 1987, '[data-base=pnoaYear]', /^#layer=buildings-dated&since=1987&lat=28\.\d+&lon=-16\.\d+&zoom=[\d.]+&basemap=pnoaYear$/],
-      ['settlement-era-b', 'near', '#viewmodes [data-mode=state]', 2019.5, '[data-base=satellite]', /^#layer=settlement-era-b&year=2019-07&lat=.*&basemap=satellite$/],
+      ['settlement-era-b', 'near', '#viewmodes [data-mode=state]', 2019.5, '[data-base=pnoa]', /^#layer=settlement-era-b&year=2019-07&lat=.*&basemap=pnoa$/],
       ['density-trend', 'far', null, 3, '[data-base=pnoa]', /^#layer=density-trend&year=1990&lat=.*&basemap=pnoa$/],
       ['loss-events', 'far', '#periods button:first-child', null, '[data-base=light]', /^#layer=loss-events&period=2018-2021&lat=.*&basemap=light$/],
     ];
@@ -952,6 +960,21 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       assert.equal(await addressOf(page), written, 'the address changed by itself');
     }
     assert.equal(await page.evaluate(() => history.length), before, 'the Back button walks through every move');
+  }));
+
+  test(`${name}: an old link to the "Satellite" background opens "Aerial", without a warning`, () => openMap(screen, async (page) => {
+    const hash = '#layer=settlement-era-a&since=2000&basemap=satellite';
+    // Typed into the address of an open map, and loaded.
+    for (const open of [() => page.evaluate((to) => { location.hash = to; }, hash), () => page.reload()]) {
+      await open();
+      await settled(page, 'settlement-era-a', 'far');
+      assert.equal(await page.locator('#basemaps .on').getAttribute('data-base'), 'pnoa');
+      assert.equal(await page.locator('#link-warning').isVisible(), false);
+      assert.equal(await page.locator('#map-message [role=status]').textContent(), '');
+      assert.equal(await addressOf(page), hash, 'the address changed by itself');
+    }
+    await slideTo(page, 2001);
+    assert.equal(await addressOf(page), '#layer=settlement-era-a&since=2001&basemap=pnoa');
   }));
 
   test(`${name}: the link to the other language keeps the view, and the number`, () => openMap(screen, async (page) => {
@@ -1034,12 +1057,6 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   }));
 }
 
-// Each layer, and each step of the GHSL slider, draws on a new canvas and gives the one before back at
-// once. Safari's engine goes on counting those for a while, and says so in the console from the
-// sixteenth on.
-const CANVASES = [/^console: There are too many active WebGL contexts on this page, the oldest context will be lost\. \([^)]*\)$/,
-                  /^console: WebGL: INVALID_OPERATION: loseContext: context already lost \([^)]*\)$/];
-
 test('another layer is shown where the map is, and a link without a place shows all the islands', () => openMap({...DESKTOP, expected: CANVASES}, async (page) => {
   const opened = await viewOf(page);
   await chooseLayer(page, 'density-current');
@@ -1104,7 +1121,7 @@ test('the photograph that follows the year is that of the layer and of the view'
   await moveTo(page, TENERIFE, 0.05, 'near');
   await page.click('#basemaps [data-base=pnoaYear]');
   const flight = () => page.evaluate(() => window.sensisat.map.getLayers().item(0).getSource().getParams().LAYERS);
-  assert.equal(await flight(), 'OI.OrthoimageCoverage');
+  assert.equal(await flight(), 'fondo,OI.OrthoimageCoverage');
   await page.selectOption('#layer', 'settlement-era-a');      // it opens on 2015
   assert.equal(await flight(), 'PNOA2015');
   await page.click('#viewmodes [data-mode=since]');           // and this on 2000

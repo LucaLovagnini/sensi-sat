@@ -1,8 +1,8 @@
 """Assemble the deployable site into dist/ — everything a static host needs, nothing else.
 
     python scripts/publish.py            # build dist/
-    python scripts/upload_r2.py --allow-index   # dist/data/ -> R2   (sends only what changed)
-    npx wrangler deploy                  # dist/site/ -> Workers Assets  (you run this)
+    # dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets (you run this)
+    python scripts/upload_r2.py --allow-index && npx wrangler deploy
 
 Three things happen here that do not happen in `build.py`, and each exists for a
 reason measured in `docs/design/scaling.md`:
@@ -46,6 +46,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from sensisat import data_version  # noqa: E402
 from sensisat import encoding as enc  # noqa: E402
 from sensisat.config import PROCESSED, ROOT  # noqa: E402
 from sensisat.layers import LAYERS, temporal_end  # noqa: E402
@@ -354,6 +355,9 @@ def runtime_index() -> dict:
             "islands": islands,
         }
     return {"generated": "sensisat",
+            # The name a paper cites (sensisat/data_version.py). The map shows this one, and
+            # not one written in the page: it is the name of the numbers it is showing.
+            "version": data_version.name(PROCESSED),
             # Names what a consumer should expect to find. "archipelago" means one
             # asset per LAYER, covering all eight islands; the per-island entries
             # carry bbox and statistics but no asset of their own. It read "both"
@@ -494,6 +498,41 @@ def copy_tree() -> None:
     shutil.copytree(PROCESSED, DATA, ignore=_not_published)
 
 
+def keep_version(data_dir: Path) -> Path:
+    """Put a copy of the small files in `versions/<name>/`, where the next release leaves them.
+
+    A citation has to lead to the numbers it was made from. The map files stay online by
+    themselves, because one that changes gets a new name. The index, the catalogue and the
+    statistics do not: each release replaces them. So the copy holds those, and its links lead
+    to the map files where they are. Once online it never changes (`upload_r2.py`).
+    """
+    data_dir = Path(data_dir)
+    kept = data_dir / "versions" / json.loads((data_dir / "index.json").read_text())["version"]
+    for file in sorted(data_dir.rglob("*.json")):
+        where = file.relative_to(data_dir)
+        if where.parts[0] not in {"catalog.json", "index.json", "statistics", *LAYERS}:
+            continue                                    # the judged squares of M3: no version of the data
+        copy = kept / where
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        if where.parts[0] == "statistics":
+            shutil.copy2(file, copy)                    # byte for byte: version.json has their digests
+            continue
+        content = json.loads(file.read_text())
+
+        def from_the_copy(href: str, old=file.parent, new=copy.parent) -> str:
+            return posixpath.relpath((old / href).resolve().as_posix(), new.resolve().as_posix())
+
+        if where.name == "index.json":
+            for layer in content["layers"].values():
+                layer["asset"] = from_the_copy(layer["asset"])
+            copy.write_text(index_json(content))
+        else:                                           # links between the copied files stay right
+            for asset in content.get("assets", {}).values():
+                asset["href"] = from_the_copy(asset["href"])
+            copy.write_text(json.dumps(content, indent=2))
+    return kept
+
+
 def report() -> float:
     files = [f for f in DIST.rglob("*") if f.is_file()]
     total = sum(f.stat().st_size for f in files) / 1048576
@@ -512,7 +551,7 @@ def report() -> float:
     return total
 
 
-def broken_published_links(data_dir: Path) -> list[str]:
+def broken_published_links(data_dir: Path, start: str = ".") -> list[str]:
     """Every link in the PUBLISHED tree that a reader would find broken.
 
     Checks what a reader gets, not what was built. `assets-resolve` (in build.py)
@@ -525,7 +564,8 @@ def broken_published_links(data_dir: Path) -> list[str]:
     on the machine that built it and nowhere a reader can reach.
 
     Covers both things that link to rasters: STAC asset hrefs, and the per-layer
-    asset in index.json, which is what the viewer actually fetches.
+    asset in index.json, which is what the viewer actually fetches. `start` is the folder
+    whose catalogue and index are followed: the kept copy of a version is another one.
     """
     import pystac
 
@@ -539,7 +579,7 @@ def broken_published_links(data_dir: Path) -> list[str]:
         elif not target.exists():
             broken.append(f"  {where} -> {target.relative_to(data_dir)} (not published)")
 
-    root = data_dir / "catalog.json"
+    root = data_dir / start / "catalog.json"
     if root.exists():
         for child in pystac.Catalog.from_file(str(root)).get_children():
             for item in child.get_items():
@@ -547,11 +587,11 @@ def broken_published_links(data_dir: Path) -> list[str]:
                 for key, asset in item.assets.items():
                     check(f"{item.id}.{key}", item_dir / asset.href)
 
-    index = data_dir / "index.json"
+    index = data_dir / start / "index.json"
     if index.exists():
         for name, layer in json.loads(index.read_text())["layers"].items():
             if layer.get("asset"):
-                check(f"index.json:{name}", data_dir / layer["asset"])
+                check(f"index.json:{name}", index.parent / layer["asset"])
     return broken
 
 
@@ -667,11 +707,16 @@ def assemble(budget_mib: float) -> int:
                                   for name in ("settlement-era-a", "settlement-era-b"))))
     passed, measured, _ = qa.summarise(gates)
     if passed != measured:
-        # The layers by name, never --all: while a satellite source is offline (issue #58)
-        # building everything fails on layers that had nothing wrong.
+        # The layers by name, not --all: the others have nothing wrong.
         wrong = " ".join(f"--layer {g.layer}" for g in gates if not g.passed)
         print("\n  refusing to assemble dist/ while a map disagrees with its statistics — "
               f"rebuild it first: python scripts/build.py {wrong} --no-seam")
+        return 3
+
+    if changed := data_version.problems(PROCESSED):
+        print("\n  refusing to assemble dist/: the data is not the version it is named after "
+              f"({data_version.name(PROCESSED)}):\n    " + "\n    ".join(changed) +
+              "\n  To name it: python scripts/build.py --catalog-only")
         return 3
 
     # Written into data/ so the path is identical locally and deployed: the viewer asks
@@ -706,7 +751,10 @@ def assemble(budget_mib: float) -> int:
           f"{(DATA / 'index.json').stat().st_size / 1024:.1f} KiB "
           f"(replaces a 64-request STAC walk)")
 
-    broken = broken_published_links(DATA) + broken_page_links(SITE)
+    kept = keep_version(DATA).relative_to(DATA)
+    print(f"  data version {kept.name}, with a copy of its small files in {kept}/")
+
+    broken = broken_published_links(DATA) + broken_published_links(DATA, str(kept)) + broken_page_links(SITE)
     if broken:
         print(f"\n  FAIL: {len(broken)} published links point at nothing a reader can fetch:")
         print("\n".join(broken[:12]))
@@ -718,11 +766,11 @@ def assemble(budget_mib: float) -> int:
         print(f"\n  FAIL: {total:.1f} MiB exceeds the {budget_mib:.0f} MiB budget (G6)")
         return 2
     print(f"\n  within the {budget_mib:.0f} MiB budget (G6)")
-    print("\nDeploy in two steps, one straight after the other. The first sends only the files that")
+    print("\nDeploy in two steps, the second only if the first went well. The first sends only the files that")
     print("changed. Do not skip it because no map did: the catalogue (collection.json, the items)")
     print("and the statistics are published there too.")
-    print("  python scripts/upload_r2.py --allow-index   # dist/data/  -> R2, index.json last")
-    print("  npx wrangler deploy                         # dist/site/  -> Workers Assets")
+    print("  python scripts/upload_r2.py --allow-index \\\n    && npx wrangler deploy")
+    print("(dist/data/ -> R2, index.json last; then dist/site/ -> Workers Assets)")
     print("Delete nothing from R2 for a release: pages already open, and copies of index.json")
     print("in browsers, still ask for the old files (scripts/prune_r2.py, KEPT).")
     return 0

@@ -1,8 +1,8 @@
 [
   {
-    "file": "docs/data-evaluation.md",
-    "figure": "3.6 km²",
-    "why": "WSF Tracker's largest half-year gain (analysis 10); coincides with La Gomera's era-b extent"
+    "file": "docs/concepts.md",
+    "figure": "3.4 km²",
+    "why": "what GHSL P2016 gains from 2000 to 2014 (Earth Engine, the prototype); coincides with La Gomera's extent in the layer from 2016"
   },
   {
     "file": "docs/data-evaluation.md",
@@ -21,8 +21,13 @@
   },
   {
     "file": "docs/data-evaluation.md",
-    "figure": "3.5 %",
-    "why": "greenhouse parcels in the no-building third of WSF's 1985 baseline (analysis 14); coincides with the share of the land that the layer from 2016 covers"
+    "figure": "10.4 %",
+    "why": "La Gomera's 100 m cells with a building dated up to 1985 where WSF Evolution also has a pixel by 1985 (analysis 08); coincides with the construction rate after 2008 as a share of the rate before"
+  },
+  {
+    "file": "docs/data-evaluation.md",
+    "figure": "3.1 %",
+    "why": "WSF 2019's share of the land (analysis 01); coincides with the share that the layer to 2015 covers"
   },
   {
     "file": "docs/design/figure-provenance.md",
@@ -35,28 +40,13 @@
     "why": "the greenhouse gap as generated on 2026-09-21, recorded against the 42.7 that had been typed from a rounded subtraction; coincides with Tenerife's building footprint"
   },
   {
-    "file": "docs/design/seam-harmonization.md",
-    "figure": "67.6 %",
-    "why": "share of Tenerife's undated Tracker footprint lying outside every agricultural parcel (analysis 12, M0); coincides with the archipelago's greenhouse_flagged_share(), added 2026-12-01 — a different quantity on a different denominator"
-  },
-  {
-    "file": "docs/data-evaluation.md",
-    "figure": "10.4 %",
-    "why": "La Gomera's 100 m cells with a building dated up to 1985 where WSF Evolution also has a pixel by 1985 (analysis 08); coincides with the construction rate after 2008 as a share of the rate before"
+    "file": "docs/pipeline.md",
+    "figure": "153.08 km²",
+    "why": "what putting GHSL in its place changed, 152.87 to 153.08, measured on 2026-12-26 (issue #69): the record of one update, beside today's total, which is generated"
   },
   {
     "file": "docs/validation.md",
     "figure": "10.4 %",
     "why": "squares the interpreter could not call in the discarded 10 m run (M3); coincides with the construction rate after 2008 as a share of the rate before"
-  },
-  {
-    "file": "docs/data-evaluation.md",
-    "figure": "152.9 km²",
-    "why": "GHSL's built surface in 2020 as M0 measured it on the original files (analysis 01); our density-trend layer holds the same dataset, so the two agree by construction"
-  },
-  {
-    "file": "docs/pipeline.md",
-    "figure": "36.3 %",
-    "why": "the land without a year right after the years were put in their true place, in the before-and-after table of analysis 27 (issue #69); it is that build, so the two agree until the layer changes again"
   }
 ]

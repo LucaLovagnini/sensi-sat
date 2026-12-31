@@ -9,11 +9,17 @@
  * settles, and there is no 'error' event. A piece of the picture that failed is not asked for
  * again.
  *
+ * Nor does it ask for more pieces at a time than its limit, of all sources together (16, and 1024 in
+ * app.js, `maxTilesLoading`). If those of other sources took every place and never came, the year on
+ * the map would ask for nothing. That is not the open sea, where nothing
+ * is needed: `wanted` tells the two apart.
+ *
  * `say` gets 'layer' (the file cannot be opened), 'part' (a piece of the picture is missing),
  * 'slow' (nothing at all has arrived for `patience` milliseconds) or null. app.js has the words.
  */
 export function watchLayer(say, patience) {
-  let now = null, opening = false, broken = false, problem, timer, ended = false;
+  let now = null, opening = false, broken = false, problem, timer = null, ended = false;
+  let lacking = () => false;     // whether the source on the map needs a piece that has not come
   let pieces = new Set();        // of the source on the map, on their way
   // The source before was left with pieces that had not come, and nothing has arrived since: the
   // time goes on. `bare`: the source on the map is open, and has not asked for a piece yet.
@@ -28,7 +34,8 @@ export function watchLayer(say, patience) {
   const wait = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (waiting()) { if (!problem) tell('slow'); return; }
+      timer = null;
+      if (waiting() || lacking()) { if (!problem) tell('slow'); return; }
       // The new source needed nothing, as over the open sea.
       carried = false;
       if (problem === 'slow') tell(null);
@@ -38,13 +45,15 @@ export function watchLayer(say, patience) {
   return {
     /**
      * Follow the source now on the map: resolves with its view when the file is open.
-     * `complete` is called when no piece of it is missing or on its way.
+     * `complete` is called when no piece of it is missing or on its way. `wanted` gives the names
+     * of the pieces that the map needs of it now, come or not.
      */
-    follow(source, {ifItFails = 'layer', complete = () => {}} = {}) {
+    follow(source, {ifItFails = 'layer', complete = () => {}, wanted = () => []} = {}) {
       carried = pieces.size > 0 || (carried && (bare || opening));
       if (!carried && !opening) wait();
       now = source; opening = true; broken = false; bare = false;
-      const mine = pieces = new Set();
+      const mine = pieces = new Set(), come = new Set();
+      lacking = () => wanted().some((name) => !come.has(name));
       const failed = (what) => { broken = true; tell(what); };
       source.on('tileloadstart', ({tile}) => {
         if (source === now) {
@@ -55,6 +64,7 @@ export function watchLayer(say, patience) {
       });
       source.on('tileloadend', ({tile}) => {
         mine.delete(tile);
+        come.add(tile.getKey?.());
         // Something arrived, of whatever source.
         carried = false;
         wait();
@@ -80,6 +90,8 @@ export function watchLayer(say, patience) {
         throw error;
       });
     },
+    /** The map has moved: it can need a piece that it cannot ask for. */
+    look() { if (!ended && timer === null) wait(); },
     /** The layer is replaced, or tried again: nothing about it is said any more. */
     end() { ended = true; clearTimeout(timer); },
   };
