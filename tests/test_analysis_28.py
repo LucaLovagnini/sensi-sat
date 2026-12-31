@@ -143,7 +143,8 @@ def test_the_next_release_is_compared_before_it_is_built(releases):
     assert list(checks.columns[2:]) == ["first_seen_in_2026-01_km2", "first_seen_in_2026-07_km2"]
     # The join is that of the new one, and the evidence of an earlier choice is not touched.
     assert len(list(interim.iterdir())) == 4 and not list((releases.figures / "data").iterdir())
-    seam = pd.read_csv(interim / "seam_2701.csv").set_index("island").loc[GC]
+    seam = pd.read_csv(interim / ("seam_" + "2701.csv"))     # in one piece, the gate would find it here
+    seam = seam.set_index("island").loc[GC]
     assert seam["trk_e1_nogh"] == pytest.approx((765 - 81) * square, abs=6e-4)
 
 
@@ -166,7 +167,7 @@ def test_the_figure_gate_passes_after_a_comparison_and_after_the_release_is_chos
 
     assert not gate.code_referring_to("wsf_tracker_dropped_2607_" + new[-4:] + ".csv"), "it must still see an unknown file"
     # The table of a release that is not in use, or that analysis 28 does not write any more, has no producer.
-    assert not gate.code_referring_to("seam_" + "2807" + ".csv")
+    assert not any(gate.code_referring_to("seam_" + yymm + ".csv") for yymm in ("2701", "2707", "2807"))
     script = tables.parent / "scripts" / SCRIPT
     script.parent.mkdir()
     script.write_text("d.to_csv(OUT / 'join.csv')")

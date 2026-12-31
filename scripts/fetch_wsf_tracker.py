@@ -91,7 +91,8 @@ def fetch(island: str, release: str, store) -> Path:
 
 
 def empty_blocks(island: str, values: np.ndarray, known: np.ndarray, blocks: tuple[int, int]) -> list[str]:
-    """The blocks of the producer's store with nothing in them where our copy has something.
+    """The blocks of the producer's store with nothing in them where our copy has something,
+    those with most of it first: a hole among places of a few houses must not be overlooked.
 
     A block that the store cannot give comes back as zeros, without an error: "no settlement",
     and a hole in the map for ever once the producer has deleted the release. The blocks are counted
@@ -106,8 +107,8 @@ def empty_blocks(island: str, values: np.ndarray, known: np.ndarray, blocks: tup
             r1, c1 = min(top + blocks[0], rows.stop) - rows.start, min(left + blocks[1], cols.stop) - cols.start
             here = (slice(r0, r1), slice(c0, c1))
             if not values[here].any() and (n := int(np.count_nonzero(known[here]))):
-                found.append(f"nothing is settled in rows {r0}-{r1}, columns {c0}-{c1}, where our copy has {n} squares")
-    return found
+                found.append((n, f"nothing is settled in rows {r0}-{r1}, columns {c0}-{c1}, where our copy has {n} squares"))
+    return [where for _, where in sorted(found, key=lambda one: -one[0])]
 
 
 def refuse(release: str, wrong: dict[str, list[str]], files: dict[str, Path], failed: dict[str, str],

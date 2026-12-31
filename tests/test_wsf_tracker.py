@@ -348,6 +348,20 @@ def test_the_blocks_are_those_the_store_says_it_has(saving):
     assert saving.run() == 1
 
 
+def test_the_empty_block_with_most_settlement_is_named_first(saving, monkeypatch, capsys):
+    """One code accepts the whole list, so the hole must not stand below places of a few houses."""
+    ours = np.minimum(saving.theirs["El Hierro"], 21)
+    small, large = block("El Hierro", (1, 0)), block("El Hierro", (1, 1))
+    ours[small] = 0
+    ours[small[0].start, 0] = 3
+    write(wt.island_path("El Hierro"), ours)
+    monkeypatch.setitem(wt.VALUES_SHA256, "El Hierro", hashlib.sha256(ours.tobytes()).hexdigest())
+    saving.theirs["El Hierro"][small] = saving.theirs["El Hierro"][large] = 0
+    assert saving.run() == 1
+    counts = [int(line.split()[-2]) for line in capsys.readouterr().out.splitlines() if "our copy has" in line]
+    assert len(counts) == 2 and counts[0] > 1 == counts[1]
+
+
 def test_one_settled_square_in_an_empty_block_is_enough_to_ask(saving, monkeypatch, capsys):
     """The producer may have taken a house back, and somebody can accept that. It is never silent."""
     ours, hole = np.minimum(saving.theirs["El Hierro"], 21), block("El Hierro", (1, 1))
