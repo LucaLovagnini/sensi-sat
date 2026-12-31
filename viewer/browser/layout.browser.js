@@ -1288,7 +1288,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   }));
 
   test(`${name}: the slider that fades the squares works by keyboard and by touch`, () => openMap(screen, async (page) => {
-    const slider = page.getByRole('slider', {name: screen.language ? 'Cuadrados de color' : 'Coloured squares', exact: true});
+    const slider = page.getByRole('slider', {name: screen.language ? 'Opacidad de la capa' : 'Layer opacity', exact: true});
     const strong = await strengthOf(page);
     await slider.focus();
     for (const [key, value] of [['Home', '15'], ['ArrowRight', '20'], ['End', '100'], ['ArrowLeft', '95']]) {

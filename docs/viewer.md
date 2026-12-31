@@ -155,7 +155,7 @@ Moving the slider does not stop it: the years play on from there. Another layer 
 opens on a year of its own, and some layers have no button to stop it with. A screen reader is
 not given the years that go by (`aria-live`), only the one where it stops.
 
-**A slider under the background buttons fades the coloured squares**, so that the photograph under
+**"Layer opacity", a slider under the background buttons, fades the coloured squares**, so that the photograph under
 them can be seen (issue #113). It is one rule for every layer and background: `strength()` in
 `app.js` turns it into the opacity of the layer, and whatever draws a layer must ask it. It reads
 nothing from the file and changes no number, and the legend keeps its full colours. Its lowest
