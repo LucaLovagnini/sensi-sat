@@ -1,6 +1,6 @@
 {
   "about": "The least share of lines that tests must run, in percent, and [covered, total] of each file when it was set. Written by scripts/coverage_summary.py --set-floor.",
-  "floor": {"python": 55.7, "map": 95.0},
+  "floor": {"python": 56.2, "map": 95.3},
   "files": {
     "python": {
       "scripts/analysis_01_totals.py": [0, 99],
@@ -41,12 +41,12 @@
       "scripts/m3_score.py": [11, 171],
       "scripts/plan_review.py": [0, 80],
       "scripts/prune_r2.py": [99, 111],
-      "scripts/publish.py": [311, 358],
+      "scripts/publish.py": [374, 401],
       "scripts/review_figures.py": [47, 134],
       "scripts/social_image.py": [28, 104],
-      "scripts/sync_docs.py": [75, 87],
+      "scripts/sync_docs.py": [80, 90],
       "scripts/translation.py": [39, 43],
-      "scripts/upload_r2.py": [194, 198],
+      "scripts/upload_r2.py": [195, 199],
       "scripts/verify_m2.py": [24, 51],
       "scripts/verify_m4b.py": [93, 133],
       "sensisat/__init__.py": [3, 3],
@@ -79,10 +79,10 @@
       "sensisat/zones.py": [46, 174]
     },
     "map": {
-      "viewer/app.js": [1049, 1130],
+      "viewer/app.js": [1076, 1153],
       "viewer/change.js": [27, 27],
       "viewer/count.js": [188, 193],
-      "viewer/facts.generated.js": [34, 34],
+      "viewer/facts.generated.js": [35, 35],
       "viewer/growth.js": [69, 69],
       "viewer/link.js": [78, 78],
       "viewer/number.js": [15, 15],
