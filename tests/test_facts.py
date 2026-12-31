@@ -296,7 +296,7 @@ def test_the_zoomed_out_copies_are_refused_when_the_layer_has_changed(monkeypatc
 
 
 def test_the_small_counts_of_the_accuracy_check_come_from_its_file():
-    """Table 5's row is 57 + 21 + 3 = 81 squares, and an unknown pair is an error, not 0."""
+    """Table 6's row is 57 + 21 + 3 = 81 squares, and an unknown pair is an error, not 0."""
     new = "new_2015_2024"
     parts = [facts.judged_squares(new, new, answer) for answer in (new, "built_before_2015", "not_built")]
     assert parts == [57, 21, 3] and sum(parts) == 81

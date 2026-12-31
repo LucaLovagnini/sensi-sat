@@ -723,9 +723,9 @@ for (const [name, screen] of Object.entries(SCREENS)) {
 for (const [name, screen] of Object.entries({'a phone': PHONE, 'a small phone': SMALL_PHONE, 'a desktop': DESKTOP})) {
   for (const [path, caption, source] of [['/about-the-data.html', /^Table/, 'Cadastre. 1900 to 2026.'],
                                          ['/es/about-the-data.html', /^Tabla/, 'Catastro. De 1900 a 2026.']]) test(
-    `${name}: Tables 1 and 2 of ${path} can be read, and are tables for a screen reader`, () =>
+    `${name}: Tables 1, 2 and 3 of ${path} can be read, and are tables for a screen reader`, () =>
     open(path, screen, async (page) => {
-      for (const [id, columns, rows] of [['table-1', 3, 8], ['table-2', 4, 7]]) {
+      for (const [id, columns, rows] of [['table-1', 3, 8], ['table-2', 4, 7], ['table-3', 9, 8]]) {
         const table = page.getByRole('region', {name: caption}).and(page.locator(`[aria-labelledby=${id}]`)).getByRole('table');
         assert.equal(await table.getByRole('columnheader').count(), columns, id);
         assert.equal(await table.getByRole('row').count(), rows + 1, id);
@@ -743,6 +743,14 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a small phone': 
           assert.ok(i === 0 || cell.top >= cells[i - 1].bottom, `${id}: cell ${i + 1} is not under the one before`);
           assert.ok(cell.width >= 240, `${id}: cell ${i + 1} is ${cell.width} px wide`);
         }
+        if (id !== 'table-3') continue;
+        // Its values say nothing alone, so on a phone the name of the column stands before each one.
+        const [header, ...labels] = await table.evaluate((t) => {
+          const words = (e) => e.innerText.trim().replace(/:$/, '').toLowerCase();
+          return [[...t.querySelectorAll('th')].slice(1).map(words),
+                  ...[...t.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('.label')].map(words))];
+        });
+        assert.deepEqual(labels, Array(rows).fill(header), 'the label before each value');
       }
     }));
 }

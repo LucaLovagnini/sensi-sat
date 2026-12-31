@@ -85,7 +85,7 @@ export default {
       ...SETTLEMENT,
       title: 'Settlement extent to 2015',
       landShare: `${FACTS.land_share_settlement_to_2015_pct}`,
-      note: `Built-up places, often with their streets. The places come from WSF Tracker, and the years from WSF Evolution. ${FACTS.undated_pct} % of the area has no year and is drawn in violet. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none.`,
+      note: `Built-up places: the buildings and part of the ground around them, but few streets. The places come from WSF Tracker, and the years from WSF Evolution. ${FACTS.undated_pct} % of the area has no year and is drawn in violet. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none.`,
       // The two SOURCE datasets disagree on how much is settled, because one has larger
       // squares; Section 4 of the page gives the figures. On the map nothing drops: both
       // layers stand on the same 2016 footprint, and the change of method shows as the
@@ -122,7 +122,7 @@ export default {
     },
     'density-current': {
       title: 'Sealed surface, 2024',
-      note: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`,
+      note: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. It misses many roads outside towns, especially narrow ones, because the satellite sees squares of 10 m. So a road that is not coloured may still be paved. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`,
       area: areaOf('sealed surface, 2024'),
     },
     'density-trend': {
