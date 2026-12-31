@@ -79,7 +79,7 @@ function published(islands, {year, period}, language) {
   return [`${number(km2)} km²`];
 }
 
-/** The page that is being tried, for the message when a try takes too long. */
+/** The page that is being tried, and the layer, for the message when a try takes too long. */
 let trying = '';
 
 /** Open a page as a visitor, hand it to `use`, and then require that nothing went wrong on it. */
@@ -173,7 +173,9 @@ async function sevenLayers(page, language, {statistics, version}) {
   must(shown === version, `the map shows data version ${shown}, and this checkout has ${version}`);
   const layers = await page.$$eval('#layer option', (options) => options.map(({value}) => value));
   must(layers.toSorted().join() === Object.keys(statistics).toSorted().join(), `the map offers the layers ${layers}`);
+  const here = trying;
   for (const layer of layers) {
+    trying = `${here}, layer ${layer}`;
     await page.selectOption('#layer', layer);
     await settled(page, layer);
     await page.waitForFunction((label) => window.sensisat.state.scope?.label === label, all);
