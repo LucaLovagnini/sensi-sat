@@ -117,6 +117,17 @@ def test_a_name_inside_an_open_folder_is_judged_by_that_folder(toy, tmp_path, mo
     toy.refused.clear()
 
 
+def test_making_a_folder_that_is_there_already_is_no_change(toy, tmp_path):
+    """The scripts make sure of a folder before they write in it, often the test's own one. That was
+    refused, the script did not notice, and the test failed for nothing."""
+    for folder in (tmp_path, Path(HERE) / "viewer"):
+        folder.mkdir(parents=True, exist_ok=True)
+    assert not toy.refused
+    with pytest.raises(PermissionError):
+        guard._hook("os.mkdir", (f"{HERE}/viewer/zz_new", 0o777, -1))
+    toy.refused.clear()
+
+
 def test_the_guard_is_asked_and_a_refusal_that_a_script_swallowed_fails_the_test(_toy_files, tmp_path):
     """"! drawing failed: PermissionError", and on it goes, as if nothing had been tried. This one is
     tried for real, with a new file."""
