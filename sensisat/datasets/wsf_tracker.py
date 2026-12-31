@@ -74,6 +74,9 @@ PIXEL_DEG = 8.983152841195216e-05
 ORIGIN_LON = -180.00001488697754
 ORIGIN_LAT = 78.0100585990529
 SHAPE = (1536433, 4007502)
+#: The store keeps the picture in blocks of this many rows and columns ("chunks"), counted from
+#: its first corner (read 2026-12-31). One that is missing reads as zeros, without an error.
+BLOCKS = (512, 512)
 
 
 def epochs_in(release: str) -> int:

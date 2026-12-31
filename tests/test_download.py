@@ -49,6 +49,23 @@ def test_a_download_that_breaks_leaves_no_file_to_trust(online):
     assert [p.name for p in online.raw.iterdir() if p.name.startswith("map")] == ["map.tif"]
 
 
+def test_the_record_of_downloads_is_whole_after_a_write_that_stops(online, monkeypatch):
+    """A record cut in the middle stops every later run, which cannot read it."""
+    from pathlib import Path
+    download.fetch(URL, online.raw / "map.tif", quiet=True)
+    before, write = download.MANIFEST.read_text(), Path.write_text
+
+    def half(self, text, *args, **kwargs):
+        write(self, text[:len(text) // 2])
+        raise KeyboardInterrupt
+    online.server.files[URL] = b"a newer one"
+    with monkeypatch.context() as broken:
+        broken.setattr(Path, "write_text", half)
+        with pytest.raises(KeyboardInterrupt):
+            download.fetch(URL, online.raw / "map.tif", quiet=True, force=True)
+    assert download.MANIFEST.read_text() == before
+
+
 def test_an_error_page_is_not_saved_as_the_file(online):
     with pytest.raises(requests.HTTPError, match="404"):
         download.fetch(URL + "x", online.raw / "map.tif", quiet=True)
