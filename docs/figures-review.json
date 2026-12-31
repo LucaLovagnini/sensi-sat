@@ -3516,6 +3516,7 @@
      "2",
      "26",
      "3",
+     "360",
      "4",
      "5",
      "6"
@@ -3973,12 +3974,12 @@
    "viewer/watch.js": []
   }
  },
- "fingerprint": "653a98f48af13897734dadc0af2f11dc9029c94ac8d60fddfbdf9261bec9dd8f",
+ "fingerprint": "0f137ddf2b923a165179b79b3f79f839b4ee1b144d10f56cdbacbc81ac9c94f0",
  "judgements": {
-  "declarations_plausible": "docs/viewer.md: sections 4, 9 and 10 (Play waits; touching the chart; the opacity slider). 1.5 s and 0.13 s are the 1500 and 130 ms of playOn in viewer/app.js, 8 px is the limit in listenToChart, 54 px and 14 px are in viewer/style.css, all read there. The 113 px that a warning can move the chart is a measurement, declared with its screens and its date.",
-  "generated_from_right_fact": "Only the count of sections and declarations in docs/design/figure-provenance.md changed, 90 and 105, which the script counts itself.",
+  "declarations_plausible": "docs/viewer.md section 11, the link to a view: the new tokens are no measurements. 360 is the degrees of one round of the globe, and 38, 038 and 25 are the numbers of the signs & and % in links that another program wrote, compared with the pattern in viewer/link.js.",
+  "generated_from_right_fact": "No generated figure changed since the last review.",
   "registry_holds_no_live_claim": "Unchanged: no entry added, removed or reworded."
  },
- "reviewed": "2026-12-31",
+ "reviewed": "2027-01-01",
  "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from the last review; the owner has not read it yet)"
 }
