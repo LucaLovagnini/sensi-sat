@@ -88,9 +88,9 @@ from about 13 GiB of downloads. What that means:
 | | in a fresh copy |
 |---|---|
 | `ruff`, the map's own tests, whether the figure review is current | run in full |
-| `pytest` | runs, except about 20 tests that read the map files or the record of downloads. They skip, and the end of the run says how many and why |
+| `pytest` | needs `jq`, which reads JSON on the command line. Runs, except about 20 tests that read the map files or the record of downloads. They skip, and the end of the run says how many and why |
 | the browser tests | run, once their browser is downloaded; they draw a small map of their own |
-| the map itself (`npm run build` in `viewer/`, then `python viewer/serve.py`) | opens, and draws the **published** layers, from `data.sensisat.org`: a local copy comes first when it has `index.json`, which `scripts/publish.py` writes and a build of the layers deletes, so run that after a build. Without a connection, or on another port than the usual one (`--port`), which that server does not answer, it says that it cannot read them. So it does for the short time between the merge of new data and its upload |
+| the map itself (`npm run build` in `viewer/`, then `python viewer/serve.py`) | opens, and draws the **published** layers, from `data.sensisat.org`: a local copy comes first when it has `index.json`, which `scripts/publish.py` writes and a build of the layers deletes, so run that after a build. Without a connection, or on another port than the usual one (`--port`), which that server does not answer, it says that it cannot read them. So it does in a checkout whose data is not uploaded yet |
 | `scripts/publish.py`, and a push with the hook enabled | refuse: they must check the map files, so they work only after `scripts/build.py`. `scripts/publish.py --pages` assembles the pages alone, and works |
 
 **The code that reads the sources is tested on a toy archipelago** (`tests/toy`): three
@@ -130,6 +130,10 @@ python scripts/coverage_summary.py         # both languages against their floors
 every review thread is resolved. Resolve a thread only after replying to it: say
 what you fixed, or why the comment is wrong. Rejecting a comment with a reason is
 fine, but clicking it away is not.
+
+**Merging is publishing.** After a merge GitHub builds the pages, tries them at a test address, and puts them on
+sensisat.org if all is right (`docs/viewer.md` §7). So a pull request that must not be online yet is not merged.
+New data is uploaded before its pull request is merged.
 
 ## Licence
 

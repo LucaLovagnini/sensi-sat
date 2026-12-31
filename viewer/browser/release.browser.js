@@ -115,7 +115,9 @@ test('the check passes a site with nothing wrong, and waits for a server that st
     const built = readFileSync(script);
     const headers = readFileSync(new URL('../_headers', import.meta.url), 'utf8');
     writeFileSync(join(folder, '_headers'), headers);               // the invented site sends only one of them
-    assert.match((await check({files: folder})).said, /not sent with the X-Content-Type-Options of/);
+    assert.match((await check({files: folder})).said, /the permissions-policy of the page is not the one in/);
+    writeFileSync(join(folder, '_headers'), headers.replace(/^ {2}.*$/gm, ''));      // and now one that no file asks for
+    assert.match((await check({files: folder})).said, /the content-security-policy of the page is not the one in/);
     writeFileSync(join(folder, '_headers'), headers.replace(/^ {2}(?!Content-Security).*$/gm, ''));
     writeFileSync(script, 'of another release');
     const never = await check({files: folder});
@@ -141,6 +143,25 @@ test('an address that only leads to another site is not checked in its place', a
     assert.equal(await checkSite(`http://127.0.0.1:${other.address().port}`, {minutes: 0, island: null, say: (line) => said.push(line)}), false);
     assert.match(said.join(), /leads to another site/);
   } finally {
+    other.close();
+  }
+});
+
+test('the check does not wait for ever for a picture, nor for the whole', async () => {
+  const other = http.createServer(async (request, response) => {
+    if (request.url === '/pictures/place.jpg') return;                                   // no answer, ever
+    const answer = await fetch(address() + request.url);
+    response.writeHead(answer.status, {'Content-Type': answer.headers.get('content-type') ?? 'text/plain'}).end(Buffer.from(await answer.arrayBuffer()));
+  });
+  await new Promise((done) => other.listen(0, '127.0.0.1', done));
+  try {
+    for (const [waits, wanted] of [[{picture: 1000}, /pictures that do not load: \S+place\.jpg/], [{limit: 3000}, /not ended after 3 seconds, at http\S+ on a laptop/]]) {
+      const said = [];
+      assert.equal(await checkSite(`http://127.0.0.1:${other.address().port}`, {minutes: 0, island: null, say: (line) => said.push(line), ...waits}), false);
+      assert.match(said.join('\n'), wanted);
+    }
+  } finally {
+    other.closeAllConnections();
     other.close();
   }
 });
