@@ -37,6 +37,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from m3_rescore import HOLDS  # noqa: E402
+from m3_score import reference_class  # noqa: E402
 
 from sensisat.config import PROCESSED  # noqa: E402
 
@@ -106,16 +110,19 @@ def compare(args) -> None:
         print(f"   {s:22s} {n:3d} of {tot:3d} changed ({100 * n / tot:4.1f} %)")
 
     # Did the changes move toward the map or away from it? A blind pass should be
-    # roughly even; a strong tilt either way would mean the blinding leaked.
+    # roughly even; a strong tilt either way would mean the blinding leaked. An answer is
+    # on the map's side when it makes the claim of that class true, by the rule the
+    # accuracy is scored with. "Unsure" is on no side, so those changes are counted apart.
+    def side(s: str, answer: tuple) -> bool | None:
+        shown = reference_class(*answer)
+        return None if shown is None else shown in HOLDS.get(s, {s})
+
+    moves = Counter((side(s, x), side(s, y)) for _, s, x, y in changed)
     print("\nDirection of the changes (a blind pass should be roughly even):")
-    toward = sum(1 for _, s, x, y in changed
-                 if (y[0] == "built") == (s in ("built_before_2015", "undated"))
-                 and (x[0] == "built") != (s in ("built_before_2015", "undated")))
-    away = sum(1 for _, s, x, y in changed
-               if (x[0] == "built") == (s in ("built_before_2015", "undated"))
-               and (y[0] == "built") != (s in ("built_before_2015", "undated")))
-    print(f"   toward what the map claims : {toward}")
-    print(f"   away from it               : {away}")
+    print(f"   toward what the map claims : {moves[False, True]}")
+    print(f"   away from it               : {moves[True, False]}")
+    print(f"   neither                    : {moves[True, True] + moves[False, False]}")
+    print(f"   and {sum(n for pair, n in moves.items() if None in pair)} with an unsure answer in one of the passes")
     if args.verbose:
         print("\nEvery change:")
         for p, s, x, y in sorted(changed, key=lambda t: t[1]):
