@@ -525,6 +525,10 @@ def island_of_each(code: str, outlines) -> np.ndarray:
     near = [name for name in ISLAND_BBOX if code in codes_for(name)]
     if len(near) == 1:
         return np.full(len(outlines), near[0], dtype=object)
+    if bare := int((outlines.isna() | outlines.is_empty).sum()):
+        # Without a place it has no distance to any island, and the first one would get it.
+        raise ValueError(f"{code}: {bare} building{'s' if bare > 1 else ''} without an outline cannot be "
+                         "given an island: leave them out first")
     from .. import zones  # here, because reading outlines does not need it
 
     land = zones.islands(near).to_crs("EPSG:3035")
