@@ -66,7 +66,7 @@ select {
   #view-field .modes { flex: 1; min-width: 0; }
 }
 
-#period-control[hidden] { display: none; }
+#period-control[hidden], #fade-field[hidden] { display: none; }
 
 .modes { display: flex; gap: 6px; }
 .modes-wrap { flex-wrap: wrap; }

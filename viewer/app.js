@@ -941,6 +941,8 @@ async function showLayer(again = false) {
   // It can have been taken away for good, or be back.
   if (fresh || lost || picture() === 'lost') canDraw = hasWebGL();
   if (canDraw) couldDraw = true;
+  // Here, in the same step as the buttons over it, so that nothing below them moves twice.
+  if (el('fade-field')) el('fade-field').hidden = !canDraw;
   const drawn = again && !lost && picture() !== 'lost' && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
   if (fresh || !canDraw) beginReading();
   if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);

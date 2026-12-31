@@ -155,16 +155,19 @@ Moving the slider does not stop it: the years play on from there. Another layer 
 opens on a year of its own, and some layers have no button to stop it with. A screen reader is
 not given the years that go by (`aria-live`), only the one where it stops.
 
-**"Layer opacity", a slider under the background buttons, fades the coloured squares**, so that the photograph under
-them can be seen (issue #113). It is one rule for every layer and background: `strength()` in
-`app.js` turns it into the opacity of the layer, and whatever draws a layer must ask it. It reads
-nothing from the file and changes no number, and the legend keeps its full colours. Its lowest
-value, `min` in `index.html`, is not zero: a layer that is gone would seem to be missing. The setting
-stays when the layer or the background changes. A link does not carry it, and opening one puts it
-back, so that whoever opens a link sees the colours of the legend. The slider stands above the
-note about the photograph, whose length changes with the year: below it, Play would move it under
-the finger. Its line would push the warning about a zoomed-out picture below the edge of a small desktop,
-so there, as on a phone, the name "View" stands beside its buttons and not above.
+**"Layer opacity", a slider under the background buttons, fades the coloured squares**, so that
+the photograph under them can be seen (issue #113). It is one rule for every layer and
+background: `strength()` in `app.js` turns it into the opacity of the layer, and whatever draws
+a layer must ask it. It reads nothing from the file and changes no number, and the legend keeps
+its full colours. Its lowest value, `min` in `index.html`, is not zero: a layer that is gone
+would seem to be missing. The setting stays when the layer or the background changes. A link
+does not carry it, and opening one puts it back, so that whoever opens a link sees the colours
+of the legend. It is `hidden` in the page and `showLayer` shows it, so nobody can move it while
+nothing answers: before the data has come, without WebGL, or in the minutes after a release when
+a browser can have the new page and the script before it. The slider stands above the note about
+the photograph, whose length changes with the year: below it, Play would move it under the
+finger. Its line would push the warning about a zoomed-out picture below the edge of a small
+desktop, so there, as on a phone, the name "View" stands beside its buttons and not above.
 
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented

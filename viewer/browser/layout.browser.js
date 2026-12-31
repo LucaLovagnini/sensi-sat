@@ -1312,6 +1312,61 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   }));
 }
 
+for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  const path = screen.language ? '/es/' : '/', {language, ...size} = screen;
+  const isShown = (page) => page.locator('#fade').isVisible();
+
+  test(`${name}: the slider that fades the squares comes with the data, together with the buttons over it`, async () => {
+    let arrive;
+    const data = new Promise((done) => { arrive = done; });
+    const prepare = async (page) => {
+      await page.route('**/index.json', async (route) => { await data; await route.continue(); });
+      // What each frame shows: the buttons of the background, and the slider under them.
+      await page.addInitScript(() => {
+        window.framesSeen = [];
+        const look = () => {
+          const field = document.querySelector('#fade-field');
+          if (field) window.framesSeen.push([Boolean(document.querySelector('#basemaps button')), field.checkVisibility()]);
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+    };
+    await open(path, {...size, prepare}, async (page) => {
+      await page.waitForTimeout(500);
+      assert.equal(await isShown(page), false, 'it can be moved, and nothing answers');
+      arrive();
+      await drawn(page, 'buildings-dated');
+      assert.equal(await isShown(page), true);
+      const frames = await page.evaluate(() => window.framesSeen);
+      assert.ok(frames.some(([buttons]) => !buttons) && frames.some(([buttons]) => buttons), 'the frames say nothing');
+      assert.deepEqual(frames.filter(([buttons, slider]) => buttons !== slider), []);
+    });
+  });
+
+  test(`${name}: no slider to fade the squares when the data never comes, nor without WebGL`, async () => {
+    await open(path, {...size, without: 'data'}, async (page) => {
+      await page.locator('#status.error').waitFor({state: 'attached'});
+      assert.equal(await isShown(page), false, 'without the data');
+    });
+    await open(path, {...size, without: 'WebGL'}, async (page) => {
+      await page.waitForFunction(() => window.sensisat?.state.scope);
+      assert.equal(await page.locator('#basemaps button').count(), 3);
+      assert.equal(await isShown(page), false, 'without WebGL');
+    });
+  });
+}
+
+test('during a release: with a script that does not know the slider that fades the squares, it is not there', () =>
+  openMap({...PHONE, prepare: (page) => page.route('**/app.bundle.js', async (route) => {
+    const response = await route.fetch(), script = await response.text();
+    const before = script.replaceAll(/(["'`])fade(-field)?\1/g, '"not-yet"');
+    assert.notEqual(before, script);
+    await route.fulfill({response, body: before});
+  })}, async (page) => {
+    assert.equal(await page.locator('#fade').isVisible(), false);
+  }));
+
 test('the squares stay faded on another layer, year and background, and a link shows them in full', () =>
   openMap({...DESKTOP, expected: CANVASES}, async (page) => {
     const strong = await strengthOf(page);

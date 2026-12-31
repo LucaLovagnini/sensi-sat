@@ -53,8 +53,9 @@
   <div class="field" id="basemap-field">
     <span>Basemap</span>
     <div class="modes modes-wrap" id="basemaps"></div>
-    <!-- Never down to nothing, or the layer would seem to be missing. -->
-    <label class="field" id="fade-field">
+    <!-- Shown by app.js once it can draw a layer. Never down to nothing, or the layer would seem
+         to be missing. -->
+    <label class="field" id="fade-field" hidden>
       <span>Layer opacity</span>
       <input type="range" id="fade" min="15" max="100" value="100" step="5">
     </label>
