@@ -765,8 +765,13 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
 
     if changed := data_version.problems(PROCESSED):
         print("\n  refusing to assemble dist/: the data is not the version it is named after "
-              f"({data_version.name(PROCESSED)}):\n    " + "\n    ".join(changed) +
-              "\n  To name it: python scripts/build.py --catalog-only")
+              f"({data_version.name(PROCESSED)}):\n    " + "\n    ".join(changed))
+        if pages:
+            # Naming it here would give the name of the pages to older maps, or the pages another version.
+            print("  Pages come from a checkout whose data is the version online. If the map files here are older than "
+                  "the statistics, use a fresh clone, which has none")
+        else:
+            print("  To name it: python scripts/build.py --catalog-only")
         return 3
 
     if pages and (why := not_online()):

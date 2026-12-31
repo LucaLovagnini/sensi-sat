@@ -190,7 +190,7 @@ const TOWN = '#layer=buildings-dated&year=1990&lat=28.1235&lon=-15.4363&zoom=13.
 const ISLAND = {name: 'La Graciosa', layer: 'buildings-dated', view: '&lat=29.29&lon=-13.51&zoom=13'};
 
 async function once(browser, base, {files, statistics, version, island}) {
-  if (files !== null) await sameFiles(base, files);
+  if (files !== undefined) await sameFiles(base, files);
   for (const name of PAGES) await visit(browser, base + name, 'laptop', (page) => readingPage(page, name, version));
   if (base.startsWith('https:')) {
     const answer = await ask(`${DATA}/versions/${version}/catalog.json`, 'HEAD');
@@ -213,7 +213,7 @@ async function once(browser, base, {files, statistics, version, island}) {
  * The rest is for the tests of this file: other statistics, no island to count in the invented
  * map files, and what to do between two tries.
  */
-export async function checkSite(address, {files = null, minutes = 5, statistics = ours('layers.json'), version = ours('version.json').version,
+export async function checkSite(address, {files, minutes = 5, statistics = ours('layers.json'), version = ours('version.json').version,
                                           island = ISLAND, say = console.log,
                                           pause = () => new Promise((done) => { setTimeout(done, 15_000); })} = {}) {
   const base = address.replace(/\/*$/, '/'), end = Date.now() + minutes * 60_000;

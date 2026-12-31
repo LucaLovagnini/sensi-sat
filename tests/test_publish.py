@@ -1308,7 +1308,7 @@ def _as_online(version: str = "2000-01-02") -> dict[str, str]:
             f"versions/{version}/index.json": index_json(index)}
 
 
-def _pages_alone(tmp_path, monkeypatch, online, suite=lambda without_maps: 0) -> int:
+def _pages_alone(tmp_path, monkeypatch, online, suite=lambda without_maps: 0, unnamed=()) -> int:
     """publish.py --pages, in a checkout that has the statistics and no map file."""
     import publish
     import sync_docs
@@ -1327,7 +1327,7 @@ def _pages_alone(tmp_path, monkeypatch, online, suite=lambda without_maps: 0) ->
     monkeypatch.setattr(publish, "broken_page_links", lambda folder: [])
     monkeypatch.setattr(publish, "maps_are_right", lambda: pytest.fail("there are no maps to look at"))
     monkeypatch.setattr(publish.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
-    monkeypatch.setattr(publish.data_version, "problems", lambda folder: [])
+    monkeypatch.setattr(publish.data_version, "problems", lambda folder: list(unnamed))
     monkeypatch.setattr(upload_r2, "online_text", online)
     monkeypatch.setattr(sync_docs, "run", lambda check: 0)
     monkeypatch.setattr(translation, "check", lambda: 0)
@@ -1367,6 +1367,13 @@ def test_pages_whose_data_is_not_online_are_not_assembled(tmp_path, monkeypatch,
     asked = online.get if change else lambda key: _refused()
     assert _pages_alone(tmp_path, monkeypatch, asked, lambda **_: pytest.fail("it went on")) == 3
     assert why in capsys.readouterr().out and not (tmp_path / "dist").exists()
+
+
+def test_old_maps_beside_new_pages_are_not_given_the_name_of_the_new_data(tmp_path, monkeypatch, capsys):
+    """After a merge the statistics are new and the maps, which are not in git, are those of the last build."""
+    assert _pages_alone(tmp_path, monkeypatch, _as_online().get, unnamed=["a map has changed"]) == 3
+    said = capsys.readouterr().out
+    assert "a map has changed" in said and "fresh clone" in said and "--catalog-only" not in said
 
 
 def test_without_the_map_files_only_the_tests_that_read_them_may_skip(monkeypatch):
