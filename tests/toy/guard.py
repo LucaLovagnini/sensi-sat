@@ -67,6 +67,8 @@ def _hook(event: str, args: tuple) -> None:
                 for path, folder in _CHANGES.get(event, ())]
         if event == "os.link":                              # one file with two names: writing to one changes both
             real.append(os.path.realpath(os.path.join(_from(args[2]), os.fsdecode(args[0]))))
+    if event == "os.mkdir":                                 # one that is there changes nothing: Python then
+        real = [path for path in real if not os.path.lexists(path)]     # says so, and many scripts expect it
     for path in real:
         if not _allowed(path):
             _state["attempts"].append(f"{event}: {path}")
