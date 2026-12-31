@@ -292,11 +292,12 @@ The newest half-years move most: the last two went from 0.55 and 0.63 km² to 0.
 saves it beside this one. Do it soon after it comes out. It checks that the release reaches its
 own last half-year, and that no block of the producer's store is empty where our copy of the
 release in use has settlement: a block that is missing there reads as "no settlement", without
-an error. If it refuses, it says what to do. The islands that were right are not downloaded
-again, and a refused file is kept as `<island>.tif.refused-<checksum>`, because the refusal can be a
-mistake: the command it prints, with `--accept-refused`, takes the file after somebody has looked,
-and `SOURCE.json` then says why it had been refused. If it says NOT CHECKED, our copy of the release in use is missing or damaged: put it back
-and run it again.
+an error. If it refuses, it says what to do. Nothing is deleted or downloaded twice. If it says
+NOT CHECKED, our copy of the release in use is missing or damaged: put it back and run it again.
+
+A refusal can be a mistake. The command it prints, with `--accept-refused` and a code, saves the
+release after somebody has looked, and `SOURCE.json` then says why it had been refused. The code
+stands for these files and these reasons, so anything else that is wrong refuses again.
 
 Read the producer's README again for the encoding. Compare the two before you choose:
 `python scripts/analysis_28_tracker_2607.py --releases World_WSF_2607 World_WSF_YYMM` needs no

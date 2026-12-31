@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import rasterio
+import test_documented_numbers as gate  # here, before the toy moves its folders
 from affine import Affine
 from shapely.ops import unary_union
 from toy import make as plan
@@ -149,8 +150,7 @@ def test_the_next_release_is_compared_before_it_is_built(releases):
 def test_the_figure_gate_passes_after_a_comparison_and_after_the_release_is_chosen(releases, monkeypatch):
     """The steps of docs/pipeline.md, then the gate that build.py and publish.py run. With a release that
     no file names, here neither: the gate would take its name in a test for a producer."""
-    import test_documented_numbers as gate
-
+    from sensisat import figures
     from sensisat.datasets import wsf_tracker
     evidence, tables, new = gate.DATA_DIR, releases.figures / "data", "World_WSF_" + "2907"
     shutil.copytree(evidence, tables, dirs_exist_ok=True)
@@ -165,6 +165,13 @@ def test_the_figure_gate_passes_after_a_comparison_and_after_the_release_is_chos
     gate.test_every_data_file_has_a_producer_or_a_manifest_entry()
 
     assert not gate.code_referring_to("wsf_tracker_dropped_2607_" + new[-4:] + ".csv"), "it must still see an unknown file"
+    # The table of a release that is not in use, or that analysis 28 does not write any more, has no producer.
+    assert not gate.code_referring_to("seam_" + "2807" + ".csv")
+    script = tables.parent / "scripts" / SCRIPT
+    script.parent.mkdir()
+    script.write_text("d.to_csv(OUT / 'join.csv')")
+    monkeypatch.setattr(figures, "ROOT", tables.parent)
+    assert not gate.code_referring_to("seam_" + new[-4:] + ".csv")
 
 
 @pytest.mark.parametrize("names, says", [(("World_WSF_2701", "World_WSF_2607"), "older one first"),
