@@ -32,7 +32,7 @@ const only = (id) => new RegExp(`/data/${id}\\.tif$`);
 const FAILED = [
   /^console: Failed to load resource: [^]*\((http:\/\/127\.0\.0\.1:\d+\/data\/|https:\/\/data\.sensisat\.org\/)[^)]*\)$/,
   /^console: [^]*(Request failed|no catalogue found in|no se encontró ningún catálogo)[^]*\(http:\/\/127\.0\.0\.1:\d+\/app\.bundle\.js\)$/,
-  /^a request to another machine: https:\/\/data\.sensisat\.org\/(index|catalog)\.json$/,
+  /^a request to another machine: https:\/\/data\.sensisat\.org\/versions\/[\d-]+\/(index|catalog)\.json$/,
   // Of an error Firefox prints no more than this, and the refusal as one of the other machine.
   /^console: (Aggregate)?Error \(http:\/\/127\.0\.0\.1:\d+\/app\.bundle\.js\)$/,
   /^console: \[JavaScript Error: "Cross-Origin Request Blocked: [^"]*(\/data\/|data\.sensisat\.org)[^]*$/,

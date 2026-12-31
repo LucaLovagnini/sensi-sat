@@ -49,6 +49,7 @@ dist/
 
 # Viewer build artefacts and deploy output
 viewer/node_modules/
+.github/release/node_modules/
 viewer/app.bundle.js
 viewer/ol.css
 /dist/

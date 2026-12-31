@@ -84,7 +84,11 @@ def render_facts_js() -> str:
     sentences (the layer notes); the viewer's numeric readouts use the reader's
     locale separately. Strings, not numbers, so the formatting is decided once.
     `FACTS_ES` holds the same figures written the Spanish way, for viewer/text.es.js.
+
+    `DATA_VERSION` is no figure: it says which copy of the data the map reads online. It is
+    here because these figures were taken from that version.
     """
+    from sensisat import data_version
     from sensisat import facts as f
     rows = {
         "undated_pct": f"{f.undated_share():.0f}",
@@ -118,7 +122,9 @@ def render_facts_js() -> str:
             "// and wrong in another. Regenerate: python scripts/sync_docs.py\n"
             + table("FACTS", rows)
             + "\n// The same figures as Spanish writes them. A date is the same in both.\n"
-            + table("FACTS_ES", {k: spanish_notation(v) for k, v in rows.items()}))
+            + table("FACTS_ES", {k: spanish_notation(v) for k, v in rows.items()})
+            + "\n// The version of the data that all of this was taken from, and that the map reads online.\n"
+            + f'export const DATA_VERSION = "{data_version.name()}";\n')
 
 
 def sync_facts_js(check: bool) -> int:
@@ -166,7 +172,7 @@ def run(check: bool) -> int:
 GATE = "tests/test_documented_numbers.py"
 
 
-def _as_a_gate(*selection: str) -> subprocess.CompletedProcess:
+def _as_a_gate(*selection: str, without_maps: bool = False) -> subprocess.CompletedProcess:
     """pytest over `selection`, under the rules of a gate, its output kept.
 
     SENSISAT_NO_SKIPS=1 makes any skipped or deselected test a failure
@@ -174,11 +180,14 @@ def _as_a_gate(*selection: str) -> subprocess.CompletedProcess:
     checks that compare the documents with the build, and this printed "passed" for
     checks that never ran. PYTEST_ADDOPTS is dropped, so a developer's own pytest
     options cannot narrow or weaken the gate.
+
+    `without_maps`: on a computer that has no map files the tests that read them must skip.
+    The rule is then the one of GitHub's test run, SENSISAT_CI=1: those skips and no other.
     """
-    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTEST_ADDOPTS", "SENSISAT_NO_SKIPS", "SENSISAT_CI")}
     return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *selection],
                           cwd=ROOT, capture_output=True, text=True, stdin=subprocess.DEVNULL,
-                          env={**env, "SENSISAT_NO_SKIPS": "1"})
+                          env={**env, "SENSISAT_CI" if without_maps else "SENSISAT_NO_SKIPS": "1"})
 
 
 def _last_lines(proc: subprocess.CompletedProcess, count: int) -> str:
@@ -211,8 +220,10 @@ def figure_gate() -> int:
     return proc.returncode
 
 
-def whole_suite() -> int:
+def whole_suite(without_maps: bool = False) -> int:
     """Every pytest test, the figure gate among them, for `publish.py`. Zero if all passed.
+    `without_maps`: but those that read the map files, on a computer without them. Those are
+    counted (tests/conftest.py), which takes the suite in one piece.
 
     In two halves at the same time, each about 16 seconds on Luca's machine (measured
     2026-12-26), so the whole suite takes no longer than the figure gate alone did. The
@@ -220,16 +231,19 @@ def whole_suite() -> int:
     Not the browser tests (`npm run test:browser`): they need a downloaded browser, and
     GitHub runs them on every pull request.
     """
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        figures, others = pool.map(_as_a_gate, (GATE, f"--ignore={GATE}"))
-    passed = _figures_passed(figures)
+    if without_maps:
+        passed, others = True, _as_a_gate(without_maps=True)
+    else:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            figures, others = pool.map(_as_a_gate, (GATE, f"--ignore={GATE}"))
+        passed = _figures_passed(figures)
     if others.returncode == 0:
-        print(f"  all the other tests: {_last_lines(others, 1)}")
+        print(f"  {'the tests' if without_maps else 'all the other tests'}: {_last_lines(others, 1)}")
     else:
         passed = False
-        print("  FAIL: the tests outside the figure gate, or one of them could not run here.\n")
+        print(f"  FAIL: the tests{'' if without_maps else ' outside the figure gate'}, or one of them could not run here.\n")
         print(_last_lines(others, 40))
-        print(f"\n  Full report: python -m pytest --ignore={GATE}")
+        print(f"\n  Full report: {'SENSISAT_CI=1 python -m pytest' if without_maps else f'python -m pytest --ignore={GATE}'}")
     return 0 if passed else 1
 
 
