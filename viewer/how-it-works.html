@@ -62,14 +62,14 @@
       <defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="tip" d="M0 0l8 4l-8 4z"></path></marker></defs>
       <rect class="box" x="14" y="4" width="332" height="66" rx="6"></rect><circle class="mark" cx="30" cy="21" r="9.5"></circle><text class="letter" x="30" y="25.5">A</text><text class="name" x="46" y="26">Public datasets</text><text class="sub" x="26" y="46">property register, satellite maps,</text><text class="sub" x="26" y="62">a survey of crops</text>
       <path class="arrow" d="M180 70v35" marker-end="url(#tip)"></path><text class="sub" x="190" y="91">downloaded once</text>
-      <rect class="group" x="2" y="108" width="356" height="246" rx="10"></rect><text class="where" x="14" y="127">Our laptop</text>
+      <rect class="group" x="2" y="108" width="356" height="152" rx="10"></rect><text class="where" x="14" y="127">Our laptop</text>
       <rect class="box" x="14" y="136" width="332" height="50" rx="6"></rect><circle class="mark" cx="30" cy="153" r="9.5"></circle><text class="letter" x="30" y="157.5">B</text><text class="name" x="46" y="158">Build</text><text class="sub" x="26" y="178">one shared grid, seven map layers</text>
       <path class="arrow" d="M180 186v15" marker-end="url(#tip)"></path>
       <rect class="box" x="14" y="204" width="332" height="50" rx="6"></rect><circle class="mark" cx="30" cy="221" r="9.5"></circle><text class="letter" x="30" y="225.5">C</text><text class="name" x="46" y="226">Check the layers</text><text class="sub" x="26" y="246">a wrong layer ends the build with an error</text>
-      <path class="arrow" d="M180 254v15" marker-end="url(#tip)"></path>
-      <rect class="box" x="14" y="272" width="332" height="66" rx="6"></rect><circle class="mark" cx="30" cy="289" r="9.5"></circle><text class="letter" x="30" y="293.5">D</text><text class="name" x="46" y="294">Check the texts, and publish</text><text class="sub" x="26" y="314">a number that nobody can trace</text><text class="sub" x="26" y="330">stops it</text>
-      <path class="arrow" d="M160 338v52" marker-end="url(#tip)"></path>
-      <path class="arrow" d="M300 338v52" marker-end="url(#tip)"></path>
+      <path class="arrow" d="M320 254v136" marker-end="url(#tip)"></path>
+      <rect class="group" x="2" y="272" width="296" height="82" rx="10"></rect><text class="where" x="14" y="290">GitHub</text>
+      <rect class="box" x="14" y="297" width="272" height="50" rx="6"></rect><circle class="mark" cx="30" cy="314" r="9.5"></circle><text class="letter" x="30" y="318.5">D</text><text class="name" x="46" y="319">Check, try and publish</text><text class="sub" x="26" y="339">a number nobody can trace stops it</text>
+      <path class="arrow" d="M160 347v43" marker-end="url(#tip)"></path>
       <rect class="group" x="2" y="366" width="356" height="104" rx="10"></rect><text class="where" x="14" y="385">Cloudflare, files only</text>
       <rect class="box" x="14" y="393" width="158" height="66" rx="6"></rect><circle class="mark" cx="30" cy="410" r="9.5"></circle><text class="letter" x="30" y="414.5">E</text><text class="name" x="46" y="415">The page</text><text class="sub" x="26" y="435">text, styles and</text><text class="sub" x="26" y="451">one script</text>
       <rect class="box" x="188" y="393" width="158" height="66" rx="6"></rect><circle class="mark" cx="204" cy="410" r="9.5"></circle><text class="letter" x="204" y="414.5">F</text><text class="name" x="220" y="415">The map files</text><text class="sub" x="200" y="435">one for each layer,</text><text class="sub" x="200" y="451">and a list of them</text>
@@ -87,9 +87,12 @@
       and makes the seven layers of the map (<a href="#layers">Section 2</a>).</li>
       <li><strong>Check the layers.</strong> The same program measures each layer. If one looks
       wrong, it ends with an error.</li>
-      <li><strong>Check the texts, and publish.</strong> A second program,
-      <code>publish.py</code>, checks the numbers in our texts
-      (<a href="#numbers">Section 5</a>) and puts the site together.</li>
+      <li><strong>Check, try and publish.</strong> After each change of the site, GitHub runs a
+      second program, <code>publish.py</code>. It checks the numbers in our texts
+      (<a href="#numbers">Section 5</a>) and puts the pages together. Then a browser tries them at a
+      test address, with the real maps. Only if all is right do they go online, and a browser
+      tries them there too. If that goes wrong, the pages before come back by themselves. New
+      map files we upload by hand.</li>
       <li><strong>The page.</strong> The text, the styles and one JavaScript file.</li>
       <li><strong>The map files.</strong> One file for each layer, and a list of the
       layers (<a href="#hosting">Section 6</a>).</li>
@@ -465,7 +468,7 @@ km² of buildings</code></pre></div>
       <tr><td>The pages, the styles and the script</td><td>Cloudflare Workers, as static files</td><td><a href="https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/">Free, without a limit</a></td></tr>
       <tr><td>The map files</td><td>Cloudflare R2, a file store like Amazon S3</td><td><a href="https://developers.cloudflare.com/r2/pricing/">Downloads are free</a>, whatever their size. The first 10,000,000 reads a month are free too, and then $0.36 per million.</td></tr>
       <tr><td>Building the layers</td><td>A laptop</td><td>Nothing</td></tr>
-      <tr><td>The tests of each change</td><td>GitHub</td><td>Free for a public repository</td></tr>
+      <tr><td>The tests of each change, and putting the pages online</td><td>GitHub</td><td>Free for a public repository</td></tr>
     </tbody>
   </table></div>
 

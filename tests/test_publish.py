@@ -14,6 +14,8 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.error
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -1291,3 +1293,111 @@ def test_the_limit_the_page_states_is_the_one_publish_enforces():
     from publish import SIZE_BUDGET_MIB
     page = " ".join((VIEWER / "how-it-works.html").read_text().split())
     assert f"refuses to publish more than {SIZE_BUDGET_MIB:.0f} MiB, unless" in page
+
+
+# ---------------------------------------------------------------------------
+# The pages alone (issue #110)
+# ---------------------------------------------------------------------------
+
+def _as_online(version: str = "2000-01-02") -> dict[str, str]:
+    """The copy of the data version that `_pages_alone` has, as the data server holds it."""
+    from publish import index_json, runtime_index
+    index = {**runtime_index(built=False), "version": version}
+    for layer in index["layers"].values():
+        layer.update(asset=f"../../{layer['asset']}", bytes=1, title="worded otherwise since")
+    return {f"versions/{version}/statistics/version.json": json.dumps({"version": version, "files": {"a": "b"}}),
+            f"versions/{version}/index.json": index_json(index)}
+
+
+def _pages_alone(tmp_path, monkeypatch, online, suite=lambda without_maps: 0, unnamed=()) -> int:
+    """publish.py --pages, in a checkout that has the statistics and no map file."""
+    import publish
+    import sync_docs
+    import translation
+    import upload_r2
+    processed = tmp_path / "processed"
+    shutil.copytree(PROCESSED / "statistics", processed / "statistics")
+    (processed / "statistics" / "version.json").write_text('{"files": {"a": "b"}, "version": "2000-01-02"}')
+    monkeypatch.setattr(publish, "PROCESSED", processed)
+    monkeypatch.setattr(publish, "DIST", tmp_path / "dist")
+    monkeypatch.setattr(publish, "SITE", tmp_path / "dist" / "site")
+    monkeypatch.setattr(publish, "require_node", lambda: None)
+    monkeypatch.setattr(publish, "build_bundle", lambda: None)
+    monkeypatch.setattr(publish, "third_party_notices", lambda: "notices")
+    monkeypatch.setattr(publish, "viewer_files", lambda: ["index.html"])
+    monkeypatch.setattr(publish, "broken_page_links", lambda folder: [])
+    monkeypatch.setattr(publish, "maps_are_right", lambda: pytest.fail("there are no maps to look at"))
+    monkeypatch.setattr(publish.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
+    monkeypatch.setattr(publish.data_version, "problems", lambda folder: list(unnamed))
+    monkeypatch.setattr(upload_r2, "online_text", online)
+    monkeypatch.setattr(sync_docs, "run", lambda check: 0)
+    monkeypatch.setattr(translation, "check", lambda: 0)
+    monkeypatch.setattr(sync_docs, "whole_suite", suite)
+    monkeypatch.setattr(sys, "argv", ["publish.py", "--pages"])
+    return publish.main()
+
+
+def test_the_pages_alone_are_assembled_without_the_map_files(tmp_path, monkeypatch, capsys):
+    ran = []
+    online = _as_online()
+    assert _pages_alone(tmp_path, monkeypatch, online.get, lambda without_maps: ran.append(without_maps) or 0) == 0
+    assert ran == [True]
+    assert sorted(f.relative_to(tmp_path / "dist").as_posix() for f in (tmp_path / "dist").rglob("*") if f.is_file()) \
+        == ["site/THIRD-PARTY-NOTICES.txt", "site/index.html"]
+    said = capsys.readouterr().out
+    assert "npx wrangler deploy" in said and "upload_r2.py" not in said
+
+
+def _refused():
+    raise urllib.error.URLError("no connection")
+
+
+@pytest.mark.parametrize("change, why", [
+    (lambda online: online.clear(), "2000-01-02 is not online"),
+    (lambda online: online.update({"versions/2000-01-02/statistics/version.json": '{"version": "2000-01-02", "files": {}}'}),
+     "is online with other data"),
+    (lambda online: online.update({key: text.replace('"start":', '"begin":') for key, text in online.items()}),
+     "is not the one that this code makes"),
+    (None, "did not say whether it has"),
+], ids=["not online", "other data", "another index", "no answer"])
+def test_pages_whose_data_is_not_online_are_not_assembled(tmp_path, monkeypatch, capsys, change, why):
+    """They read it there, so the map would not start, or would show what they were not written about."""
+    online = _as_online()
+    if change:
+        change(online)
+    asked = online.get if change else lambda key: _refused()
+    assert _pages_alone(tmp_path, monkeypatch, asked, lambda **_: pytest.fail("it went on")) == 3
+    assert why in capsys.readouterr().out and not (tmp_path / "dist").exists()
+
+
+def test_old_maps_beside_new_pages_are_not_given_the_name_of_the_new_data(tmp_path, monkeypatch, capsys):
+    """After a merge the statistics are new and the maps, which are not in git, are those of the last build."""
+    assert _pages_alone(tmp_path, monkeypatch, _as_online().get, unnamed=["a map has changed"]) == 3
+    said = capsys.readouterr().out
+    assert "a map has changed" in said and "fresh clone" in said and "--catalog-only" not in said
+
+
+def test_the_pages_alone_want_all_the_maps_or_none(tmp_path, monkeypatch, capsys):
+    from sensisat.catalog import mosaic_path
+    one = mosaic_path(tmp_path / "processed", "loss-events")
+    one.parent.mkdir(parents=True)
+    one.touch()
+    monkeypatch.setattr(shutil, "copytree", partial(shutil.copytree, dirs_exist_ok=True))
+    assert _pages_alone(tmp_path, monkeypatch, lambda key: pytest.fail("it went on")) == 3
+    assert "the maps of 1 of the 7 layers (loss-events)" in capsys.readouterr().out
+
+
+def test_without_the_map_files_only_the_tests_that_read_them_may_skip(monkeypatch):
+    """GitHub's rule (tests/conftest.py, rule 3), which counts them in a run of the whole suite.
+    With the map files it is the rule of every gate: none may."""
+    import sync_docs
+    seen = []
+
+    def run(command, env, **_):
+        seen.append((env.get("SENSISAT_CI"), env.get("SENSISAT_NO_SKIPS"), sync_docs.GATE in " ".join(command)))
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+    monkeypatch.setattr(sync_docs.subprocess, "run", run)
+    for setting in ("SENSISAT_CI", "SENSISAT_NO_SKIPS"):
+        monkeypatch.setenv(setting, "1")
+    assert sync_docs.whole_suite(without_maps=True) == sync_docs.whole_suite() == 0
+    assert seen == [("1", None, False)] + [(None, "1", True)] * 2

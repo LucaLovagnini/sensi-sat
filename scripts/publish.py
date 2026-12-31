@@ -1,8 +1,8 @@
 """Assemble the deployable site into dist/ — everything a static host needs, nothing else.
 
     python scripts/publish.py            # build dist/
-    # dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets (you run this)
-    python scripts/upload_r2.py --allow-index && npx wrangler deploy
+    python scripts/upload_r2.py --allow-index    # dist/data/ -> R2 (you run this), before the merge
+    python scripts/publish.py --pages    # build dist/site/ alone, also without the map files: GitHub does
 
 Three things happen here that do not happen in `build.py`, and each exists for a
 reason measured in `docs/design/scaling.md`:
@@ -289,8 +289,9 @@ def pixel_area_table(step_deg: float = 0.1) -> dict:
     return {"lat0": round(lat0, 6), "step": step_deg, "pixel_deg": PIXEL_DEG, "values": values}
 
 
-def runtime_index() -> dict:
-    """One file describing every published layer (guardrail G2).
+def runtime_index(built: bool = True) -> dict:
+    """One file describing every published layer (guardrail G2). Without the sizes of the map
+    files if they are not `built` here.
 
     **One asset per layer, not one per island.** The viewer draws the whole
     archipelago from a single COG, because OpenLayers cannot composite several
@@ -310,7 +311,7 @@ def runtime_index() -> dict:
     layers: dict[str, dict] = {}
     for name, spec in LAYERS.items():
         asset = mosaic_path(PROCESSED, name)
-        if not asset.exists():
+        if built and not asset.exists():
             continue
         islands = {}
         for island, entry in sorted(stats.get(name, {}).items()):
@@ -349,7 +350,7 @@ def runtime_index() -> dict:
             # a different depth in the repo than in the deployed site, so a
             # root-relative path would resolve correctly in only one of them.
             "asset": f"{name}/{mosaic_file(name)}",
-            "bytes": asset.stat().st_size,
+            **({"bytes": asset.stat().st_size} if built else {}),
             "stats": archipelago_stats(islands),
             "headline_km2": round(sum(headline), 4) if headline else None,
             "islands": islands,
@@ -479,7 +480,8 @@ def third_party_notices(modules: Path = VIEWER / "node_modules",
     return "\n".join(out) + "\n"
 
 
-def copy_tree() -> None:
+def copy_site() -> None:
+    """dist/ with the pages alone. `copy_tree` adds the data."""
     # Written before dist/ is wiped: it refuses when node_modules is missing, and a
     # refusal must leave the previous dist/ whole rather than half-assembled.
     notices = third_party_notices()
@@ -495,6 +497,9 @@ def copy_tree() -> None:
         shutil.copy2(src, SITE / name)
     (SITE / NOTICES).write_text(notices)
 
+
+def copy_tree() -> None:
+    copy_site()
     shutil.copytree(PROCESSED, DATA, ignore=_not_published)
 
 
@@ -531,6 +536,39 @@ def keep_version(data_dir: Path) -> Path:
                 asset["href"] = from_the_copy(asset["href"])
             copy.write_text(json.dumps(content, indent=2))
     return kept
+
+
+def not_online() -> str | None:
+    """Why the pages of this checkout cannot go online by themselves, or None if they can.
+
+    A page reads the copy of its own version of the data (`DATA_VERSION` in viewer/app.js), so
+    that copy has to be there first. Its `version.json` holds the digests of the maps and the
+    statistics, and `upload_r2.py` sends it after the rest of the folder: if the one online is
+    ours, everything that these pages show is online, and is what they were written about.
+
+    Then the index: this code can put something in it that the copy online does not have, and
+    the map would look for it there in vain.
+    """
+    from upload_r2 import numbers_of, online_text
+    folder = f"versions/{data_version.name(PROCESSED)}"
+    key = f"{folder}/{data_version.RECORD}"
+    try:
+        online, index = online_text(key), online_text(f"{folder}/index.json")
+    except OSError as why:                              # refused, or no connection
+        return f"the data server did not say whether it has {key} ({why})"
+    if online is None:
+        return (f"the data version {data_version.name(PROCESSED)} is not online, and the pages read it there. "
+                "Upload it first, from the computer that built it: docs/viewer.md, section 7")
+    if json.loads(online) != data_version.read(PROCESSED):
+        return f"{key} is online with other data than this checkout has under that name"
+    here, there = (numbers_of(text) for text in (index_json(runtime_index(built=False)), index or '{"layers": {}}'))
+    for layer in there["layers"].values():
+        layer.pop("bytes", None)                        # not known here
+        layer["asset"] = layer["asset"].removeprefix("../../")      # the copy is two folders down
+    if here != there:
+        return (f"{folder}/index.json, which the map reads, is not the one that this code makes. It stays as it is, so "
+                "the data needs a new version name and an upload: docs/viewer.md, section 7")
+    return None
 
 
 def report() -> float:
@@ -656,13 +694,15 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--budget-mib", type=float, default=SIZE_BUDGET_MIB)
+    ap.add_argument("--pages", action="store_true",
+                    help="the pages alone, for a data version that is already online; needs no map files")
     args = ap.parse_args()
     from sensisat import staging
     try:
         with staging.alone(PROCESSED):          # no build changes the folder while it is copied
             if staging.complete(PROCESSED):
                 print("  the last build was interrupted while its files moved into place: moved the rest")
-            return assemble(args.budget_mib)
+            return assemble(args.budget_mib, pages=args.pages)
     except BlockingIOError:
         print("  a build is running: prepare the release when it has ended")
         return 1
@@ -671,10 +711,40 @@ def main() -> int:
         return 3
 
 
-def assemble(budget_mib: float) -> int:
-    if not (PROCESSED / "catalog.json").exists():
+def maps_are_right() -> bool:
+    """Does each map hold what the statistics say of it?"""
+    from sensisat import qa
+    from sensisat.catalog import mosaic_path
+    stats = json.loads((PROCESSED / "statistics" / "layers.json").read_text())
+    print("Each map against its statistics:")
+    gates = [qa.mosaic_statistics(mosaic_path(PROCESSED, name), name, spec.encoding, stats.get(name, {}))
+             for name, spec in sorted(LAYERS.items())]
+    gates.append(qa.same_places(*(mosaic_path(PROCESSED, name)
+                                  for name in ("settlement-era-a", "settlement-era-b"))))
+    passed, measured, _ = qa.summarise(gates)
+    if passed != measured:
+        # The layers by name, not --all: the others have nothing wrong.
+        wrong = " ".join(f"--layer {g.layer}" for g in gates if not g.passed)
+        print("\n  refusing to assemble dist/ while a map disagrees with its statistics — "
+              f"rebuild it first: python scripts/build.py {wrong} --no-seam")
+        return False
+    return True
+
+
+def assemble(budget_mib: float, pages: bool = False) -> int:
+    """`pages`: dist/site/ alone. The checks that read the map files cannot run without them,
+    and need not: `not_online` asks for the very files that passed them in the release of the data."""
+    if not pages and not (PROCESSED / "catalog.json").exists():
         print("data/processed/ has no catalogue — build the layers first, see scripts/build.py")
         return 1
+
+    # All the maps or none: with some of them the tests know neither whether to run nor whether to skip.
+    from sensisat.catalog import mosaic_path
+    maps = [name for name in LAYERS if mosaic_path(PROCESSED, name).exists()]
+    if pages and 0 < len(maps) < len(LAYERS):
+        print(f"  refusing to assemble dist/: data/processed/ has the maps of {len(maps)} of the {len(LAYERS)} layers "
+              f"({', '.join(maps)}). --pages needs them all, or none: use a fresh clone, which has none")
+        return 3
 
     # A stale figure only does harm once it is public, and this is the last moment
     # to stop it. Checked before anything is copied, so a failure costs nothing.
@@ -697,41 +767,39 @@ def assemble(budget_mib: float) -> int:
     # made them, so a checkout that was not rebuilt would ship old maps under new
     # numbers with every check above green (issue #32: a loss map painting 92.9 km2
     # of new cover under a readout saying 1.95). Measured on the files dist/ copies.
-    from sensisat import qa
-    from sensisat.catalog import mosaic_path
-    stats = json.loads((PROCESSED / "statistics" / "layers.json").read_text())
-    print("Each map against its statistics:")
-    gates = [qa.mosaic_statistics(mosaic_path(PROCESSED, name), name, spec.encoding, stats.get(name, {}))
-             for name, spec in sorted(LAYERS.items())]
-    gates.append(qa.same_places(*(mosaic_path(PROCESSED, name)
-                                  for name in ("settlement-era-a", "settlement-era-b"))))
-    passed, measured, _ = qa.summarise(gates)
-    if passed != measured:
-        # The layers by name, not --all: the others have nothing wrong.
-        wrong = " ".join(f"--layer {g.layer}" for g in gates if not g.passed)
-        print("\n  refusing to assemble dist/ while a map disagrees with its statistics — "
-              f"rebuild it first: python scripts/build.py {wrong} --no-seam")
+    if not pages and not maps_are_right():
         return 3
 
     if changed := data_version.problems(PROCESSED):
         print("\n  refusing to assemble dist/: the data is not the version it is named after "
-              f"({data_version.name(PROCESSED)}):\n    " + "\n    ".join(changed) +
-              "\n  To name it: python scripts/build.py --catalog-only")
+              f"({data_version.name(PROCESSED)}):\n    " + "\n    ".join(changed))
+        if pages:
+            # Naming it here would give the name of the pages to older maps, or the pages another version.
+            print("  Pages come from a checkout whose data is the version online. New data is named, "
+                  "built and uploaded first, without --pages. If only the map files here are old, use a fresh clone, "
+                  "which has none")
+        else:
+            print("  To name it: python scripts/build.py --catalog-only")
         return 3
 
-    # Written into data/ so the path is identical locally and deployed: the viewer asks
-    # for `<data>/index.json` in both, with no build-time path rewriting. Before the
+    if pages and (why := not_online()):
+        print(f"\n  refusing to assemble dist/: {why}")
+        return 3
+
+    # Beside the data, where a map on this computer looks for it. Before the
     # tests, because some of them read it and a rebuild deletes it.
     require_node()
-    index = runtime_index()
-    payload = index_json(index)
-    (PROCESSED / "index.json").write_text(payload)
+    with_maps = not pages or bool(maps)
+    if with_maps:
+        index = runtime_index()
+        payload = index_json(index)
+        (PROCESSED / "index.json").write_text(payload)
     # Then every test. The figure gate is one half: every figure accounted for, no live
     # value typed by hand, every quantity word carrying its digits. The other half is the
     # arithmetic behind the figures, the map and the files it reads. GitHub runs them on
     # every pull request, but without the rasters, and never on what was not pushed.
     print("Every test, with what this machine built (about 20 seconds):")
-    if whole_suite() != 0:
+    if (whole_suite() if with_maps else whole_suite(without_maps=True)) != 0:
         print("\n  refusing to assemble dist/ while a test fails or cannot run")
         return 3
     # And the judgement the gate cannot make: a named reviewer has read the generated
@@ -743,6 +811,9 @@ def assemble(budget_mib: float) -> int:
         return 3
     print(f"Assembling {DIST}")
     build_bundle()
+    if pages:
+        copy_site()
+        return finish(broken_page_links(SITE), budget_mib, pages)
     copy_tree()
 
     (DATA / "index.json").write_text(payload)
@@ -754,7 +825,12 @@ def assemble(budget_mib: float) -> int:
     kept = keep_version(DATA).relative_to(DATA)
     print(f"  data version {kept.name}, with a copy of its small files in {kept}/")
 
-    broken = broken_published_links(DATA) + broken_published_links(DATA, str(kept)) + broken_page_links(SITE)
+    return finish(broken_published_links(DATA) + broken_published_links(DATA, str(kept)) + broken_page_links(SITE),
+                  budget_mib, pages)
+
+
+def finish(broken: list[str], budget_mib: float, pages: bool) -> int:
+    """The last checks, on what was assembled, and what to do with it."""
     if broken:
         print(f"\n  FAIL: {len(broken)} published links point at nothing a reader can fetch:")
         print("\n".join(broken[:12]))
@@ -766,13 +842,18 @@ def assemble(budget_mib: float) -> int:
         print(f"\n  FAIL: {total:.1f} MiB exceeds the {budget_mib:.0f} MiB budget (G6)")
         return 2
     print(f"\n  within the {budget_mib:.0f} MiB budget (G6)")
-    print("\nDeploy in two steps, the second only if the first went well. The first sends only the files that")
-    print("changed. Do not skip it because no map did: the catalogue (collection.json, the items)")
-    print("and the statistics are published there too.")
-    print("  python scripts/upload_r2.py --allow-index \\\n    && npx wrangler deploy")
-    print("(dist/data/ -> R2, index.json last; then dist/site/ -> Workers Assets)")
-    print("Delete nothing from R2 for a release: pages already open, and copies of index.json")
-    print("in browsers, still ask for the old files (scripts/prune_r2.py, KEPT).")
+    if pages:
+        print("\nThe pages alone: the data they read is online already, and is not in dist/.")
+        print("GitHub puts them live after each merge into main. By hand, only if it cannot:")
+        print("  npx wrangler deploy")
+    else:
+        print("\nUpload the data, then merge its pull request: GitHub puts the pages live (docs/viewer.md, section 7).")
+        print("This sends only the files that changed. Do not skip it because no map did: the catalogue")
+        print("(collection.json, the items) and the statistics are published there too.")
+        print("  python scripts/upload_r2.py --allow-index")
+        print("Delete nothing from R2 for a release: pages already open, and copies of index.json")
+        print("in browsers, still ask for the old files (scripts/prune_r2.py, KEPT).")
+    print("After the release, try the site in a browser: cd viewer && npm run check:site -- https://sensisat.org --files ../dist/site")
     return 0
 
 

@@ -126,7 +126,7 @@ storage, S3 + CloudFront, GitHub Pages) provides it.
 
 All seven layers over the whole archipelago, each drawn from its single mosaic, and
 nothing hard-coded: the layer picker is populated by what the catalogue actually
-contains. The viewer reads `index.json`, a flattened copy of the catalogue that
+contains. The viewer reads `index.json` (which one: §7), a flattened copy of the catalogue that
 `publish.py` writes, in one request; when that file is missing it falls back to
 walking the STAC catalogue (SpatioTemporal Asset Catalog, the standard JSON
 description of each layer), which is slower but never stale (CLAUDE.md #20).
@@ -438,26 +438,33 @@ execution.
 ---
 
 ## 7. Deployment
-<!-- figures: scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-25 -->
+<!-- figures: scripts/publish.py; viewer/app.js; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-31 -->
 
 Live, unannounced, at **`https://sensisat.org`** — deployed 2026-09-20, on that
-domain since 2026-09-24.
+domain since 2026-09-24. **The pages go live by themselves after a merge** ("The release that GitHub makes", below). New
+data is made and uploaded by hand, before the pull request with its new name is merged:
 
 ```bash
 python scripts/build.py --all     # produce the layers (--layer X for one)
-python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
-# dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets, only if all of it went up
-python scripts/upload_r2.py --allow-index && npx wrangler deploy
-python scripts/verify_m4b.py      # every link on the page leads somewhere
+python scripts/publish.py         # check everything, assemble dist/site and dist/data
+python scripts/upload_r2.py --allow-index      # dist/data/ -> R2 (sends only what changed). Then merge
 ```
 
-The last one comes after the upload. The page links to the files of its version of the data, and before
+Only if GitHub cannot make the release, by hand, from `main`:
+
+```bash
+python scripts/publish.py --pages && npx wrangler deploy       # dist/site/ -> Workers Assets
+python scripts/verify_m4b.py      # every link on the page leads somewhere
+(cd viewer && npm run check:site -- https://sensisat.org --files ../dist/site)     # in a browser
+```
+
+The last two come after the release. The page links to the files of its version of the data, and before
 the first upload of a version that address answers 404.
 
 If something is wrong once it is online: "Going back to the release before", below.
 
-`upload_r2.py` refuses to replace `index.json` without `--allow-index`, to be given when the
-viewer that reads the new one is deployed with it. It sends the rasters first, then the copy of the
+`upload_r2.py` refuses to replace the `index.json` at the top without `--allow-index`: people use that
+file directly, and so do pages from before 31 December 2026. It sends the rasters first, then the copy of the
 version of the data (below), then the catalogue and the statistics, which say its name, then `index.json`. If a file fails, what comes after it waits,
 and the same command run again sends only what is missing.
 
@@ -497,6 +504,97 @@ With both files of the building layer there, the same view of Las Palmas in ever
 
 So no order of upload and deploy shows a wrong number. Data first and the site straight
 after keeps the time short in which the number is for the whole island.
+
+This holds for pages from before 31 December 2026. Later ones read only their own version (next section), so
+their data has to be online first.
+
+### Each page reads its own version of the data
+<!-- figures: viewer/app.js; scripts/publish.py; viewer/browser/check-site.mjs @ 2026-12-31 -->
+
+The map reads `versions/<name>/index.json`, the copy that belongs to its version of the data, and never
+the `index.json` at the top, which each update of the data replaces (issue #110). The name,
+`DATA_VERSION`, is in the script, next to the figures that were taken from the same data
+(`viewer/facts.generated.js`, written by `sync_docs.py`). The folder of a version never changes, so:
+
+- **The data can go online before the pages.** A map that is open, or opened, meanwhile goes on
+  reading the version it was made with. The new data shows when the new pages are online.
+- **The pages can go back alone.** `npx wrangler rollback <version id>` brings back their numbers and maps too.
+- **If the folder of its version is not online, the map says that the data could not be loaded.** It does
+  not take the `index.json` at the top instead: those numbers could be of another version, and would look right.
+
+On a developer's computer the map takes the data beside it first, whatever its version, as before.
+
+**Something new in `index.json` needs a new version of the data**, also when no number changed. The copy online
+stays as it was first sent, so a new field would be missing there, while the map on your computer has
+it. `upload_r2.py` refuses such a copy, and says which name to give.
+
+**The pages alone.** When only pages changed, no map file is needed, and no upload:
+
+```bash
+python scripts/publish.py --pages && npx wrangler deploy
+```
+
+It makes `dist/site/` and no `dist/data/`. In place of the checks that read the map files it asks the data
+server two things: is this version of the data online, with the same digests (`version.json`), and is its
+`index.json` the one that this code makes? If not, or if the server does not answer, it refuses. Of the
+tests, those that read the map files are left out if the files are not there, as in GitHub's run of the
+tests. `releases/` does not get a copy of such a release: "Going back", below, does not need one.
+
+**The check of a published site**, `npm run check:site -- <address> [--files <folder>] [--minutes <number>]`
+in `viewer/`, opens an address in Chromium: sensisat.org, or any other that the data server answers. On a
+laptop and on a phone, in both languages, it opens the seven layers and compares each number with the
+statistics of this checkout, added up in its own way. It has the map count La Graciosa in the real map file,
+follows a link to a view and the copy button, and opens the pages to read. An error in the console is a
+failure. With `--files` the address must also serve exactly the files in that folder, with the headers of its `_headers`. Run it from the commit
+that is online: another version of the data is a failure too.
+
+It tries again for five minutes before it says `WRONG` (one try ends after three minutes, whatever does not answer), because for some minutes after a release one of
+Cloudflare's servers can still give the old script. IGN's servers are not asked: it puts a grey picture
+where the background would be, so a background that does not come is not seen. Its own tests are in
+`viewer/browser/release.browser.js`.
+
+### The release that GitHub makes
+<!-- figures: .github/workflows/release.yml; .github/release/release.sh; external:GitHub Actions and Cloudflare Workers documentation read 2026-12-31 @ 2026-12-31 -->
+
+After every merge into `main`, `.github/workflows/release.yml` builds the pages, uploads them as a new
+version at a test address, https://test-sensisat.ensi-at.workers.dev, and tries them there in a browser with the real maps
+(issue #110). The data server answers that address too.
+
+| job | what it does | has the key |
+|---|---|---|
+| turn | waits for a trial to end; a trial stops here if any other run has not ended | no |
+| build | `publish.py --pages`; its files are the ones that are uploaded, tried and put live | no |
+| upload | `wrangler versions upload --preview-alias test`, which leaves sensisat.org as it is | yes |
+| try | `check:site` on the test address, which must serve exactly those files | no |
+| tests-passed | waits for the `tests` workflow of the same commit | no |
+| live | `wrangler versions deploy`, if this is still the newest commit on `main` | yes |
+| try-live | `check:site` on sensisat.org | no |
+| back | the version before, if the job above did not pass; the run is red | yes |
+
+**Merging into `main` is publishing**, since `GO_LIVE` in that file is `"on"`. With `"off"` the run ends after `try`, and
+going live is by hand, with the commands above.
+
+**A change of the data** goes up by hand first (`upload_r2.py`, on the computer that built it). Then the pull request
+with the new name of the data version is merged. The other way round, `build` refuses, and nothing changes.
+
+**The key** is a secret of the GitHub environment `release`, which only `main` can use. The jobs that have it run
+wrangler, at one exact version (`.github/release/package-lock.json`), and `release.sh`. A pull request never starts this workflow.
+It is an account token with two policies: "Editor" for the one Worker `sensisat`, and "Workers Metadata Read-Only" for the
+account, because wrangler reads the name of the workers.dev address. The log of a run is public, so of an error
+`release.sh` shows only what Cloudflare refused, not the name of the account.
+
+**Cloudflare must add nothing to the pages.** Its Web Analytics must stay off for sensisat.org: it puts a script of its own into
+the pages for visitors outside the EU, our Content Security Policy blocks it, and the check fails on the error in the console.
+
+**A merge can lose its release**, because GitHub keeps one waiting run. While a release waits, do not use "Re-run" on an old run: it
+takes the place of the one that waits. The old run then ends red and says so. Start "Run workflow" on `main`. **Never re-run a run from before the release job "turn"
+existed** (before the merge of `feat/go-live`, 31 December 2026): GitHub runs the old workflow again, without these rules.
+
+**Two trials** are in the list of "Run workflow", on the Actions page. "A broken map at the test address" must stop at
+`try`. "A failed check of sensisat.org" puts a good version live, also while the switch is off, then says that the check failed, and the
+version before must come back. Both runs end red, which alone says nothing: in the first, `try` must be the job that failed.
+In the second, the job "Bring back the version before" must be green, and its summary say "Went back". (The second ends green and does nothing if `main` gets a
+newer commit meanwhile.) After the first, the test address has the broken map until the next run.
 
 ### The version of the data
 <!-- figures: sensisat/data_version.py; scripts/publish.py; scripts/upload_r2.py; measured:the copy of version 2026-12-25 as publish.keep_version writes it, and the seven map files, 2026-12-26; list-price:the 10 GB that R2 stores for free, docs/design/scaling.md §6; measured:HEAD requests against data.sensisat.org, 2026-12-26; external:Cloudflare, "Gradual rollouts" of static assets, read 2026-12-26 @ 2026-12-26 -->
@@ -554,18 +652,37 @@ with the new page, as the browser tests check for the page.
 ### Going back to the release before
 <!-- figures: scripts/upload_r2.py; tests/test_data_version.py @ 2026-12-26 -->
 
-`upload_r2.py` keeps what it has put online in `releases/`, one folder for each release, named after the
-moment. The map files are not in it, because they are still on the server. To go back:
+**First stop what GitHub makes**, or the next merge brings the wrong pages back: on the
+[Actions page](https://github.com/LucaLovagnini/sensi-sat/actions/workflows/release.yml), "…", "Disable workflow", then cancel the runs of
+"release" that have not ended. Enable it again when the revert (below) is merged, and start it by hand with "Run workflow".
+It has gone back by itself only if the job "Bring back the version before" is green **and** the summary of the run
+says "Went back: sensisat.org has version … again". GitHub lists that job in every run, also when it was skipped or failed.
+If it failed, do not use "Re-run all jobs": the wrong version is live, and that run refuses to go on. Go back by hand: the summary has the command. A new "Run workflow" on a commit that is live
+already ends green and changes nothing, so it does not say that the site is right.
+
+**Then the pages.** Each one brings the data of its version with it, so for a visitor of the map this is all:
 
 ```bash
-ls releases                                 # the last one is online now; the one before it is wanted
-# only small files are sent, and index.json last; the pages only if all of them went up
-mv dist dist-withdrawn && cp -Rp releases/<the one before> dist \
-  && python scripts/upload_r2.py --allow-index && npx wrangler deploy
+npx wrangler deployments list            # what was live, and when
+npx wrangler rollback <version id>       # the version that was live before
 ```
 
-If the upload fails, repeat only `python scripts/upload_r2.py --allow-index && npx wrangler deploy`: the
-whole command would stop at `mv`.
+Always give the version id, and read the list first: after a way back, the one before is the wrong one.
+
+**Last the files at the top** (`index.json`, the catalogue, the statistics), only if the release brought new
+data. People use them directly, and pages from before 31 December 2026 read that `index.json`.
+`upload_r2.py` keeps what it has put online in `releases/`, one folder for each upload, named after the
+moment. The map files are not in it, because they are still on the server.
+
+```bash
+ls releases                                 # the last one that holds the data that is wanted
+# only small files are sent, and index.json last
+mv dist dist-withdrawn && cp -Rp releases/<that one> dist && python scripts/upload_r2.py --allow-index
+```
+
+Do not deploy `dist/site/` of such a folder: `releases/` knows nothing of pages that went online alone, so its
+pages can be older than those that were live. If the upload fails, repeat only
+`python scripts/upload_r2.py --allow-index`: the whole command would stop at `mv`.
 
 If the upload of the release stopped halfway, these steps are right too: the record says which files are
 in doubt, and they are sent. That release is not in `releases/`, and the last folder is
@@ -579,9 +696,8 @@ the wanted one.
   data version that is online. If the right copy is gone, `releases/` here ends with the last release made
   here: use that folder, if it is the wanted one, with `--allow-index --force`, which replaces what is online.
 - The withdrawn version stays under `versions/`, because someone may have cited it.
-- `npx wrangler rollback` brings back the pages alone, and not the data. It is enough when only a page is wrong.
 
-Then revert the pull request, and do not publish from `main` until that is merged. The data in
+Then revert the pull request. Until that is merged, do not publish from `main`, and leave the workflow disabled. The data in
 `data/processed` is still the withdrawn one: build the old one again, or put back a copy. **Copy
 `data/processed` before a build that changes the data**, because a source can disappear (issue #58).
 
@@ -1165,7 +1281,7 @@ one size of screen, and the link alone does not give it back on another. A citat
 "How to cite" says this to the reader, and the button says the part about the screen.
 
 ## 12. The background map
-<!-- figures: measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); measured:the requests open at once in quick panning and in Play against an invented server, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26 @ 2026-12-26 -->
+<!-- figures: measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); measured:the requests open at once in quick panning and in Play against an invented server, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26; measured:one address asked 12 times and the same square under 20 new ones on 2026-12-27, and one square of each of IGN's three services with and without the parameter on 2026-12-31 (issue #122) @ 2026-12-31 -->
 
 The grey map under the layers is IGN's: layer `IGNBase-gris` of the service `ign-base`, under
 CC BY 4.0. It was Esri's World Light Gray. Esri's page calls that one deprecated, says that it
@@ -1197,10 +1313,20 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
 - **When squares do not come**, the grey map has white in their place and a photograph has near-black,
   so the layer is still readable, and the map says so in the place of its other messages (§9), where a
   phone shows it too. A message about the layer comes first. OpenLayers does not ask again for a
-  square that failed, so the message is there whenever that square is in the view, and only then. The
-  button asks for all of them again, and so does going to another year of "Aerial by year" and back.
+  square that failed, so the message is there whenever that square is in the view, and only then.
   What is said stays until the new squares have come or failed, so neither Play nor a move of the map
   repeats it.
+- **A square that fails is asked for once more, under another address, before anything is said**
+  (`loadSquare` in `viewer/app.js`, issue #122). IGN's server answered some exact addresses with an
+  error (520) every time, 12 of 12, while the same square with one more parameter came, 20 of 20. So
+  the second address has `again=` and some random letters at its end. The parameter means nothing to
+  IGN: its three services answered an address with it as they did without it. The page remembers which
+  addresses failed, and does not ask for them again until it is closed.
+- **A server that is down gets two requests for each square, and no more by itself.** "Try again" asks
+  once for each square that failed and is on the screen, at a new address; one that failed elsewhere is
+  asked for when the map comes back to it. The squares that came are not asked for again. Going to
+  another year of "Aerial by year" and back asks for that photograph anew. One that has left the map
+  gets no second request.
 - **A photograph never stands under the name of another year.** Each year is a source of its own
   (`changePhotograph` in `viewer/app.js`). With one source for all, OpenLayers drew the squares of the
   year before where those of the new one had failed. The photograph before stays behind the new one

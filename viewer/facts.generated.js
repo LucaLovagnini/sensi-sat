@@ -38,3 +38,6 @@ export const FACTS_ES = {
   ghsl_recent_growth_km2: "19",
   cadastre_recent_growth_km2: "3",
 };
+
+// The version of the data that all of this was taken from, and that the map reads online.
+export const DATA_VERSION = "2026-12-26";

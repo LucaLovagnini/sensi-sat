@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {DATA_VERSION} from './facts.generated.js';
 import {textsOf} from './text.js';
 
 const SRC = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
@@ -89,18 +90,12 @@ test('the readout counts full resolution, never an overview', () => {
             'the counting path must open image 0, the full-resolution one');
 });
 
-test('the published data root carries no branch-only prefix', () => {
-  // A constant marked BRANCH ONLY is a note, not a defence. This one pointed at a
-  // `v2/` prefix while the archipelago viewer ran beside production, and merging it
-  // would have pointed the live site at a path only the preview had. publish.py now
-  // emits both index shapes into the one file at the root, so there is nothing to
-  // remember on merge day — and nothing here to get wrong.
-  const m = CODE.match(/const R2_DATA = '([^']+)'/);
-  assert.ok(m, 'R2_DATA is not declared');
-  const url = new URL(m[1]);
-  assert.equal(url.pathname.replace(/\/$/, ''), '',
-               `R2_DATA points at "${url.pathname}", not the bucket root`);
-  assert.ok(!/BRANCH ONLY/i.test(SRC), 'app.js still carries a BRANCH ONLY marker');
+test('the map names the version of the data of this checkout, and only its folder online', () => {
+  // The browser test opens the page as sensisat.org. This one reads what no browser can show:
+  // that the name is the one in the statistics, and that no other address of the data is typed.
+  const {version} = JSON.parse(readFileSync(new URL('../data/processed/statistics/version.json', import.meta.url), 'utf8'));
+  assert.equal(DATA_VERSION, version);
+  assert.deepEqual(CODE.match(/https:\/\/data\.sensisat\.org[^'"`]*/g), ['https://data.sensisat.org/versions/${DATA_VERSION}']);
 });
 
 test('the decode runs off the main thread', () => {

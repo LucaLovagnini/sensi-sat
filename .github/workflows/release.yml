@@ -1,0 +1,297 @@
+# Merging into main is publishing. After every merge: build the pages, put them at a test address,
+# try them there in a real browser with the real maps, and put them on sensisat.org if all is right
+# (issue #110). docs/viewer.md §7 describes it.
+#
+# sensisat.org changes only if GO_LIVE, below, is "on", or in the second trial. Otherwise the jobs
+# from "tests-passed" to "back" do not run.
+#
+# Security. A Cloudflare key is a secret of the environment `release`, which only main can use:
+#   - this workflow never runs for a pull request, so no code from outside runs in it;
+#   - only the jobs with `environment: release` get the key, and only in the one step that
+#     needs it. Those jobs run wrangler and .github/release/release.sh, and no other program
+#     of ours or of npm. The build, the tests and the browser run in jobs without the key;
+#   - wrangler and all its packages are fixed, with their digests, in .github/release/;
+#   - every action is pinned to a full commit SHA, as tests.yml explains.
+# tests/test_release_workflow.py checks these rules.
+name: release
+# The job "turn" tells trials from releases by this name.
+run-name: "${{ inputs.trial && inputs.trial != 'nothing is wrong' && format('trial: {0}', inputs.trial) || format('release of {0}', github.sha) }}"
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      trial:
+        description: Try what happens when something is wrong
+        type: choice
+        default: nothing is wrong
+        options:
+          - nothing is wrong
+          # The script of the map is replaced by an error. The browser must see it at the test
+          # address, and nothing may go live, whatever GO_LIVE says.
+          - a broken map at the test address
+          # The version goes live, also when GO_LIVE is "off". It is a good one, and visitors see nothing
+          # wrong. Then the check of sensisat.org is made to fail, and the version before must come back.
+          - a failed check of sensisat.org
+
+permissions:
+  contents: read
+
+env:
+  # The one switch: "on", and every merge into main goes live by itself. "off", and it stops at
+  # the test address.
+  GO_LIVE: "on"
+  TEST_ADDRESS: https://test-sensisat.ensi-at.workers.dev
+
+concurrency:
+  # One release at a time, because there is one test address. Of those that wait GitHub keeps
+  # the one that came last, and after a merge that one holds the changes of the others. A trial
+  # does not, so it waits in a group of its own, and the job "turn" keeps the two apart.
+  group: ${{ inputs.trial && inputs.trial != 'nothing is wrong' && 'release-trial' || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  turn:
+    name: Is it the turn of this run
+    # Not in somebody's copy of the repository, and by hand on main only.
+    if: github.repository == 'LucaLovagnini/sensi-sat' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read           # which other runs there are
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+      - run: .github/release/release.sh turn
+        env:
+          TRIAL: ${{ inputs.trial }}
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    name: Build the pages
+    needs: turn
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      go-live: ${{ steps.decide.outputs.go-live }}
+    steps:
+      - name: Does this version go live
+        id: decide
+        run: |
+          case "$TRIAL" in
+            "a broken map at the test address") go=off ;;
+            "a failed check of sensisat.org") go=on ;;
+            *) go=$GO_LIVE ;;
+          esac
+          echo "go-live=$go" >> "$GITHUB_OUTPUT"
+        env:
+          TRIAL: ${{ inputs.trial }}
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            constraints.txt
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6.5.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: viewer/package-lock.json
+      - run: python -m pip install -e ".[zarr,test]" -c constraints.txt
+      - run: npm ci
+        working-directory: viewer
+      # Refuses if the data that these pages read is not online, if a test fails, or if the
+      # figure review is not current.
+      - run: python scripts/publish.py --pages
+      - name: Break the map, for the trial
+        if: inputs.trial == 'a broken map at the test address'
+        run: echo 'throw new Error("broken on purpose")' > dist/site/app.bundle.js
+      # The very files that are uploaded, tried and put live. There is no second build.
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6.0.0
+        with:
+          name: site
+          path: dist/site
+          if-no-files-found: error
+
+  upload:
+    name: Put them at the test address
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    outputs:
+      version: ${{ steps.upload.outputs.version }}
+      live: ${{ steps.upload.outputs.live }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            wrangler.jsonc
+            .github/release
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6.5.0
+        with:
+          node-version: "26"
+      - name: Install wrangler
+        run: |
+          npm ci --ignore-scripts
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+        working-directory: .github/release
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7.0.0
+        with:
+          name: site
+          path: dist/site
+      - id: upload
+        run: .github/release/release.sh upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  try:
+    name: Try the test address in a browser
+    needs: [build, upload]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6.5.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: viewer/package-lock.json
+      - run: npm ci
+        working-directory: viewer
+      - run: npx playwright-core install --with-deps --only-shell chromium
+        working-directory: viewer
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7.0.0
+        with:
+          name: site
+          path: dist/site
+      # With --files the address must serve exactly this build, and not the version before.
+      - run: npm run check:site -- "$TEST_ADDRESS" --files ../dist/site --minutes 5
+        working-directory: viewer
+
+  # ------------------------------------------------ from here on only if this version goes live
+
+  tests-passed:
+    name: Wait for the tests of this commit
+    needs: [build, try]
+    if: needs.build.outputs.go-live == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+      - run: .github/release/release.sh tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  live:
+    name: Put this version on sensisat.org
+    needs: [build, upload, try, tests-passed]
+    if: needs.build.outputs.go-live == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    outputs:
+      # Empty if nothing was changed.
+      before: ${{ steps.live.outputs.before }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            wrangler.jsonc
+            .github/release
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6.5.0
+        with:
+          node-version: "26"
+      - name: Install wrangler
+        run: |
+          npm ci --ignore-scripts
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+        working-directory: .github/release
+      - id: live
+        run: .github/release/release.sh live
+        env:
+          LIVE: ${{ needs.upload.outputs.live }}
+          TRIAL: ${{ inputs.trial }}
+          VERSION: ${{ needs.upload.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  try-live:
+    name: Try sensisat.org in a browser
+    needs: live
+    if: needs.live.outputs.before != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6.5.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: viewer/package-lock.json
+      - run: npm ci
+        working-directory: viewer
+      - run: npx playwright-core install --with-deps --only-shell chromium
+        working-directory: viewer
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7.0.0
+        with:
+          name: site
+          path: dist/site
+      - run: npm run check:site -- https://sensisat.org --files ../dist/site --minutes 5
+        working-directory: viewer
+      - name: Fail, for the trial
+        if: inputs.trial == 'a failed check of sensisat.org'
+        run: exit 1
+
+  back:
+    name: Bring back the version before
+    needs: [upload, live, try-live]
+    # Also when "live" stopped halfway, or somebody cancelled the run after it.
+    if: always() && needs.live.outputs.before != '' && needs.try-live.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            wrangler.jsonc
+            .github/release
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6.5.0
+        with:
+          node-version: "26"
+      - name: Install wrangler
+        run: |
+          npm ci --ignore-scripts
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+        working-directory: .github/release
+      - run: .github/release/release.sh back
+        env:
+          VERSION: ${{ needs.upload.outputs.version }}
+          BEFORE: ${{ needs.live.outputs.before }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
