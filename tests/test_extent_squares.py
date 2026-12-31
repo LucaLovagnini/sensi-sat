@@ -29,9 +29,11 @@ def squares():
 
 
 def test_a_building_in_a_corner_counts_in_its_own_square_and_in_no_other(analysis, squares):
-    """GDAL's `max` also marked the neighbour that the corner touches (issue #128)."""
+    """GDAL's `max` also marked the neighbour that the corner touches (issue #128). It does so where the
+    two corners differ by a rounding error, as those of the two real files do."""
     transform, shape = squares
     at, small = grid.split(transform, shape, 6)
+    at = at.translation(2e-11, -2e-11) * at
     built = np.zeros(small, bool)
     rows, cols = np.meshgrid(np.arange(10, shape[0] - 10, 9), np.arange(10, shape[1] - 10, 9), indexing="ij")
     for corner, (r, c) in enumerate(((0, 0), (0, 5), (5, 0), (5, 5))):

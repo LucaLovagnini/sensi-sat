@@ -101,7 +101,7 @@ def squares_holding_any(built: np.ndarray, at, transform, shape: tuple[int, int]
 
     Every large pixel must be cut into whole small ones, and is then asked about its own and no
     others. GDAL's `max` is not used for it: it also asks the neighbours that touch the edge within
-    its rounding error, which made the extents 6 to 10 % too large (issue #128).
+    its rounding error, which made the extents of the seven larger islands 6 to 10 % too large (issue #128).
     """
     parts = round(transform.a / at.a)
     if not grid.nests((at, built.shape), (transform, shape), parts):
