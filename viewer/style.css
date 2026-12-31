@@ -62,6 +62,9 @@ select {
   #notes-toggle:not([hidden])[aria-expanded=false] + #layer-notes { display: none; }
 }
 
+/* High enough for the note, and just: with wide letters the end of the legend was below the edge. */
+@media (min-width: 761px) and (min-height: 1080px) and (max-height: 1199px) { #panel { gap: 10px; padding-top: 14px; } }
+
 #period-control[hidden], #fade-field[hidden] { display: none; }
 
 .modes { display: flex; gap: 6px; }
