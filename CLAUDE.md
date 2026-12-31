@@ -94,7 +94,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 |---|---|
 | `sensisat/` | the package — adapters, grid, encoding, derivation, QA, catalogue |
 | `scripts/analysis_01..29` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
-| `scripts/build.py` | M2: produce, check and catalogue the seven layers. It works in `data/processed-staging/` and changes `data/processed` only if everything passes |
+| `scripts/build.py` | M2: produce, check and catalogue the seven layers. It works in `data/processed-staging/` and changes `data/processed` only if the layers pass their checks |
 | `scripts/verify_m2.py` | M2's acceptance criteria as an executable check |
 | `scripts/m3_*.py` | M3: `sample` (draw), `label` via viewer, `score` (Olofsson), `rescore` (the same judgements against the 5 m layer, Stehman), `diagnose`, `recheck`, `review` |
 | `scripts/sync_docs.py` | rewrite (or `--check`) every live figure in the documents |
@@ -260,8 +260,8 @@ These each cost real time to find. Read before touching the data code.
 20. **The viewer reads `index.json`, not the STAC items**, and `publish.py` writes it, not
     `build.py`. It is a flattened runtime index (one request instead of a 64-file STAC walk).
     `build.py` deletes it, because a stale one shows old numbers while every gate passes. Run
-    `python scripts/publish.py` after any rebuild. Without it the map on your own computer reads
-    the published one, if there is a connection: old numbers again (issue #100). Online, each page
+    `python scripts/publish.py` after any rebuild. Without it the map on your own computer can
+    read the published one: old numbers again, until `publish.py` has run (issue #100). Online, each page
     reads the index of its own version, `versions/<name>/index.json`, whose folder never changes
     (`docs/viewer.md` §7). So **new data is uploaded BEFORE its pull request is merged**.
 21. **Numbers in documents are generated, not typed — but only the marked ones.**
@@ -318,11 +318,11 @@ These each cost real time to find. Read before touching the data code.
     comment above a Spanish text by hand.
 28. **Joining tiles with rasterio's `merge` moves them, unless the box asked for starts on a
     pixel's edge.** It returns the box's corner as if nothing had moved. Until December 2026
-    GHSL was drawn 46 m from its place because of it, Copernicus up to 17 m and the years of
+    GHSL was drawn 46 m north and 41 m east of its place because of it, Copernicus up to 17 m and the years of
     `settlement-era-a` up to 30 m (issue #69, `docs/pipeline.md` §3). Read with
     `raster.read_window`, which widens the box to whole pixels first, or with
     `raster.place_tiles` for a grid that is not the source's. Never call `merge` on a box
-    directly.
+    directly (analysis 22 still does, for its scores of the images).
 29. **WSF Tracker is read from our own copy, never from its producer.** Each release is deleted
     when the next comes out, about twice a year, and can revise the past: 2607 dropped 11 km² that
     the one before called built. Move to another only on purpose, after comparing the two
@@ -372,15 +372,17 @@ gate (M4c).** Walk it in order; each line is a command or a look.
 Since 2026-12-31 (#110) a merge into `main` puts its pages on sensisat.org without another step.
 `docs/viewer.md` has the details, the way back and the two trials. The rules:
 
-- **Merge only what may go online now**, and watch the run of `release` until it ends. A red run after
-  the job `live` means that the version before was brought back, or that somebody must do it.
+- **Merge only what may go online now**, and watch the run of `release` until it ends. If the job
+  `try-live` fails, `back` must be green and its summary say "Went back". Otherwise somebody must go back by hand.
 - **New data goes up first**: `python scripts/publish.py && python scripts/upload_r2.py --allow-index`, on the computer that
   built it. Then merge. The other way round, the release refuses.
-- By hand: `python scripts/publish.py --pages` assembles the pages alone, and `cd viewer && npm run check:site --
+- By hand: `python scripts/publish.py --pages` assembles the pages alone, and `npx wrangler deploy`
+  puts them online, only if GitHub cannot. `cd viewer && npm run check:site --
   https://sensisat.org` tries a published site in a browser.
-- **Give `npx wrangler rollback` a version id, always.** Without one it takes the version uploaded before,
-  which can be one that was never live.
-- Start "Run workflow" on `main` to repeat a release. Never re-run a run from before 2026-12-31.
+- **Give `npx wrangler rollback` a version id, always.** Without one it takes the
+  deployment before the current one, which after a way back is the wrong one.
+- Start "Run workflow" on `main` to repeat a release. Never re-run a run from before the merge of
+  `feat/go-live` (#130): those have no job `turn`, and ignore these rules.
 - Cloudflare's Web Analytics stays off for sensisat.org: its script breaks the check.
 
 ## Planning: work lives in GitHub issues
