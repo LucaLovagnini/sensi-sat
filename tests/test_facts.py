@@ -13,7 +13,7 @@ import sys
 
 import pytest
 
-from sensisat import facts
+from sensisat import facts, layers
 from sensisat.catalog import mosaic_path
 from sensisat.config import FIGURES, PROCESSED, ROOT
 
@@ -355,3 +355,40 @@ def test_the_area_lost_is_that_of_the_period_asked_for(monkeypatch):
     monkeypatch.setattr(facts, "stats", lambda: {"loss-events": {"La Palma": island(0.5, 0.06), "Tenerife": island(0.25, 0.03)}})
     assert abs(facts.lost_cover() - 0.09) < 1e-9
     assert abs(facts.lost_cover("2018-2021") - 0.75) < 1e-9
+
+
+@pytest.mark.parametrize("name, says", [("STATS", "it is in git: restore it"), ("SIZES", "--catalog-only")])
+def test_a_missing_file_of_figures_says_how_to_get_it_back(tmp_path, monkeypatch, name, says):
+    monkeypatch.setattr(facts, name, tmp_path / "gone.json")
+    facts.reload()
+    try:
+        with pytest.raises(FileNotFoundError, match=says):
+            facts.stats() if name == "STATS" else facts.sizes()
+    finally:
+        facts.reload()
+
+
+def test_a_layer_nobody_wrote_a_sentence_for_is_an_error_in_both_languages(monkeypatch):
+    roads = {**facts.stats(), "roads": facts.stats()["loss-events"]}
+    monkeypatch.setattr(facts, "stats", lambda: roads)
+    monkeypatch.setitem(layers.LAYERS, "roads", layers.LAYERS["loss-events"])
+    for language in ("en", "es"):
+        with pytest.raises(ValueError, match="no pixel meaning written .*'roads'"):
+            facts.pixel_meaning("roads", language)
+
+
+def test_a_sentence_about_even_steps_needs_even_steps(monkeypatch):
+    """"Then every 5 years" would be wrong of 1975, 1980 and 1990."""
+    published = json.loads(json.dumps(facts.stats()))
+    for island in published["density-trend"].values():
+        island["properties"]["epochs"].remove(1985)
+    monkeypatch.setattr(facts, "stats", lambda: published)
+    for language in ("en", "es"):
+        with pytest.raises(ValueError, match="not evenly spaced"):
+            facts.pixel_meaning("density-trend", language)
+
+
+def test_the_factor_of_an_island_is_the_one_in_the_record(monkeypatch):
+    monkeypatch.setattr(facts, "seam", lambda: [{"island": "a", "resolution_factor": 2.0},
+                                                {"island": "b", "resolution_factor": 3.0}])
+    assert facts.seam_factor("b", "resolution_factor") == 3.0
