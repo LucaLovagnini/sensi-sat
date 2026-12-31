@@ -6,8 +6,9 @@ import importlib
 import pkgutil
 import shutil
 import sys
+from contextlib import contextmanager
 from pathlib import Path
-from types import SimpleNamespace
+from types import FunctionType, SimpleNamespace
 
 import pytest
 import requests
@@ -15,8 +16,9 @@ import requests
 import sensisat
 from sensisat.config import DATA, FIGURES, ISLAND_AREA_KM2, ISLAND_BBOX, ROOT
 
+from .guard import repository_is_read_only
 from .make import BOXES, LAND, Toy, km2
-from .run_script import runner
+from .run_script import forget_scripts, runner
 from .server import Server
 
 
@@ -52,6 +54,42 @@ def clear_caches() -> None:
                 value.cache_clear()
 
 
+@contextmanager
+def islands_as_they_were():
+    """Both tables of the islands at the end as at the start, in the same order too: emptied and
+    filled again. `monkeypatch` alone would put a name that it had taken away at the end."""
+    tables = [(table, dict(table)) for table in (ISLAND_BBOX, ISLAND_AREA_KM2)]
+    try:
+        yield
+    finally:
+        for table, real in tables:
+            if list(table.items()) != list(real.items()):
+                table.clear()
+                table.update(real)
+
+
+@contextmanager
+def installed(made: Toy, folder: Path, patch: pytest.MonkeyPatch):
+    """`install`, and at the end nothing left of it. `patch` puts its own part back itself, and
+    the tables come back after that: `islands_as_they_were`, around every test in conftest.py."""
+    known = set(sys.modules)
+    try:
+        toy = install(made, folder, patch)
+        with repository_is_read_only():
+            yield toy
+    finally:
+        forget_scripts(known)
+        clear_caches()
+
+
+def _moved(value, moves: list[tuple[Path, Path]]):
+    """A path under one of the real folders, in the toy's; anything else as it is."""
+    for real, copy in moves:
+        if isinstance(value, Path) and value.is_relative_to(real):
+            return copy / value.relative_to(real)
+    return value
+
+
 def install(made: Toy, folder: Path, patch: pytest.MonkeyPatch) -> SimpleNamespace:
     """A copy of the toy in `folder`, and the package working on it and on nothing else.
 
@@ -59,7 +97,8 @@ def install(made: Toy, folder: Path, patch: pytest.MonkeyPatch) -> SimpleNamespa
     some modules make others from it. So every path under data/, in every module, is moved to
     the copy: a list of them would be out of date with the next module. So is every path under
     docs/figures, where the analysis scripts write the evidence that the documents cite: there
-    it is an empty folder. The two tables of the islands are one dictionary each, shared by all
+    it is an empty folder. So is a path that a function has as the default of an argument, which
+    Python keeps with the function. The two tables of the islands are one dictionary each, shared by all
     modules, and are changed in place.
     """
     data = folder / "data"
@@ -68,18 +107,21 @@ def install(made: Toy, folder: Path, patch: pytest.MonkeyPatch) -> SimpleNamespa
         (data / name).mkdir()
     figures = folder / "figures"
     (figures / "data").mkdir(parents=True)
+    moves = [(DATA, data), (FIGURES, figures)]
     for module in _our_modules():
         for name, value in list(vars(module).items()):
-            for real, copy in ((DATA, data), (FIGURES, figures)):
-                if isinstance(value, Path) and value.is_relative_to(real):
-                    patch.setattr(module, name, copy / value.relative_to(real))
+            if (moved := _moved(value, moves)) is not value:
+                patch.setattr(module, name, moved)
+            if isinstance(value, FunctionType) and value.__module__ == module.__name__:
+                if value.__defaults__ != (now := tuple(_moved(v, moves) for v in value.__defaults__ or ())):
+                    patch.setattr(value, "__defaults__", now or None)
+                if value.__kwdefaults__ and value.__kwdefaults__ != (
+                        by_name := {k: _moved(v, moves) for k, v in value.__kwdefaults__.items()}):
+                    patch.setattr(value, "__kwdefaults__", by_name)
 
     for table, values in ((ISLAND_BBOX, BOXES), (ISLAND_AREA_KM2, {i: km2(i, LAND[i]) for i in BOXES})):
-        for island in list(table):
-            if island in values:
-                patch.setitem(table, island, values[island])
-            else:
-                patch.delitem(table, island)
+        table.clear()
+        table.update(values)
 
     from sensisat import zones
     from sensisat.datasets import cadastre, wsf_tracker

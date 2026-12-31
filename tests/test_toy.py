@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
+import shutil
 import sys
 from pathlib import Path
 
 import pytest
 import requests
 from toy import make as plan
+from toy.install import installed, islands_as_they_were
 from toy.run_script import forget_scripts
 
 import sensisat
@@ -22,6 +24,9 @@ def test_nothing_in_the_package_still_points_at_the_real_data(toy, tmp_path):
              for name, value in vars(importlib.import_module(module.name)).items() if isinstance(value, Path)]
     real = [config.ROOT / "data", config.ROOT / "docs" / "figures"]
     assert [p for p in paths if any(p[2].is_relative_to(folder) for folder in real)] == []
+    # A default argument keeps the path it had when the function was made.
+    from sensisat import data_version
+    assert data_version.name() is None and data_version.read() == {}
     assert len([p for p in paths if p[2].is_relative_to(tmp_path)]) >= 15
     assert list(config.ISLAND_BBOX) == ["Gran Canaria", "Lanzarote", "La Graciosa"]
 
@@ -33,6 +38,40 @@ def test_a_script_imported_on_the_toy_is_not_kept_for_the_next_test(toy, monkeyp
     importlib.import_module("m3_old_map")
     forget_scripts(known)
     assert "m3_old_map" not in sys.modules and "sensisat.config" in sys.modules
+
+
+def test_the_islands_come_back_after_a_test_that_changed_them_too(_toy_files, tmp_path):
+    """Loops and first matches depend on their order. A test that puts an island back into the
+    toy's table does it with `monkeypatch`, whose repair comes last and took it away for good."""
+    before = list(config.ISLAND_BBOX.items()), list(config.ISLAND_AREA_KM2.items())
+    assert [name for name, _ in before[0]][:2] == ["El Hierro", "La Palma"]
+    with islands_as_they_were(), pytest.MonkeyPatch.context() as patch, installed(_toy_files, tmp_path, patch):
+        assert len(config.ISLAND_BBOX) == len(config.ISLAND_AREA_KM2) == 3
+        patch.setitem(config.ISLAND_BBOX, "El Hierro", (0, 0, 1, 1))
+        patch.delitem(config.ISLAND_BBOX, "Lanzarote")
+    assert (list(config.ISLAND_BBOX.items()), list(config.ISLAND_AREA_KM2.items())) == before
+
+
+def test_nothing_in_the_repository_can_be_written_from_the_toy(toy, tmp_path):
+    """layer_pictures.py draws the pictures of the public page into viewer/pictures."""
+    picture = config.ROOT / "viewer" / "pictures" / "place.jpg"
+    real = picture.read_bytes()
+    for change in (lambda: picture.write_bytes(b"x"), picture.unlink, lambda: picture.open("a"),
+                   lambda: (tmp_path / "x").rename(picture), lambda: (config.ROOT / "new").mkdir(),
+                   lambda: shutil.copy(__file__, picture)):
+        (tmp_path / "x").write_bytes(b"x")
+        with pytest.raises(PermissionError, match="would have changed"):
+            change()
+    assert picture.read_bytes() == real
+
+
+def test_what_a_failed_script_said_is_not_lost(toy, monkeypatch, capsys):
+    monkeypatch.setattr("toy.run_script.ROOT", toy.raw)
+    (toy.raw / "scripts").mkdir()
+    (toy.raw / "scripts" / "bad.py").write_text("print('the reason')\nraise SystemExit(1)\n")
+    with pytest.raises(SystemExit):
+        toy.run("bad.py")
+    assert "the reason" in capsys.readouterr().err
 
 
 def test_a_server_that_was_not_planted_answers_404_and_reaches_nobody(toy):

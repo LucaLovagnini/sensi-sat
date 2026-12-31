@@ -40,7 +40,6 @@ from __future__ import annotations
 import ipaddress
 import os
 import socket
-import sys
 from collections import Counter
 from dataclasses import dataclass
 
@@ -469,18 +468,25 @@ def _toy_files(tmp_path_factory: pytest.TempPathFactory):
     return make(tmp_path_factory.mktemp("toy"))
 
 
+@pytest.fixture(autouse=True)
+def _islands_as_they_were():
+    """Around every test, and so outside `monkeypatch`, whose own repairs come first."""
+    from toy.install import islands_as_they_were
+
+    with islands_as_they_were():
+        yield
+
+
 @pytest.fixture
 def toy(_toy_files, tmp_path, monkeypatch: pytest.MonkeyPatch):
     """The package at work on three invented islands (tests/toy): `raw`, `zones` and `processed`
     are its folders, `figures` is where the scripts write their evidence, `server` answers for
     every producer, `clock` is the time it waits by, and `run` runs a script."""
-    from toy.install import clear_caches, install
-    from toy.run_script import forget_scripts
+    from toy.install import installed
 
-    known = set(sys.modules)
-    yield install(_toy_files, tmp_path, monkeypatch)
-    forget_scripts(known)
-    clear_caches()                               # or the next test would read this one's islands
+    with installed(_toy_files, tmp_path, monkeypatch) as islands:
+        yield islands
+
 
 @pytest.fixture
 def tiny_transform():

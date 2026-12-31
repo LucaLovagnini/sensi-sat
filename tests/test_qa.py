@@ -128,13 +128,12 @@ def lanzarote_has_a_control(monkeypatch):
     """Lanzarote has a protected area to use as a control, without loading the real one.
 
     The gate asks two questions in turn: `zones.has_negative_control` (does this
-    island have a control?) and then `zones.negative_control_for` (load it). Both
-    go through `zones.control_areas_for`, which on a clean checkout downloads the
-    island outlines from Nominatim (OpenStreetMap's place-name search) and a 10 MB
-    protected-areas archive from the Canary government. These tests used to replace
-    only the second question, so the first one downloaded on every fresh clone.
-    Replacing what both go through answers the first offline; each test then
-    decides what loading the control does.
+    island have a control?), which a list in the code answers, and then
+    `zones.negative_control_for` (load it). That goes through `zones.control_areas_for`,
+    which on a clean checkout downloads the island outlines from Nominatim
+    (OpenStreetMap's place-name search) and a 10 MB protected-areas archive from the
+    Canary government. It is replaced here; each test then decides what loading the
+    control does.
     """
     import sensisat.zones as zones
 
