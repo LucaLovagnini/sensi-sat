@@ -147,6 +147,9 @@ def main() -> None:
     # -- 2. does an independent product agree with the interpreter? -----------
     print("\n2. INDEPENDENT CHECK on the undated class (Copernicus sealing %, and the")
     print("   greenhouse parcels M0 proposed as the explanation)\n")
+    # A point where the photographs show a building in 2024 and none in 2015 is in neither group.
+    # Left as it is, because its results are history: docs/validation.md §6 quotes the medians of
+    # the run on 10 m squares, which had no such point. The run on 30 m squares had one, of 85.
     for name, pick in (
         ("photos show a building", lambda r: r["label_2015"] == "built"),
         ("photos show NOTHING built",
