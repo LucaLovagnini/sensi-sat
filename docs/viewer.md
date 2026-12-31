@@ -125,7 +125,7 @@ storage, S3 + CloudFront, GitHub Pages) provides it.
 
 All seven layers over the whole archipelago, each drawn from its single mosaic, and
 nothing hard-coded: the layer picker is populated by what the catalogue actually
-contains. The viewer reads `index.json`, a flattened copy of the catalogue that
+contains. The viewer reads `index.json` (which one: §7), a flattened copy of the catalogue that
 `publish.py` writes, in one request; when that file is missing it falls back to
 walking the STAC catalogue (SpatioTemporal Asset Catalog, the standard JSON
 description of each layer), which is slower but never stale (CLAUDE.md #20).
@@ -427,15 +427,16 @@ python scripts/publish.py         # bundle the JS, assemble dist/site and dist/d
 # dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets, only if all of it went up
 python scripts/upload_r2.py --allow-index && npx wrangler deploy
 python scripts/verify_m4b.py      # every link on the page leads somewhere
+(cd viewer && npm run check:site -- --files ../dist/site)     # the live site, in a browser
 ```
 
-The last one comes after the upload. The page links to the files of its version of the data, and before
+The last two come after the upload. The page links to the files of its version of the data, and before
 the first upload of a version that address answers 404.
 
 If something is wrong once it is online: "Going back to the release before", below.
 
-`upload_r2.py` refuses to replace `index.json` without `--allow-index`, to be given when the
-viewer that reads the new one is deployed with it. It sends the rasters first, then the copy of the
+`upload_r2.py` refuses to replace the `index.json` at the top without `--allow-index`: people use that
+file directly, and so do pages from before 31 December 2026. It sends the rasters first, then the copy of the
 version of the data (below), then the catalogue and the statistics, which say its name, then `index.json`. If a file fails, what comes after it waits,
 and the same command run again sends only what is missing.
 
@@ -475,6 +476,51 @@ With both files of the building layer there, the same view of Las Palmas in ever
 
 So no order of upload and deploy shows a wrong number. Data first and the site straight
 after keeps the time short in which the number is for the whole island.
+
+### Each page reads its own version of the data
+<!-- figures: viewer/app.js; scripts/publish.py; viewer/browser/check-site.mjs @ 2026-12-31 -->
+
+The map reads `versions/<name>/index.json`, the copy that belongs to its version of the data, and never
+the `index.json` at the top, which each update of the data replaces (issue #110). The name,
+`DATA_VERSION`, is in the script, next to the figures that were taken from the same data
+(`viewer/facts.generated.js`, written by `sync_docs.py`). The folder of a version never changes, so:
+
+- **The data can go online before the pages.** A map that is open, or opened, meanwhile goes on
+  reading the version it was made with. The new data shows when the new pages are online.
+- **The pages can go back alone.** `npx wrangler rollback` brings back their numbers and maps too.
+- **If the folder of its version is not online, the map says that the data could not be loaded.** It does
+  not take the `index.json` at the top instead: those numbers could be of another version, and would look right.
+
+On a developer's computer the map takes the data beside it first, whatever its version, as before.
+
+**Something new in `index.json` needs a new version of the data**, also when no number changed. The copy online
+stays as it was first sent, so a new field would be missing there, while the map on your computer has
+it. `upload_r2.py` refuses such a copy, and says which name to give.
+
+**The pages alone.** When only pages changed, no map file is needed, and no upload:
+
+```bash
+python scripts/publish.py --pages && npx wrangler deploy
+```
+
+It makes `dist/site/` and no `dist/data/`. In place of the checks that read the map files it asks the data
+server two things: is this version of the data online, with the same digests (`version.json`), and is its
+`index.json` the one that this code makes? If not, or if the server does not answer, it refuses. Of the
+tests, those that read the map files are left out if the files are not there, as in GitHub's run of the
+tests. `releases/` does not get a copy of such a release: go back with `npx wrangler rollback`.
+
+**The check of a published site**, `npm run check:site -- [address] [--files <folder>] [--minutes <number>]`
+in `viewer/`, opens an address in Chromium: sensisat.org, or any other that the data server answers. On a
+laptop and on a phone, in both languages, it opens the seven layers and compares each number with the
+statistics of this checkout, added up in its own way. It has the map count La Graciosa in the real map file,
+follows a link to a view and the copy button, and opens the pages to read. An error in the console is a
+failure. With `--files` the address must also serve exactly the files in that folder. Run it from the commit
+that is online: another version of the data is a failure too.
+
+It tries again for five minutes before it says `WRONG`, because for some minutes after a release one of
+Cloudflare's servers can still give the old script. IGN's servers are not asked: it puts a grey picture
+where the background would be, so a background that does not come is not seen. Its own tests are in
+`viewer/browser/release.browser.js`.
 
 ### The version of the data
 <!-- figures: sensisat/data_version.py; scripts/publish.py; scripts/upload_r2.py; measured:the copy of version 2026-12-25 as publish.keep_version writes it, and the seven map files, 2026-12-26; list-price:the 10 GB that R2 stores for free, docs/design/scaling.md §6; measured:HEAD requests against data.sensisat.org, 2026-12-26; external:Cloudflare, "Gradual rollouts" of static assets, read 2026-12-26 @ 2026-12-26 -->
@@ -557,7 +603,10 @@ the wanted one.
   data version that is online. If the right copy is gone, `releases/` here ends with the last release made
   here: use that folder, if it is the wanted one, with `--allow-index --force`, which replaces what is online.
 - The withdrawn version stays under `versions/`, because someone may have cited it.
-- `npx wrangler rollback` brings back the pages alone, and not the data. It is enough when only a page is wrong.
+- `npx wrangler rollback` alone is enough for the visitors of the map: each page brings the data of its version with
+  it. The steps above also bring back the `index.json`, the catalogue and the statistics at the top, for the people
+  who use those files directly. A page from before 31 December 2026 reads the `index.json` at the top, so to go back to
+  one of those after an update of the data, take the steps above.
 
 Then revert the pull request, and do not publish from `main` until that is merged. The data in
 `data/processed` is still the withdrawn one: build the old one again, or put back a copy. **Copy

@@ -10,10 +10,10 @@ import {spec} from 'node:test/reporters';
 import {fileURLToPath} from 'node:url';
 
 /** How many tests there are. Raise it with every new one; lower it only on purpose. */
-const AT_LEAST = 457;
+const AT_LEAST = 462;
 
 const seen = {passed: 0, failed: 0, 'not run': []};
-const files = ['layout.browser.js', 'failures.browser.js'].map((name) => fileURLToPath(new URL(name, import.meta.url)));
+const files = ['layout.browser.js', 'failures.browser.js', 'release.browser.js'].map((name) => fileURLToPath(new URL(name, import.meta.url)));
 const tests = run({files});
 tests.on('test:fail', () => { seen.failed += 1; });
 tests.on('test:pass', ({name, skip, todo, details}) => {
