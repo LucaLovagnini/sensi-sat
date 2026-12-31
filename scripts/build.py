@@ -440,9 +440,11 @@ def accept_register(islands: list[str], named: list[str]) -> int:
           "     `mosaic_name` a new name, because browsers keep the old file under the old one\n"
           "  2. in viewer/about-the-data.html and viewer/es/about-the-data.html: link that name in the table of\n"
           "     the files, and change the sentence that says that all seven files have the same name. Then\n"
-          "     python scripts/translation.py --check\n"
-          "  3. python scripts/build.py --layer buildings-dated --no-seam\n"
-          "  4. commit all of it with the reason")
+          "     python scripts/translation.py --check, and for each text it names, once the Spanish says the\n"
+          "     same: python scripts/translation.py accept es/about-the-data.html <number>\n"
+          "  3. in scripts/prune_r2.py: the old file in KEPT, with the reason why it stays on the server\n"
+          "  4. python scripts/build.py --layer buildings-dated --no-seam\n"
+          "  5. commit all of it with the reason")
     return 0
 
 

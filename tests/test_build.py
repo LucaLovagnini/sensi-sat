@@ -728,6 +728,9 @@ def test_a_new_reading_is_accepted_on_purpose(seam, monkeypatch, tmp_path, capsy
     out = capsys.readouterr().out
     assert "`read`" in out and "`mosaic_name`" in out and "build.py --layer buildings-dated" in out
     assert "viewer/about-the-data.html and viewer/es/about-the-data.html" in out, "the page links the file by its name"
+    assert "translation.py accept es/about-the-data.html" in out and "scripts/prune_r2.py: the old file in KEPT" in out
+    import prune_r2
+    assert prune_r2.KEPT, "the step names a list that is not there any more"
     assert json.loads(record.read_text()) == {"Tenerife": {code: _count(n) for code, n in now.items()},
                                               "La Palma": {"38037": _count(10)}}
     assert build.refuse_changed_register(["Tenerife"]) is False

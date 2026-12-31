@@ -140,9 +140,9 @@ def saving(tmp_path, monkeypatch):
             asked.append(island)
             return theirs[island].copy()
 
-    def run(release: str = NEXT) -> int:
+    def run(*arguments: str) -> int:
         wt._island.cache_clear()
-        monkeypatch.setattr(sys, "argv", ["fetch", "--release", release])
+        monkeypatch.setattr(sys, "argv", ["fetch", *(arguments or ("--release", NEXT))])
         return script.main()
 
     def deleted():
@@ -197,7 +197,12 @@ def test_a_release_that_ends_too_early_is_not_saved(saving, capsys):
         theirs[theirs == 22] = 20
     assert saving.run() == 1
     assert "number 20, and the release ends at 22" in capsys.readouterr().out
-    assert files(saving.folder) == {}, "the islands of an unfinished release would be used by the next run"
+    assert not {n for n in files(saving.folder) if n.endswith((".tif", ".part"))}, "the next run would use them"
+    assert len(refused(saving.folder)) == 2, "what was downloaded is lost"
+
+
+def refused(folder) -> list[str]:
+    return sorted(str(f) for f in folder.glob("*.tif.refused-*"))
 
 
 def block(island: str, number: tuple[int, int]) -> tuple[slice, slice]:
@@ -217,15 +222,105 @@ def test_a_missing_block_of_the_store_is_not_saved_as_no_settlement(saving, caps
     assert saving.run() == 1
     out = capsys.readouterr().out
     assert f"El Hierro: nothing is settled in rows {hole[0].start}-{hole[0].stop}, columns {hole[1].start}-{hole[1].stop}" in out
-    assert "To download again, run this again: El Hierro." in out and "Kept for the next run: La Graciosa" in out
+    (kept,) = refused(saving.folder)
+    assert f"  {kept}\n" in out and "Right, and kept for the next run: La Graciosa" in out
+    assert set(files(saving.folder)) == {"la-graciosa.tif.part", kept.rsplit("/", 1)[1]}
+    # The next run does not take it for a good one. The producer has corrected the hole meanwhile.
+    theirs[hole] = 22
+    assert saving.run() == 0 and saving.asked == ["El Hierro", "La Graciosa", "El Hierro"]
+    assert set(files(saving.folder)) == WHOLE | {kept.rsplit("/", 1)[1]}
+
+
+def test_a_refusal_never_deletes_nor_replaces_a_download(saving):
+    """Refused twice with other values: both stay, because either can be the only one left."""
+    hole = block("El Hierro", (1, 1))
+    saving.theirs["El Hierro"][hole] = 0
+    assert saving.run() == 1 and len(refused(saving.folder)) == 1
+    assert saving.run() == 1 and len(refused(saving.folder)) == 1, "the same values, the same name"
+    saving.theirs["El Hierro"][0, 0] = 7
+    assert saving.run() == 1 and len(refused(saving.folder)) == 2
+
+
+def test_a_refused_file_is_accepted_after_somebody_has_looked(saving, capsys):
+    """The command is the one that was printed. The producer has deleted the release by then."""
+    import shlex
+    saving.theirs["El Hierro"][block("El Hierro", (1, 1))] = 0
+    assert saving.run() == 1
+    command = shlex.split(capsys.readouterr().out.splitlines()[-1])
+    assert command[:2] == ["python", "scripts/fetch_wsf_tracker.py"] and command[-1:] == refused(saving.folder)
+    saving.deleted()
+    assert saving.run(*command[2:]) == 0
+    source = saving.folder / "SOURCE.json"
+    said, before = json.loads(source.read_text())["accepted"], source.read_bytes()
+    assert list(said) == ["El Hierro"] and "nothing is settled in rows" in said["El Hierro"]["refused_because"][0]
+    assert set(files(saving.folder)) == WHOLE
+    # Later runs know it, without the option. Other values are not what was accepted.
+    assert saving.run() == 0 and source.read_bytes() == before
+    write(wt.island_path("El Hierro", NEXT), np.where(saving.theirs["El Hierro"] == 7, 8, saving.theirs["El Hierro"]))
+    assert saving.run() == 1
+
+
+def test_a_release_that_ends_too_early_can_be_accepted_with_a_hole_in_it(saving, capsys):
+    """Two refusals one after the other: the second command names the file of the first again."""
+    import shlex
+    for theirs in saving.theirs.values():
+        theirs[theirs == 22] = 20
+    saving.theirs["El Hierro"][block("El Hierro", (1, 1))] = 0
+    for code in (1, 1, 0):
+        assert saving.run(*(shlex.split(capsys.readouterr().out.splitlines()[-1])[2:] if saving.asked else ())) == code
+    said = json.loads((saving.folder / "SOURCE.json").read_text())["accepted"]
+    assert [len(said[i]["refused_because"]) for i in BOXES] == [2, 1]
+    assert saving.run() == 0 and saving.asked == list(BOXES)
+
+
+@pytest.mark.parametrize("name", ["el-hierro.tif.writing", "el-hierro.tif.refused-gone", "another.tif.refused-1", "SOURCE.json"])
+def test_only_a_refused_file_of_this_release_can_be_accepted(saving, capsys, name):
+    saving.folder.mkdir(parents=True)
+    if "gone" not in name:
+        (saving.folder / name).write_text("x")
+    with pytest.raises(SystemExit):
+        saving.run("--release", NEXT, "--accept-refused", str(saving.folder / name))
+    assert "is not a refused file of World_WSF_2701" in capsys.readouterr().err
+
+
+def test_a_good_file_is_not_replaced_by_an_accepted_one(saving, capsys):
+    assert saving.run() == 0
+    good = wt.island_path("El Hierro", NEXT)
+    other, before = good.with_name(good.name + ".refused-1"), good.read_bytes()
+    write(other, saving.theirs["El Hierro"])
+    with pytest.raises(SystemExit):
+        saving.run("--release", NEXT, "--accept-refused", str(other))
+    assert "more than one file for El Hierro" in capsys.readouterr().err and good.read_bytes() == before
+
+
+def test_an_island_that_cannot_be_downloaded_does_not_stop_the_others(saving, capsys):
+    path = wt.island_path("La Graciosa")
+    path.unlink()                                       # and what is not checked is said in a refusal too
+    theirs, saving.theirs["El Hierro"] = saving.theirs["El Hierro"], None
+    assert saving.run() == 1
+    out = capsys.readouterr().out
+    assert "El Hierro: it could not be downloaded (AttributeError" in out and "--accept-refused" not in out
+    assert "Right, and kept for the next run: La Graciosa" in out
+    assert "NOT CHECKED" in out and f"  {path} is missing" in out
     assert set(files(saving.folder)) == {"la-graciosa.tif.part"}
+    saving.theirs["El Hierro"] = theirs
+    assert saving.run() == 2 and saving.asked.count("La Graciosa") == 1
 
 
 def test_the_blocks_are_those_the_store_says_it_has(saving):
     """A release with smaller blocks: one of them is missing, inside a block of 512 that is not empty."""
     saving.store.chunks = (128, 128)
     r, c = (s.start for s in block("El Hierro", (1, 1)))
+    copy = wt.island_path("El Hierro")
+    ours = copy.read_bytes()
     saving.theirs["El Hierro"][r + 128:r + 256, c + 128:c + 256] = 0
+    assert saving.run() == 1
+    # Saved while our copy was not here to compare, and checked when it is back: the store is not
+    # asked then, and the file itself says how large its blocks were.
+    copy.unlink()
+    assert saving.run() == 2
+    copy.write_bytes(ours)
+    saving.deleted()
     assert saving.run() == 1
 
 
@@ -240,7 +335,7 @@ def test_a_few_houses_taken_back_are_saved_and_said(saving, monkeypatch, capsys)
         monkeypatch.setitem(wt.VALUES_SHA256, "El Hierro", hashlib.sha256(ours.tobytes()).hexdigest())
         saving.theirs["El Hierro"][hole] = 0
         for f in saving.folder.glob("*"):
-            f.unlink()
+            f.unlink()                                # a file here already would be checked instead
         assert saving.run() == code
         assert f"where our copy has {left} squares" in capsys.readouterr().out
 
@@ -268,7 +363,8 @@ def test_a_bad_file_that_is_here_already_is_named_and_not_touched(saving, capsys
     before = path.read_bytes()
     assert saving.run() == 1
     out = capsys.readouterr().out
-    assert f"Move away, then run this again:\n  {path}\n" in out and "To download again" not in out
+    assert f"To download again, move away:\n  {path}\n" in out and "kept under these names" not in out
+    assert ("--accept-refused" in out) == (bad == "a hole"), "a file that cannot be read cannot be accepted"
     assert path.read_bytes() == before and set(files(saving.folder)) == {"el-hierro.tif", "la-graciosa.tif.part"}
 
     saving.theirs["El Hierro"][saving.theirs["El Hierro"] == 0] = 22
@@ -295,9 +391,10 @@ def test_what_could_not_be_checked_is_saved_and_said(saving, capsys, ours):
 def test_a_wrong_file_of_the_release_we_build_from_is_named(saving, capsys):
     path = wt.island_path("El Hierro")
     write(path, np.minimum(saving.theirs["El Hierro"], 20))
-    assert saving.run(wt.RELEASE) == 1
+    assert saving.run("--release", wt.RELEASE) == 1
     out = capsys.readouterr().out
     assert "El Hierro: not the values this code was written for" in out and f"\n  {path}\n" in out
+    assert "--accept-refused" not in out, "the build would refuse them all the same"
     assert path.exists() and not saving.asked
 
 
@@ -325,8 +422,11 @@ def test_an_interrupted_saving_is_finished_from_what_is_here(saving, monkeypatch
             broken.setattr(download, "_record", stop)
         else:
             broken.setattr(download, "write_whole", lambda path, text: stop() if path.name == "SOURCE.json" else None)
-        with pytest.raises((KeyboardInterrupt, AttributeError)):
-            saving.run()
+        if moment == "the last download":
+            assert saving.run() == 1
+        else:
+            with pytest.raises(KeyboardInterrupt):
+                saving.run()
     if moment != "the last download":
         saving.deleted()
     assert saving.run() == 0
