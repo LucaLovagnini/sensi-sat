@@ -1514,15 +1514,19 @@ const until = async (page, what, holds) => {
   for (let i = 0; i < 100 && !holds(); i++) await page.waitForTimeout(50);
   assert.ok(holds(), what);
 };
-/** Wait until every square of the background that the map needs, where it is now, has come or has failed. */
-const settled = (page) => page.waitForFunction(() => {
-  const {map} = window.sensisat, layer = map.getLayers().item(0), states = new Map();
+/**
+ * Wait until every square of the background that the map needs, where it is now, has come or has
+ * failed, or is in another of OpenLayers' states: 1 is on its way. Returns how many they are.
+ */
+const settled = async (page, ...states) => (await page.waitForFunction((ends) => {
+  const {map} = window.sensisat, layer = map.getLayers().item(0), now = new Map();
   let wanted = {};
   map.once('postrender', ({frameState}) => { wanted = frameState?.wantedTiles[layer.getSource().ol_uid] ?? {}; });
   map.renderSync();
-  layer.getRenderer().getTileCache().forEach((tile) => states.set(tile.getKey(), tile.getState()));
-  return Object.keys(wanted).length > 0 && Object.keys(wanted).every((name) => [2, 3].includes(states.get(name)));
-});
+  layer.getRenderer().getTileCache().forEach((tile) => now.set(tile.getKey(), tile.getState()));
+  const names = Object.keys(wanted);
+  return names.every((name) => ends.includes(now.get(name))) && names.length;
+}, states.length ? states : [2, 3])).jsonValue();
 
 test('a server that refuses the first address of every square: each comes under a second one, and nothing is said', () => {
   // As IGN's did: 520, for one exact address, every time.
@@ -1636,17 +1640,21 @@ test('back at a place whose squares were thrown away, the message waits for thei
     await over(page, there, 14);
     await says(page, problems.background);
     await settled(page);
-    // OpenLayers keeps some hundred squares. Here it throws all of them away, as after a long tour.
-    await page.evaluate(() => window.sensisat.map.getLayers().item(0).getRenderer().getTileCache().clear());
-    holding = true;
+    // OpenLayers keeps some hundred squares. Here it throws all of them away, as after a long tour,
+    // and the map moves at once: the squares of the place that it leaves are not asked for again.
     await listen(page);
-    await over(page, here, 14);
-    await until(page, 'the squares are not asked for again, so this test sees nothing', () => held.length > 4);
+    holding = true;
+    await page.evaluate(([to]) => {
+      const {map} = window.sensisat;
+      map.getLayers().item(0).getRenderer().getTileCache().clear();
+      map.getView().setCenter(to);
+    }, [here]);
+    const number = await settled(page, 1);
+    await until(page, 'not every square is asked for again', () => held.length === number);
     const last = held.pop();
     await Promise.all(held.splice(0).map((route) => route.fallback()));
     await page.waitForTimeout(500);
     assert.deepEqual(await heard(page), [], 'the message changed before all the squares had answered');
-    holding = false;
     await last.fallback();
     await says(page, null);
   });
