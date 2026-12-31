@@ -63,9 +63,23 @@ others() {
       '[.workflow_runs[] | select(.id != $me and .status != "completed" and (.display_title | startswith($start)))] | length'
 }
 
+is_trial() { [[ -n ${TRIAL:-} && $TRIAL != "nothing is wrong" ]]; }
+
+# "Re-run failed jobs" does not run the job "turn" again. So a repeated job that changes something at
+# Cloudflare looks by itself, and does not wait: somebody is there to start it again.
+alone_if_repeated() {
+  local other
+  (( ${GITHUB_RUN_ATTEMPT:-1} > 1 )) || return 0
+  if is_trial; then other=$(others); else other=$(others "trial:"); fi
+  (( other == 0 )) && return
+  local again='start "Run workflow" on main'
+  if is_trial; then again+=", and choose the trial \"$TRIAL\" there"; fi
+  stop "Another run has not ended, so this job changed nothing. When that run has ended, $again."
+}
+
 case "${1:-}" in
   turn)
-    if [[ -n ${TRIAL:-} && $TRIAL != "nothing is wrong" ]]; then
+    if is_trial; then
       other=$(others)
       (( other == 0 )) || stop "Another release or trial runs or waits. Start this trial again when it has ended."
       exit 0
@@ -84,6 +98,7 @@ case "${1:-}" in
     ;;
 
   upload)
+    alone_if_repeated
     before=$(now_live)
     WRANGLER_OUTPUT_FILE_PATH=$(mktemp)
     export WRANGLER_OUTPUT_FILE_PATH
@@ -130,6 +145,8 @@ case "${1:-}" in
       say "$already Nothing to do."
       exit 0
     fi
+    # After the questions above, which only read: "go back by hand" is more urgent than "try again later".
+    alone_if_repeated
     # Written first: if the next command fails halfway, the way back is known.
     echo "before=$before" >> "$GITHUB_OUTPUT"
     quietly versions deploy "$VERSION@100%" --yes --message "$GITHUB_SHA" > /dev/null
@@ -140,21 +157,22 @@ case "${1:-}" in
     is_version "$BEFORE" || stop "no version to go back to: $BEFORE"
     # More than once: until this works, visitors have a version that failed its check.
     told=""
-    for _ in 1 2 3 4 5 6; do
+    for try in 1 2 3 4 5 6 last; do
       now=$(now_live) || now="a version that Cloudflare does not name"
       if [[ $now == "$BEFORE" ]]; then
         if [[ $told ]]; then say "Went back: sensisat.org has version $BEFORE again."
         else say "sensisat.org has the version before, $BEFORE. Nothing to do."; fi
         exit 0
-      elif [[ $now == "$VERSION" ]]; then
-        # Not `wrangler rollback`: this is the command that has just worked with this key.
-        if quietly versions deploy "$BEFORE@100%" --yes --message "back from $GITHUB_SHA" > /dev/null; then
-          told=yes
-          continue                                 # and read at once whether it is so
-        fi
-      elif is_version "$now"; then
+      elif is_version "$now" && [[ $now != "$VERSION" ]]; then
         stop "sensisat.org has version $now, which this release did not put there. Somebody has to look."
+      elif [[ $try == last ]]; then
+        break                                      # it was only one more look, after the sixth try
+      elif [[ $now == "$VERSION" ]]; then
+        told=yes                                   # also if the answer is an error: it can have worked
+        # Not `wrangler rollback`: this is the command that has just worked with this key.
+        quietly versions deploy "$BEFORE@100%" --yes --message "back from $GITHUB_SHA" > /dev/null || true
       fi
+      # Also after a try that worked: Cloudflare may need a moment to say so.
       sleep "${PAUSE:-20}"
     done
     stop "COULD NOT GO BACK. sensisat.org has $now; the version that failed is $VERSION. Go back by hand: npx wrangler versions deploy $BEFORE@100% --yes"
