@@ -79,8 +79,12 @@ function published(islands, {year, period}, language) {
   return [`${number(km2)} km²`];
 }
 
+/** The page that is being tried, for the message when a try takes too long. */
+let trying = '';
+
 /** Open a page as a visitor, hand it to `use`, and then require that nothing went wrong on it. */
 async function visit(browser, address, screen, use) {
+  trying = `${address} on a ${screen}`;
   const context = await browser.newContext({...SCREENS[screen]});
   context.setDefaultTimeout(40_000);
   const problems = [];
@@ -238,8 +242,9 @@ async function oneTry(base, what, limit) {
   // The map is drawn with WebGL, in software here: a CI machine has no graphics card.
   const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
   let timer;
+  trying = '';
   const late = new Promise((done, fail) => {
-    timer = setTimeout(() => fail(new Error(`not ended after ${limit / 1000} seconds`)), limit);
+    timer = setTimeout(() => fail(new Error(`not ended after ${limit / 1000} seconds, at ${trying || 'the files'}`)), limit);
   });
   try {
     const all = once(browser, base, what);

@@ -129,6 +129,8 @@ You are logged in with an Account API Token, associated with email somebody@exam
 | A name without an address | {'0123456789abcdef' * 2} |
 """
 GH = """#!/bin/bash
+echo >> "$HERE/questions"
+if [ "$(wc -l < "$HERE/questions")" -le "${SILENT:-0}" ]; then echo "HTTP 502" >&2; exit 1; fi
 case "$*" in
   *check-runs*) printf '%s\\n' "$TESTS" ;;
   *commits/main*) echo "$NEWEST" ;;
@@ -151,7 +153,7 @@ def release(tmp_path):
         def __init__(self, step: str, live: str = OLD, **settings):
             (tmp_path / "live").write_text(json.dumps({"version_id": live}))
             (tmp_path / "refusal").write_text(REFUSAL)
-            for name in ("out", "asked"):
+            for name in ("out", "asked", "questions"):
                 (tmp_path / name).write_text("")
             done = subprocess.run([RELEASE / "release.sh", step], capture_output=True, text=True, timeout=20, env={
                 "PATH": f"{tmp_path}:{os.environ['PATH']}", "HERE": str(tmp_path), "GITHUB_OUTPUT": str(tmp_path / "out"),
@@ -190,6 +192,20 @@ def test_a_repeated_job_does_not_take_its_own_version_for_the_one_before(release
                           ({"live": OTHER, "LIVE": OTHER, "MESSAGE": "abc"}, "This commit is live already")):
         done = release("live", VERSION=NEW, **settings)
         assert (done.code, done.output) == (1, "") and why in done.said and "versions deploy" not in done.asked
+
+
+def test_the_trial_of_the_way_back_works_with_the_commit_that_is_live(release):
+    """After every good merge that is the newest one, and `back` runs only if `live` says what was there before."""
+    done = release("live", VERSION=NEW, MESSAGE="abc", TRIAL="a failed check of sensisat.org")
+    assert (done.code, done.output, done.live) == (0, f"before={OLD}\n", NEW), done.said
+    [step] = [step for step in JOBS["live"]["steps"] if step.get("id") == "live"]
+    assert step["env"]["TRIAL"] == "${{ inputs.trial }}"
+
+
+@pytest.mark.parametrize("silent, code", [(4, 0), (5, 1)])
+def test_github_is_asked_again_when_it_does_not_answer(release, silent, code):
+    done = release("turn", RUNS=_runs(), SILENT=str(silent))
+    assert done.code == code and ("GitHub does not answer" in done.said) == bool(code)
 
 
 def test_an_older_commit_does_not_go_live(release):

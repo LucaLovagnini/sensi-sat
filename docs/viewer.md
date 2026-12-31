@@ -563,7 +563,8 @@ takes the place of the one that waits. The old run then ends red and says so. St
 
 **Two trials** are in the list of "Run workflow", on the Actions page. "A broken map at the test address" must stop at
 `try`. "A failed check of sensisat.org" puts a good version live, also while the switch is off, then says that the check failed, and the
-version before must come back. Both runs end red: that is right. (The second ends green and does nothing if `main` gets a
+version before must come back. Both runs end red, which alone says nothing: in the first, `try` must be the job that failed.
+In the second, the job "Bring back the version before" must be green, and its summary say "Went back". (The second ends green and does nothing if `main` gets a
 newer commit meanwhile.) After the first, the test address has the broken map until the next run.
 
 ### The version of the data

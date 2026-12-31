@@ -155,7 +155,7 @@ test('the check does not wait for ever for a picture, nor for the whole', async 
   });
   await new Promise((done) => other.listen(0, '127.0.0.1', done));
   try {
-    for (const [waits, wanted] of [[{picture: 1000}, /pictures that do not load: \S+place\.jpg/], [{limit: 3000}, /not ended after 3 seconds/]]) {
+    for (const [waits, wanted] of [[{picture: 1000}, /pictures that do not load: \S+place\.jpg/], [{limit: 3000}, /not ended after 3 seconds, at http\S+ on a laptop/]]) {
       const said = [];
       assert.equal(await checkSite(`http://127.0.0.1:${other.address().port}`, {minutes: 0, island: null, say: (line) => said.push(line), ...waits}), false);
       assert.match(said.join('\n'), wanted);

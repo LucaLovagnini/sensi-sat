@@ -35,7 +35,18 @@ quietly() {
 }
 
 REPEATED='main has a newer commit, so this run is not repeated. Look whether the release of that commit was cancelled: then start "Run workflow" on main.'
-newest_on_main() { gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha; }
+
+# Ask GitHub, more than once: one answer that does not come must not cost a merge its release.
+github() {
+  local answer
+  for _ in 1 2 3 4 5; do
+    if answer=$(gh api "$@"); then echo "$answer"; return; fi
+    sleep "${PAUSE:-30}"
+  done
+  echo "GitHub does not answer. Start this run again later." >&2
+  return 1
+}
+newest_on_main() { github "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha; }
 
 # The version that all visitors get.
 now_live() {
@@ -47,7 +58,7 @@ now_live() {
 
 # How many other runs of this workflow have not ended: all, or only the trials.
 others() {
-  gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?branch=main&per_page=100" \
+  github "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?branch=main&per_page=100" \
     | jq --argjson me "$GITHUB_RUN_ID" --arg start "${1:-}" \
       '[.workflow_runs[] | select(.id != $me and .status != "completed" and (.display_title | startswith($start)))] | length'
 }
@@ -61,7 +72,8 @@ case "${1:-}" in
     fi
     # A repeated run of an old commit has nothing to publish. If a newer merge waited meanwhile, GitHub
     # may have cancelled its release for this one, so this must not end in green.
-    if (( ${GITHUB_RUN_ATTEMPT:-1} > 1 )) && [[ $(newest_on_main) != "$GITHUB_SHA" ]]; then stop "$REPEATED"; fi
+    newest=$(newest_on_main)
+    if (( ${GITHUB_RUN_ATTEMPT:-1} > 1 )) && [[ $newest != "$GITHUB_SHA" ]]; then stop "$REPEATED"; fi
     for _ in $(seq "${TRIES:-100}"); do
       other=$(others "trial:")
       (( other > 0 )) || exit 0
@@ -109,9 +121,11 @@ case "${1:-}" in
     before=$(now_live)
     [[ $before == "$LIVE" ]] || stop "sensisat.org has version $before, and had $LIVE when this release started. Look at the site, and go back by hand if it is wrong."
     # A repeated run, after one that could not go back: the version now live can be a wrong one of this
-    # very commit, and it must not become the one to go back to.
+    # very commit, and it must not become the one to go back to. The trial of the way back is made
+    # with the commit that is live, after somebody has seen that it is right.
     commit=$(quietly deployments status --json | jq -r '.annotations["workers/message"] // ""')
-    [[ $commit != "$GITHUB_SHA" ]] || stop "This commit is live already, as version $before. Look at the site, and go back by hand if it is wrong."
+    [[ $commit != "$GITHUB_SHA" || ${TRIAL:-} == "a failed check of sensisat.org" ]] \
+      || stop "This commit is live already, as version $before, and nothing was changed. If the site is wrong, go back by hand."
     # Written first: if the next command fails halfway, the way back is known.
     echo "before=$before" >> "$GITHUB_OUTPUT"
     quietly versions deploy "$VERSION@100%" --yes --message "$GITHUB_SHA" > /dev/null
