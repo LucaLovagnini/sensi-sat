@@ -416,21 +416,27 @@ execution.
 ---
 
 ## 7. Deployment
-<!-- figures: scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-25 -->
+<!-- figures: scripts/publish.py; viewer/app.js; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-31 -->
 
 Live, unannounced, at **`https://sensisat.org`** — deployed 2026-09-20, on that
-domain since 2026-09-24.
+domain since 2026-09-24. **The pages go live by themselves after a merge** ("The release that GitHub makes", below). New
+data is made and uploaded by hand, before the pull request with its new name is merged:
 
 ```bash
 python scripts/build.py --all     # produce the layers (--layer X for one)
-python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
-# dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets, only if all of it went up
-python scripts/upload_r2.py --allow-index && npx wrangler deploy
+python scripts/publish.py         # check everything, assemble dist/site and dist/data
+python scripts/upload_r2.py --allow-index      # dist/data/ -> R2 (sends only what changed). Then merge
+```
+
+Only if GitHub cannot make the release, by hand, from `main`:
+
+```bash
+python scripts/publish.py --pages && npx wrangler deploy       # dist/site/ -> Workers Assets
 python scripts/verify_m4b.py      # every link on the page leads somewhere
 (cd viewer && npm run check:site -- https://sensisat.org --files ../dist/site)     # in a browser
 ```
 
-The last two come after the upload. The page links to the files of its version of the data, and before
+The last two come after the release. The page links to the files of its version of the data, and before
 the first upload of a version that address answers 404.
 
 If something is wrong once it is online: "Going back to the release before", below.
@@ -520,7 +526,7 @@ follows a link to a view and the copy button, and opens the pages to read. An er
 failure. With `--files` the address must also serve exactly the files in that folder, with the headers of its `_headers`. Run it from the commit
 that is online: another version of the data is a failure too.
 
-It tries again for five minutes before it says `WRONG`, because for some minutes after a release one of
+It tries again for five minutes before it says `WRONG` (one try ends after three minutes, whatever does not answer), because for some minutes after a release one of
 Cloudflare's servers can still give the old script. IGN's servers are not asked: it puts a grey picture
 where the background would be, so a background that does not come is not seen. Its own tests are in
 `viewer/browser/release.browser.js`.
@@ -534,6 +540,7 @@ version at a test address, https://test-sensisat.ensi-at.workers.dev, and tries 
 
 | job | what it does | has the key |
 |---|---|---|
+| turn | waits for a trial to end; a trial stops here if any other run has not ended | no |
 | build | `publish.py --pages`; its files are the ones that are uploaded, tried and put live | no |
 | upload | `wrangler versions upload --preview-alias test`, which leaves sensisat.org as it is | yes |
 | try | `check:site` on the test address, which must serve exactly those files | no |
@@ -542,18 +549,29 @@ version at a test address, https://test-sensisat.ensi-at.workers.dev, and tries 
 | try-live | `check:site` on sensisat.org | no |
 | back | the version before, if the job above did not pass; the run is red | yes |
 
-**`GO_LIVE` in that file is the switch.** While it is `"off"`, the run ends after `try`, and going live stays by
-hand. With `"on"`, merging into `main` is publishing.
+**Merging into `main` is publishing**, since `GO_LIVE` in that file is `"on"`. With `"off"` the run ends after `try`, and
+going live is by hand, with the commands above.
 
 **A change of the data** goes up by hand first (`upload_r2.py`, on the computer that built it). Then the pull request
 with the new name of the data version is merged. The other way round, `build` refuses, and nothing changes.
 
 **The key** is a secret of the GitHub environment `release`, which only `main` can use. The jobs that have it run
 wrangler, at one exact version (`.github/release/package-lock.json`), and `release.sh`. A pull request never starts this workflow.
+It is an account token with two policies: "Editor" for the one Worker `sensisat`, and "Workers Metadata Read-Only" for the
+account, because wrangler reads the name of the workers.dev address. The log of a run is public, so of an error
+`release.sh` shows only what Cloudflare refused, not the name of the account.
+
+**Cloudflare must add nothing to the pages.** Its Web Analytics must stay off for sensisat.org: it puts a script of its own into
+the pages for visitors outside the EU, our Content Security Policy blocks it, and the check fails on the error in the console.
+
+**A merge can lose its release**, because GitHub keeps one waiting run. While a release waits, do not use "Re-run" on an old run: it
+takes the place of the one that waits. The old run then ends red and says so. Start "Run workflow" on `main`. **Never re-run a run from before the release job "turn"
+existed** (before the merge of `feat/go-live`, 31 December 2026): GitHub runs the old workflow again, without these rules.
 
 **Two trials** are in the list of "Run workflow", on the Actions page. "A broken map at the test address" must stop at
 `try`. "A failed check of sensisat.org" puts a good version live, also while the switch is off, then says that the check failed, and the
-version before must come back. Both runs end red: that is right. (The second ends green and does nothing if `main` gets a
+version before must come back. Both runs end red, which alone says nothing: in the first, `try` must be the job that failed.
+In the second, the job "Bring back the version before" must be green, and its summary say "Went back". (The second ends green and does nothing if `main` gets a
 newer commit meanwhile.) After the first, the test address has the broken map until the next run.
 
 ### The version of the data
@@ -613,9 +631,12 @@ with the new page, as the browser tests check for the page.
 <!-- figures: scripts/upload_r2.py; tests/test_data_version.py @ 2026-12-26 -->
 
 **First stop what GitHub makes**, or the next merge brings the wrong pages back: on the
-[Actions page](https://github.com/LucaLovagnini/sensi-sat/actions/workflows/release.yml), cancel the runs of "release" that have not ended, then
-"…", "Disable workflow". Enable it again when the revert (below) is merged, and start it by hand with "Run workflow".
-If a run already says "Bring back the version before", it has gone back by itself.
+[Actions page](https://github.com/LucaLovagnini/sensi-sat/actions/workflows/release.yml), "…", "Disable workflow", then cancel the runs of
+"release" that have not ended. Enable it again when the revert (below) is merged, and start it by hand with "Run workflow".
+It has gone back by itself only if the job "Bring back the version before" is green **and** the summary of the run
+says "Went back: sensisat.org has version … again". GitHub lists that job in every run, also when it was skipped or failed.
+If it failed, do not use "Re-run all jobs": the wrong version is live, and that run refuses to go on. Go back by hand: the summary has the command. A new "Run workflow" on a commit that is live
+already ends green and changes nothing, so it does not say that the site is right.
 
 **Then the pages.** Each one brings the data of its version with it, so for a visitor of the map this is all:
 

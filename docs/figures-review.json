@@ -331,7 +331,7 @@
     "sensisat/raster.py; measured:M4 experiments on a synthetic island and Tenerife's building layer on 2026-09-20; tests/test_coverage.py; measured:the published loss-events mosaic read back against statistics/layers.json on 2026-12-01 @ 2026-12-01",
     "viewer/count.js; scripts/publish.py; sensisat/raster.py; measured:browser decode timings and a slider sweep in Chrome against the published layers on 2026-09-25; measured:browser-versus-rasterio parity on identical windows over HTTP on 2026-09-25; measured:overview inflation read off the published buildings-dated mosaic at 8x and 32x, and per island, on 2026-09-25 — pinned in tests/test_coverage.py; tests/test_coverage.py; measured:the same overview inflation, the bytes of every 1024-pixel block and the phone measurements below, on the 5 m building layer and the 10 m one it replaced, 2026-12-25 (issue #86) @ 2026-12-25",
     "viewer/count.js @ 2026-09-25",
-    "scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-25",
+    "scripts/publish.py; viewer/app.js; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-31",
     "viewer/app.js; scripts/publish.py; viewer/browser/check-site.mjs @ 2026-12-31",
     ".github/workflows/release.yml; .github/release/release.sh; external:GitHub Actions and Cloudflare Workers documentation read 2026-12-31 @ 2026-12-31",
     "sensisat/data_version.py; scripts/publish.py; scripts/upload_r2.py; measured:the copy of version 2026-12-25 as publish.keep_version writes it, and the seven map files, 2026-12-26; list-price:the 10 GB that R2 stores for free, docs/design/scaling.md §6; measured:HEAD requests against data.sensisat.org, 2026-12-26; external:Cloudflare, \"Gradual rollouts\" of static assets, read 2026-12-26 @ 2026-12-26",
@@ -3939,9 +3939,9 @@
    "viewer/watch.js": []
   }
  },
- "fingerprint": "f8c800ab4c1a65a13aac6e8f96dfcef030bed0def3cecd62b2fc121b2f96abd9",
+ "fingerprint": "7120a218fbf2d0a17174b495576d6c53b981da6c7911e55c28b298c77d985e0f",
  "judgements": {
-  "declarations_plausible": "docs/viewer.md section 12 states 12 of 12 and 20 of 20 and the error 520, which are the owner's report and my own measurement of 2026-12-27 in issue #122, and the declaration now names that measurement and the one of 2026-12-31; the older figures of the section keep their sources.",
+  "declarations_plausible": "docs/viewer.md section 7: the declaration of the section now names viewer/app.js too, and carries today's date; the three minutes and five minutes are in check-site.mjs, the jobs and the six tries in release.yml and release.sh, which I read.",
   "generated_from_right_fact": "No generated figure changed since the review of earlier today.",
   "registry_holds_no_live_claim": "Unchanged: no entry added, removed or reworded."
  },
