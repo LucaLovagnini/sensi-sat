@@ -163,7 +163,8 @@ value, `min` in `index.html`, is not zero: a layer that is gone would seem to be
 stays when the layer or the background changes. A link does not carry it, and opening one puts it
 back, so that whoever opens a link sees the colours of the legend. The slider stands above the
 note about the photograph, whose length changes with the year: below it, Play would move it under
-the finger.
+the finger. Its line would push the warning about a zoomed-out picture below the edge of a small desktop,
+so there, as on a phone, the name "View" stands beside its buttons and not above.
 
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented
@@ -805,9 +806,10 @@ screen keeps the old order, with three changes:
   it each time one of them came or went;
 - the note about the change of method comes after the legend. It has five lines, and before the
   legend it pushed it below the edge at 1536 × 730;
-- on a screen lower than 800 px, the note about "Added since" comes after both. Above the slider,
+- on a screen lower than 1080 px, the note about "Added since" comes after both. Above the slider,
   it pushed the warning about rounded years, which is about the number, below the edge at
-  1366 × 650.
+  1366 × 650. The limit was 800 px until the note got its sentence about red (issue #113), which
+  did the same to the legend at 1280 × 800.
 
 - **The map keeps 40 % of an upright screen** and the panel takes 60 %, or 360 px if that is
   more: a short phone needs that much to show the number. The panel never takes more than 75 %,

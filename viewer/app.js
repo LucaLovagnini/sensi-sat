@@ -1576,7 +1576,7 @@ let arrangedFor = '';
  * On a small screen style.css decides where each block is drawn. But `order` moves only the
  * picture: the Tab key would still go to the basemap first, which a small screen shows last, and
  * a screen reader would reach the note about "Added since" before the year and the number. On a
- * low laptop that note comes after the legend, so that the number and its warning are in sight.
+ * low screen that note comes after the legend, so that the number and its warning are in sight.
  * It is empty on a layer without a slider, so it need not be hidden with #time-controls.
  * Not on every resize, because a control that moves loses the keyboard focus. When it does
  * move, it gets the focus back, and the panel scrolls to it if it is out of sight.

@@ -60,6 +60,10 @@ select {
   }
   #notes-toggle[aria-expanded=true]::after { margin-top: 4px; transform: rotate(225deg); }
   #notes-toggle:not([hidden])[aria-expanded=false] + #layer-notes { display: none; }
+  /* Its name beside it, not above: that line is the room of the slider under the backgrounds. */
+  #view-field { flex-direction: row; align-items: center; }
+  #view-field > span { flex: 0 0 48px; }
+  #view-field .modes { flex: 1; min-width: 0; }
 }
 
 #period-control[hidden] { display: none; }
@@ -75,7 +79,7 @@ select {
 
 /* How strongly the layer is drawn: one line, the name beside its slider. */
 #fade-field { flex-flow: row wrap; align-items: center; gap: 0 10px; }
-#fade { flex: 1 1 100px; min-width: 0; }
+#fade { flex: 1 1 100px; min-width: 0; margin: 0; }
 
 .year-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .slider { flex: 0 0 100%; }
@@ -260,9 +264,9 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   .note a { padding: 15px 6px; margin: 0 -6px; scroll-margin: 15px 0; }
 }
 
-/* A low laptop, or a tablet on its side: app.js puts the note about "Added since" after the
-   legend. */
-@media (max-height: 799px) { #panel { --low-screen: yes; } }
+/* A laptop, a small desktop, or a tablet on its side: app.js puts the note about "Added since"
+   after the legend. */
+@media (max-height: 1079px) { #panel { --low-screen: yes; } }
 
 /* A small screen: a phone, upright or on its side. --small-screen tells app.js.
    First what a visitor came for, in this order: the layer, the year, the number, the
@@ -315,10 +319,10 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #basemap-field { order: 15; }
   footer { order: 16; }
 
-  /* The name of a control beside it, not above. */
-  #layer-field, #period-control, #view-field { flex-direction: row; align-items: center; }
-  #layer-field > span, #period-control > span, #view-field > span { flex: 0 0 48px; }
-  #layer-field select, #period-control .modes, #view-field .modes { flex: 1; min-width: 0; }
+  /* The name of a control beside it, not above, as "View" has it already. */
+  #layer-field, #period-control { flex-direction: row; align-items: center; }
+  #layer-field > span, #period-control > span { flex: 0 0 48px; }
+  #layer-field select, #period-control .modes { flex: 1; min-width: 0; }
 
   #layer-notes { display: block; }     /* a box again, to have a place in the order */
 
