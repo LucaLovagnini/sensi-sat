@@ -427,7 +427,7 @@ python scripts/publish.py         # bundle the JS, assemble dist/site and dist/d
 # dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets, only if all of it went up
 python scripts/upload_r2.py --allow-index && npx wrangler deploy
 python scripts/verify_m4b.py      # every link on the page leads somewhere
-(cd viewer && npm run check:site -- --files ../dist/site)     # the live site, in a browser
+(cd viewer && npm run check:site -- https://sensisat.org --files ../dist/site)     # in a browser
 ```
 
 The last two come after the upload. The page links to the files of its version of the data, and before
@@ -487,7 +487,7 @@ the `index.json` at the top, which each update of the data replaces (issue #110)
 
 - **The data can go online before the pages.** A map that is open, or opened, meanwhile goes on
   reading the version it was made with. The new data shows when the new pages are online.
-- **The pages can go back alone.** `npx wrangler rollback` brings back their numbers and maps too.
+- **The pages can go back alone.** `npx wrangler rollback <version id>` brings back their numbers and maps too.
 - **If the folder of its version is not online, the map says that the data could not be loaded.** It does
   not take the `index.json` at the top instead: those numbers could be of another version, and would look right.
 
@@ -507,9 +507,9 @@ It makes `dist/site/` and no `dist/data/`. In place of the checks that read the 
 server two things: is this version of the data online, with the same digests (`version.json`), and is its
 `index.json` the one that this code makes? If not, or if the server does not answer, it refuses. Of the
 tests, those that read the map files are left out if the files are not there, as in GitHub's run of the
-tests. `releases/` does not get a copy of such a release: go back with `npx wrangler rollback`.
+tests. `releases/` does not get a copy of such a release: "Going back", below, does not need one.
 
-**The check of a published site**, `npm run check:site -- [address] [--files <folder>] [--minutes <number>]`
+**The check of a published site**, `npm run check:site -- <address> [--files <folder>] [--minutes <number>]`
 in `viewer/`, opens an address in Chromium: sensisat.org, or any other that the data server answers. On a
 laptop and on a phone, in both languages, it opens the seven layers and compares each number with the
 statistics of this checkout, added up in its own way. It has the map count La Graciosa in the real map file,
@@ -578,18 +578,30 @@ with the new page, as the browser tests check for the page.
 ### Going back to the release before
 <!-- figures: scripts/upload_r2.py; tests/test_data_version.py @ 2026-12-26 -->
 
-`upload_r2.py` keeps what it has put online in `releases/`, one folder for each release, named after the
-moment. The map files are not in it, because they are still on the server. To go back:
+**The pages first.** Each one brings the data of its version with it, so for a visitor of the map this is all:
 
 ```bash
-ls releases                                 # the last one is online now; the one before it is wanted
-# only small files are sent, and index.json last; the pages only if all of them went up
-mv dist dist-withdrawn && cp -Rp releases/<the one before> dist \
-  && python scripts/upload_r2.py --allow-index && npx wrangler deploy
+npx wrangler deployments list            # what was live, and when
+npx wrangler rollback <version id>       # the version that was live before
 ```
 
-If the upload fails, repeat only `python scripts/upload_r2.py --allow-index && npx wrangler deploy`: the
-whole command would stop at `mv`.
+Always give the version id. Without one, wrangler takes the version that was *uploaded* before the newest, and one
+that was only tried at a test address was uploaded too.
+
+**Then the files at the top** (`index.json`, the catalogue, the statistics), only if the release brought new
+data. People use them directly, and pages from before 31 December 2026 read that `index.json`.
+`upload_r2.py` keeps what it has put online in `releases/`, one folder for each upload, named after the
+moment. The map files are not in it, because they are still on the server.
+
+```bash
+ls releases                                 # the last one that holds the data that is wanted
+# only small files are sent, and index.json last
+mv dist dist-withdrawn && cp -Rp releases/<that one> dist && python scripts/upload_r2.py --allow-index
+```
+
+Do not deploy `dist/site/` of such a folder: `releases/` knows nothing of pages that went online alone, so its
+pages can be older than those that were live. If the upload fails, repeat only
+`python scripts/upload_r2.py --allow-index`: the whole command would stop at `mv`.
 
 If the upload of the release stopped halfway, these steps are right too: the record says which files are
 in doubt, and they are sent. That release is not in `releases/`, and the last folder is
@@ -603,10 +615,6 @@ the wanted one.
   data version that is online. If the right copy is gone, `releases/` here ends with the last release made
   here: use that folder, if it is the wanted one, with `--allow-index --force`, which replaces what is online.
 - The withdrawn version stays under `versions/`, because someone may have cited it.
-- `npx wrangler rollback` alone is enough for the visitors of the map: each page brings the data of its version with
-  it. The steps above also bring back the `index.json`, the catalogue and the statistics at the top, for the people
-  who use those files directly. A page from before 31 December 2026 reads the `index.json` at the top, so to go back to
-  one of those after an update of the data, take the steps above.
 
 Then revert the pull request, and do not publish from `main` until that is merged. The data in
 `data/processed` is still the withdrawn one: build the old one again, or put back a copy. **Copy

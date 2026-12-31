@@ -4,9 +4,11 @@
  */
 import test, {after, before} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {address, drawn, open, publishAs, publishedTotal, start, stop} from './site.mjs';
 import {checkSite} from './check-site.mjs';
 import {DATA_VERSION} from '../facts.generated.js';
@@ -121,6 +123,21 @@ test('the check passes a site with nothing wrong, and waits for a server that st
     }});
     assert.ok(later.right, later.said);
     assert.equal(waits, 2);
+  } finally {
+    rmSync(folder, {recursive: true});
+  }
+});
+
+test('the check, started without an address or with an empty value, refuses and tries nothing', () => {
+  const script = fileURLToPath(new URL('check-site.mjs', import.meta.url)), folder = mkdtempSync(join(tmpdir(), 'sensisat-'));
+  const link = join(folder, 'link.mjs');
+  try {
+    symlinkSync(script, link);
+    for (const [file, ...values] of [[script], [link], [script, ''], [script, 'sensisat.org'], [script, address(), '--files', ''],
+                                     [script, address(), '--minutes', '']]) {
+      const {status, stderr} = spawnSync(process.execPath, [file, ...values], {encoding: 'utf8', timeout: 20_000});
+      assert.deepEqual([status, /npm run check:site -- <address>/.test(stderr)], [2, true], values.join(' '));
+    }
   } finally {
     rmSync(folder, {recursive: true});
   }

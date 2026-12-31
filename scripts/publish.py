@@ -841,7 +841,7 @@ def finish(broken: list[str], budget_mib: float, pages: bool) -> int:
         print("(dist/data/ -> R2, index.json last; then dist/site/ -> Workers Assets)")
         print("Delete nothing from R2 for a release: pages already open, and copies of index.json")
         print("in browsers, still ask for the old files (scripts/prune_r2.py, KEPT).")
-    print("Then try the site in a browser: cd viewer && npm run check:site -- --files ../dist/site")
+    print("Then try the site in a browser: cd viewer && npm run check:site -- https://sensisat.org --files ../dist/site")
     return 0
 
 

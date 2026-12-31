@@ -1,9 +1,8 @@
 /**
  * Try a published site in a real browser, with its real maps: the live one, or a test address.
  *
- *     npm run check:site                                     # sensisat.org
- *     npm run check:site -- https://an-address.example
- *     npm run check:site -- --files ../dist/site             # and it serves exactly these files
+ *     npm run check:site -- https://sensisat.org
+ *     npm run check:site -- https://sensisat.org --files ../dist/site    # and it serves exactly these files
  *
  * On a laptop and on a phone, in both languages, it opens the seven layers and compares the
  * number on screen with the statistics of this checkout; counts one island in its map file;
@@ -16,7 +15,7 @@
  * IGN, whose maps are the background, is not asked: this answers with a grey picture. Its bad
  * day must not stop a release of ours, and a test should not load its servers.
  */
-import {readFileSync, readdirSync} from 'node:fs';
+import {readFileSync, readdirSync, realpathSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {parseArgs} from 'node:util';
 import {chromium} from 'playwright-core';
@@ -27,7 +26,7 @@ import {textsOf} from '../text.js';
 export const BASEMAPS = ['www.ign.es'];
 export const GREY = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4ceIsAAS5Al5VkNNHAAAAAElFTkSuQmCC', 'base64');
 
-const SITE = 'https://sensisat.org', DATA = 'https://data.sensisat.org';
+const DATA = 'https://data.sensisat.org';
 const SCREENS = {
   laptop: {viewport: {width: 1366, height: 768}},
   phone: {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2},
@@ -191,7 +190,7 @@ const TOWN = '#layer=buildings-dated&year=1990&lat=28.1235&lon=-15.4363&zoom=13.
 const ISLAND = {name: 'La Graciosa', layer: 'buildings-dated', view: '&lat=29.29&lon=-13.51&zoom=13'};
 
 async function once(browser, base, {files, statistics, version, island}) {
-  if (files) await sameFiles(base, files);
+  if (files !== null) await sameFiles(base, files);
   for (const name of PAGES) await visit(browser, base + name, 'laptop', (page) => readingPage(page, name, version));
   if (base.startsWith('https:')) {
     const answer = await ask(`${DATA}/versions/${version}/catalog.json`, 'HEAD');
@@ -237,12 +236,14 @@ export async function checkSite(address, {files = null, minutes = 5, statistics 
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Started by itself, also through a link to it: a check that does nothing would read as one that passed.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const {values, positionals} = parseArgs({allowPositionals: true, options: {files: {type: 'string'}, minutes: {type: 'string', default: '5'}}});
-  const minutes = Number(values.minutes);
-  if (positionals.length > 1 || !(minutes >= 0)) {
-    console.error('npm run check:site -- [address] [--files <folder>] [--minutes <number>]');
+  const [address] = positionals, minutes = Number(values.minutes || NaN);
+  // Nothing is assumed: a script whose variable is empty must not try another site, or less of it.
+  if (positionals.length !== 1 || !/^https?:\/\/\w/.test(address) || values.files === '' || !(minutes >= 0)) {
+    console.error('npm run check:site -- <address> [--files <folder>] [--minutes <number>]');
     process.exit(2);
   }
-  process.exit(await checkSite(positionals[0] ?? SITE, {files: values.files, minutes}) ? 0 : 1);
+  process.exit(await checkSite(address, {files: values.files, minutes}) ? 0 : 1);
 }
