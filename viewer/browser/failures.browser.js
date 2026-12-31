@@ -1513,9 +1513,22 @@ test('a photograph that never comes does not leave that of another year in its p
     await turns(page, NEAR_BLACK);
   }));
 
-/** From now on, count the frames, and those in which no background is drawn in the map's corner. */
+/**
+ * From now on, count the frames, and those in which no background is drawn in the map's corner.
+ *
+ * The photograph before leaves after 1 s even if the new one is not there (LEAVES_WITHIN in app.js),
+ * and then the map is rightly dark. A slow computer needs longer than that, because OpenLayers asks
+ * for no square in a drag while a frame takes more than 8 ms. So here that second never ends; what
+ * happens when it does is tested in 'a photograph that never comes…'.
+ */
 const countFrames = (page) => page.evaluate(() => {
-  window.frames = {all: 0, dark: 0};
+  const {setTimeout: later} = window;
+  window.frames = {all: 0, dark: 0, limits: 0};
+  window.setTimeout = (what, wait, ...rest) => {
+    if (wait !== 1000) return later(what, wait, ...rest);
+    window.frames.limits += 1;
+    return later(what, 600_000, ...rest);
+  };
   window.sensisat.map.on('postrender', () => {
     const drawnThere = [...document.querySelectorAll('#map canvas')].some((canvas) =>
       canvas.getContext('2d')?.getImageData(5, 5, 1, 1).data[3] === 255);
@@ -1548,9 +1561,11 @@ test('another year while the map is dragged: the photograph before stays until a
       await page.waitForTimeout(20);
     }
     await page.mouse.up();
+    await settled(page);
     await turns(page, PHOTOGRAPH);
     const frames = await page.evaluate(() => window.frames);
     assert.ok(quick < -2, 'the photograph did not change, so this test sees nothing');
+    assert.ok(frames.limits > 0, 'the photograph before has another limit than 1 s');
     assert.ok(frames.all > 15 && frames.dark === 0, `${frames.dark} dark frames of ${frames.all}`);
   }));
 
@@ -1569,9 +1584,11 @@ test('while the years go by, one photograph takes the place of another without a
       await setYear(page, year);
       await page.waitForTimeout(130);
     }
+    await settled(page);
     await turns(page, PHOTOGRAPH);
     const frames = await page.evaluate(() => window.frames);
     assert.ok(new Set(ign.asked.map(photographOf)).size >= 6, 'the photographs did not change, so this test sees nothing');
+    assert.ok(frames.limits > 0, 'the photograph before has another limit than 1 s');
     assert.ok(frames.all > 20 && frames.dark === 0, `${frames.dark} dark frames of ${frames.all}`);
   }));
 

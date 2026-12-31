@@ -50,6 +50,12 @@ def test_a_municipality_on_one_island_needs_no_coastline(two_islands, monkeypatc
     assert cadastre.island_of_each("35004", outlines((-13.55, 29.05))).tolist() == ["Lanzarote"]
 
 
+def test_a_building_without_an_outline_is_on_no_island(two_islands) -> None:
+    """It has no distance to either, and was counted on the first of the two."""
+    with pytest.raises(ValueError, match="35024: 1 building without an outline"):
+        cadastre.island_of_each("35024", outlines((-13.50, 29.25), (-13.55, 29.05)).where([True, False]))
+
+
 def test_a_missing_coastline_stops_the_count(two_islands, monkeypatch) -> None:
     """A failed lookup returns fewer islands, and every building would go to the one left."""
     one = zones.islands().iloc[:1]
