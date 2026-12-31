@@ -471,7 +471,8 @@ def _toy_files(tmp_path_factory: pytest.TempPathFactory):
 @pytest.fixture
 def toy(_toy_files, tmp_path, monkeypatch: pytest.MonkeyPatch):
     """The package at work on three invented islands (tests/toy): `raw`, `zones` and `processed`
-    are its folders, `server` answers for every producer, `clock` is the time it waits by."""
+    are its folders, `figures` is where the scripts write their evidence, `server` answers for
+    every producer, `clock` is the time it waits by, and `run` runs a script."""
     from toy.install import install
 
     from sensisat.datasets import wsf_tracker

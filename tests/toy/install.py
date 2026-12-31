@@ -13,9 +13,10 @@ import pytest
 import requests
 
 import sensisat
-from sensisat.config import DATA, ISLAND_AREA_KM2, ISLAND_BBOX, ROOT
+from sensisat.config import DATA, FIGURES, ISLAND_AREA_KM2, ISLAND_BBOX, ROOT
 
 from .make import BOXES, LAND, Toy, km2
+from .run_script import runner
 from .server import Server
 
 
@@ -47,17 +48,22 @@ def install(made: Toy, folder: Path, patch: pytest.MonkeyPatch) -> SimpleNamespa
 
     A folder such as `config.RAW` is bound to its name in every module that imports it, and
     some modules make others from it. So every path under data/, in every module, is moved to
-    the copy: a list of them would be out of date with the next module. The two tables of the
-    islands are one dictionary each, shared by all modules, and are changed in place.
+    the copy: a list of them would be out of date with the next module. So is every path under
+    docs/figures, where the analysis scripts write the evidence that the documents cite: there
+    it is an empty folder. The two tables of the islands are one dictionary each, shared by all
+    modules, and are changed in place.
     """
     data = folder / "data"
     shutil.copytree(made.raw, data / "raw")
     for name in ("interim", "processed", "zones"):
         (data / name).mkdir()
+    figures = folder / "figures"
+    (figures / "data").mkdir(parents=True)
     for module in _our_modules():
         for name, value in list(vars(module).items()):
-            if isinstance(value, Path) and value.is_relative_to(DATA):
-                patch.setattr(module, name, data / value.relative_to(DATA))
+            for real, copy in ((DATA, data), (FIGURES, figures)):
+                if isinstance(value, Path) and value.is_relative_to(real):
+                    patch.setattr(module, name, copy / value.relative_to(real))
 
     for table, values in ((ISLAND_BBOX, BOXES), (ISLAND_AREA_KM2, {i: km2(i, LAND[i]) for i in BOXES})):
         for island in list(table):
@@ -80,4 +86,4 @@ def install(made: Toy, folder: Path, patch: pytest.MonkeyPatch) -> SimpleNamespa
     for method in ("get", "head", "post"):
         patch.setattr(requests, method, getattr(server, method))
     return SimpleNamespace(raw=data / "raw", zones=data / "zones", processed=data / "processed",
-                           server=server, clock=clock)
+                           figures=figures, server=server, clock=clock, run=runner(figures, patch))

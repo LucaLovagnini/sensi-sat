@@ -18,8 +18,8 @@ def test_nothing_in_the_package_still_points_at_the_real_data(toy, tmp_path):
     """One folder left behind would have a test read the real downloads, or write over them."""
     paths = [(module.name, name, value) for module in pkgutil.walk_packages(sensisat.__path__, "sensisat.")
              for name, value in vars(importlib.import_module(module.name)).items() if isinstance(value, Path)]
-    real = config.ROOT / "data"
-    assert [p for p in paths if p[2].is_relative_to(real)] == []
+    real = [config.ROOT / "data", config.ROOT / "docs" / "figures"]
+    assert [p for p in paths if any(p[2].is_relative_to(folder) for folder in real)] == []
     assert len([p for p in paths if p[2].is_relative_to(tmp_path)]) >= 15
     assert list(config.ISLAND_BBOX) == ["Gran Canaria", "Lanzarote", "La Graciosa"]
 
