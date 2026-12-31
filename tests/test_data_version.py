@@ -381,7 +381,7 @@ def test_a_version_that_is_online_stays_as_it_was_cited(server, monkeypatch, arg
     server.release("2000-01-01", raster="a")
     assert server.upload() == 0
     kept = {key: value for key, value in server.online.items() if key.startswith("versions/")}
-    _reworded(server, lambda layer: layer.update(title="another title"))
+    _reworded(server, lambda layer: layer.update(title="another title", measure="said otherwise", sources=["the same"]))
     if not record:
         upload_r2.MANIFEST.unlink()
     monkeypatch.setattr(sys, "argv", [*sys.argv, *arguments])
@@ -408,6 +408,16 @@ def test_other_numbers_under_a_name_that_is_online_are_refused(server, capsys):
         assert server.upload() == 3
         assert f"--data-version {following}," in capsys.readouterr().out
         assert data_version.NAME.fullmatch(following)
+
+
+def test_something_new_for_the_map_needs_a_new_version(server, capsys):
+    """The pages read the copy of the version, which never changes: there the map would miss it."""
+    server.release("2000-01-01", raster="a")
+    assert server.upload() == 0
+    before = dict(server.online)
+    _reworded(server, lambda layer: layer.update(sources=["said otherwise"], palette="new"))
+    assert server.upload() == 3 and server.online == before
+    assert "its index.json has something new" in capsys.readouterr().out
 
 
 def test_an_index_that_names_a_map_nobody_has_is_not_sent(server, capsys):
