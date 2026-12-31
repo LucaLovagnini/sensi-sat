@@ -173,6 +173,30 @@ def see_evolution(toy, years: dict[str, dict[plan.Patch, int]]) -> None:
                 paint(path, "La Graciosa", years.get("La Graciosa", {}))
 
 
+def evolution_in_place(toy, years: dict[str, dict[plan.Patch, int]]) -> None:
+    """The tiles of WSF Evolution where the real ones lie: every 30 m square is 3 x 3 squares of the
+    shared 10 m grid, counted from that grid's own corner. The toy's begin at the corner of an
+    island instead, which is two squares off. On Gran Canaria and Lanzarote, whose first row and
+    column are 2 more than a multiple of three, a patch begins and ends at 1, 4, 7 and so on."""
+    folder = toy.raw / "wsf_evolution"
+    folder.mkdir(exist_ok=True)
+    for island, names in ((GC, ("-16_28", "-16_26")), ("Lanzarote", ("-14_28",))):
+        r0, c0, height, width = plan.corner(island)
+        top, left = r0 // 3 - 40, c0 // 3 - 40                                # a margin of 40 squares
+        data = np.zeros((height // 3 + 80, width // 3 + 80), "uint16")
+        for patch, year in years.get(island, {}).items():
+            edges = (r0 + patch.r0, r0 + patch.r1, c0 + patch.c0, c0 + patch.c1)
+            assert not any(edge % 3 for edge in edges), f"{patch} cuts a 30 m square"
+            data[edges[0] // 3 - top:edges[1] // 3 - top, edges[2] // 3 - left:edges[3] // 3 - left] = year
+        for n, (name, rows) in enumerate(zip(names, np.array_split(data, len(names)), strict=True)):
+            first = top + n * len(np.array_split(data, len(names))[0])
+            with rasterio.open(folder / f"WSFevolution_v1_{name}.tif", "w", driver="GTiff", height=rows.shape[0],
+                               width=rows.shape[1], count=1, dtype="uint16", crs="EPSG:4326",
+                               transform=Affine(3 * plan.PIXEL, 0, plan.WEST + 3 * left * plan.PIXEL,
+                                                0, -3 * plan.PIXEL, plan.NORTH - 3 * first * plan.PIXEL)) as file:
+                file.write(rows, 1)
+
+
 def published(path: Path, cells: dict[str, dict[plan.Patch, int]], parts: int = 1, dtype: str = "uint8") -> Path:
     """One file over the whole toy archipelago, as the published ones are, holding `cells` of each
     island. The patches are in the file's own pixels: with `parts` 2, in 5 m ones.
