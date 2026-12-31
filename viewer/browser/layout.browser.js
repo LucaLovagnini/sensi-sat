@@ -1461,7 +1461,7 @@ const tellPointer = (page, pointerType, events) => page.evaluate(([kind, all]) =
   const plot = document.querySelector('#growth .plot');
   plot.setPointerCapture = (id) => { window.captured = id; };       // the browser's own refuses it
   for (const [type, [x, y], buttons = type === 'pointerup' ? 0 : 1] of all) {
-    plot.dispatchEvent(new PointerEvent(type, {clientX: x, clientY: y, pointerId: 7, pointerType: kind, isPrimary: true,
+    plot.dispatchEvent(new PointerEvent(type, {clientX: x, clientY: y, pointerId: kind === 'mouse' ? 1 : 7, pointerType: kind, isPrimary: true,
                                                bubbles: true, cancelable: true, buttons, button: type === 'pointermove' ? -1 : 0}));
   }
   delete plot.setPointerCapture;
@@ -1705,6 +1705,16 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     assert.equal(await chosen(page), 1990);
   }));
 }
+
+test('a mouse that moves over the chart does not take it from a finger', () => openMap(TOUCH_LAPTOP, async (page) => {
+  const [from, to, end, over] = [await onChart(page, 1990), await onChart(page, 1970), await onChart(page, 1950), await onChart(page, 2010)];
+  await tellPointer(page, 'touch', [['pointerdown', from], ['pointermove', to]]);
+  assert.equal(await chosen(page), 1970);
+  await tellPointer(page, 'mouse', [['pointermove', over, 0]]);
+  assert.deepEqual([await chosen(page), await written(page)], [1970, '1970'], 'the mouse chose or pointed');
+  await tellPointer(page, 'touch', [['pointermove', end], ['pointerup', end]]);
+  assert.equal(await chosen(page), 1950, 'the finger was let go');
+}));
 
 test('a pen that goes up beside the chart does not leave it held', () => openMap(DESKTOP, async (page) => {
   const from = await onChart(page, 1990), to = await onChart(page, 1960), over = await onChart(page, 2010);

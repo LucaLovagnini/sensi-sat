@@ -1773,6 +1773,8 @@ function listenToChart() {
   });
   plot.addEventListener('pointermove', (event) => {
     if (!event.isPrimary) return;
+    // On a laptop with a touch screen the mouse can lie on the chart while a finger is choosing.
+    if (press && event.pointerId !== press.id) return;
     // A button or a pen that went up where nobody told us.
     if (press && !event.buttons) letGo();
     if (press && !press.chooses) {
