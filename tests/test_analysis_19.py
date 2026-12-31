@@ -92,6 +92,15 @@ def test_seen_before_its_year_counts_as_near_too(register):
     assert seen["within_3_years_pct"].to_dict() == {1995: 100, 1994: 0, 1996: 100}
 
 
+def test_a_municipality_that_cannot_be_read_stops_it(register):
+    """Left out without a word, its buildings would be missing from the evidence."""
+    more.run_main(register, SCRIPT)
+    path = register.raw / "catastro" / "35024" / "A.ES.SDGC.BU.35024.building.gml"
+    path.write_bytes(path.read_bytes()[:-300])
+    with pytest.raises(FileNotFoundError, match="35024.building.gml is cut short"):
+        more.run_main(register, SCRIPT)
+
+
 def test_a_spike_is_not_the_control_of_another(register):
     agreement = more.load(SCRIPT).wsf_agreement
     see(register, {plan.Patch(6, 90, 0, 225): 1995})

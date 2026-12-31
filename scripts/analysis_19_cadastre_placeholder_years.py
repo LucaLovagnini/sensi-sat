@@ -50,10 +50,7 @@ def histogram() -> tuple[collections.Counter, dict[str, collections.Counter], in
     total = 0
     for n, code in enumerate(sorted(index), 1):
         print(f"\r  reading {n:3d}/{len(index)}  {code}", end="", flush=True)
-        try:
-            g = cadastre.buildings(code)
-        except Exception:
-            continue
+        g = cadastre.buildings(code)            # one that cannot be read stops this: it would be missing below
         years = g.loc[g["year"] > 0, "year"].tolist()
         overall.update(years)
         total += len(g)

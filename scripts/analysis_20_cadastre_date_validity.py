@@ -84,12 +84,11 @@ def scan(paths: list[Path]):
     for z in paths:
         try:
             with zipfile.ZipFile(z) as zf:
-                n = next((x for x in zf.namelist() if x.endswith("building.gml")), None)
-                if not n:
-                    continue
+                n = next(x for x in zf.namelist() if x.endswith("building.gml"))
                 txt = zf.read(n).decode("utf-8", "replace")
-        except Exception:
-            continue
+        except (zipfile.BadZipFile, StopIteration) as exc:
+            # Passed over, its buildings would be missing from every share below.
+            raise ValueError(f"{z} holds no buildings that can be read") from exc
         for body in FEAT.findall(txt):
             c = CONS.search(body)
             life = LIFE.search(body)

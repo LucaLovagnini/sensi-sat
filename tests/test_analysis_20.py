@@ -110,3 +110,12 @@ def test_a_date_that_nobody_wrote_twice(feeds):
     said = feeds.run(SCRIPT).said
     assert "end is LATER" not in said and "median age" not in said
     assert more.after(said, "2016 or later — the class M3 tested:\n", "of") == [0, 1]
+
+
+@pytest.mark.parametrize("content", [b"PK and then nothing",
+                                     more.zipped({"A.ES.SDGC.BU.38048.otherconstruction.gml": ""})])
+def test_a_municipality_that_cannot_be_read_stops_it(feeds, content):
+    """Left out without a word, its buildings would be missing from every share."""
+    (feeds.raw / "catastro" / "A.ES.SDGC.BU.38048.zip").write_bytes(content)
+    with pytest.raises(ValueError, match="38048.zip holds no buildings that can be read"):
+        feeds.run(SCRIPT, "--all")
