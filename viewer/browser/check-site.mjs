@@ -33,6 +33,7 @@ const SCREENS = {
   phone: {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2},
 };
 const LANGUAGES = {en: '', es: 'es/'};
+const SECURITY = ['content-security-policy', 'x-content-type-options', 'referrer-policy', 'permissions-policy'];
 const PAGES = ['about-the-data.html', 'es/about-the-data.html', 'how-it-works.html'];
 /** Two numbers for the ground of the same pixels, in km²: the statistics have three decimals. */
 const CLOSE = 0.0006;
@@ -131,8 +132,12 @@ async function sameFiles(base, folder) {
   // Nobody can ask for that file. A build that changed nothing else would look like the one before.
   if (existsSync(`${folder}/_headers`)) {
     const {headers} = await ask(base);
-    for (const [, name, value] of readFileSync(`${folder}/_headers`, 'utf8').matchAll(/^[ \t]+([\w-]+): (.+)$/gm)) {
-      must(headers.get(name) === value.trim(), `the page is not sent with the ${name} of ${folder}/_headers`);
+    // The rule for every page, "/*", ends where the next address starts.
+    const [, rule = ''] = readFileSync(`${folder}/_headers`, 'utf8').split(/^\/\*[ \t]*$/m);
+    const wanted = new Headers([...rule.split(/^[^\s#]/m)[0].matchAll(/^[ \t]+([\w-]+): (.+)$/gm)].map(([, name, value]) => [name, value]));
+    // Also those that the file does not name: one that was taken out must be gone.
+    for (const name of new Set([...wanted.keys(), ...SECURITY])) {
+      must(headers.get(name) === wanted.get(name), `the ${name} of the page is not the one in ${folder}/_headers`);
     }
   }
   for (const name of names) {
@@ -258,7 +263,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const {values, positionals} = parseArgs({allowPositionals: true, options: {files: {type: 'string'}, minutes: {type: 'string', default: '5'}}});
   const [address] = positionals, minutes = Number(values.minutes || NaN);
   // Nothing is assumed: a script whose variable is empty must not try another site, or less of it.
-  if (positionals.length !== 1 || !/^(https:\/\/\w|http:\/\/(localhost|127\.0\.0\.1)[:/])/.test(address) || values.files === '' || !(minutes >= 0)) {
+  if (positionals.length !== 1 || !/^(https:\/\/\w|http:\/\/(localhost|127\.0\.0\.1)([:/]|$))/.test(address) || values.files === '' || !(minutes >= 0)) {
     console.error('npm run check:site -- <address> [--files <folder>] [--minutes <number>]');
     process.exit(2);
   }

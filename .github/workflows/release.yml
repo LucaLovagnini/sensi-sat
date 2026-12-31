@@ -1,7 +1,8 @@
 # After every merge into main: build the pages, put them at a test address, and try them there
 # in a real browser with the real maps (issue #110). docs/viewer.md §7 describes it.
 #
-# sensisat.org changes only if GO_LIVE, below, is "on". Until then the last three jobs do not run.
+# sensisat.org changes only if GO_LIVE, below, is "on", or in the second trial. Otherwise the jobs
+# from "tests-passed" to "back" do not run.
 #
 # Security. A Cloudflare key is a secret of the environment `release`, which only main can use:
 #   - this workflow never runs for a pull request, so no code from outside runs in it;
@@ -12,6 +13,8 @@
 #   - every action is pinned to a full commit SHA, as tests.yml explains.
 # tests/test_release_workflow.py checks these rules.
 name: release
+# The job "newest" tells trials from releases by this name.
+run-name: "${{ inputs.trial && inputs.trial != 'nothing is wrong' && format('trial: {0}', inputs.trial) || format('release of {0}', github.sha) }}"
 
 on:
   push:
@@ -42,7 +45,8 @@ env:
 
 concurrency:
   # One release at a time, because there is one test address. Of those that wait GitHub keeps
-  # the newest, which holds the changes of the others.
+  # the one that came last. After a merge that one holds the changes of the others. A trial or a
+  # repeated run does not: for those there is the job "newest".
   group: release
   cancel-in-progress: false
 
@@ -270,3 +274,21 @@ jobs:
           BEFORE: ${{ needs.live.outputs.before }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  newest:
+    name: See that the newest commit has its release
+    needs: [build, upload, try, tests-passed, live, try-live, back]
+    # Not when somebody cancels the run: they want it to stop.
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write          # to start a run of this workflow
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
+        with:
+          persist-credentials: false
+      - run: .github/release/release.sh newest
+        env:
+          GH_TOKEN: ${{ github.token }}

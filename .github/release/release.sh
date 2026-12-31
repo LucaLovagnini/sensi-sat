@@ -6,6 +6,7 @@
 #   release.sh tests           wait for the tests of this commit
 #   release.sh live            make that version the one of sensisat.org
 #   release.sh back            make the version before it the one of sensisat.org again
+#   release.sh newest          start a release of main if the waiting one of a merge was lost
 #
 # VERSION is the version that was uploaded and tried, BEFORE the one that was live until then.
 # tests/test_release_workflow.py runs all of this with an invented wrangler and an invented gh.
@@ -33,7 +34,8 @@ case "${1:-}" in
     version=$(jq -r 'select(.type == "version-upload") | .version_id' "$WRANGLER_OUTPUT_FILE_PATH")
     is_version "$version" || stop "wrangler does not say which version it uploaded: $version"
     echo "version=$version" >> "$GITHUB_OUTPUT"
-    [[ $(now_live) == "$before" ]] || stop "sensisat.org changed while this version was uploaded, and it must not"
+    after=$(now_live) || stop "Version $version is uploaded, but Cloudflare does not say which one is live. Look at sensisat.org."
+    [[ $after == "$before" ]] || stop "sensisat.org changed while this version was uploaded, and it must not"
     say "Version $version is at the test address. sensisat.org still has $before."
     ;;
 
@@ -81,5 +83,22 @@ case "${1:-}" in
     fi
     ;;
 
-  *) stop "release.sh upload | tests | live | back" ;;
+  newest)
+    # GitHub keeps one waiting run. A trial, or an old run that is repeated, takes the place of the
+    # release of a merge that waited, and that merge would never go live, with nothing in red.
+    newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+    runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?branch=main&per_page=100")
+    others=$(jq --argjson me "$GITHUB_RUN_ID" '[.workflow_runs[] | select(.id != $me and .status != "completed")] | length' <<< "$runs")
+    # This run counts too, if it is one. A release that failed is red, and somebody looks at it.
+    releases=$(jq --arg sha "$newest" '[.workflow_runs[] | select(.head_sha == $sha and .conclusion != "cancelled"
+      and (.display_title | startswith("trial:") | not))] | length' <<< "$runs")
+    if (( others > 0 )); then
+      say "Another run waits, and looks after the newest commit at its end."
+    elif (( releases == 0 )); then
+      gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main
+      say "The release of the newest commit, $newest, was lost while it waited. Started it again."
+    fi
+    ;;
+
+  *) stop "release.sh upload | tests | live | back | newest" ;;
 esac

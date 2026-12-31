@@ -119,6 +119,8 @@ GH = """#!/bin/bash
 case "$*" in
   *check-runs*) printf '%s\\n' "$TESTS" ;;
   *commits/main*) echo "$NEWEST" ;;
+  *workflows/release.yml/runs*) echo "$RUNS" ;;
+  "workflow run release.yml --repo a/b --ref main") echo "$*" >> "$HERE/asked" ;;
   *) exit 9 ;;
 esac
 """
@@ -140,7 +142,7 @@ def release(tmp_path):
                 (tmp_path / name).write_text("")
             done = subprocess.run([RELEASE / "release.sh", step], capture_output=True, text=True, timeout=20, env={
                 "PATH": f"{tmp_path}:{os.environ['PATH']}", "HERE": str(tmp_path), "GITHUB_OUTPUT": str(tmp_path / "out"),
-                "GITHUB_SHA": "abc", "GITHUB_REPOSITORY": "a/b", "UPLOADED": NEW, "NEWEST": "abc", "MEANWHILE": "", "REFUSED": "",
+                "GITHUB_SHA": "abc", "GITHUB_RUN_ID": "1", "GITHUB_REPOSITORY": "a/b", "UPLOADED": NEW, "NEWEST": "abc", "MEANWHILE": "", "REFUSED": "",
                 "TRIES": "2", "PAUSE": "0", **settings})
             self.code, self.said = done.returncode, done.stdout + done.stderr
             self.output, self.asked = (tmp_path / "out").read_text(), (tmp_path / "asked").read_text()
@@ -153,9 +155,12 @@ def test_an_upload_names_its_version_and_leaves_the_live_one(release):
     assert (done.code, done.output, done.live) == (0, f"version={NEW}\n", OLD), done.said
 
 
-@pytest.mark.parametrize("settings", [{"UPLOADED": "null"}, {"MEANWHILE": OTHER}], ids=["no version", "the live one changed"])
-def test_an_upload_that_is_not_what_it_should_be_stops_the_release(release, settings):
-    assert release("upload", **settings).code == 1
+@pytest.mark.parametrize("settings, why", [
+    ({"UPLOADED": "null"}, "does not say which version it uploaded"), ({"MEANWHILE": OTHER}, "sensisat.org changed"),
+    ({"MEANWHILE": "?"}, "does not say which one is live")], ids=["no version", "the live one changed", "no answer"])
+def test_an_upload_that_is_not_what_it_should_be_stops_the_release(release, settings, why):
+    done = release("upload", **settings)
+    assert done.code == 1 and why in done.said
 
 
 def test_going_live_says_first_what_to_go_back_to(release):
@@ -197,3 +202,32 @@ def test_a_version_whose_tests_did_not_pass_does_not_go_live(release, tests, cod
     done = release("tests", TESTS=tests)
     assert done.code == code, done.said
     assert ("did not pass" in done.said) == (code and tests.startswith("completed"))   # at once, not after the wait
+
+
+def _run(number: int, status="completed", conclusion="success", sha="new", title="release of new") -> dict:
+    return {"id": number, "status": status, "conclusion": conclusion, "head_sha": sha, "display_title": title}
+
+
+THIS = _run(1, "in_progress", None, "old", "release of old")
+LOST = _run(2, conclusion="cancelled")
+
+
+@pytest.mark.parametrize("runs, starts", [
+    ([_run(1, "in_progress", None)], False),
+    ([THIS, LOST], True),
+    ([THIS], True),
+    ([_run(1, "in_progress", None, title="trial: a broken map"), LOST], True),
+    ([THIS, LOST, _run(3, "pending", None, title="trial: a broken map")], False),
+    ([THIS, LOST, _run(3, title="trial: a broken map")], True),
+    ([THIS, _run(2, conclusion="failure")], False),
+], ids=["this is the newest", "the newest was cancelled", "the newest has none", "a trial took its place", "a trial still waits",
+        "a trial is no release", "the newest failed"])
+def test_a_merge_whose_waiting_release_was_lost_gets_another(release, runs, starts):
+    done = release("newest", NEWEST="new", RUNS=json.dumps({"workflow_runs": runs}))
+    assert done.code == 0 and ("workflow run" in done.asked) == starts, done.said
+
+
+def test_the_last_job_waits_for_all_others_and_leaves_a_cancelled_run_alone():
+    assert _all_needs("newest") == set(JOBS) - {"newest"} and "!cancelled()" in JOBS["newest"]["if"]
+    assert [name for name, job in JOBS.items() if "write" in job.get("permissions", {}).values()] == ["newest"]
+    assert "format('trial: {0}', inputs.trial)" in WORKFLOW["run-name"]       # release.sh looks for "trial:"

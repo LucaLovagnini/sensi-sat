@@ -115,7 +115,9 @@ test('the check passes a site with nothing wrong, and waits for a server that st
     const built = readFileSync(script);
     const headers = readFileSync(new URL('../_headers', import.meta.url), 'utf8');
     writeFileSync(join(folder, '_headers'), headers);               // the invented site sends only one of them
-    assert.match((await check({files: folder})).said, /not sent with the X-Content-Type-Options of/);
+    assert.match((await check({files: folder})).said, /the permissions-policy of the page is not the one in/);
+    writeFileSync(join(folder, '_headers'), headers.replace(/^ {2}.*$/gm, ''));      // and now one that no file asks for
+    assert.match((await check({files: folder})).said, /the content-security-policy of the page is not the one in/);
     writeFileSync(join(folder, '_headers'), headers.replace(/^ {2}(?!Content-Security).*$/gm, ''));
     writeFileSync(script, 'of another release');
     const never = await check({files: folder});

@@ -416,7 +416,7 @@ execution.
 ---
 
 ## 7. Deployment
-<!-- figures: scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-25 -->
+<!-- figures: scripts/publish.py; viewer/app.js; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-31 -->
 
 Live, unannounced, at **`https://sensisat.org`** — deployed 2026-09-20, on that
 domain since 2026-09-24.
@@ -541,6 +541,7 @@ version at a test address, https://test-sensisat.ensi-at.workers.dev, and tries 
 | live | `wrangler versions deploy`, if this is still the newest commit on `main` | yes |
 | try-live | `check:site` on sensisat.org | no |
 | back | the version before, if the job above did not pass; the run is red | yes |
+| newest | starts a release of `main` if a trial or a repeated run took the place of one that waited: GitHub keeps only one | no |
 
 **`GO_LIVE` in that file is the switch.** While it is `"off"`, the run ends after `try`, and going live stays by
 hand. With `"on"`, merging into `main` is publishing.
@@ -613,9 +614,11 @@ with the new page, as the browser tests check for the page.
 <!-- figures: scripts/upload_r2.py; tests/test_data_version.py @ 2026-12-26 -->
 
 **First stop what GitHub makes**, or the next merge brings the wrong pages back: on the
-[Actions page](https://github.com/LucaLovagnini/sensi-sat/actions/workflows/release.yml), cancel the runs of "release" that have not ended, then
-"…", "Disable workflow". Enable it again when the revert (below) is merged, and start it by hand with "Run workflow".
-If a run already says "Bring back the version before", it has gone back by itself.
+[Actions page](https://github.com/LucaLovagnini/sensi-sat/actions/workflows/release.yml), "…", "Disable workflow", then cancel the runs of
+"release" that have not ended. Enable it again when the revert (below) is merged, and start it by hand with "Run workflow".
+It has gone back by itself only if the job "Bring back the version before" is green **and** the summary of the run
+says "Went back: sensisat.org has version … again". GitHub lists that job in every run, also when it was skipped or failed.
+If it failed, do not use "Re-run all jobs": the wrong version is live, and would count as the one before.
 
 **Then the pages.** Each one brings the data of its version with it, so for a visitor of the map this is all:
 
