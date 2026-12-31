@@ -15,12 +15,19 @@ what a producer says it maps and what its map holds are not always the same:
    greenhouses are left out. The same points moved 100 m to the side say how much of the land
    beside the roads, away from every road, track and path, is marked too: a dataset that marks no more on the road than beside it does
    not see the road.
+   Two choices could change the answer, so each is measured the other way too, away from
+   buildings: a point counts if the square under it OR one of the eight around it is marked
+   ("nearby"), and the small roads whose surface OpenStreetMap does not give count as paved
+   ("with_unknown"). Without that second choice they are left out.
 3. **Narrow roads.** The same for Copernicus Imperviousness alone, by the width that OpenStreetMap
    gives. Only a part of the roads has one. Points up to 50 m from a motorway are left out,
    because the squares of the motorway would count for the small road beside it.
 4. **The picture of the building layer** on the page: how many outlines without a construction
    year are in it, and how large they are.
-5. **Violet places.** Of the land without a year in "Settlement extent to 2015", how much is more
+5. **Violet places.** How much of the land without a year is within 15 m of a registered building,
+   and how much is near a greenhouse and no building, on all the islands and in the picture of the
+   layer on the page. Of the second, how much touches a square that we took out as a greenhouse:
+   that is the edge of the greenhouse. And of the land without a year in "Settlement extent to 2015", how much is more
    than one square of WSF Evolution (30 m) away from everything that WSF Evolution ever marks.
 6. **Between the houses.** Of the 10 m squares beside a registered building that hold neither a
    building nor any road, track or path, how much WSF Tracker marks: yards, gardens and the like.
@@ -53,7 +60,7 @@ import shapely
 from pyproj import Transformer
 from rasterio.features import rasterize
 from rasterio.windows import Window
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, maximum_filter
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -84,10 +91,11 @@ WIDTHS = [0, 4, 6, 40]
 
 
 def roads() -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
-    """The paved roads outside tunnels, in metres, and every way outside tunnels.
+    """The roads outside tunnels, in metres, with `known` where they are paved, and every way
+    outside tunnels.
 
-    A main road without a surface on OpenStreetMap counts as paved; a small one counts only if
-    the map says that it is. So the first set leaves out many streets, and says where a road is,
+    A main road without a surface on OpenStreetMap counts as paved; a small one is `known` only
+    if the map says that it is, and one that it says is not paved is left out. So the first set leaves out many streets, and says where a road is,
     not where there is none. For that there is the second: streets without a surface, tracks and
     footpaths too, but not what is only planned."""
     if not ROADS.exists():
@@ -100,8 +108,10 @@ def roads() -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
     paved = (lines["highway"].isin(MAIN) & (hard | lines["surface"].isna())) | (lines["highway"].isin(SMALL) & hard)
     open_air = lines["tunnel"].fillna("no").eq("no")
     lines["width"] = pd.to_numeric(lines["width"].str.replace(" m", ""), errors="coerce")
-    lines = lines[["highway", "width", "geometry"]].to_crs(METRES)
-    return lines[paved & open_air].copy(), lines[open_air & ~lines["highway"].isin(["proposed", "planned"])].copy()
+    lines["known"] = paved
+    unknown = lines["highway"].isin(SMALL) & lines["surface"].isna()
+    lines = lines[["highway", "width", "known", "geometry"]].to_crs(METRES)
+    return lines[(paved | unknown) & open_air].copy(), lines[open_air & ~lines["highway"].isin(["proposed", "planned"])].copy()
 
 
 def published(layer: str, transform, shape, parts: int = 1) -> np.ndarray:
@@ -173,6 +183,13 @@ def points_along(lines: gpd.GeoDataFrame) -> pd.DataFrame:
     return pd.concat(found, ignore_index=True)
 
 
+def picture_square(transform, shape) -> np.ndarray:
+    """The pixels inside the ground that the pictures of the layers on the page show."""
+    centre = gpd.GeoSeries.from_xy(*[[v] for v in layer_pictures.CENTRE], crs=DEGREES).to_crs(METRES)
+    square = centre.buffer(layer_pictures.SIDE_M / 2, cap_style="square").to_crs(DEGREES)
+    return rasterize(square, shape, transform=transform, dtype="uint8") > 0
+
+
 def main() -> None:
     if wt.RELEASE != "World_WSF_2607":
         raise SystemExit("the figures of this analysis are of WSF Tracker's release 2607")
@@ -182,6 +199,7 @@ def main() -> None:
     to_degrees = Transformer.from_crs(METRES, DEGREES, always_xy=True)
     greenhouses, farmland, marked, widths = 0.0, 0.0, [], []
     on_greenhouses: dict[str, float] = {}
+    violet_near = np.zeros((2, 4))   # all the islands, the picture: km², near a building, near a greenhouse only, of it edges
     no_year = far_from_evolution = gaps = gaps_marked = 0.0
 
     for island in ISLAND_BBOX:
@@ -200,6 +218,15 @@ def main() -> None:
         violet = published("settlement-era-a", t, shape) == enc.UNDATED
         no_year += area_km2(violet, t)
         far_from_evolution += area_km2(violet & (distance_m(wsf.evolution_on_grid(t, shape) > 0, t) > 30), t)
+
+        near_house = distance_m(published("buildings-dated", *grid.split(t, shape, 2)) > 0, grid.split(t, shape, 2)[0]) <= 15
+        near_house = near_house.reshape(shape[0], 2, shape[1], 2).any(axis=(1, 3))
+        near_plastic = distance_m(under_plastic, t) <= 15
+        first_map = resample_to((sources["WSF Tracker"][0] == 1).astype("uint8"), *sources["WSF Tracker"][1:], t, shape, DEGREES)
+        beside_removed = maximum_filter((first_map > 0) & under_plastic, 3)
+        for i, part in enumerate((violet, violet & picture_square(t, shape))):
+            plastic_only = part & near_plastic & ~near_house
+            violet_near[i] += [area_km2(m, t) for m in (part, part & near_house, plastic_only, plastic_only & beside_removed)]
 
         whole = outlines[outlines["name"] == island].to_crs(METRES).geometry.iloc[0]
         lines = paved_roads[paved_roads.intersects(whole)].reset_index(drop=True)
@@ -221,28 +248,34 @@ def main() -> None:
         for where, x, y in (("road", "x", "y"), ("beside", "beside_x", "beside_y")):
             lon, lat = to_degrees.transform(p[x], p[y])
             d = pd.DataFrame({"where": where, "width": lines["width"].to_numpy()[p["road"]],
+                              "known": lines["known"].to_numpy()[p["road"]],
                               "near": value_at(to_building, fine, lon, lat) <= NEAR_M})
             for name, (share, at, crs) in sources.items():
                 px, py = (lon, lat) if str(crs) == DEGREES else \
                     Transformer.from_crs(DEGREES, crs, always_xy=True).transform(lon, lat)
                 d[name] = value_at(share, at, px, py) > 0
+                if where == "road":
+                    d[f"{name} nearby"] = value_at(maximum_filter(share, 3), at, px, py) > 0
             keep = value_at(to_greenhouse, t, lon, lat) > NEAR_M
             if where == "beside":
                 keep &= value_at(to_way, t, lon, lat) > NEAR_M
             else:
-                narrow = keep & ~d["near"] & (value_at(to_motorway, t, lon, lat) > NEAR_M)
+                narrow = keep & d["known"] & ~d["near"] & (value_at(to_motorway, t, lon, lat) > NEAR_M)
                 widths.append(d.loc[narrow, ["width", "Copernicus Imperviousness 2024"]])
             marked.append(d[keep])
-        print(f"{island}: {len(p) * STEP_M / 1000:,.0f} km of paved road", flush=True)
+        print(f"{island}: {len(p) * STEP_M / 1000:,.0f} km of road", flush=True)
 
     d = pd.concat(marked)
     names = list(on_greenhouses)
-    groups = {"roads_near_buildings": (d["where"] == "road") & d["near"], "roads_away_from_buildings": (d["where"] == "road") & ~d["near"],
-              "land_beside_roads_away": (d["where"] == "beside") & ~d["near"]}
+    road, known, near = d["where"] == "road", d["known"], d["near"]
+    groups = {"roads_near_buildings": road & known & near, "roads_away_from_buildings": road & known & ~near,
+              "roads_away_with_unknown": road & ~near, "land_beside_roads_away": ~road & known & ~near}
     table = pd.DataFrame({"greenhouses_pct": {n: 100 * v / greenhouses for n, v in on_greenhouses.items()},
                           **{f"{g}_pct": 100 * d.loc[rows, names].mean() for g, rows in groups.items()}}).round(1)
+    away = d.loc[groups["roads_away_from_buildings"], [f"{n} nearby" for n in names]].astype(float).mean()
+    table.insert(3, "roads_away_nearby_pct", (100 * away).round(1).to_numpy())
     # Any built square metre in a cell 92 m wide says nothing about the road that crosses it.
-    table.loc["GHSL 2020", [f"{g}_pct" for g in groups]] = np.nan
+    table.loc["GHSL 2020", table.columns[1:]] = np.nan
     table.rename_axis("dataset").to_csv(OUT / "datasets_compared.csv")
     print("\n" + table.to_string())
 
@@ -268,10 +301,16 @@ def main() -> None:
         "greenhouse_km2": greenhouses, "greenhouse_km2_that_corine_calls_farmland_pct": 100 * farmland / greenhouses,
         "paved_road_km_near_buildings": groups["roads_near_buildings"].sum() * STEP_M / 1000,
         "paved_road_km_away_from_buildings": groups["roads_away_from_buildings"].sum() * STEP_M / 1000,
+        "small_road_km_of_unknown_surface_away_from_buildings": (road & ~known & ~near).sum() * STEP_M / 1000,
         "picture_buildings": len(in_picture), "picture_buildings_without_a_year": int((in_picture["year"] == 0).sum()),
         "picture_spots_without_a_year": len(sizes), "picture_largest_spot_m2": sizes[0],
         "picture_second_spot_m2": sizes[1], "picture_third_spot_m2": sizes[2],
         "no_year_km2": no_year, "no_year_over_30m_from_wsf_evolution_pct": 100 * far_from_evolution / no_year,
+        "no_year_near_a_building_pct": 100 * violet_near[0, 1] / violet_near[0, 0],
+        "no_year_near_a_greenhouse_only_pct": 100 * violet_near[0, 2] / violet_near[0, 0],
+        "picture_no_year_near_a_building_pct": 100 * violet_near[1, 1] / violet_near[1, 0],
+        "picture_no_year_near_a_greenhouse_only_pct": 100 * violet_near[1, 2] / violet_near[1, 0],
+        "picture_no_year_near_a_greenhouse_only_touching_a_removed_square_pct": 100 * violet_near[1, 3] / violet_near[1, 2],
         "land_beside_buildings_without_a_road_km2": gaps, "land_beside_buildings_marked_by_wsf_tracker_pct": 100 * gaps_marked / gaps}
     c = pd.Series(claims, name="value").rename_axis("what").round(1)
     c.to_csv(OUT / "datasets_page_claims.csv")

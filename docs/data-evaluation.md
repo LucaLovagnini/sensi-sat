@@ -1154,21 +1154,27 @@ What a producer says it maps and what its map holds are two questions, so each w
 
 **What their maps hold, on all the islands. measured**
 
-| dataset | ground of the surveyed greenhouses counted as built | paved road marked, up to 50 m from a building | paved road marked, away from buildings | land 100 m beside those roads |
-|---|---:|---:|---:|---:|
-| CORINE 2018 | 2.0 % | 61.1 % | 14.2 % | 3.4 % |
-| WSF Evolution | 9.4 % | 52.5 % | 7.6 % | 2.0 % |
-| Copernicus Imperviousness 2024 | 33.6 % | 80.6 % | 45.1 % | 0.8 % |
-| WSF Tracker | 65.3 % | 6.8 % | 0.2 % | 0.6 % |
-| Copernicus Impervious Built-Up 2024 | 6.7 % | 30.7 % | 0.6 % | 0.2 % |
-| GHSL 2020 | 14.7 % | – | – | – |
-| Cadastre | 0.3 % | 1.0 % | 0.0 % | 0.0 % |
+| dataset | ground of the surveyed greenhouses counted as built | paved road marked, up to 50 m from a building | paved road marked, away from buildings | the same, a square beside it counts too | the same, with small roads of unknown surface | land 100 m beside those roads |
+|---|---:|---:|---:|---:|---:|---:|
+| CORINE 2018 | 2.0 % | 61.1 % | 14.2 % | 15.1 % | 16.1 % | 3.4 % |
+| WSF Evolution | 9.4 % | 52.5 % | 7.6 % | 13.2 % | 8.5 % | 2.0 % |
+| Copernicus Imperviousness 2024 | 33.6 % | 80.6 % | 45.1 % | 55.1 % | 42.2 % | 0.8 % |
+| WSF Tracker | 65.3 % | 6.8 % | 0.2 % | 2.1 % | 0.4 % | 0.6 % |
+| Copernicus Impervious Built-Up 2024 | 6.7 % | 30.7 % | 0.6 % | 1.9 % | 1.0 % | 0.2 % |
+| GHSL 2020 | 14.7 % | – | – | – | – | – |
+| Cadastre | 0.3 % | 1.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % |
 
 The roads are the paved ones of OpenStreetMap outside tunnels: 5,508 km near buildings and 4,172
-km away from them. The last column is the same points moved 100 m to the side, where that leaves
-them away from every road, track and path. Near a building the figure says little about roads,
-because one square of 10 or 30 m holds the street and the house together. GHSL has no figure for
-roads: a cell 92 m wide with any building in it says nothing about the road that crosses it.
+km away from them. A main road counts as paved unless OpenStreetMap says otherwise. A small one
+(residential, service, unclassified or living street) counts only if it says that the road is
+paved. Another 1,807 km of small roads away from buildings have no surface there; the column
+"with small roads of unknown surface" counts them too. The page gives the column "away from
+buildings".
+
+The last column is the same points moved 100 m to the side, where that leaves them away from
+every road, track and path. Near a building the figure says little about roads, because one
+square of 10 or 30 m holds the street and the house together. GHSL has no figure for roads: a
+cell 92 m wide with any building in it says nothing about the road that crosses it.
 
 **What follows from it.**
 
@@ -1176,18 +1182,21 @@ roads: a cell 92 m wide with any building in it says nothing about the road that
    layers take their places from it, so they show buildings and part of the ground around them
    (31.4 % of the land beside a building that holds no building, road, track or path) and few streets. The page and the
    map said "often with their streets", which is true of WSF Evolution and not of the layers.
-2. **Copernicus Imperviousness misses more than half of the paved road away from buildings, above
-   all the narrow roads.** Where OpenStreetMap gives a width, it marks 13.8 % of the roads up to
+2. **Copernicus Imperviousness misses about half of the paved road away from buildings (it marks
+   45.1 %, or 55.1 % if a square beside the road counts too), above all the narrow roads.** Where OpenStreetMap gives a width, it marks 13.8 % of the roads up to
    4 m wide, 20.7 % of those from 4 to 6 m and 66.2 % of the wider ones (70, 58 and 7 km of road,
    none within 50 m of a motorway). The producer said the same of its 2018 edition, with squares of the same size: "with the
    resolution of 10m it is still not possible to cover all sealed areas. This is especially the
    case for smaller roads" ([user manual 2018](https://land.copernicus.eu/en/technical-library/hrl-imperviousness-2018-user-manual/@@download/file)).
-   Counting a road as marked when one of the squares around its middle is marked would give
-   about 55 %.
 3. **By its own definition Copernicus Impervious Built-Up counts permanent greenhouses, and here it
    marks few of them.** Section 6e reads the same fact from the other side.
 4. **Violet places in "Settlement extent to 2015"** are mostly places that WSF Evolution missed:
-   66.1 % of that land is more than one of its squares (30 m) from anything it marks.
+   66.1 % of that land is more than one of its squares (30 m) from anything it marks, and 77.4 %
+   is within 15 m of a registered building. The picture of Vecindario on the page is not typical:
+   there 42.3 % is, and 26.2 % lies beside a greenhouse with no building near. Nearly all of that
+   touches a square that we took out as a greenhouse (97.1 %): WSF Tracker marks a little more than
+   the plot in the crop survey, and the edge stays in our layer as a thin violet line. On all the
+   islands such land is 4.4 % of the violet.
 5. **Outlines without a year in the page's picture of the building layer.** Of the 11,318 buildings
    in it, 140 have no year. At the size of the page they make 74 spots, because outlines side by
    side look like one. Only 2 stand out, 4,522 and 3,385 m²; the next one has 683 m². Both are

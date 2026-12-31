@@ -223,7 +223,10 @@ M1 decided the data sources, using what M0 had measured. All of them are
 - **Decision M1.4 — WSF Evolution stays, as the "settlement including roads" layer**, even
   though the cadastre is primary, because **the cadastre has no roads**. This was
   verified by reading the raw INSPIRE feed. The two layers complement each other;
-  neither contains the other. Cited in `sensisat/datasets/cadastre.py`.
+  neither contains the other. Cited in `sensisat/datasets/cadastre.py`. *Measured later:*
+  WSF Evolution does mark streets in towns, but few roads outside them. The layer
+  made from it takes its places from WSF Tracker, which leaves most streets out
+  (`data-evaluation.md` §13).
 
 ## 4. Decided after the plan, and where each is recorded
 

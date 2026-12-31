@@ -1,8 +1,8 @@
-dataset,greenhouses_pct,roads_near_buildings_pct,roads_away_from_buildings_pct,land_beside_roads_away_pct
-CORINE 2018,2.0,61.1,14.2,3.4
-WSF Evolution,9.4,52.5,7.6,2.0
-Copernicus Imperviousness 2024,33.6,80.6,45.1,0.8
-WSF Tracker,65.3,6.8,0.2,0.6
-Copernicus Impervious Built-Up 2024,6.7,30.7,0.6,0.2
-GHSL 2020,14.7,,,
-Cadastre,0.3,1.0,0.0,0.0
+dataset,greenhouses_pct,roads_near_buildings_pct,roads_away_from_buildings_pct,roads_away_nearby_pct,roads_away_with_unknown_pct,land_beside_roads_away_pct
+CORINE 2018,2.0,61.1,14.2,15.1,16.1,3.4
+WSF Evolution,9.4,52.5,7.6,13.2,8.5,2.0
+Copernicus Imperviousness 2024,33.6,80.6,45.1,55.1,42.2,0.8
+WSF Tracker,65.3,6.8,0.2,2.1,0.4,0.6
+Copernicus Impervious Built-Up 2024,6.7,30.7,0.6,1.9,1.0,0.2
+GHSL 2020,14.7,,,,,
+Cadastre,0.3,1.0,0.0,0.0,0.0,0.0

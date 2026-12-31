@@ -188,6 +188,9 @@ HISTORICAL: dict[str, str] = {
     "8 %": "paved road away from buildings that WSF Evolution marks, 7.6 % (analysis 29)",
     "45 %": "the same for Copernicus Imperviousness, 45.1 % (analysis 29)",
     "0.2 %": "the same for WSF Tracker (analysis 29)",
+    "26 %": "violet land in the picture of the layer to 2015 that lies beside a greenhouse and no building, 26.2 %; "
+            "nearly all of it touches a square taken out as a greenhouse (analysis 29, datasets_page_claims.csv). "
+            "Measure it again when the picture is drawn again",
     "2 %": "ground of the surveyed greenhouses that CORINE calls artificial, 2.0 %; it calls 93.4 % farmland "
            "(analysis 29)",
     "9 %": "the same ground, marked by WSF Evolution, 9.4 % (analysis 29)",

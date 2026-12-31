@@ -85,6 +85,7 @@ td.layer a { overflow-wrap: normal; }
 .compare td:first-child { color: #fff; font-weight: 600; }
 .compare a { overflow-wrap: normal; }
 .compare .label { display: none; }
+.whole { white-space: nowrap; }
 td p { margin: 0 0 8px; }
 td p:last-child { margin-bottom: 0; }
 
@@ -201,12 +202,12 @@ footer {
 
   /* The datasets compared: "10 m" or "yes" alone says nothing, so each value has the name of its
      column in front (.label), which a wider screen does not show. */
-  .compare { min-width: 0; font-size: inherit; }
+  .compare { min-width: 0; }
   .compare thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .compare td:first-child { padding-bottom: 2px; font-size: 14.5px; }
   .compare td:nth-child(3) { color: inherit; }
-  .compare td:not(:first-child) { display: grid; grid-template-columns: min(9.5em, 42%) minmax(0, 1fr); gap: 0 10px; }
-  .compare .label { display: inline; color: var(--muted); }
+  .compare td:not(:first-child) { display: flow-root; padding-left: 9.5em; }
+  .compare .label { display: block; float: left; width: 9em; margin-left: -9.5em; color: var(--muted); }
 }
 
 /* Section numbers are rendered, not typed. The figure gate reads every digit in the

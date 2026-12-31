@@ -3,6 +3,7 @@ greenhouse_km2,63.3
 greenhouse_km2_that_corine_calls_farmland_pct,93.4
 paved_road_km_near_buildings,5507.8
 paved_road_km_away_from_buildings,4172.2
+small_road_km_of_unknown_surface_away_from_buildings,1806.7
 picture_buildings,11318.0
 picture_buildings_without_a_year,140.0
 picture_spots_without_a_year,74.0
@@ -11,5 +12,10 @@ picture_second_spot_m2,3385.0
 picture_third_spot_m2,683.0
 no_year_km2,82.1
 no_year_over_30m_from_wsf_evolution_pct,66.1
+no_year_near_a_building_pct,77.4
+no_year_near_a_greenhouse_only_pct,4.4
+picture_no_year_near_a_building_pct,42.3
+picture_no_year_near_a_greenhouse_only_pct,26.2
+picture_no_year_near_a_greenhouse_only_touching_a_removed_square_pct,97.1
 land_beside_buildings_without_a_road_km2,109.8
 land_beside_buildings_marked_by_wsf_tracker_pct,31.4
