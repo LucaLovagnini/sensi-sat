@@ -113,7 +113,8 @@ def wsf_agreement(spike_years: list[int]) -> pd.DataFrame:
                 continue
             mask = ~geometry_mask(sub.geometry, out_shape=evo.shape, transform=transform,
                                   invert=False)
-            seen = evo[mask & (evo > 0)]
+            # Signed: in the file's own unsigned numbers, 1993 - 1995 is 65534.
+            seen = evo[mask & (evo > 0)].astype("int32")
             if seen.size < 100:
                 continue
             rows.append({

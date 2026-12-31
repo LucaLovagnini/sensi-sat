@@ -84,6 +84,14 @@ def test_the_satellite_beside_the_register(register):
     assert more.row(run.said.split("mean by kind")[1], "control") == [100, 1.5]
 
 
+def test_seen_before_its_year_counts_as_near_too(register):
+    """Two years early is within three, as two years late is. Four is not."""
+    see(register, {plan.Patch(27, 69, 0, 225): 1993, plan.Patch(6, 27, 0, 225): 1990, plan.Patch(69, 90, 0, 225): 1996})
+    seen = more.run_main(register, SCRIPT).table("m0_cadastre_spike_vs_wsf.csv").set_index("year")
+    assert seen["offset_years"].to_dict() == {1995: -2, 1994: -4, 1996: 0}
+    assert seen["within_3_years_pct"].to_dict() == {1995: 100, 1994: 0, 1996: 100}
+
+
 def test_a_spike_is_not_the_control_of_another(register):
     agreement = more.load(SCRIPT).wsf_agreement
     see(register, {plan.Patch(6, 90, 0, 225): 1995})
