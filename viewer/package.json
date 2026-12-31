@@ -9,6 +9,7 @@
     "watch": "esbuild app.js --bundle --format=esm --target=es2022 --outfile=app.bundle.js --sourcemap --watch",
     "test": "node --test",
     "test:browser": "npm run build && node browser/run.mjs",
+    "check:site": "node browser/check-site.mjs",
     "coverage": "mcr -c mcr.config.mjs -- node --test"
   },
   "dependencies": {
