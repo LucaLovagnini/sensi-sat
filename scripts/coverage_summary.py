@@ -177,6 +177,9 @@ def main(argv: list[str] | None = None) -> int:
     print("\n".join(summary(measured)))
 
     if args.set_floor:
+        if empty := [NAMES[key] for key, one in measured.items() if not one["lines"][1]]:
+            print(f"\nNot set: the report of {' and of '.join(empty)} counts no line at all, so it measured nothing.")
+            return 1
         if MAP_FILES.exists():
             print("\nNot set: this copy has the map files, so more tests ran here than on GitHub, and the floor "
                   "would be too high for it. Run this in a fresh clone.")

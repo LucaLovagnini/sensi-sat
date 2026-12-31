@@ -238,8 +238,9 @@ These never had plan numbers. They are listed so that this file is the one index
 | 2026-09-24 | rasters on R2, the page on Workers Assets, no Worker script | `docs/design/scaling.md` §6 |
 | 2026-09-27 | every change reaches `main` through a pull request reviewed by CodeRabbit | CLAUDE.md "Review lifecycle" |
 | 2026-12-01 | the map opens on the newest year in the register, with its newest years marked as still filling in | issue #31, `sensisat/facts.py` |
-| 2026-12-02 | tests run on every pull request as a required check; coverage of all code is measured now, and a minimum per language is decided but not switched on yet | issue #42 and its plan comment |
+| 2026-12-02 | tests run on every pull request as a required check; coverage of all code is measured | issue #42 and its plan comment |
 | 2026-12-25 | the building layer has finer pixels than the others, cut from theirs, and one band | issue #86, `docs/pipeline.md` §1, `docs/viewer.md` §5 |
+| 2026-12-26 | the same check fails when the tests run a smaller share of the code than its floor, one for each language | issue #107, `coverage-floor.json`, CONTRIBUTING.md |
 | 2026-12-26 | the data has a version name, its day, given by the build; old versions stay online, and the script of the map keeps one name | issue #74, `docs/viewer.md` §7 |
 | 2026-12-22 | the layers stay under CC BY 4.0 although they are cut to OpenStreetMap outlines | `LICENSE-DATA.md`, issue #40 |
 | 2026-12-26 | the background map is IGN's grey map, under an open licence, and no longer Esri's, which retires; and Esri's "Satellite" button goes, because "Aerial" shows the same photographs. Decided by the owner, from pictures of both | issue #68, `docs/viewer.md` §12 |
