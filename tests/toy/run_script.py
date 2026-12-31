@@ -45,8 +45,12 @@ def runner(figures: Path, patch: pytest.MonkeyPatch) -> Callable[..., SimpleName
                 names = runpy.run_path(str(ROOT / "scripts" / script), run_name="__main__")
             except SystemExit as stop:                        # `raise SystemExit(main())`
                 if stop.code:
+                    print(said.getvalue(), file=sys.stderr)      # or the reason would be lost
                     raise
                 names = {}
+            except Exception:
+                print(said.getvalue(), file=sys.stderr)
+                raise
             finally:
                 forget_scripts(known)
         return SimpleNamespace(said=said.getvalue(), names=SimpleNamespace(**names),
