@@ -142,9 +142,12 @@ description of each layer), which is slower but never stale (CLAUDE.md #20).
 That sentence is shown on `settlement-era-a` only, the layer it was measured on.
 It used to appear on every timed layer, including the cadastre, where it is not
 true: there the same island and years give two maps that do not look alike
-(issue #30). The cadastre's own "added since" note says instead that some of what
-it colours is renovation: its year means "built or comprehensively rebuilt". The
-mode is not offered on the GHSL trend layer, whose map does not draw it, and every
+(issue #30). The cadastre's own "added since" note says instead that red
+does not mean the land was empty before: some of these buildings replaced an older one, and
+a rebuilt one takes a new year. Without it, a building under a red square in an old
+photograph looks like a mistake (issue #113). The panel does not
+repeat it in "State at year", where the list under the chart says that demolished buildings
+are missing. The mode is not offered on the GHSL trend layer, whose map does not draw it, and every
 layer opens in "State at year".
 
 **The round button plays the years**, and goes round again after the last one. While they play it
@@ -173,6 +176,26 @@ The room comes under the slider and Play, so it moves neither while a finger is 
 **Pressing Play scrolls the panel as far as the warning needs**, because on a low phone it is below the
 edge, but never so far that the year and the button are out of sight. The panel moves only once the finger
 is lifted. The button is then higher, so on those phones a second press on the same spot does not stop the years.
+
+**"Layer opacity", a slider under the background buttons, fades the coloured squares**, so that
+the photograph under them can be seen (issue #113). It is one rule for every layer and
+background: `strength()` in `app.js` turns it into the opacity of the layer, and whatever draws
+a layer must ask it. It reads nothing from the file and changes no number, and the legend keeps
+its full colours. Its lowest value, `min` in `index.html`, is not zero: a layer that is gone
+would seem to be missing. It is one lowest value for all the layers, and it is chosen for the
+photograph. The palest squares, such as ground that is hardly sealed, are close to invisible
+there, as they are pale at full strength too. The setting stays when the layer or the background
+changes. A link does not carry it, and opening one puts it back, so that whoever opens a link
+sees the colours of the legend. It is `hidden` in the page and `showLayer` shows it, so nobody
+can move it while nothing answers: before the data has come, without WebGL, or in the minutes
+after a release when a browser can have the new page and the script before it. The slider stands
+above the note about the photograph, whose length changes with the year: below it, Play would
+move it under the finger.
+
+The panel has no room to spare, and nothing may leave the screen for this slider: so "View" and
+"Period" stand beside their buttons, as on a phone, the space between the blocks is smaller, and
+where a finger can touch the screen the slider answers over a larger area than it takes. Measure
+the panel again before adding a line to it.
 
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented
@@ -1248,7 +1271,8 @@ link then gives the same number, by construction and not by luck. Ten views of t
 layer agreed in every year.
 
 **What a link does not carry.** The size of the screen, because it cannot be given to another one. The
-other mode's year, which is not on screen. Whether the note or the decades are open.
+other mode's year, which is not on screen. Whether the note or the decades are open. How far the
+squares are faded (§4).
 
 **A wrong link opens a map that works, and says so.** A year outside the layer goes to the nearest one.
 Anything else that cannot be read is left out: a place that is not on the Earth, or a layer that does not

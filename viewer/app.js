@@ -807,6 +807,20 @@ function extentOnScreen() {
 let dataLayer = null;
 
 /**
+ * How strongly the layer is drawn, from the slider under the backgrounds. Only the picture: the
+ * numbers and the legend never ask. An index.html older than this script has no slider.
+ */
+const strength = () => 0.92 * (el('fade')?.value ?? 100) / 100;
+function fadeLayer() {
+  const slider = el('fade');
+  // What a screen reader says: the bare number does not tell that it is a share.
+  slider?.setAttribute('aria-valuetext', `${slider.value} %`);
+  // After "Try again" the new picture lies over the one before until it is complete. For that
+  // moment faded squares look stronger than was asked.
+  for (const layer of [dataLayer, kept]) layer?.setOpacity(strength());
+}
+
+/**
  * Whether this browser can draw a layer. It takes WebGL, which draws with the graphics card, and
  * textures that hold numbers and not only colours. Without them the basemap still draws, and the
  * numbers, which are read and counted without WebGL, are the same.
@@ -932,6 +946,8 @@ async function showLayer(again = false) {
   // It can have been taken away for good, or be back.
   if (fresh || lost || picture() === 'lost') canDraw = hasWebGL();
   if (canDraw) couldDraw = true;
+  // Here, in the same step as the buttons over it, so that nothing below them moves twice.
+  if (el('fade-field')) el('fade-field').hidden = !canDraw;
   const drawn = again && !lost && picture() !== 'lost' && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
   if (fresh || !canDraw) beginReading();
   if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);
@@ -974,7 +990,7 @@ async function showLayer(again = false) {
   // of one file, and one can be left before it came and chosen again.
   source.setKey(`${entry.asset}#${++sources}`);
   const layer = new WebGLTileLayer({
-    source, style: {color: colourFor(state.layer), variables: variables()}, opacity: 0.92,
+    source, style: {color: colourFor(state.layer), variables: variables()}, opacity: strength(),
   });
 
   dataLayer = layer;
@@ -1638,7 +1654,7 @@ let arrangedFor = '';
  * On a small screen style.css decides where each block is drawn. But `order` moves only the
  * picture: the Tab key would still go to the basemap first, which a small screen shows last, and
  * a screen reader would reach the note about "Added since" before the year and the number. On a
- * low laptop that note comes after the legend, so that the number and its warning are in sight.
+ * low screen that note comes after the legend, so that the number and its warning are in sight.
  * It is empty on a layer without a slider, so it need not be hidden with #time-controls.
  * Not on every resize, because a control that moves loses the keyboard focus. When it does
  * move, it gets the focus back, and the panel scrolls to it if it is out of sight.
@@ -1940,6 +1956,9 @@ function openView(hash) {
       map.getView().setCenter([link.place.lon, link.place.lat]);
       map.getView().setZoom(link.place.zoom);
     } else goHome();
+    // A link shows the colours of its legend, also in a map where they were faded.
+    if (el('fade')) el('fade').value = 100;
+    fadeLayer();
     el('layer').value = link.layer;
     setLayer(link.layer, link);
     if (link.basemap !== activeBasemap()) setBasemap(link.basemap);
@@ -2008,6 +2027,8 @@ function init(catalog) {
   basemapBox.querySelectorAll('button').forEach((b) => {
     b.onclick = () => { setBasemap(b.dataset.base); noteView(); };
   });
+
+  if (el('fade')) el('fade').oninput = fadeLayer;
 
   layerSel.onchange = () => { setLayer(layerSel.value); noteView(); };
 

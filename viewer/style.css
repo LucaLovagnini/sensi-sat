@@ -48,7 +48,7 @@ select {
 #notes-toggle { display: none; }
 #layer-notes { display: contents; }
 @media (max-width: 760px), (max-height: 1079px) {
-  #panel { gap: 8px; padding-top: 14px; }
+  #panel { gap: 5px; padding-top: 14px; }
   #notes-toggle:not([hidden]) {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none;
     min-height: 32px; padding: 0 12px; text-align: left; font: inherit; font-size: 13px; cursor: pointer;
@@ -62,7 +62,7 @@ select {
   #notes-toggle:not([hidden])[aria-expanded=false] + #layer-notes { display: none; }
 }
 
-#period-control[hidden] { display: none; }
+#period-control[hidden], #fade-field[hidden] { display: none; }
 
 .modes { display: flex; gap: 6px; }
 .modes-wrap { flex-wrap: wrap; }
@@ -72,6 +72,18 @@ select {
   border-radius: 7px; padding: 7px 6px; font: inherit; font-size: 12.5px; cursor: pointer;
 }
 .modes button.on { background: var(--accent); color: #12181f; border-color: var(--accent); font-weight: 600; }
+
+/* Less room at the sides, or "Aerial by year" takes a second line when it is chosen, in bold. */
+#basemaps button { padding: 7px 3px; }
+
+/* Their names beside them, not above: that line is the room of the slider that fades the layer. */
+#view-field, #period-control { flex-direction: row; align-items: center; }
+#view-field > span, #period-control > span { flex: 0 0 48px; }
+#view-field .modes, #period-control .modes { flex: 1; min-width: 0; }
+
+/* How strongly the layer is drawn: one line, the name beside its slider. */
+#fade-field { flex-flow: row wrap; align-items: center; gap: 0 10px; }
+#fade { flex: 1 1 100px; min-width: 0; margin: 0; }
 
 .year-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .slider { flex: 0 0 100%; }
@@ -283,6 +295,14 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   }
   .ticks { margin-top: -10px; pointer-events: none; }
 
+  /* Beside the map the panel is full. The slider that fades the layer takes only the room of
+     what is drawn, and answers the finger over 37 px: the rest lies over the gaps and the words
+     around it, which cover the last 7 px of its 44, and over no control. */
+  @media (min-width: 761px) and (min-height: 501px) {
+    #fade { margin: -5px 0 -11px; }
+    #fade-field > span { position: relative; top: 3px; }
+  }
+
   #growth summary { padding: 13px 0; }
   .attrib { font-size: 12px; }
   .attrib a { display: inline-block; padding: 13px 0; font-size: 13px; }
@@ -346,10 +366,10 @@ footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px;
   #basemap-field { order: 15; }
   footer { order: 16; }
 
-  /* The name of a control beside it, not above. */
-  #layer-field, #period-control, #view-field { flex-direction: row; align-items: center; }
-  #layer-field > span, #period-control > span, #view-field > span { flex: 0 0 48px; }
-  #layer-field select, #period-control .modes, #view-field .modes { flex: 1; min-width: 0; }
+  /* The name of the menu beside it too. */
+  #layer-field { flex-direction: row; align-items: center; }
+  #layer-field > span { flex: 0 0 48px; }
+  #layer-field select { flex: 1; min-width: 0; }
 
   #layer-notes { display: block; }     /* a box again, to have a place in the order */
 
