@@ -16,7 +16,9 @@ const AT_LEAST = 467;
 const countsForCoverage = newRun();
 const seen = {passed: 0, failed: 0, 'not run': []};
 const files = ['layout.browser.js', 'failures.browser.js', 'release.browser.js'].map((name) => fileURLToPath(new URL(name, import.meta.url)));
-const tests = run({files});
+// Two files at a time, each with a browser and a server of its own. Most of a test is waiting,
+// and recording what the pages run (coverage.mjs) had made the whole a sixth (17 %) slower.
+const tests = run({files, concurrency: 2});
 tests.on('test:fail', () => { seen.failed += 1; });
 tests.on('test:pass', ({name, skip, todo, details}) => {
   if (skip !== undefined || todo !== undefined) seen['not run'].push(name);
