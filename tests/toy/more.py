@@ -35,7 +35,6 @@ from . import make as plan
 GC = "Gran Canaria"
 TO_EUROPE = Transformer.from_crs("EPSG:4326", "EPSG:3035", always_xy=True)
 TO_METRES = Transformer.from_crs("EPSG:4326", "EPSG:32628", always_xy=True)
-TO_DEGREES = Transformer.from_crs("EPSG:32628", "EPSG:4326", always_xy=True)
 
 
 class _OneProcess:
