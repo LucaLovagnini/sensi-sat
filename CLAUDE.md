@@ -157,7 +157,7 @@ pytest && ruff check .          # M0 analysis scripts have relaxed layout rules
 ```
 
 ## Things that are easy to get wrong here
-<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py @ 2026-12-25 -->
+<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py @ 2026-12-31 -->
 
 These each cost real time to find. Read before touching the data code.
 
@@ -180,7 +180,7 @@ These each cost real time to find. Read before touching the data code.
    one against the other, and compare their growth only when both come from **one
    source**. Until 2026-12-24 this list said the gap "reverses" on Fuerteventura (+400 %
    extent vs +162 % surface, 1990→2015): that set WSF Evolution against GHSL. On the
-   cadastre alone it is +132.0 % vs +167.1 %, and surface grows faster on all four large
+   cadastre alone it is +135.8 % vs +167.1 %, and surface grows faster on all four large
    islands (analysis 22, on the 5 m layer). WSF Evolution's 1994 and 2000 jumps on Fuerteventura and
    Lanzarote are late detection, not building.
 4. **Every product means something different by "built".** Archipelago totals:
