@@ -9,6 +9,7 @@ one inside the repository is refused. Not seen: other programs that a test start
 
 from __future__ import annotations
 
+import errno
 import os
 import sys
 from contextlib import contextmanager
@@ -16,7 +17,12 @@ from contextlib import contextmanager
 from sensisat.config import ROOT
 
 _WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
-_CHANGES = {"os.rename": 2, "os.remove": 1, "os.rmdir": 1, "os.mkdir": 1, "os.truncate": 1, "os.link": 2, "os.symlink": 2}
+#: For each event, which of its arguments are paths that change, and where the open folder is that a
+#: relative one starts from (-1 there: the current folder). A link changes only the place it is put in.
+_CHANGES = {"os.remove": [(0, 1)], "os.rmdir": [(0, 1)], "os.mkdir": [(0, 2)], "os.truncate": [(0, None)],
+            "os.rename": [(0, 2), (1, 3)], "os.link": [(1, 3)], "os.symlink": [(1, 2)],
+            # It deletes by names inside open folders, which say nothing. This one says which folder.
+            "shutil.rmtree": [(0, 1)]}
 _state = {"on": False, "installed": False}
 
 
@@ -34,10 +40,12 @@ def _hook(event: str, args: tuple) -> None:
     if event == "open":
         paths = args[:1] if args[2] & _WRITES else ()
     else:
-        paths = args[:_CHANGES.get(event, 0)]
+        paths = [args[path] for path, folder in _CHANGES.get(event, ())
+                 if folder is None or args[folder] in (None, -1) or os.path.isabs(args[path])]
     for path in paths:
         if _refused(path):
-            raise PermissionError(f"a test on the toy archipelago would have changed {os.fsdecode(path)} ({event})")
+            raise PermissionError(errno.EPERM, f"a test on the toy archipelago would have changed it ({event})",
+                                  os.fsdecode(path))
 
 
 @contextmanager
