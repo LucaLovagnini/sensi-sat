@@ -1348,9 +1348,18 @@ function drawPointed() {
   const {min, max} = LAYERS[state.layer];
   if (!pointer.isConnected) el('growth-curve').append(pointer);
   pointer.hidden = pointed.year == null;
-  if (pointer.hidden) return;
-  pointer.style.setProperty('--at', `${100 * (pointed.year - min) / (max - min)}%`);
-  pointer.lastChild.textContent = pointed.year;
+  // Without one nothing is measured: this runs at every year that Play goes by.
+  let box = null;
+  if (!pointer.hidden) {
+    pointer.style.setProperty('--at', `${100 * (pointed.year - min) / (max - min)}%`);
+    pointer.lastChild.textContent = pointed.year;
+    box = pointer.lastChild.getBoundingClientRect();
+  }
+  // It takes the place of a year of the axis that it would touch.
+  for (const year of el('growth-years').children) {
+    const {left, right} = box ? year.getBoundingClientRect() : {};
+    year.style.visibility = box && left < box.right && right > box.left ? 'hidden' : '';
+  }
 }
 
 function renderGrowth(entry) {
@@ -1721,8 +1730,8 @@ function listenToChart() {
 
   plot.addEventListener('pointerdown', (event) => {
     tap = false;
-    if (!event.isPrimary) { letGo(); return; }       // two fingers enlarge the page
-    if (event.button !== 0) return;
+    // On a Mac, Ctrl and a click open the menu, as the right button does.
+    if (!event.isPrimary || event.button !== 0 || event.ctrlKey) return;
     pointed.mouse = event.pointerType === 'mouse';
     tap = !pointed.mouse;
     press = {id: event.pointerId, x: event.clientX, y: event.clientY, chooses: pointed.mouse};
@@ -1733,14 +1742,15 @@ function listenToChart() {
   });
   plot.addEventListener('pointermove', (event) => {
     if (!event.isPrimary) return;
-    // The button went up where nobody told us, in the menu that Ctrl and a click open on a Mac.
-    if (press && pointed.mouse && !event.buttons) letGo();
+    // A button or a pen that went up where nobody told us.
+    if (press && !event.buttons) letGo();
     if (press && !press.chooses) {
       const across = Math.abs(event.clientX - press.x), down = Math.abs(event.clientY - press.y);
       if (Math.max(across, down) < 8) return;        // no finger is quite still
       tap = false;
       if (down >= across) { letGo(); return; }
       press.chooses = true;
+      plot.setPointerCapture(event.pointerId);       // a pen is not held by itself, as a finger is
     }
     if (press) choose(event);
     else if (event.pointerType === 'mouse') { Object.assign(pointed, {year: yearUnder(event), mouse: true}); drawPointed(); }
@@ -1752,6 +1762,8 @@ function listenToChart() {
     Object.assign(pointed, {year: null, mouse: false});
     drawPointed();
   });
+  // Two fingers enlarge the page, wherever the second one comes down.
+  window.addEventListener('touchstart', (event) => { if (event.touches.length > 1) { tap = false; letGo(); } }, {passive: true});
   // A drag would mark the texts it goes over.
   plot.addEventListener('mousedown', (event) => event.preventDefault());
   // Safari can still begin to scroll when a finger that is choosing drifts up or down.

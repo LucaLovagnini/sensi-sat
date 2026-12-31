@@ -1048,18 +1048,19 @@ views (issue #105). It moves the slider and lets the slider do the rest (`slideT
 one way to change the year, and the map, the number and the address follow as they always did.
 
 - **A mouse chooses when its button goes down.** Before that, a dashed line and a year under the chart
-  say which year a click would choose. It covers a year of the axis that is under it.
+  say which year a click would choose. It takes the place of a year of the axis that it would touch.
 - **A finger chooses with a tap, or from when it has moved 8 px sideways.** Until then it may be
   about to scroll the panel, and a scroll must not change the year. The browser says what a tap is, with a
   `click`: a touch that only stops a panel that is still gliding is none. Up and down is left to the browser
-  (`touch-action: pan-y`), and so are two fingers, which enlarge the page. The year stays written under the
+  (`touch-action: pan-y`), and so are two fingers, which enlarge the page, also when only one is on the chart. The year stays written under the
   chart after a touch, because on a phone the large one is then above the edge of the panel.
 - **There are 54 px to touch**, the height of the chart, so nothing had to grow. On the two sides the place
   that answers is 14 px wider than the picture, or the first and the last year would be hard to touch. In
   Safari on a Mac the scroll bar can take that room on the right after a scroll.
-- **The chart stays under the finger.** A warning that comes or goes above it would push it away by up
+- **The chart stays under the finger, as far as the panel can scroll.** A warning that comes or goes above it would push it away by up
   to 113 px, twice its own height, and the next touch would land on something else. The panel is scrolled by
-  as much.
+  as much. It cannot be where the panel is at its top and a warning goes, or on a screen so high that
+  nothing scrolls. Then the chart moves once, by up to 113 px, and the next press is somewhere else.
 - **Play goes on from the year that is chosen**, as it does after the slider. While the chart is held the years wait,
   so that they do not run away from under a finger that is still. Let go on a round year, it waits there
   the whole 1.5 s.

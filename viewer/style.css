@@ -150,7 +150,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 /* It chooses the year (listenToChart in app.js). A finger that moves up or down scrolls the panel.
    The box that answers is wider than the picture, so that its first and last year are easy to
    touch, and nothing drawn in it is in the way: a line that is drawn again would lose the finger. */
-.plot { cursor: pointer; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.plot { cursor: pointer; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; }
 .plot::before { content: ""; position: absolute; top: 0; bottom: 0; left: -14px; right: -14px; }
 .plot > * { pointer-events: none; }
 /* The year under the finger or the mouse. */
@@ -158,7 +159,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 #growth-pointed { position: absolute; top: 0; bottom: 0; left: 0; right: 0; pointer-events: none; font-size: 11px; line-height: 15px; }
 #growth-pointed[hidden] { display: none; }
 #growth-pointed i { position: absolute; top: 0; left: var(--at); height: 54px; border-left: 1px dashed var(--text); }
-#growth-pointed span { position: absolute; bottom: 0; left: clamp(1.4em, var(--at), 100% - 1.4em); transform: translateX(-50%); padding: 0 4px; background: var(--panel); }
+#growth-pointed span { position: absolute; bottom: 0; left: clamp(1.4em, var(--at), 100% - 1.4em); transform: translateX(-50%); padding: 0 4px; }
 .plot path { fill: none; vector-effect: non-scaling-stroke; }
 .plot .until { fill: rgba(255, 178, 0, .38); }       /* the colours of the map in each view */
 .plot .since { fill: rgba(255, 90, 60, .5); }

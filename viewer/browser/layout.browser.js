@@ -1456,6 +1456,16 @@ const onChart = async (page, year) => {
 const LAST = 2026;
 const chosen = async (page) => Number(await page.locator('#year-out').innerText());
 const written = (page) => page.locator('#growth-pointed').innerText();
+/** Tell the chart of a pointer that the browser does not have. */
+const tellPointer = (page, pointerType, events) => page.evaluate(([kind, all]) => {
+  const plot = document.querySelector('#growth .plot');
+  plot.setPointerCapture = (id) => { window.captured = id; };       // the browser's own refuses it
+  for (const [type, [x, y], buttons = type === 'pointerup' ? 0 : 1] of all) {
+    plot.dispatchEvent(new PointerEvent(type, {clientX: x, clientY: y, pointerId: 7, pointerType: kind, isPrimary: true,
+                                               bubbles: true, cancelable: true, buttons, button: type === 'pointermove' ? -1 : 0}));
+  }
+  delete plot.setPointerCapture;
+}, [pointerType, events]);
 /**
  * A finger that goes through these points. In Chromium it is the browser's own, so it scrolls what
  * a finger scrolls. The other engines have none for a test: there it is what they would tell the
@@ -1471,12 +1481,7 @@ const fingerDown = async (page, points, {scrolls = false} = {}) => {
     }
     return async () => { await send('touchEnd', []); await page.waitForTimeout(100); };
   }
-  const tell = (events) => page.evaluate((all) => {
-    for (const [type, [x, y]] of all) {
-      document.querySelector('#growth .plot').dispatchEvent(new PointerEvent(type, {clientX: x, clientY: y, pointerId: 7,
-        pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, button: type === 'pointermove' ? -1 : 0}));
-    }
-  }, events);
+  const tell = (events) => tellPointer(page, 'touch', events);
   await tell(points.map((point, i) => [i ? 'pointermove' : 'pointerdown', point]));
   return () => tell([[scrolls ? 'pointercancel' : 'pointerup', points[points.length - 1]]]);
 };
@@ -1516,6 +1521,8 @@ for (const [name, screen] of both({'a phone': PHONE, 'a small phone with wide le
       }
     }
     assert.deepEqual(await tooWide(page), []);
+    // Firefox does not know it, and washes nothing.
+    assert.match(await page.locator('#growth .plot').evaluate((e) => getComputedStyle(e).webkitTapHighlightColor ?? 'transparent'), /^(rgba\(0, 0, 0, 0\)|transparent)$/);
     if (screen.touch) {
       await slideTo(page, 1990);
       assert.equal(await page.locator('#growth-pointed').isVisible(), false, 'the year of the finger is still written');
@@ -1557,19 +1564,20 @@ for (const [name, screen] of both({'a desktop': DESKTOP, 'a laptop with a touch 
     assert.equal(await plot.evaluate((e) => getComputedStyle(e).cursor), 'pointer');
     assert.equal(await page.locator('#growth-pointed').count() && await page.locator('#growth-pointed').isVisible(), false);
     const height = await page.locator('#growth').evaluate((e) => e.getBoundingClientRect().height);
-    for (const year of [1900, 1903, 1952, 1974, 1998, 2024, LAST]) {
+    for (const year of [1900, 1903, 1946, 1952, 1974, 1995, 2004, 2024, LAST]) {
       await move(year);
       assert.equal(await written(page), String(year));
       assert.equal(await chosen(page), LAST, 'the mouse alone chose a year');
-      // It covers a year of the axis that is under it, and its letters stay inside the picture.
-      const [box, edge, behind] = await page.evaluate(() => {
-        const text = document.querySelector('#growth-pointed span'), letters = document.createRange();
-        letters.selectNodeContents(text);
-        return [letters, document.querySelector('#growth-curve')].map((e) => { const {left, right} = e.getBoundingClientRect(); return {left, right}; })
-          .concat(getComputedStyle(text).backgroundColor);
-      });
-      assert.ok(box.left >= edge.left - 0.5 && box.right <= edge.right + 0.5, `${year} is over the edge`);
-      assert.match(behind, /^rgb\(/, 'two years are written over each other');
+      // No two years are written over each other, or over the edge. The letters, without the room beside them.
+      const [boxes, edge] = await page.evaluate(() => [[...document.querySelectorAll('#growth-years span, #growth-pointed span')]
+        .filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => {
+          const letters = document.createRange();
+          letters.selectNodeContents(e);
+          const {left, right} = letters.getBoundingClientRect();
+          return [left, right];
+        }).sort((a, b) => a[0] - b[0]), document.querySelector('#growth-curve').getBoundingClientRect()]);
+      for (const [i, [left]] of boxes.entries()) assert.ok(i === 0 || left > boxes[i - 1][1], `at ${year}, years are written over each other`);
+      assert.ok(boxes[0][0] >= edge.left - 0.5 && boxes[boxes.length - 1][1] <= edge.right + 0.5, `${year} is over the edge`);
     }
     assert.equal(await page.locator('#growth').evaluate((e) => e.getBoundingClientRect().height), height, 'the chart grew');
 
@@ -1591,6 +1599,7 @@ for (const [name, screen] of both({'a desktop': DESKTOP, 'a laptop with a touch 
     assert.equal(await page.evaluate(() => String(getSelection())), '', 'the drag marked some text');
     await page.mouse.move(100, 100);
     assert.equal(await page.locator('#growth-pointed').isVisible(), false);
+    assert.equal(await page.locator('#growth-years span').evaluateAll((all) => all.every((e) => getComputedStyle(e).visibility === 'visible')), true);
     // The button can go up unseen, in a menu of the browser.
     await page.mouse.move(...await onChart(page, 1940));
     await page.locator('#growth .plot').evaluate((e) => {
@@ -1605,6 +1614,10 @@ for (const [name, screen] of both({'a desktop': DESKTOP, 'a laptop with a touch 
     assert.equal(await chosen(page), 1963, 'the chart is still held');
     // Another button is not a press.
     await page.mouse.click(...await onChart(page, 1960), {button: 'right'});
+    assert.equal(await chosen(page), 1963);
+    await page.keyboard.down('Control');       // on a Mac this opens the menu too
+    await page.mouse.click(...await onChart(page, 1950));
+    await page.keyboard.up('Control');
     assert.equal(await chosen(page), 1963);
   }));
 }
@@ -1627,7 +1640,7 @@ for (const [name, screen] of both({'a phone': PHONE, 'a small phone with wide le
       await page.locator('#growth .plot').evaluate((plot) => {
         const {left, top: y, width} = plot.getBoundingClientRect();
         for (const type of ['pointerdown', 'pointerup']) plot.dispatchEvent(new PointerEvent(type, {clientX: left + width / 2, clientY: y + 20,
-          pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true}));
+          pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true, buttons: type === 'pointerup' ? 0 : 1}));
       });
       assert.equal(await chosen(page), 1950, `${mode}: a touch that is no tap chose a year`);
 
@@ -1690,6 +1703,54 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     assert.equal(stopped, 1990);
     await page.waitForTimeout(500);
     assert.equal(await chosen(page), 1990);
+  }));
+}
+
+test('a pen that goes up beside the chart does not leave it held', () => openMap(DESKTOP, async (page) => {
+  const from = await onChart(page, 1990), to = await onChart(page, 1960), over = await onChart(page, 2010);
+  if (ENGINE === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    const pen = (type, [x, y], buttons) => cdp.send('Input.dispatchMouseEvent', {type, x, y, buttons, pointerType: 'pen',
+      button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1});
+    await pen('mousePressed', from, 1);
+    for (const point of path(from, to)) await pen('mouseMoved', point, 1);
+    assert.equal(await chosen(page), 1960);
+    await pen('mouseMoved', [to[0], to[1] - 90], 1);
+    await pen('mouseReleased', [to[0], to[1] - 90], 0);
+    for (const point of path(to, over)) await pen('mouseMoved', point, 0);
+    assert.equal(await chosen(page), 1960, 'the pen only hovers, and chose a year');
+  }
+  // The same as the browser would tell it: the chart asks to hold the pen, and lets go if it hears nothing of the lift.
+  await page.evaluate(() => { window.captured = null; });
+  await tellPointer(page, 'pen', [['pointerdown', from], ['pointermove', to]]);
+  assert.equal(await page.evaluate(() => window.captured), 7);
+  await tellPointer(page, 'pen', [['pointermove', over, 0]]);
+  assert.equal(await chosen(page), 1960);
+  await slideTo(page, 1985);
+  await page.locator('#play').evaluate((button) => button.click());
+  await playsTo(page, 1987, 2020);
+}));
+
+for (const [name, screen] of both({'a phone': PHONE})) {
+  test(`${name}: two fingers enlarge the page, and choose no year, also when only one is on the chart`, () => openMap(screen, async (page) => {
+    await slideTo(page, 2000);
+    const [x, y] = await onChart(page, 1980), {y: top} = await page.locator('#growth .plot').boundingBox();
+    const beside = [x + 60, top - 40];
+    // As the page is told: the second finger comes down on something else, and then the first one moves along the chart.
+    await tellPointer(page, 'touch', [['pointerdown', [x, y]]]);
+    await page.locator('#caption').evaluate((e) => e.dispatchEvent(Object.assign(new Event('touchstart', {bubbles: true}), {touches: [1, 2]})));
+    await tellPointer(page, 'touch', [['pointermove', [x - 60, y]], ['pointerup', [x - 60, y]]]);
+    assert.equal(await chosen(page), 2000);
+    if (ENGINE !== 'chromium') return;
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type, points) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: points.map(([px, py], id) => ({x: px, y: py, id}))});
+    await send('touchStart', [[x, y]]);
+    await send('touchStart', [[x, y], beside]);
+    for (let i = 1; i <= 12; i += 1) { await send('touchMove', [[x - 8 * i, y], [beside[0] + 8 * i, beside[1]]]); await page.waitForTimeout(20); }
+    await send('touchEnd', []);
+    await page.waitForTimeout(300);
+    assert.equal(await chosen(page), 2000, 'two fingers chose a year');
+    assert.ok(await page.evaluate(() => visualViewport.scale) > 1.2, 'the page is not enlarged');
   }));
 }
 
