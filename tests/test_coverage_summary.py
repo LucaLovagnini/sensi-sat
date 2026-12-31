@@ -7,6 +7,7 @@ overviews, an older and unrelated use of the word.)
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tomllib
 from fnmatch import fnmatch
@@ -193,6 +194,33 @@ def test_the_floor_is_not_set_where_more_tests_run_than_on_github(reports, tmp_p
     assert reports("--set-floor") == 1
     assert "more tests ran here than on GitHub" in capsys.readouterr().out
     assert not (tmp_path / "coverage-floor.json").exists()
+
+
+def test_the_floor_is_not_set_from_a_report_that_counted_nothing(reports, tmp_path, capsys):
+    """It ended in a division by zero."""
+    assert reports("--set-floor", on_map={"summary": {"lines": lines(0, 0), "branches": lines(0, 0)}, "files": []}) == 1
+    assert "the report of Map counts no line" in capsys.readouterr().out
+    assert not (tmp_path / "coverage-floor.json").exists()
+
+
+#: Comments that take code out of the count, for coverage.py and for the JavaScript tools.
+HIDING = re.compile(r"pragma:\s*no\s*(cover|branch)|(v8|c8|istanbul)\s+ignore|node:coverage\s+(disable|ignore)")
+#: Where one may stand, "file: the line", with the reason. None today.
+HIDDEN_ON_PURPOSE: dict[str, str] = {}
+
+
+@pytest.mark.parametrize("comment", ["def f():  # pragma: no cover", "#pragma:no cover", "/* v8 ignore next 3 */",
+                                     "/* c8 ignore start */", "/* istanbul ignore if */", "/* node:coverage disable */"])
+def test_a_comment_that_hides_code_is_recognised(comment):
+    assert HIDING.search(comment)
+
+
+def test_no_comment_hides_untested_code_from_the_floor():
+    """201 untested lines in a function marked "no cover" left the figure as it was, without a word."""
+    code = [*(ROOT / "sensisat").rglob("*.py"), *(ROOT / "scripts").glob("*.py"), *(ROOT / "viewer").glob("*.js")]
+    found = [f"{path.relative_to(ROOT)}: {line.strip()}" for path in code if not path.name.startswith("app.bundle")
+             for line in path.read_text().splitlines() if HIDING.search(line)]
+    assert len(code) > 60 and [place for place in found if place not in HIDDEN_ON_PURPOSE] == []
 
 
 def test_a_file_left_out_by_a_decision_is_not_counted():

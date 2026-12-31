@@ -492,3 +492,17 @@ def test_numbers_and_paths_of_every_kind_can_be_written_down():
 
     kinds = {1: np.float32(0.5), "path": Path("a/b"), "list": [np.int64(2), (np.uint8(3),)]}
     assert json.loads(json.dumps(catalog._jsonable(kinds))) == {"1": 0.5, "path": "a/b", "list": [2, [3]]}
+
+
+@pytest.mark.parametrize("installed, told", [(True, "9.9"), (False, "0.1.0")])
+def test_the_version_is_known_whether_or_not_the_package_is_installed(monkeypatch, installed, told):
+    """GitHub installs it and a plain copy does not. With only one of the two tested, the coverage
+    was two lines lower there, enough to be under its floor."""
+    from importlib import metadata
+
+    def version(name):
+        if not installed:
+            raise metadata.PackageNotFoundError(name)
+        return "9.9"
+    monkeypatch.setattr(metadata, "version", version)
+    assert catalog._version() == told

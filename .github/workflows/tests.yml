@@ -42,7 +42,7 @@ jobs:
   tests:                      # this job name is the status check branch protection can require
     runs-on: ubuntu-latest
     # A hung run stops here instead of occupying the runner for hours. Most of a run is the
-    # browser tests: with 408 of them it took 20 minutes, which was the limit before.
+    # browser tests: 467 of them took 24 minutes one file at a time (now two, viewer/browser/run.mjs).
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
