@@ -522,6 +522,36 @@ Cloudflare's servers can still give the old script. IGN's servers are not asked:
 where the background would be, so a background that does not come is not seen. Its own tests are in
 `viewer/browser/release.browser.js`.
 
+### The release that GitHub makes
+<!-- figures: .github/workflows/release.yml; .github/release/release.sh; external:GitHub Actions and Cloudflare Workers documentation read 2026-12-31 @ 2026-12-31 -->
+
+After every merge into `main`, `.github/workflows/release.yml` builds the pages, uploads them as a new
+version at a test address, https://test-sensisat.ensi-at.workers.dev, and tries them there in a browser with the real maps
+(issue #110). The data server answers that address too.
+
+| job | what it does | has the key |
+|---|---|---|
+| build | `publish.py --pages`; its files are the ones that are uploaded, tried and put live | no |
+| upload | `wrangler versions upload --preview-alias test`, which leaves sensisat.org as it is | yes |
+| try | `check:site` on the test address, which must serve exactly those files | no |
+| tests-passed | waits for the `tests` workflow of the same commit | no |
+| live | `wrangler versions deploy`, if this is still the newest commit on `main` | yes |
+| try-live | `check:site` on sensisat.org | no |
+| back | the version before, if the job above did not pass; the run is red | yes |
+
+**`GO_LIVE` in that file is the switch.** While it is `"off"`, the run ends after `try`, and going live stays by
+hand. With `"on"`, merging into `main` is publishing.
+
+**A change of the data** goes up by hand first (`upload_r2.py`, on the computer that built it). Then the pull request
+with the new name of the data version is merged. The other way round, `build` refuses, and nothing changes.
+
+**The key** is a secret of the GitHub environment `release`, which only `main` can use. The jobs that have it run
+wrangler, at one exact version (`.github/release/package-lock.json`), and `release.sh`. A pull request never starts this workflow.
+
+**Two trials** are in the list of "Run workflow", on the Actions page. "A broken map at the test address" must stop at
+`try`. "A failed check of sensisat.org" puts a good version live, also while the switch is off, then says that the check failed, and the
+version before must come back. Both runs end red: that is right.
+
 ### The version of the data
 <!-- figures: sensisat/data_version.py; scripts/publish.py; scripts/upload_r2.py; measured:the copy of version 2026-12-25 as publish.keep_version writes it, and the seven map files, 2026-12-26; list-price:the 10 GB that R2 stores for free, docs/design/scaling.md §6; measured:HEAD requests against data.sensisat.org, 2026-12-26; external:Cloudflare, "Gradual rollouts" of static assets, read 2026-12-26 @ 2026-12-26 -->
 
