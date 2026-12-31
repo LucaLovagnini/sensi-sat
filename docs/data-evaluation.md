@@ -146,7 +146,7 @@ polygon, WSF Evolution at 30 m reports 4.8× the extent that WSF 2015 reports at
 whole coarse pixel. **measured**
 
 ## 3. Extent vs surface: the direction of the gap depends on density (analysis 1)
-<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; data/processed/statistics/layers.json; scripts/analysis_22_extent_and_surface_one_source.py; docs/figures/data/m0_extent_surface_cadastre.csv; docs/figures/data/m0_wsf_first_seen.csv; docs/figures/data/m0_wsf_image_quality.csv; docs/figures/data/m0_extent_surface_cadastre_5m.csv; scripts/analysis_25_finer_building_pixels.py; docs/figures/data/m5_pixel_size_extent.csv @ 2026-12-25 -->
+<!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv; data/processed/statistics/layers.json; scripts/analysis_22_extent_and_surface_one_source.py; docs/figures/data/m0_extent_surface_cadastre.csv; docs/figures/data/m0_wsf_first_seen.csv; docs/figures/data/m0_wsf_image_quality.csv; docs/figures/data/m0_extent_surface_cadastre_5m.csv; docs/figures/data/m0_wsf_first_seen_5m.csv; scripts/analysis_25_finer_building_pixels.py; docs/figures/data/m5_pixel_size_extent.csv @ 2026-12-31 -->
 
 Growth 1990 → 2015, same island polygon, extent (WSF Evolution) vs surface (GHSL):
 
@@ -213,10 +213,31 @@ on the same 30 m pixels:
 *Measured again on 2026-12-25, when the layer went to 5 m pixels (issue #86):* the same
 script now gives +132.0 % and +167.1 % for Fuerteventura, +63.3 % and +78.8 % for
 Lanzarote, +37.6 % and +58.8 % for Gran Canaria, +53.9 % and +72.2 % for Tenerife, and
-on no island does the faster of the two change (`m0_extent_surface_cadastre_5m.csv`). Surface moved by less
+on no island does the faster of the two change. Surface moved by less
 than 1 percentage point. Extent moved more because finer pixels miss fewer of the squares a building
 only just enters, in both years; analysis 25 shows both versions sitting below the extent
 of the outlines themselves, and the finer one nearer.
+
+*Measured again on 2026-12-31 (issue #128):* both tables above counted too many squares, for
+two reasons. The squares were up to one pixel out of place (issue #69), and the function
+that asked whether a square holds a building also asked its neighbours, because two edges
+that are the same differ by a rounding error. Each square is now asked about its own 36
+pixels of 5 m and no others (`m0_extent_surface_cadastre_5m.csv`):
+
+| island | extent | surface |
+|---|---:|---:|
+| Tenerife | +55.0 % | +72.2 % |
+| Gran Canaria | +39.2 % | +58.8 % |
+| Fuerteventura | +135.8 % | +167.1 % |
+| Lanzarote | +66.5 % | +78.8 % |
+| La Palma | +51.4 % | +58.5 % |
+| La Gomera | +30.6 % | +42.4 % |
+| El Hierro | +57.8 % | +56.1 % |
+| La Graciosa | +38.2 % | +48.8 % |
+
+On the seven larger islands the 5 m extents of 1990 were 13 to 20 % too large. What the tables show does not
+change. Analysis 25, which counts whole pixels on our own grid, gives +136.6 % for Fuerteventura
+and +39.3 % for Gran Canaria.
 
 Surface grows faster on every island but El Hierro, where they are about equal. "Extent
 outruns surface where building is sparse" was an artefact, and the page no longer says it.
@@ -229,7 +250,8 @@ on Gran Canaria. The likely cause is the images: DLR's own Input Data Consistenc
 5.55 in 2000; on Lanzarote 1.15 in 1993 and 1.01 in 1999, then 3.03. It is not proof: the
 images of Gran Canaria and Tenerife were as poor and they show no step, because
 over 96 % of those pixels were already detected by 1990 there. (Pixels WSF Evolution never
-detects are in none of these shares.)
+detects are in none of these shares.) With the squares of issue #128 the two shares are 35.2 %
+and 34.5 % (`m0_wsf_first_seen_5m.csv`), and Gran Canaria's stays at 0.2 %.
 
 ## 4. The 1985 baseline (analysis 1)
 <!-- figures: scripts/analysis_01_totals.py; docs/figures/data/m0_totals.csv @ 2026-09-19 -->

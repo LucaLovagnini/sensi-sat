@@ -184,7 +184,7 @@ These each cost real time to find. Read before touching the data code.
    one against the other, and compare their growth only when both come from **one
    source**. Until 2026-12-24 this list said the gap "reverses" on Fuerteventura (+400 %
    extent vs +162 % surface, 1990→2015): that set WSF Evolution against GHSL. On the
-   cadastre alone it is +132.0 % vs +167.1 %, and surface grows faster on all four large
+   cadastre alone it is +135.8 % vs +167.1 %, and surface grows faster on all four large
    islands (analysis 22, on the 5 m layer). WSF Evolution's 1994 and 2000 jumps on Fuerteventura and
    Lanzarote are late detection, not building.
 4. **Every product means something different by "built".** Archipelago totals:

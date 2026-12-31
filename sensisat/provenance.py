@@ -37,12 +37,12 @@ HISTORICAL: dict[str, str] = {
     # Until 2026-12-24 the page set WSF Evolution's extent against GHSL's surface, and
     # read the difference between two products as sprawl (data-evaluation §3). On the 5 m
     # layer since 2026-12-25.
-    "132 %": "Fuerteventura extent growth 1990-2015, on 30 m squares (analysis 22, docs/figures/data/m0_extent_surface_cadastre_5m.csv)",
+    "136 %": "Fuerteventura extent growth 1990-2015, on 30 m squares (analysis 22, docs/figures/data/m0_extent_surface_cadastre_5m.csv)",
     "167 %": "Fuerteventura built-surface growth over the same years (analysis 22, same file)",
-    "38 %": "Gran Canaria extent growth 1990-2015 (analysis 22, same file)",
+    "39 %": "Gran Canaria extent growth 1990-2015 (analysis 22, same file)",
     "59 %": "Gran Canaria built-surface growth (analysis 22, same file)",
-    "63 %": "Lanzarote extent growth 1990-2015 (analysis 22, same file)",
-    "54 %": "Tenerife's extent growth 1990-2015 (analysis 22, same file)",
+    "66 %": "Lanzarote extent growth 1990-2015 (analysis 22, same file)",
+    "55 %": "Tenerife's extent growth 1990-2015 (analysis 22, same file)",
     "72 %": "Tenerife's built-surface growth 1990-2015 (analysis 22, same file)",
 
     # --- what the 5 m building layer does not draw ----------------------------
