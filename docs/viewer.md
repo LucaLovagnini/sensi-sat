@@ -168,8 +168,11 @@ Now the warning takes the room of its longest text the first time it is needed, 
 when Play is pressed, and keeps it until another layer is chosen. Not from the start: as the map opens,
 that room would push the legend out of sight on a low phone, and the chart on a laptop (§9). `style.css`
 draws that text unseen behind the one on show, so the room is right in every language, width and font.
-Pressing Play scrolls the panel as far as the warning needs, because on a low phone it is below the edge,
-but never so far that the year and the button are out of sight.
+The room comes under the slider and Play, so it moves neither while a finger is on it.
+
+**Pressing Play scrolls the panel as far as the warning needs**, because on a low phone it is below the
+edge, but never so far that the year and the button are out of sight. The panel moves only once the finger
+is lifted. The button is then higher, so on those phones a second press on the same spot does not stop the years.
 
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented
@@ -828,6 +831,8 @@ screen keeps the old order, with three changes:
   that note can be below the edge.
 - **The button is hidden until `app.js` can answer it.** Without the script, the note and the
   link in it are simply there.
+- **The warning about rounded years has no room as the map opens** (§4). With its empty lines from the
+  start, the legend would be out of sight at 360 × 640, and the curve at 1280 × 800.
 - **Warnings that depend on the year or the zoom are never folded.** When there is more below,
   the bottom edge of the panel is lighter on a small screen, because phones show no scroll bar.
 - **With forced colours** (high contrast, where the system replaces the colours of the page) the
@@ -995,7 +1000,8 @@ ends where the slider does, until the page is loaded again.
 
 **What moves when the map does.** The slider, the number and the legend never do. The chart moves
 only when a warning comes or goes above it: the one about a zoomed-out picture, or, in "Added
-since", the one about recent buildings, from 2014 to 2023. The warnings matter more. It has a fixed height,
+since", the one about recent buildings, from 2014 to 2023. It also moves down once, the first time that the warning about
+rounded years needs its room (§4), and then stays there. The warnings matter more. It has a fixed height,
 and on every layer, with a chart or without, the number's caption keeps room for the most lines it
 needs: three, or four in Spanish on "Zonas construidas, 2016 →" and the GHSL layer. On a screen up
 to 350 px wide or 500 px high only this layer keeps room, four lines, for its chart. With no building in view there is no chart.

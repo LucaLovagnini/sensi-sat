@@ -1376,6 +1376,43 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   }));
 }
 
+for (const [name, screen] of both({'a phone': PHONE, 'a small phone with wide letters': WIDE_SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE,
+                                    'a desktop': DESKTOP, 'a low laptop': LOW_LAPTOP})) {
+  test(`${name}: the room of the warning comes without moving the slider or Play from under the finger`, () => openMap(screen, async (page) => {
+    const tops = () => page.evaluate(() => ['#year', '#play'].map((q) => document.querySelector(q).getBoundingClientRect().top));
+    const room = () => page.locator('#precision-note').evaluate((e) => e.getBoundingClientRect().height);
+    const middle = async (selector, part = 0.5) => { const {x, y, width, height} = await page.locator(selector).boundingBox(); return [x + width * part, y + height / 2]; };
+    // Another layer and back: the room is gone, and comes again.
+    const anew = async () => { await chooseLayer(page, 'settlement-era-a'); await chooseLayer(page, 'buildings-dated'); assert.equal(await room(), 0); };
+    // The slider is held, and pulled to the years with a warning and back, with the panel at its top and scrolled.
+    for (const scrolled of [false, true]) {
+      await anew();
+      await page.locator('#panel').evaluate((panel, to) => { panel.scrollTop = to ? panel.scrollTop + document.querySelector('.year-row').getBoundingClientRect().top - panel.getBoundingClientRect().top - 10 : 0; }, scrolled);
+      const before = await tops();
+      await page.mouse.move(...await middle('#year', 0.97));      // on its knob, or Safari does not pull it
+      await page.mouse.down();
+      for (const part of [0.7, 0.5, 0.3, 0.6, 0.9]) {
+        await page.mouse.move(...await middle('#year', part));
+        assert.deepEqual(await tops(), before, `${part} of the slider`);
+      }
+      await page.mouse.up();
+      assert.ok(await room() > 0 && await chosen(page) > 1980, 'the room did not come, or went again');
+    }
+    // Play: nothing moves while the finger is down.
+    await anew();
+    await page.locator('#play').scrollIntoViewIfNeeded();
+    const before = await tops();
+    await page.mouse.move(...await middle('#play'));
+    await page.mouse.down();
+    assert.deepEqual(await tops(), before, 'as the finger comes down');
+    await page.mouse.up();
+    assert.ok(await room() > 0);
+    // Then the warning is brought into sight, which moves them only where it was below the edge.
+    if (screen.height >= LOW_LAPTOP.height) assert.deepEqual(await tops(), before, 'after the press');
+    assert.deepEqual(await hidden(page, ['#play', '#year-out', '#precision-note']), []);
+  }));
+}
+
 for (const [name, media, animation] of [['usually', {reducedMotion: 'no-preference'}, 'light-up'],
                                         ['for a visitor who wants less movement', {reducedMotion: 'reduce'}, 'none'],
                                         ['with forced colours', {reducedMotion: 'no-preference', forcedColors: 'active'}, 'light-up']]) {

@@ -110,7 +110,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .seam { margin: 0; font-size: 12px; color: var(--seam); }
 .seam:empty { display: none; }
 
-#legend { display: flex; flex-direction: column; gap: 6px; }
+/* Digits of one width, or a line with the year breaks in one year and not in the next. */
+#legend { display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; }
 .key { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
 /* Spanish needs more words: a little smaller, and the lines of one colour closer together. */
 :lang(es) .key { font-size: 12px; line-height: 1.25; }
