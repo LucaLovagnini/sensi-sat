@@ -43,6 +43,15 @@ def _our_modules() -> list:
             if (file := getattr(m, "__file__", None)) and any(Path(file).is_relative_to(f) for f in folders)]
 
 
+def clear_caches() -> None:
+    """Forget what functions of ours remember (`functools.cache`): the real islands before a
+    test on the toy, and the toy's after it."""
+    for module in _our_modules():
+        for value in list(vars(module).values()):
+            if callable(getattr(value, "cache_clear", None)) and getattr(value, "__module__", None) == module.__name__:
+                value.cache_clear()
+
+
 def install(made: Toy, folder: Path, patch: pytest.MonkeyPatch) -> SimpleNamespace:
     """A copy of the toy in `folder`, and the package working on it and on nothing else.
 
@@ -77,7 +86,7 @@ def install(made: Toy, folder: Path, patch: pytest.MonkeyPatch) -> SimpleNamespa
 
     patch.setattr(cadastre, "RECORD", data / "accepted.json")       # the real one is in git
     patch.setattr(wsf_tracker, "VALUES_SHA256", made.checksums)
-    wsf_tracker._island.cache_clear()
+    clear_caches()
     clock = Clock()
     patch.setattr(zones, "time", clock)
     patch.setitem(zones._LAST_CALL, "t", 0.0)
