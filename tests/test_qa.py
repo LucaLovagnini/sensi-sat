@@ -509,3 +509,101 @@ def test_the_mark_of_the_island_files_is_not_published(tmp_path, tiny_transform)
     assert written[0].read_bytes() == written[1].read_bytes()
     with rasterio.open(written[1]) as src:
         assert src.tags()["sensisat_layer"] == "x"
+
+
+# ---------------------------------------------------------------------------
+# Checks that have nothing to look at, or cannot look (CLAUDE.md #11)
+# ---------------------------------------------------------------------------
+
+def test_a_check_with_nothing_to_measure_is_skipped_and_says_why():
+    nothing = np.zeros((4, 4), "uint8")
+    gates = {"no reference": qa.totals_in_band("loss-events", "Gran Canaria", 1.0),
+             "no island": qa.totals_in_band("buildings-dated", "Madeira", 1.0),
+             "no year": qa.growth_only("x", "Tenerife", nothing),
+             "nothing built": qa.loss_rate("loss-events", "Tenerife", 0.0, 0.0, 3),
+             "neither map": qa.agreement("x", "Tenerife", nothing, nothing)}
+    assert {name: gate.skipped for name, gate in gates.items()} == dict.fromkeys(gates, True)
+    assert qa.summarise(list(gates.values())) == (0, 0, 5)
+
+
+def test_the_reference_table_can_be_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(qa, "CORINE_TABLE", tmp_path / "gone.csv")
+    assert qa.totals_in_band("buildings-dated", "Gran Canaria", 34.1).skipped
+
+
+def test_one_layer_alone_has_no_other_to_line_up_with():
+    assert qa.grid_alignment("Tenerife", {"settlement-era-b": (None, (2, 2))}) == []
+
+
+def test_a_file_that_is_no_raster_is_not_a_valid_cog(tmp_path):
+    """A COG is a GeoTIFF laid out so that a browser can read a part of it."""
+    (tmp_path / "gran-canaria.tif").write_text("not a map")
+    gate = qa.cog_valid(tmp_path / "gran-canaria.tif")
+    assert not gate.passed and not gate.skipped and gate.layer == "gran-canaria"
+
+
+def test_a_plain_geotiff_is_not_a_valid_cog(tmp_path, tiny_transform):
+    import rasterio
+
+    path = tmp_path / "plain.tif"
+    with rasterio.open(path, "w", driver="GTiff", height=1024, width=1024, count=1, dtype="uint8",
+                       crs="EPSG:4326", transform=tiny_transform) as dst:
+        dst.write(np.ones((1, 1024, 1024), "uint8"))
+    gate = qa.cog_valid(path, "x", "Tenerife")
+    assert not gate.passed and not gate.skipped and gate.detail
+
+
+def test_without_the_validator_the_layout_is_not_called_valid(tmp_path, tiny_transform, monkeypatch):
+    from sensisat.raster import write_cog
+
+    path = write_cog(tmp_path / "a.tif", np.ones((64, 64), "uint8"), tiny_transform, "EPSG:4326")
+
+    def missing(*args, **kwargs):
+        raise FileNotFoundError("rio")
+    monkeypatch.setattr(qa.subprocess, "run", missing)
+    assert qa.cog_valid(path).skipped
+
+
+@pytest.fixture
+def validator(monkeypatch):
+    """The STAC validator without its downloads (it fetches the schemas): it reports `says`.
+    STAC is the format of the catalogue that describes our files to other people's programs."""
+    from stac_validator import stac_validator
+
+    says: list[dict] = []
+
+    class Fake:
+        def __init__(self, path, recursive):
+            assert recursive
+            self.message = []
+
+        def run(self):
+            self.message = says
+    monkeypatch.setattr(stac_validator, "StacValidate", Fake)
+    return says
+
+
+def test_one_invalid_object_fails_the_catalogue_and_is_named(validator, tmp_path):
+    validator += [{"id": "sensisat", "valid_stac": True}, {"id": "loss-events", "valid_stac": True}]
+    assert qa.stac_valid(tmp_path / "catalog.json").passed
+    validator[1] = {"id": "loss-events", "valid_stac": False, "error_message": "'license' is required"}
+    gate = qa.stac_valid(tmp_path / "catalog.json")
+    assert not gate.passed and gate.value == 2 and "loss-events: 'license' is required" in gate.detail
+
+
+def test_a_catalogue_of_which_nothing_was_checked_is_not_valid(validator, tmp_path):
+    """The validator that answers with an empty list has looked at no object, and that passed."""
+    gate = qa.stac_valid(tmp_path / "catalog.json")
+    assert not gate.passed and not gate.skipped
+
+
+def test_a_catalogue_without_a_single_file_does_not_resolve(tmp_path):
+    """Every one of no files was there, so an empty catalogue passed."""
+    import pystac
+
+    empty = pystac.Catalog("sensisat", "nothing in it")
+    empty.normalize_and_save(str(tmp_path / "out"), pystac.CatalogType.SELF_CONTAINED)
+    gate = qa.assets_resolve(tmp_path / "out" / "catalog.json")
+    assert not gate.passed and not gate.skipped
+    unreadable = qa.assets_resolve(tmp_path / "gone" / "catalog.json")
+    assert not unreadable.passed and unreadable.expected == "catalogue readable"
