@@ -8,20 +8,26 @@ test adds to its own copy of the files, and never to the shared ones.
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
+import importlib.util
 import io
 import json
 import re
 import zipfile
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import geopandas as gpd
 import numpy as np
+import pandas as pd
 import pytest
 import rasterio
 from affine import Affine
 from pyproj import Transformer
 from shapely.geometry import Polygon, box, mapping
 from shapely.ops import transform as project
+
+from sensisat.config import ROOT
 
 from . import make as plan
 
@@ -52,6 +58,23 @@ def one_process(patch: pytest.MonkeyPatch) -> None:
 
 
 _NUMBER = r"[-+]?\d[\d,]*\.?\d*"
+
+
+def load(script: str) -> ModuleType:
+    """A script of `scripts/` as a module that nobody started, to call its functions one by one. It
+    is read again each time, so what it takes from the package is the toy's."""
+    spec = importlib.util.spec_from_file_location(script.removesuffix(".py"), ROOT / "scripts" / script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def run_main(toy, script: str) -> SimpleNamespace:
+    """`toy.run` for a script that ends in `raise SystemExit(main())`, which would end the test."""
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        assert load(script).main() == 0
+    return SimpleNamespace(said=said.getvalue(), table=lambda name: pd.read_csv(toy.figures / "data" / name))
 
 
 def after(text: str, *labels: str) -> list[float]:
