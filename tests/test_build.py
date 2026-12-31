@@ -402,7 +402,7 @@ def test_the_move_into_place_is_finished_after_an_interruption(earlier, monkeypa
 
     if by == "a release":
         monkeypatch.setattr(publish, "PROCESSED", earlier.folder)
-        monkeypatch.setattr(publish, "assemble", lambda budget: 0)
+        monkeypatch.setattr(publish, "assemble", lambda budget, pages: 0)
         monkeypatch.setattr(sys, "argv", ["publish.py"])
         assert publish.main() == 0
     else:

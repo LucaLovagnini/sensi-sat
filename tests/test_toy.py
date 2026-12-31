@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import importlib
 import pkgutil
+import sys
 from pathlib import Path
 
 import pytest
 import requests
 from toy import make as plan
+from toy.run_script import forget_scripts
 
 import sensisat
 from sensisat import config, grid
@@ -22,6 +24,15 @@ def test_nothing_in_the_package_still_points_at_the_real_data(toy, tmp_path):
     assert [p for p in paths if any(p[2].is_relative_to(folder) for folder in real)] == []
     assert len([p for p in paths if p[2].is_relative_to(tmp_path)]) >= 15
     assert list(config.ISLAND_BBOX) == ["Gran Canaria", "Lanzarote", "La Graciosa"]
+
+
+def test_a_script_imported_on_the_toy_is_not_kept_for_the_next_test(toy, monkeypatch):
+    """m3_old_map keeps the maps it has drawn. The next test would have been given this one's."""
+    monkeypatch.syspath_prepend(config.ROOT / "scripts")
+    known = set(sys.modules) - {"m3_old_map"}
+    importlib.import_module("m3_old_map")
+    forget_scripts(known)
+    assert "m3_old_map" not in sys.modules and "sensisat.config" in sys.modules
 
 
 def test_a_server_that_was_not_planted_answers_404_and_reaches_nobody(toy):
