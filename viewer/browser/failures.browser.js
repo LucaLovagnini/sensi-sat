@@ -803,6 +803,52 @@ test('pieces that are never answered: trying again draws the map, and leaves no 
   assert.equal(openRequests(), 0);
 }));
 
+test('trying again stops what is being read without an error, and a real one is still reported', async () => {
+  // What the page reads is stopped at the two moments in which geotiff.js does not listen yet: while an
+  // older request of the same read has not ended, and before the turn of the other reads.
+  const read = (page, moment) => page.evaluate(async (when) => {
+    const {source} = window.sensisat.layer.getSource().sourceImagery_[0][0], real = window.fetch;
+    const pause = (ms) => new Promise((go) => { setTimeout(go, ms); });
+    const blocks = (...all) => source.fetch(all.map((n) => ({offset: n * source.blockSize, length: 10}))).then(() => 'read', () => 'failed');
+    const press = () => document.querySelector('#map-message button').click();
+    source.blockCache.clear();
+    let pressed = false;
+    window.fetch = (...request) => {
+      // By its place in the file: the count of the view can read too, at any moment.
+      const block = Number(/^bytes=(\d+)/.exec(request[1]?.headers?.Range)?.[1]) / source.blockSize;
+      if (when === 'before their turn') {
+        if (block === 0 && !pressed) { pressed = true; press(); }
+        return real(...request);
+      }
+      if (block === 2 && when === 'a real error') return Promise.reject(new TypeError('made up'));
+      return block === 0 ? real(...request).catch(async (error) => { await pause(100); throw error; }) : real(...request);
+    };
+    const reads = when === 'before their turn' ? [blocks(0), blocks(2), blocks(4)] : [blocks(0)];
+    if (when !== 'before their turn') { await pause(50); reads.push(blocks(0, 2)); await pause(50); press(); }
+    const ends = await Promise.all(reads);
+    window.fetch = real;
+    await pause(200);
+    return ends;
+  }, moment);
+  const visitAt = (moment) => visit(DESKTOP, RASTER, 'pass', async (page, files, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    await says(page, null);
+    await page.waitForFunction(() => !window.sensisat.map.getLoadingOrNotReady());
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.sensisat.layer.getSource().dispatchEvent({type: 'tileloaderror', tile: {getError: () => null}}));
+    await says(page, problems.part);
+    files.now = 'hold';
+    assert.ok((await read(page, moment)).every((end) => end === 'failed'), 'nothing was stopped, so this test sees nothing');
+    files.now = 'pass';
+    await press(page, DESKTOP);
+    await drawn(page, 'buildings-dated');
+    await says(page, null);
+  });
+  await visitAt('an older one goes on');
+  await visitAt('before their turn');
+  await assert.rejects(visitAt('a real error'), /uncaught: made up/);
+});
+
 test('a count that is no longer needed is stopped, even if the layer changes at that very moment', () => visitCached(async (page) => {
   await drawn(page, 'buildings-dated');
   const greenhouses = ({path}) => path === '/data/covered-agriculture.tif';

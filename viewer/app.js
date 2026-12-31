@@ -912,9 +912,17 @@ let wantedPieces = {};
 // Before `postrender` comes `moveend`, and what is done then has to know the new place.
 map.on(['moveend', 'postrender'], ({frameState}) => { if (frameState) wantedPieces = frameState.wantedTiles; });
 
+/**
+ * Why a request ends that we stop. Of some of its requests geotiff.js listens to the end only a
+ * moment later (`fetch` in its blockedsource.js), and one that is stopped in that moment is reported
+ * as an error that nobody caught. It is none: only this very object is left out, and no real error is.
+ */
+const STOPPED = new DOMException('', 'AbortError');
+window.addEventListener('unhandledrejection', (event) => { if (event.reason === STOPPED) event.preventDefault(); });
+
 function beginReading() {
   reading?.watch.end();                // first, so that stopping it is not taken for a failure
-  reading?.stop.abort();
+  reading?.stop.abort(STOPPED);
   scopeToken++;                        // nor a count that was reading the file
   lost = false;
   const say = (problem) => {

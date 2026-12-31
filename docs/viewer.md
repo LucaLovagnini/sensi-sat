@@ -1077,6 +1077,9 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
   cannot take the place of the year on the map: 1024 pieces can be on their way at once here, and not
   OpenLayers' own 16 (§12). If it ever could not ask for its pieces, that is said as slow too, and trying
   again stops them all.
+- **A request that we stop ends without a word** (`STOPPED` in `viewer/app.js`). geotiff.js listens to some of its
+  requests a moment after it has sent them, and one that is stopped in between was reported as an error that nobody caught.
+  Every stop carries one object of ours, and only what ends with that very object is left out. A real error is still reported.
 - **Trying again does not move the map.** A view opened from a link (§11) is there before any file is,
   and is still there when the file comes at last. What was drawn stays until the new picture is
   complete, so trying without a connection takes nothing away.
