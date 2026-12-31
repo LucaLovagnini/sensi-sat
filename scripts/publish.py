@@ -1,9 +1,8 @@
 """Assemble the deployable site into dist/ — everything a static host needs, nothing else.
 
     python scripts/publish.py            # build dist/
-    # dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets (you run this)
-    python scripts/upload_r2.py --allow-index && npx wrangler deploy
-    python scripts/publish.py --pages    # build dist/site/ alone, also without the map files
+    python scripts/upload_r2.py --allow-index    # dist/data/ -> R2 (you run this), before the merge
+    python scripts/publish.py --pages    # build dist/site/ alone, also without the map files: GitHub does
 
 Three things happen here that do not happen in `build.py`, and each exists for a
 reason measured in `docs/design/scaling.md`:
@@ -845,16 +844,16 @@ def finish(broken: list[str], budget_mib: float, pages: bool) -> int:
     print(f"\n  within the {budget_mib:.0f} MiB budget (G6)")
     if pages:
         print("\nThe pages alone: the data they read is online already, and is not in dist/.")
+        print("GitHub puts them live after each merge into main. By hand, only if it cannot:")
         print("  npx wrangler deploy")
     else:
-        print("\nDeploy in two steps, the second only if the first went well. The first sends only the files that")
-        print("changed. Do not skip it because no map did: the catalogue (collection.json, the items)")
-        print("and the statistics are published there too.")
-        print("  python scripts/upload_r2.py --allow-index \\\n    && npx wrangler deploy")
-        print("(dist/data/ -> R2, index.json last; then dist/site/ -> Workers Assets)")
+        print("\nUpload the data, then merge its pull request: GitHub puts the pages live (docs/viewer.md, section 7).")
+        print("This sends only the files that changed. Do not skip it because no map did: the catalogue")
+        print("(collection.json, the items) and the statistics are published there too.")
+        print("  python scripts/upload_r2.py --allow-index")
         print("Delete nothing from R2 for a release: pages already open, and copies of index.json")
         print("in browsers, still ask for the old files (scripts/prune_r2.py, KEPT).")
-    print("Then try the site in a browser: cd viewer && npm run check:site -- https://sensisat.org --files ../dist/site")
+    print("After the release, try the site in a browser: cd viewer && npm run check:site -- https://sensisat.org --files ../dist/site")
     return 0
 
 

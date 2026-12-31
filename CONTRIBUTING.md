@@ -114,6 +114,10 @@ every review thread is resolved. Resolve a thread only after replying to it: say
 what you fixed, or why the comment is wrong. Rejecting a comment with a reason is
 fine, but clicking it away is not.
 
+**Merging is publishing.** After a merge GitHub builds the pages, tries them at a test address, and puts them on
+sensisat.org if all is right (`docs/viewer.md` §7). So a pull request that must not be online yet is not merged.
+New data is uploaded before its pull request is merged.
+
 ## Licence
 
 Code is MIT (`LICENSE`); published data, documentation and the page are CC BY 4.0

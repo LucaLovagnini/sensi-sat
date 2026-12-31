@@ -1,5 +1,6 @@
-# After every merge into main: build the pages, put them at a test address, and try them there
-# in a real browser with the real maps (issue #110). docs/viewer.md §7 describes it.
+# Merging into main is publishing. After every merge: build the pages, put them at a test address,
+# try them there in a real browser with the real maps, and put them on sensisat.org if all is right
+# (issue #110). docs/viewer.md §7 describes it.
 #
 # sensisat.org changes only if GO_LIVE, below, is "on", or in the second trial. Otherwise the jobs
 # from "tests-passed" to "back" do not run.
@@ -40,7 +41,7 @@ permissions:
 env:
   # The one switch: "on", and every merge into main goes live by itself. "off", and it stops at
   # the test address.
-  GO_LIVE: "off"
+  GO_LIVE: "on"
   TEST_ADDRESS: https://test-sensisat.ensi-at.workers.dev
 
 concurrency:

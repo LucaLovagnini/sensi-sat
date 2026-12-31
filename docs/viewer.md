@@ -419,18 +419,24 @@ execution.
 <!-- figures: scripts/publish.py; viewer/app.js; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-31 -->
 
 Live, unannounced, at **`https://sensisat.org`** — deployed 2026-09-20, on that
-domain since 2026-09-24.
+domain since 2026-09-24. **The pages go live by themselves after a merge** ("The release that GitHub makes", below). New
+data is made and uploaded by hand, before the pull request with its new name is merged:
 
 ```bash
 python scripts/build.py --all     # produce the layers (--layer X for one)
-python scripts/publish.py         # bundle the JS, assemble dist/site and dist/data
-# dist/data/ -> R2 (sends only what changed), then dist/site/ -> Workers Assets, only if all of it went up
-python scripts/upload_r2.py --allow-index && npx wrangler deploy
+python scripts/publish.py         # check everything, assemble dist/site and dist/data
+python scripts/upload_r2.py --allow-index      # dist/data/ -> R2 (sends only what changed). Then merge
+```
+
+Only if GitHub cannot make the release, by hand, from `main`:
+
+```bash
+python scripts/publish.py --pages && npx wrangler deploy       # dist/site/ -> Workers Assets
 python scripts/verify_m4b.py      # every link on the page leads somewhere
 (cd viewer && npm run check:site -- https://sensisat.org --files ../dist/site)     # in a browser
 ```
 
-The last two come after the upload. The page links to the files of its version of the data, and before
+The last two come after the release. The page links to the files of its version of the data, and before
 the first upload of a version that address answers 404.
 
 If something is wrong once it is online: "Going back to the release before", below.
@@ -543,8 +549,8 @@ version at a test address, https://test-sensisat.ensi-at.workers.dev, and tries 
 | try-live | `check:site` on sensisat.org | no |
 | back | the version before, if the job above did not pass; the run is red | yes |
 
-**`GO_LIVE` in that file is the switch.** While it is `"off"`, the run ends after `try`, and going live stays by
-hand. With `"on"`, merging into `main` is publishing.
+**Merging into `main` is publishing**, since `GO_LIVE` in that file is `"on"`. With `"off"` the run ends after `try`, and
+going live is by hand, with the commands above.
 
 **A change of the data** goes up by hand first (`upload_r2.py`, on the computer that built it). Then the pull request
 with the new name of the data version is merged. The other way round, `build` refuses, and nothing changes.
