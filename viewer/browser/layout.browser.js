@@ -1637,11 +1637,8 @@ for (const [name, screen] of both({'a phone': PHONE, 'a small phone with wide le
       const {y: top, height} = await page.locator('#growth .plot').boundingBox();
       assert.ok(Math.abs(top + height / 2 - from[1]) <= 1.5, `the chart moved by ${top + height / 2 - from[1]}`);
       // A touch that only stops a panel that is still gliding: the browser sends no click.
-      await page.locator('#growth .plot').evaluate((plot) => {
-        const {left, top: y, width} = plot.getBoundingClientRect();
-        for (const type of ['pointerdown', 'pointerup']) plot.dispatchEvent(new PointerEvent(type, {clientX: left + width / 2, clientY: y + 20,
-          pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true, buttons: type === 'pointerup' ? 0 : 1}));
-      });
+      const still = await onChart(page, 1963);
+      await tellPointer(page, 'touch', [['pointerdown', still], ['pointerup', still]]);
       assert.equal(await chosen(page), 1950, `${mode}: a touch that is no tap chose a year`);
 
       // Up, and down: the year stays, also when the finger is not quite straight.
@@ -1729,11 +1726,22 @@ test('a pen that goes up beside the chart does not leave it held', () => openMap
     await pen('mouseReleased', [to[0], to[1] - 90], 0);
     for (const point of path(to, over)) await pen('mouseMoved', point, 0);
     assert.equal(await chosen(page), 1960, 'the pen only hovers, and chose a year');
+    // Off the chart by its lower edge before it has chosen anything. Play then waited for ever.
+    await slideTo(page, 1985);
+    await page.locator('#play').evaluate((button) => button.click());
+    const {y, height} = await page.locator('#growth .plot').boundingBox();
+    await pen('mousePressed', [from[0], y + height - 2], 1);
+    await pen('mouseMoved', [from[0], y + height + 3], 1);
+    await pen('mouseReleased', [from[0], y + height + 3], 0);
+    await playsTo(page, 1988, 2020);
+    await page.locator('#play').evaluate((button) => button.click());
+    await slideTo(page, 1960);
   }
   // The same as the browser would tell it: the chart asks to hold the pen, and lets go if it hears nothing of the lift.
   await page.evaluate(() => { window.captured = null; });
-  await tellPointer(page, 'pen', [['pointerdown', from], ['pointermove', to]]);
+  await tellPointer(page, 'pen', [['pointerdown', from]]);
   assert.equal(await page.evaluate(() => window.captured), 7);
+  await tellPointer(page, 'pen', [['pointermove', to]]);
   await tellPointer(page, 'pen', [['pointermove', over, 0]]);
   assert.equal(await chosen(page), 1960);
   await slideTo(page, 1985);

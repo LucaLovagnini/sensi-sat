@@ -1767,9 +1767,10 @@ function listenToChart() {
     tap = !pointed.mouse;
     press = {id: event.pointerId, x: event.clientX, y: event.clientY, chooses: pointed.mouse};
     if (state.playing) playOn();
-    if (!pointed.mouse) return;
-    plot.setPointerCapture(event.pointerId);         // it may leave the chart and go on, as a finger may
-    choose(event);
+    // It may leave the chart and go on, and the chart still hears that it goes up. A finger is held
+    // by itself, a mouse and a pen are not.
+    plot.setPointerCapture(event.pointerId);
+    if (pointed.mouse) choose(event);
   });
   plot.addEventListener('pointermove', (event) => {
     if (!event.isPrimary) return;
@@ -1783,7 +1784,6 @@ function listenToChart() {
       tap = false;
       if (down >= across) { letGo(); return; }
       press.chooses = true;
-      plot.setPointerCapture(event.pointerId);       // a pen is not held by itself, as a finger is
     }
     if (press) choose(event);
     else if (event.pointerType === 'mouse') { Object.assign(pointed, {year: yearUnder(event), mouse: true}); drawPointed(); }
