@@ -23,6 +23,7 @@ import rasterio  # noqa: E402
 
 from sensisat import encoding as enc  # noqa: E402
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED  # noqa: E402
+from sensisat.datasets.wsf_tracker import RELEASE  # noqa: E402
 from sensisat.layers import LAYERS  # noqa: E402
 from sensisat.raster import area_km2  # noqa: E402
 
@@ -35,6 +36,12 @@ def check(name: str, passed: bool, detail: str) -> None:
 
 
 AREAS = ["evo30", "wsf15", "trk_e1", "trk_e1_nogh"]
+#: Each published factor, and the two areas it divides. The last is the jump between the two
+#: settlement datasets that the public page gives as a range.
+FACTORS = {"definition_factor_raw": ("trk_e1", "wsf15"), "definition_factor_masked": ("trk_e1_nogh", "wsf15"),
+           "net_evo_to_tracker_masked": ("trk_e1_nogh", "evo30")}
+#: The second measurement of the release that the build uses, by analysis 28.
+AGAIN = FIGURES / "data" / f"seam_{RELEASE[-4:]}.csv"
 
 
 def seam_differences(seam: pd.DataFrame, again: pd.DataFrame) -> tuple[list[str], list[str]]:
@@ -46,9 +53,9 @@ def seam_differences(seam: pd.DataFrame, again: pd.DataFrame) -> tuple[list[str]
     is neither above nor below anything, counts as a difference.
     """
     off = []
-    for name, top in (("definition_factor_raw", "trk_e1"), ("definition_factor_masked", "trk_e1_nogh")):
-        want = again[top] / again["wsf15"]
-        allowed = 0.0051 + want * (0.0051 / again[top] + 0.0051 / again["wsf15"])
+    for name, (top, bottom) in FACTORS.items():
+        want = again[top] / again[bottom]
+        allowed = 0.0051 + want * (0.0051 / again[top] + 0.0051 / again[bottom])
         off += [f"{island}.{name}" for island in ISLAND_BBOX
                 if not abs(seam.loc[island, name] - want[island]) <= allowed[island]]
     return off, [f"{island}.{col}" for island in ISLAND_BBOX for col in AREAS
@@ -80,12 +87,12 @@ def main() -> int:
     # 3. and 4. The seam record agrees with a second measurement of the same release, made without
     # our readers (analysis 28). M0's own numbers belong to a release that no longer exists.
     seam = pd.DataFrame(json.loads((PROCESSED / "statistics" / "seam.json").read_text())).set_index("island")
-    again = pd.read_csv(FIGURES / "data" / "seam_2607.csv").set_index("island")
+    again = pd.read_csv(AGAIN).set_index("island")
     off, diffs = seam_differences(seam, again)
-    check("definition factors, before and after the greenhouse mask", not off,
-          f"{len(ISLAND_BBOX)} islands" + (f"; differs {off}" if off else " within the rounding"))
-    check("seam record agrees with a second measurement", not diffs,
-          f"{len(ISLAND_BBOX)} islands x {len(AREAS)} extents within 0.01 km2" + (f"; differs {diffs}" if diffs else ""))
+    check("seam factors, by a second measurement", not off,
+          f"differs {off}" if off else f"{len(ISLAND_BBOX)} islands x {len(FACTORS)} factors within the rounding")
+    check("seam areas, by a second measurement", not diffs,
+          f"differs {diffs}" if diffs else f"{len(ISLAND_BBOX)} islands x {len(AREAS)} extents within 0.01 km2")
 
     # 5. GHSL trend reproduces M0's 152.9 km2 for 2020.
     stats = json.loads((PROCESSED / "statistics" / "layers.json").read_text())

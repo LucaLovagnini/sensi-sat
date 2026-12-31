@@ -1063,9 +1063,9 @@ def test_the_map_the_page_and_the_form_name_the_layers_alike():
         url = f"https://data.sensisat.org/{layer}/{mosaic_file(layer)}"
         assert f'<td class="layer"><a href="{url}">{title}</a></td>' in page, layer
         assert f'pixel_meaning("{layer}")' in page, layer
-    # The page says that all the files share one name. It does not say which: that went out of date.
-    assert "All seven files\n  have the same name, so rename" in page
-    assert len({mosaic_file(layer) for layer in LAYERS}) == 1, "the page says that the files share one name"
+    # The page says that all the files share one name, if they do. It does not say which: that went out of date.
+    one_name = len({mosaic_file(layer) for layer in LAYERS}) == 1
+    assert ("All seven files\n  have the same name, so rename" in page) == one_name
     assert "<code>archipelago" not in page
 
     import yaml
@@ -1086,6 +1086,9 @@ def test_the_spanish_map_and_page_name_the_layers_alike():
         url = f"https://data.sensisat.org/{layer}/{mosaic_file(layer)}"
         assert f'<td class="layer"><a href="{url}">{title}</a></td>' in page, layer
         assert re.search(rf'<td class="layer" role="cell">{re.escape(title)}\s*<img src="\.\./pictures/{layer}\.png"', page), layer
+    one_name = len({mosaic_file(layer) for layer in LAYERS}) == 1
+    assert ("Los siete archivos\n  tienen el mismo nombre, así que cambie" in page) == one_name
+    assert "<code>archipelago" not in page
     # In the text a name can lose what stands in brackets, and nothing else.
     short = {re.sub(r" \([^)]*\)$", "", t) for t in titles.values()}
     named = {" ".join(n.split()) for n in re.findall(r"<em>([A-ZÁÉ][^<]*)</em>", page)}
@@ -1096,6 +1099,21 @@ def test_the_spanish_map_and_page_name_the_layers_alike():
     assert "La vista «Añadido desde»" in page and ">Añadido desde</button>" in menu
     glossary = (ROOT / "docs/spanish-glossary.md").read_text()
     assert all(f"| {title} |" in glossary for title in titles.values())
+
+
+def test_a_map_that_disagrees_with_its_statistics_is_named_with_a_command_that_works(tmp_path, monkeypatch, capsys):
+    """`--layer` is refused while other layers are of an earlier version, so --all is there too."""
+    import publish
+
+    from sensisat import qa
+    (tmp_path / "statistics").mkdir()
+    (tmp_path / "statistics" / "layers.json").write_text("{}")
+    monkeypatch.setattr(publish, "PROCESSED", tmp_path)
+    monkeypatch.setattr(qa, "mosaic_statistics", lambda path, name, *a: qa.Gate(
+        "statistics", name, "archipelago", name != "loss-events", 1.0, "the same"))
+    monkeypatch.setattr(qa, "same_places", lambda *a: qa.Gate("places", "settlement-era-a", "archipelago", True, 1.0, ""))
+    assert not publish.maps_are_right()
+    assert "build.py --layer loss-events --no-seam, or --all if" in capsys.readouterr().out
 
 
 def test_publish_stops_while_the_spanish_is_not_current(tmp_path, monkeypatch, capsys):

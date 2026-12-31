@@ -438,8 +438,11 @@ def accept_register(islands: list[str], named: list[str]) -> int:
     print(f"wrote {cadastre.RECORD}. No layer was built. Next:\n"
           "  1. in sensisat/layers.py, buildings-dated: set `read` to the day of this reading, and give\n"
           "     `mosaic_name` a new name, because browsers keep the old file under the old one\n"
-          "  2. python scripts/build.py --layer buildings-dated --no-seam\n"
-          "  3. commit all of it with the reason")
+          "  2. in viewer/about-the-data.html and viewer/es/about-the-data.html: link that name in the table of\n"
+          "     the files, and change the sentence that says that all seven files have the same name. Then\n"
+          "     python scripts/translation.py --check\n"
+          "  3. python scripts/build.py --layer buildings-dated --no-seam\n"
+          "  4. commit all of it with the reason")
     return 0
 
 
@@ -635,7 +638,8 @@ def run(args: argparse.Namespace) -> int:
     if args.catalog_only:
         # The catalogue is assembled from disk anyway (CLAUDE.md #15); this is that
         # step alone, for changes to what the catalogue SAYS about unchanged files.
-        if refuse_old_files(set()):
+        # A layer with statistics and no files would be left out of the catalogue, and every check would pass.
+        if refuse_old_files(set()) or refuse_missing_islands(list(layers.LAYERS), []):
             return 1
         stats = json.loads((STATS_DIR / "layers.json").read_text())
         # Mosaics first: every item's asset href names one, so assets-resolve would

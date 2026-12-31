@@ -156,7 +156,7 @@ def test_a_10_m_file_is_not_scored_as_the_new_map(monkeypatch, tmp_path):
     assert years.shape == (120, 80) and at.a == pytest.approx(PIXEL_DEG / 2)
 
     write_cog(path, np.ones(shape, "uint8"), transform, "EPSG:4326")
-    with pytest.raises(SystemExit, match="--layer buildings-dated"):
+    with pytest.raises(SystemExit, match="--layer buildings-dated --no-seam, or --all if"):
         rescore.new_map("La Graciosa", was)
 
     # The right size of pixel, half a 10 m pixel off.

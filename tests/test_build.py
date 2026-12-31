@@ -727,6 +727,7 @@ def test_a_new_reading_is_accepted_on_purpose(seam, monkeypatch, tmp_path, capsy
     assert _accept(monkeypatch, tmp_path, "38001", "38038") == 0
     out = capsys.readouterr().out
     assert "`read`" in out and "`mosaic_name`" in out and "build.py --layer buildings-dated" in out
+    assert "viewer/about-the-data.html and viewer/es/about-the-data.html" in out, "the page links the file by its name"
     assert json.loads(record.read_text()) == {"Tenerife": {code: _count(n) for code, n in now.items()},
                                               "La Palma": {"38037": _count(10)}}
     assert build.refuse_changed_register(["Tenerife"]) is False
@@ -844,6 +845,17 @@ def test_the_recorded_sizes_survive_a_run_without_every_raster(
     assert sizes.read_text() == "the release"
     assert ("INCOMPLETE: sizes.json was left alone, because 1 published raster(s) are not on disk "
             f"to be measured: {missing[0]}") in capsys.readouterr().out
+
+
+def test_a_catalogue_does_not_leave_out_a_layer_that_has_statistics(seam, monkeypatch, tmp_path, capsys):
+    """Its files are not here, so it had no entry, no file to check, and no check that failed."""
+    (tmp_path / "statistics" / "layers.json").write_text(json.dumps({"loss-events": {i: {} for i in ISLANDS}}))
+    _measure(monkeypatch)
+
+    def forbidden(*args):
+        raise AssertionError("a catalogue without the layer was written")
+    assert _run_main(monkeypatch, tmp_path, argv=["--catalog-only"], write_catalog=forbidden) == 1
+    assert "REFUSED: loss-events is one map of all its islands" in capsys.readouterr().out
 
 
 def _building_files(folder: Path, *, old: tuple[str, ...]) -> None:
