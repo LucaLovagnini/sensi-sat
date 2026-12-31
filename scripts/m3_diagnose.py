@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from m3_old_map import ten_metre_map  # noqa: E402
+from m3_score import reference_class  # noqa: E402
 
 from sensisat.config import PROCESSED  # noqa: E402
 
@@ -58,13 +59,6 @@ def _src(layer: str, island: str) -> rasterio.DatasetReader | None:
         path = PROCESSED / layer / f"{slug}.tif"
         _OPEN[key] = rasterio.open(path) if path.exists() else None
     return _OPEN[key]
-
-
-def reference_class(a: str | None, b: str | None) -> str | None:
-    if not a or not b or "unsure" in (a, b):
-        return None
-    return "built_before_2015" if a == "built" else (
-        "new_2015_2024" if b == "built" else "not_built")
 
 
 def nearest_built_m(lon: float, lat: float, island: str, half: int = 20) -> float | None:

@@ -67,6 +67,15 @@ def test_two_photographs_give_one_class_or_none(pair, holds):
     assert m3_score.reference_class(*pair) == (None if holds == "unsure" else holds)
 
 
+@pytest.mark.parametrize("stratum, answers", [
+    # built twice, only later, never, gone, unsure
+    ("built_before_2015", [True, False, False, False, None]), ("new_2015_2024", [False, True, False, False, None]),
+    ("not_built", [False, False, True, False, None]), ("undated", [True, True, False, False, None])])
+def test_one_rule_says_whether_the_photographs_bear_out_a_claim(stratum, answers):
+    pairs = [("built", "built"), ("not", "built"), ("not", "not"), ("built", "not"), ("unsure", "built")]
+    assert [m3_score.claim_holds(stratum, *pair) for pair in pairs] == answers
+
+
 def test_the_accuracy_of_a_table_worked_by_hand(score):
     """100 km2 in all, so a class's share is its area / 100.
 
