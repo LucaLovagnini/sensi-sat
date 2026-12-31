@@ -1193,13 +1193,13 @@ cell 92 m wide with any building in it says nothing about the road that crosses 
 4. **Violet places in "Settlement extent to 2015"** are mostly places that WSF Evolution missed:
    66.1 % of that land is more than one of its squares (30 m) from anything it marks, and 77.4 %
    is within 15 m of a registered building. The picture of Vecindario on the page is not typical:
-   there 42.3 % is, and 26.2 % lies beside a greenhouse with no building near. The other 31.5 % is
+   there 42.3 % is, and 26.2 % lies beside a greenhouse with no registered building near. The other 31.5 % is
    near neither, and we do not know what it is. Nearly all of the land beside a greenhouse
    touches a square of WSF Tracker's first map that we took out as a greenhouse (96.2 %). So it is
    probably the edge of the greenhouse: WSF Tracker marks a little more than the plot in the crop
    survey, and the rest stays in our layer as a thin violet line. That is not proven, because
    nobody looked at the places in a photograph. On all the islands the land beside a greenhouse
-   with no building near is 4.4 % of the violet.
+   with no registered building near is 4.4 % of the violet.
 5. **Outlines without a year in the page's picture of the building layer.** Of the 11,318 buildings
    in it, 140 have no year. At the size of the page they make 74 spots, because outlines side by
    side look like one. Only 2 stand out, 4,522 and 3,385 m²; the next one has 683 m². Both are
