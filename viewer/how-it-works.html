@@ -96,8 +96,8 @@
       <li><strong>The map in your browser.</strong> It downloads only the parts on the screen
       (<a href="#static">Section 3</a>) and measures the area that you are looking at
       (<a href="#counting">Section 4</a>).</li>
-      <li><strong>Other map servers.</strong> The background map comes from Esri. The aerial
-      photographs come from Esri and from IGN, Spain’s national mapping agency.</li>
+      <li><strong>Other map servers.</strong> The background map and the aerial photographs
+      come from IGN, Spain’s national mapping agency.</li>
     </ol>
     </div>
     <figcaption>Figure 1. The whole system, from the original datasets to your browser.</figcaption>
@@ -124,19 +124,19 @@
       5 m<br>13.3 MiB
       <!--[[[end]]]--></td></tr>
       <tr><td><p><strong>Settlement extent to 2015</strong></p><p>WSF Evolution and WSF Tracker, two satellite datasets</p></td><td>Take the places from WSF Tracker, and the year of each place from WSF Evolution. If it has none, the year stays unknown.</td><td class="num"><!--[[[cog cog.out(f.square_size("settlement-era-a") + "<br>" + km2(f.size_mib("settlement-era-a"), 1) + " MiB") ]]]-->
-      10 m<br>6.6 MiB
+      10 m<br>6.5 MiB
       <!--[[[end]]]--></td></tr>
       <tr><td><p><strong>Settlement extent 2016 →</strong></p><p>WSF Tracker</p></td><td>Keep the half-year in which each place first appears.</td><td class="num"><!--[[[cog cog.out(f.square_size("settlement-era-b") + "<br>" + km2(f.size_mib("settlement-era-b"), 1) + " MiB") ]]]-->
-      10 m<br>4.7 MiB
+      10 m<br>4.6 MiB
       <!--[[[end]]]--></td></tr>
       <tr><td><p><strong>Covered agriculture (greenhouses)</strong></p><p>Crop survey of the Government of the Canary Islands</p></td><td>Draw the parcels that are greenhouses, and take them out of the two layers above and the one below.</td><td class="num"><!--[[[cog cog.out(f.square_size("covered-agriculture") + "<br>" + km2(f.size_mib("covered-agriculture"), 1) + " MiB") ]]]-->
       10 m<br>1.8 MiB
       <!--[[[end]]]--></td></tr>
       <tr><td><p><strong>Sealed surface, 2024</strong></p><p>Copernicus Imperviousness</p></td><td>Move the numbers to our grid. Each one is the share of a square that is covered by buildings, roads or paving.</td><td class="num"><!--[[[cog cog.out(f.square_size("density-current") + "<br>" + km2(f.size_mib("density-current"), 1) + " MiB") ]]]-->
-      10 m<br>12.5 MiB
+      10 m<br>12.3 MiB
       <!--[[[end]]]--></td></tr>
       <tr><td><p><strong>Built surface trend (GHSL)</strong></p><p>GHSL, of the European Commission</p></td><td>Cut out the islands. Keep the original squares.</td><td class="num"><!--[[[cog cog.out(f.square_size("density-trend") + "<br>" + km2(f.size_mib("density-trend"), 1) + " MiB") ]]]-->
-      92 m<br>6.1 MiB
+      92 m<br>6.2 MiB
       <!--[[[end]]]--></td></tr>
       <tr><td><p><strong>Built-up gained and lost</strong></p><p>Copernicus Impervious Built-Up Change</p></td><td>Move the classes (new, lost, unchanged) to squares that fit our grid.</td><td class="num"><!--[[[cog cog.out(f.square_size("loss-events") + "<br>" + km2(f.size_mib("loss-events"), 1) + " MiB") ]]]-->
       20 m<br>1.9 MiB
@@ -205,13 +205,13 @@
       <tr><td>Use Dynamic World, a global dataset by Google. Our first prototype did.</td><td>It marks 308 km² as built on Gran Canaria alone. That is more than double the 149.8 km² that CORINE finds on that island, even though CORINE also counts quarries, ports and airports.</td></tr>
       <tr><td>Draw the buildings in squares of 10 m, like the settlement layers</td><td>We did, until December 2026. But 15.1 % of the registered buildings covered the centre of no square, so they were not on the map. With squares of 5 m it is 1.0 %.</td></tr>
       <tr><td>Join the two settlement layers into one timeline</td><td>The two datasets measure in different ways. Where they meet, on the five main islands, WSF Tracker gives <!--[[[cog cog.out("{:.0f}–{:.0f} %".format(*f.seam_drop_range()[:2])) ]]]-->
-      26–52 %
+      28–52 %
   <!--[[[end]]]--> less settled land than WSF Evolution, and nothing was demolished. Our two layers do not show a drop, because both take their places from WSF Tracker. But in one timeline, nobody could see that the method changes in 2016.</td></tr>
       <tr><td>Guess the year of a place when no dataset knows it</td><td>It would be a lot of guessing: <!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
-      36 %
+      35 %
   <!--[[[end]]]--> of the settled land in the layer to 2015 has no known year. We show it in its own colour.</td></tr>
       <tr><td>Leave the greenhouses in the settlement layer</td><td>Satellites often take them for buildings. They would add <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1) + " km²") ]]]-->
-      42.8 km²
+      41.3 km²
   <!--[[[end]]]--> to the total of the islands.</td></tr>
     </tbody>
   </table></div>
@@ -253,7 +253,7 @@
 
   <p>For example, the file of the layer <em>Settlement extent 2016 →</em> has
   <!--[[[cog cog.out(km2(f.size_mib("settlement-era-b"), 1) + " MiB.") ]]]-->
-  4.7 MiB.
+  4.6 MiB.
   <!--[[[end]]]-->
   To draw it for all the islands, the browser read 0.13 MiB of it, in two requests. We
   measured that in December 2026, at the size of a laptop screen and of a phone.</p>
@@ -345,34 +345,34 @@
     <thead><tr><th>what you count</th><th class="num">km²</th><th class="num">times the real area</th></tr></thead>
     <tbody>
       <tr><td>The picture in full detail</td><td class="num"><!--[[[cog cog.out(km2(area("settlement-era-b"), 1)) ]]]-->
-      262.5
+      255.0
   <!--[[[end]]]--></td><td class="num">—</td></tr>
       <tr><td>A copy with 8× fewer squares in each direction</td><td class="num"><!--[[[cog cog.out(f"{f.zoomed_out(8)[0]:,.1f}") ]]]-->
-      1,415.4
+      1,386.9
   <!--[[[end]]]--></td>
       <td class="num"><!--[[[cog cog.out(f"{f.zoomed_out(8)[1]:.1f}×") ]]]-->
       5.4×
   <!--[[[end]]]--></td></tr>
       <tr><td>A copy with 32× fewer</td><td class="num"><!--[[[cog cog.out(f"{f.zoomed_out(32)[0]:,.1f}") ]]]-->
-      4,022.6
+      3,993.3
   <!--[[[end]]]--></td>
       <td class="num"><!--[[[cog cog.out(f"{f.zoomed_out(32)[1]:.1f}×") ]]]-->
-      15.3×
+      15.7×
   <!--[[[end]]]--></td></tr>
     </tbody>
   </table></div>
 
   <p>The last row is <!--[[[cog cog.out(f"{f.zoomed_out_land_share(32):.0f} %") ]]]-->
-  54 %
+  53 %
   <!--[[[end]]]--> of all the land in the islands. We cannot correct it with
   a factor either, because the error depends on how close together the buildings are. In the
   smallest of these copies it is
   <!--[[[cog cog.out(f"{f.zoomed_out(32, 'Gran Canaria')[1]:.0f}×") ]]]-->
-  12×
+  13×
   <!--[[[end]]]-->
   on Gran Canaria and
   <!--[[[cog cog.out(f"{f.zoomed_out(32, 'El Hierro')[1]:.0f}×") ]]]-->
-  43×
+  45×
   <!--[[[end]]]-->
   on El Hierro, where the houses are scattered.</p>
 
@@ -481,11 +481,11 @@ km² of buildings</code></pre></div>
     <li><strong>Size.</strong> The program that puts the site together refuses to publish more
     than 100 MiB, unless we raise the limit on purpose. Today we publish
     <!--[[[cog cog.out(km2(f.size_published(), 1) + " MiB,") ]]]-->
-    47.7 MiB,
+    47.4 MiB,
   <!--[[[end]]]-->
     and the seven layers are
     <!--[[[cog cog.out(km2(f.size_layers(), 1) + " MiB") ]]]-->
-    46.9 MiB
+    46.6 MiB
   <!--[[[end]]]-->
     of that.</li>
     <li><strong>Few requests.</strong> The map used to read 64 small files to learn which
@@ -505,7 +505,7 @@ km² of buildings</code></pre></div>
   that the list never names a file that is not there yet.</p>
 
   <p><strong>The weak point is other people’s servers.</strong> The background map and the
-  photographs come from Esri and IGN. If they stop answering, you still see our layers, but
+  photographs come from IGN. If it stops answering, you still see our layers, but
   with nothing behind them.</p>
 
   <p><a href="#table-7">Table 7</a> lists what we decided against.</p>

@@ -51,7 +51,7 @@ for p, yr in (("wsf2015",2015),("wsf2019",2019)):
 g, tg, cg = ghsl.load(2020, CANARIES_BBOX); rec("GHSL built surface 2020 (3 arcsec, uint16 m2)", write_cog(out/"ghsl_2020.tif", g.astype("uint16"), tg, cg), "one epoch")
 tot=0
 for island, bbox in ISLAND_BBOX.items():
-    d, t, c = wt.load(bbox); p = write_cog(out/f"tracker_{island.replace(' ','_')}.tif", d.astype("int8").view("uint8"), t, c); tot += p.stat().st_size
+    d, t, c = wt.load(bbox, release=wt.M0_RELEASE); p = write_cog(out/f"tracker_{island.replace(' ','_')}.tif", d.astype("int8").view("uint8"), t, c); tot += p.stat().st_size
 rows.append(dict(layer="WSF Tracker 2016-2026, epoch-first-built (10 m), 8 island windows", published_MiB=round(tot/1048576,3), note="all 20 epochs in one file per island")); print(f"  {'WSF Tracker epochs (10 m), 8 islands':48s} {tot/1048576:8.3f} MiB")
 df = pd.DataFrame(rows)
 man = manifest_table(); raw = man.groupby(man['path'].str.split('/').str[2])['MiB'].sum()

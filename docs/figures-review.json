@@ -1,10 +1,10 @@
 {
  "counts": {
-  "declarations": 94,
-  "generated_regions": 118,
-  "registry_entries": 125,
-  "sections_with_figures": 87,
-  "token_level_figures": 240
+  "declarations": 101,
+  "generated_regions": 127,
+  "registry_entries": 121,
+  "sections_with_figures": 89,
+  "token_level_figures": 223
  },
  "figures": {
   "bindings": {
@@ -42,7 +42,7 @@
     "layers.covered-agriculture.note": [
      [
       "FACTS.greenhouse_flagged_pct",
-      "68"
+      "65"
      ]
     ],
     "layers.density-current.note": [
@@ -72,13 +72,13 @@
     "layers.settlement-era-a.landShare": [
      [
       "FACTS.land_share_settlement_to_2015_pct",
-      "3.2"
+      "3.1"
      ]
     ],
     "layers.settlement-era-a.note": [
      [
       "FACTS.undated_pct",
-      "36"
+      "35"
      ]
     ],
     "layers.settlement-era-a.sinceNote": [
@@ -90,7 +90,7 @@
     "layers.settlement-era-b.landShare": [
      [
       "FACTS.land_share_settlement_from_2016_pct",
-      "3.5"
+      "3.4"
      ]
     ],
     "precision.ghsl": [
@@ -146,7 +146,7 @@
     "layers.covered-agriculture.note": [
      [
       "FACTS.greenhouse_flagged_pct",
-      "68"
+      "65"
      ]
     ],
     "layers.density-current.note": [
@@ -176,13 +176,13 @@
     "layers.settlement-era-a.landShare": [
      [
       "FACTS.land_share_settlement_to_2015_pct",
-      "3,2"
+      "3,1"
      ]
     ],
     "layers.settlement-era-a.note": [
      [
       "FACTS.undated_pct",
-      "36"
+      "35"
      ]
     ],
     "layers.settlement-era-a.sinceNote": [
@@ -194,7 +194,7 @@
     "layers.settlement-era-b.landShare": [
      [
       "FACTS.land_share_settlement_from_2016_pct",
-      "3,5"
+      "3,4"
      ]
     ],
     "precision.ghsl": [
@@ -296,6 +296,8 @@
     "sensisat/layers.py; docs/figures/data/m0_seam_factors.csv; docs/figures/data/m0_undated_vs_crops.csv; docs/figures/data/m0_buildings_not_drawn_5m.csv @ 2026-12-25",
     "scripts/analysis_03_seam_factors.py; sensisat/encoding.py; docs/figures/data/m0_seam_factors.csv @ 2026-09-19",
     "scripts/analysis_27_where_the_years_were.py; docs/figures/data/settlement_years_moved.csv; docs/figures/data/settlement_years_position.csv @ 2026-12-25",
+    "measured:the published files against each producer's own tiles, all eight islands, 2026-12-26 (issue #69); sensisat/raster.py; sensisat/datasets/copernicus.py @ 2026-12-26",
+    "scripts/analysis_28_tracker_2607.py; docs/figures/data/seam_2607.csv; docs/figures/data/wsf_tracker_releases.csv; docs/figures/data/wsf_tracker_dropped.csv; docs/figures/data/wsf_tracker_checks.csv; sensisat/datasets/wsf_tracker.py; measured:both releases on the same grid through our own layer code, 2026-12-26 (issue #58) @ 2026-12-26",
     "sensisat/qa.py @ 2026-09-19",
     "sensisat/datasets/cadastre.py @ 2026-09-19",
     "measured:Gran Canaria's building layer without its largest municipality, for issue #70; sensisat/datasets/cadastre.py; tests/test_cadastre.py @ 2026-12-26",
@@ -330,11 +332,22 @@
     "viewer/count.js; scripts/publish.py; sensisat/raster.py; measured:browser decode timings and a slider sweep in Chrome against the published layers on 2026-09-25; measured:browser-versus-rasterio parity on identical windows over HTTP on 2026-09-25; measured:overview inflation read off the published buildings-dated mosaic at 8x and 32x, and per island, on 2026-09-25 — pinned in tests/test_coverage.py; tests/test_coverage.py; measured:the same overview inflation, the bytes of every 1024-pixel block and the phone measurements below, on the 5 m building layer and the 10 m one it replaced, 2026-12-25 (issue #86) @ 2026-12-25",
     "viewer/count.js @ 2026-09-25",
     "scripts/publish.py; scripts/upload_r2.py; measured:curl range-request pre-flight against the live site on 2026-09-20 and against R2 on 2026-09-24; measured:Worker CPU per invocation from wrangler tail and the Workers dashboard on 2026-09-23; measured:every mix of old and new viewer, index and raster in Chrome on local copies, 2026-12-25 (issue #86); external:Cloudflare Workers platform limits (CPU time per request on the Free plan) read 2026-09-23 @ 2026-12-25",
+    "sensisat/data_version.py; scripts/publish.py; scripts/upload_r2.py; measured:the copy of version 2026-12-25 as publish.keep_version writes it, and the seven map files, 2026-12-26; list-price:the 10 GB that R2 stores for free, docs/design/scaling.md §6; measured:HEAD requests against data.sensisat.org, 2026-12-26; external:Cloudflare, \"Gradual rollouts\" of static assets, read 2026-12-26 @ 2026-12-26",
+    "scripts/upload_r2.py; tests/test_data_version.py @ 2026-12-26",
     "viewer/style.css; measured:the panel in Chromium at 390 × 844, 1280 × 800 and 1920 × 1080, before and after the change, 2026-12-25 (issue #84); measured:the panel in Chromium at 1366 × 650, 1536 × 730, 1133 × 744 and 1280 × 800, in both languages and at every year of the slider, with the usual letters, 2026-12-26 @ 2026-12-26",
-    "viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80); measured:the lines of every layer's caption in Chromium, on panels of 1280, 844, 390, 360, 320 and 195 px screens, in both languages, with usual and wide letters, 2026-12-26; measured:the legend in Chromium at 844 × 340, 844 × 390 and 320 × 568, on every layer, 2026-12-26 @ 2026-12-26"
+    "viewer/app.js; measured:the built map against a server on this machine, with Chrome's network emulation and with a server that never answers the first request, 2026-12-26 (issue #65) @ 2026-12-26",
+    "viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80); measured:the lines of every layer's caption in Chromium, on panels of 1280, 844, 390, 360, 320 and 195 px screens, in both languages, with usual and wide letters, 2026-12-26; measured:the legend in Chromium at 844 × 340, 844 × 390 and 320 × 568, on every layer, 2026-12-26 @ 2026-12-26",
+    "viewer/link.js; measured:ten views of the published building layer opened again from their address in Chromium, at 1280 × 800 and 390 × 844, 2026-12-26 (issue #67); measured:history.replaceState called until it refused, in WebKit 27.2, 2026-12-26: 100 calls in 10 seconds; measured:the place of the map as it opens at 1280 × 800, on a map of 390 × 338, with the published boxes of the islands, 2026-12-26 @ 2026-12-26",
+    "measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); measured:the requests open at once in quick panning and in Play against an invented server, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26 @ 2026-12-26"
    ]
   },
   "generated": {
+   "README.md": [
+    [
+     "# The original datasets, not our layers. WSF Tracker is the one we move to a newer release,\n# so its row is measured on the build; the others were measured once, in September 2026, and\n# each must be in the registry, because the figure gate does not look inside this code.\nfrom sensisat.provenance import HISTORICAL\nfor source, counts, value in [\n    (\"CORINE 2018\", '\"artificial surfaces\", incl. quarries and sports grounds', \"469.5\"),\n    (\"WSF Evolution\", \"30 m pixels containing any settlement\", \"376.9\"),\n    (\"Copernicus Imperviousness\", \"m² sealed by anything, incl. roads and paving\", \"341.5\"),\n    (\"WSF Tracker\", f\"10 m pixels containing any settlement up to {f.tracker_until()}, many greenhouses included\",\n     km2(f.tracker_with_greenhouses(), 1)),\n    (\"Copernicus Impervious Built-Up\", \"10 m pixels containing buildings\", \"259.3\"),\n    (\"GHSL\", \"m² of built surface\", \"152.9\"),\n    (\"Spanish cadastre, as summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0)\", \"building footprints\", \"100.3\"),\n]:\n    if source != \"WSF Tracker\" and value not in HISTORICAL:\n        raise ValueError(f\"{value} is typed here and is not in sensisat/provenance.py\")\n    if source == \"CORINE 2018\":\n        cog.outl(\"| source | what it counts | km² |\\n|---|---|---|\")\n    cog.outl(f\"| {source} | {counts} | {value} |\")",
+     "| source | what it counts | km² |\n|---|---|---|\n| CORINE 2018 | \"artificial surfaces\", incl. quarries and sports grounds | 469.5 |\n| WSF Evolution | 30 m pixels containing any settlement | 376.9 |\n| Copernicus Imperviousness | m² sealed by anything, incl. roads and paving | 341.5 |\n| WSF Tracker | 10 m pixels containing any settlement up to July 2026, many greenhouses included | 296.3 |\n| Copernicus Impervious Built-Up | 10 m pixels containing buildings | 259.3 |\n| GHSL | m² of built surface | 152.9 |\n| Spanish cadastre, as summarised by HISDAC-ES (Uhl et al. 2023, CC BY 4.0) | building footprints | 100.3 |"
+    ]
+   ],
    "docs/concepts.md": [
     [
      "from sensisat import facts as f\nfrom sensisat.config import CANARIES_BBOX\nfrom sensisat.grid import NOMINAL_M, PIXEL_DEG\n\nsouth, north = CANARIES_BBOX[1], CANARIES_BBOX[3]   # the archipelago's own latitude span\nns, ew_s, _ = f.pixel_metres(south)\n_, ew_n, _ = f.pixel_metres(north)\na_n, a_s = f.pixel_area_range()\nlo_pct, hi_pct = f.pixel_area_overstatement()\nnominal = NOMINAL_M ** 2\ncog.outl(\n    f\"> one pixel = **{PIXEL_DEG:.3e} degrees** on each axis — a constant, everywhere\\n\"\n    f\"> north–south that is **{ns:.2f} m** at every latitude\\n\"\n    f\"> east–west it is **{ew_s:.2f} m** at {south:.1f} °N (south of El Hierro) and \"\n    f\"**{ew_n:.2f} m** at {north:.1f} °N (north of Lanzarote)\\n\"\n    f\"> so one pixel covers **{a_n:.1f}–{a_s:.1f} m²** across the archipelago, \"\n    f\"never the nominal {nominal:.0f} m²\"\n)\ncog.outl(\n    f\"\\nCall a pixel {nominal:.0f} m² and you claim {nominal:.0f} where \"\n    f\"{a_n:.1f}–{a_s:.1f} stands, so **every area comes out \"\n    f\"{lo_pct:.0f} %–{hi_pct:.0f} % too large** \"\n    f\"({nominal:.0f} ÷ {a_s:.1f} = {nominal / a_s:.3f}; {nominal:.0f} ÷ {a_n:.1f} = \"\n    f\"{nominal / a_n:.3f}), and the error grows the further north you go. Watch the \"\n    f\"denominator: the same error is {(1 - a_s / nominal) * 100:.0f} %–{(1 - a_n / nominal) * 100:.0f} % \"\n    f\"of the *claimed* total, which is the smaller-looking way to say the same thing \"\n    f\"and how CLAUDE.md #2 states it.\"\n)",
@@ -358,7 +371,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\nfor _rel, _what in zip(g.PAGES, (\"the public page\", \"how SensiSat works, for engineers\"), strict=True):\n    cog.outl(f\"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |\")\nfor _rel in g.spanish_pages():\n    cog.outl(f\"| `{_rel}` — in Spanish, against the same registry | every token | {len(tok[_rel])} declared tokens, plus {len(fs['generated'].get(_rel, []))} generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\nfor _rel, _own in fs[\"page_registries\"].items():\n    cog.outl(f\"| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `{_rel}` alone | {len(_own)} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 91 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 91 declared tokens, plus 39 generated regions |\n| `viewer/es/index.html` — in Spanish, against the same registry | every token | 0 declared tokens, plus 0 generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/growth.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.es.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 10 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 87 sections carrying figures, 94 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 118 |\n| `sensisat/provenance.HISTORICAL` | the registry | 93 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 53 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 87 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 87 declared tokens, plus 43 generated regions |\n| `viewer/es/index.html` — in Spanish, against the same registry | every token | 0 declared tokens, plus 0 generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/growth.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/link.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.es.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 8 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/watch.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 1 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 89 sections carrying figures, 101 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 127 |\n| `sensisat/provenance.HISTORICAL` | the registry | 89 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 57 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -371,8 +384,8 @@
      "The cadastre's years run from 1900 to 2026, the newest year in the register as it was read on 2026-09-19 (`LayerSpec.read`; the catalogue's time span ends that day, not on 31 December). The newest years are still filling in, 2025–2026 most of all: the register records a building some time after it is finished, so a flatter end to the series is not evidence that building slowed (`facts.unsettled_years` holds the measured tail)."
     ],
     [
-     "# Left column: this build. Right column: M0's own measurement of the same quantity,\n# typed here from docs/figures/data/m0_totals.csv, m0_imd_2024.csv and\n# m0_undated_vs_crops.csv — historical by design, so a rebuild moves only the left.\n# Two layers have no comparable M0 total, so their right cell is \"—\" and what used\n# to sit there (our own Gran Canaria greenhouse figure, our own unmasked era-b\n# total) has moved left, where it belongs. A generated number in a column headed\n# \"independent M0 figure\" reads as corroboration and is not.\nbd = area_by(\"buildings-dated\", 2020)\ndc, dc_all = area(\"density-current\"), f.prop_sum(\"density-current\", \"sealed_km2_including_greenhouses\")\neb, eb_all = area(\"settlement-era-b\"), area(\"settlement-era-b\") + f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\")\nrows = [\n    (\"buildings-dated\", f\"**{km2(bd)} km²** (by 2020)\", f\"100.3 km² — agrees to **{bd / 100.3:.3f}×**\"),\n    (\"density-trend\", f\"**{km2(area('density-trend'))} km²** (2020)\",\n     f\"152.9 km² — differs by {abs(area('density-trend') - 152.9):.2f} km²\"),\n    (\"density-current\", f\"{km2(dc, 1)} km² masked / {km2(dc_all, 1)} incl. greenhouses\", \"341.5 km² sealed\"),\n    (\"settlement-era-a\", f\"{km2(area('settlement-era-a'), 1)} km² (2016 baseline, masked)\",\n     \"per-island extents reproduce M0 **exactly**\"),\n    (\"settlement-era-b\",\n     f\"{km2(eb, 1)} km² masked / {km2(eb_all, 1)} unmasked — the \"\n     f\"{km2(eb_all - eb, 1)} km² gap is the greenhouses\", \"—\"),\n    (\"covered-agriculture\",\n     f\"{km2(area('covered-agriculture'), 1)} km² \"\n     f\"({km2(area('covered-agriculture', 'Gran Canaria'), 1)} on Gran Canaria alone)\", \"—\"),\n    (\"loss-events\", f\"{km2(area('loss-events'), 1)} km² of change-layer built-up\", \"—\"),\n]\ncog.outl(\"| layer | archipelago | independent M0 figure |\")\ncog.outl(\"|---|---|---|\")\nfor name, ours, m0 in rows:\n    cog.outl(f\"| `{name}` | {ours} | {m0} |\")",
-     "| layer | archipelago | independent M0 figure |\n|---|---|---|\n| `buildings-dated` | **101.98 km²** (by 2020) | 100.3 km² — agrees to **1.017×** |\n| `density-trend` | **152.87 km²** (2020) | 152.9 km² — differs by 0.03 km² |\n| `density-current` | 320.9 km² masked / 342.1 incl. greenhouses | 341.5 km² sealed |\n| `settlement-era-a` | 239.1 km² (2016 baseline, masked) | per-island extents reproduce M0 **exactly** |\n| `settlement-era-b` | 262.5 km² masked / 305.2 unmasked — the 42.8 km² gap is the greenhouses | — |\n| `covered-agriculture` | 63.3 km² (27.1 on Gran Canaria alone) | — |\n| `loss-events` | 167.2 km² of change-layer built-up | — |"
+     "# Left column: this build. Right column: M0's own measurement of the same quantity,\n# typed here from docs/figures/data/m0_totals.csv, m0_imd_2024.csv and\n# m0_undated_vs_crops.csv — historical by design, so a rebuild moves only the left.\n# Two layers have no comparable M0 total, so their right cell is \"—\" and what used\n# to sit there (our own Gran Canaria greenhouse figure, our own unmasked era-b\n# total) has moved left, where it belongs. A generated number in a column headed\n# \"independent M0 figure\" reads as corroboration and is not.\nbd = area_by(\"buildings-dated\", 2020)\ndc, dc_all = area(\"density-current\"), f.prop_sum(\"density-current\", \"sealed_km2_including_greenhouses\")\neb, eb_all = area(\"settlement-era-b\"), area(\"settlement-era-b\") + f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\")\nrows = [\n    (\"buildings-dated\", f\"**{km2(bd)} km²** (by 2020)\", f\"100.3 km² — agrees to **{bd / 100.3:.3f}×**\"),\n    (\"density-trend\", f\"**{km2(area('density-trend'))} km²** (2020)\",\n     f\"152.9 km² — differs by {abs(area('density-trend') - 152.9):.2f} km²\"),\n    (\"density-current\", f\"{km2(dc, 1)} km² masked / {km2(dc_all, 1)} incl. greenhouses\", \"341.5 km² sealed\"),\n    (\"settlement-era-a\", f\"{km2(area('settlement-era-a'), 1)} km² (2016 baseline, masked)\",\n     \"— (M0 measured another release of WSF Tracker)\"),\n    (\"settlement-era-b\",\n     f\"{km2(eb, 1)} km² masked / {km2(eb_all, 1)} unmasked — the \"\n     f\"{km2(eb_all - eb, 1)} km² gap is the greenhouses\", \"—\"),\n    (\"covered-agriculture\",\n     f\"{km2(area('covered-agriculture'), 1)} km² \"\n     f\"({km2(area('covered-agriculture', 'Gran Canaria'), 1)} on Gran Canaria alone)\", \"—\"),\n    (\"loss-events\", f\"{km2(area('loss-events'), 1)} km² of change-layer built-up\", \"—\"),\n]\ncog.outl(\"| layer | archipelago | independent M0 figure |\")\ncog.outl(\"|---|---|---|\")\nfor name, ours, m0 in rows:\n    cog.outl(f\"| `{name}` | {ours} | {m0} |\")",
+     "| layer | archipelago | independent M0 figure |\n|---|---|---|\n| `buildings-dated` | **101.98 km²** (by 2020) | 100.3 km² — agrees to **1.017×** |\n| `density-trend` | **153.08 km²** (2020) | 152.9 km² — differs by 0.18 km² |\n| `density-current` | 320.9 km² masked / 342.1 incl. greenhouses | 341.5 km² sealed |\n| `settlement-era-a` | 232.7 km² (2016 baseline, masked) | — (M0 measured another release of WSF Tracker) |\n| `settlement-era-b` | 255.0 km² masked / 296.3 unmasked — the 41.3 km² gap is the greenhouses | — |\n| `covered-agriculture` | 63.3 km² (27.1 on Gran Canaria alone) | — |\n| `loss-events` | 167.2 km² of change-layer built-up | — |"
     ],
     [
      "excess = f\"{100 * (area_by('buildings-dated', 2020) / 100.3 - 1):.1f} %\"\ncog.outl(f\"The cadastre's {excess} excess over M0 is not an error in either: M0 used HISDAC-ES, \"\n         f\"which sums exact polygon areas, while this rasterises polygons onto {f.resolution_m('buildings-dated')} m \"\n         \"pixels. A pixel is built when a building covers its centre, so each building comes out a \"\n         \"little large or a little small and the errors cancel. The two measure \"\n         f\"slightly different things and agreeing to {excess} is what should happen.\")",
@@ -380,11 +393,11 @@
     ],
     [
      "cog.out(\"**\" + km2(f.size_published(), 1) + \" MiB**\")",
-     "**47.7 MiB**"
+     "**47.4 MiB**"
     ],
     [
      "cog.outl(\"| | MiB |\")\ncog.outl(\"|---|---|\")\ncog.outl(f\"| six layers (buildings, both settlement eras, greenhouses, trend, loss) \"\n         f\"| **{km2(f.size_six_layers(), 1)}** |\")\ncog.outl(f\"| `density-current` — the sealing map itself | {km2(f.size_mib('density-current'), 1)} |\")\ncog.outl(f\"| **total published** | **{km2(f.size_published(), 1)}** |\")",
-     "| | MiB |\n|---|---|\n| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **34.4** |\n| `density-current` — the sealing map itself | 12.5 |\n| **total published** | **47.7** |"
+     "| | MiB |\n|---|---|\n| six layers (buildings, both settlement eras, greenhouses, trend, loss) | **34.3** |\n| `density-current` — the sealing map itself | 12.3 |\n| **total published** | **47.4** |"
     ]
    ],
    "docs/validation.md": [
@@ -394,13 +407,13 @@
     ],
     [
      "cog.outl(f\"**{f.undated_share():.0f} % of the 2016 footprint**\")",
-     "**36 % of the 2016 footprint**"
+     "**35 % of the 2016 footprint**"
     ]
    ],
    "docs/viewer.md": [
     [
      "cog.outl(f\"{km2(area('buildings-dated', 'Gran Canaria'))} km² of buildings on Gran Canaria, \"\n         f\"{km2(area('covered-agriculture', 'Gran Canaria'))} km² of greenhouses, \"\n         f\"{km2(area('density-current', 'Gran Canaria'))} km² sealed.\")",
-     "35.63 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 110.62 km² sealed."
+     "35.63 km² of buildings on Gran Canaria, 27.06 km² of greenhouses, 110.61 km² sealed."
     ],
     [
      "cog.outl(\"| what the browser holds | implied built area |\")\ncog.outl(\"|---|---|\")\ncog.outl(f\"| full resolution | **{km2(area('buildings-dated'))} km²** ← the published figure |\")\ncog.outl(\"| zoomed out 8× | 579.7 km² |\")\ncog.outl(\"| zoomed out 32× | 2,012.5 km² |\")\ncog.outl(\"| zoomed out 64× | **3,463.3 km²** |\")",
@@ -409,32 +422,40 @@
    ],
    "viewer/about-the-data.html": [
     [
+     "cog.out(f.tracker_until() + \".\")",
+     "July 2026."
+    ],
+    [
+     "cog.out(km2(f.tracker_with_greenhouses(), 1))",
+     "296.3"
+    ],
+    [
      "cog.out(km2(area(\"buildings-dated\")))",
      "104.32"
     ],
     [
      "cog.out(km2(area(\"density-current\")))",
-     "320.95"
+     "320.92"
     ],
     [
      "cog.out(km2(area(\"settlement-era-b\"), 1))",
-     "262.5"
+     "255.0"
     ],
     [
      "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\"), 1))",
-     "42.8"
+     "41.3"
     ],
     [
      "lo, hi, n = f.seam_drop_range()\n  assert n == 5, f\"the prose says 'five main islands' but the criterion selects {n}\"\n  cog.out(f\"{lo:.0f}–{hi:.0f} %\")",
-     "26–52 %"
+     "28–52 %"
     ],
     [
      "cog.out(f\"{f.undated_share():.0f} %\")",
-     "36 %"
+     "35 %"
     ],
     [
      "cog.out(f\"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².\")",
-     "87 km²."
+     "82 km²."
     ],
     [
      "cog.out(f\"{f.dated_share():.1f} %\")",
@@ -449,48 +470,52 @@
      "2026-09-19,"
     ],
     [
+     "cog.out(km2(f.lost_cover(), 3))",
+     "0.096"
+    ],
+    [
      "cog.out(km2(area(\"covered-agriculture\", \"Gran Canaria\")))",
      "27.06"
     ],
     [
      "cog.out(f\"{f.greenhouse_flagged_share('Gran Canaria'):.1f} %\")",
-     "72.6 %"
+     "69.0 %"
     ],
     [
      "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\", \"Gran Canaria\"), 1))",
-     "19.6"
+     "18.7"
     ],
     [
      "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\"), 1))",
-     "42.8"
+     "41.3"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'La Gomera'):.1f} %\")",
-     "21.5 %"
+     "22.6 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'La Palma'):.1f} %\")",
-     "36.7 %"
+     "36.9 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'El Hierro'):.1f} %\")",
-     "24.1 %"
+     "24.8 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Gran Canaria'):.1f} %\")",
-     "68.0 %"
+     "69.6 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Tenerife'):.1f} %\")",
-     "58.4 %"
+     "59.2 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Lanzarote'):.1f} %\")",
-     "85.1 %"
+     "85.5 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Fuerteventura'):.1f} %\")",
-     "68.8 %"
+     "69.8 %"
     ],
     [
      "lo, hi = f.baseline_year_share_range(); cog.out(f\"{lo:.0f}–{hi:.0f} %\")",
@@ -514,7 +539,7 @@
     ],
     [
      "cog.outl(f.pixel_meaning(\"settlement-era-b\"))",
-     "0 = no settlement. 1 to 20 = the half-yearly satellite map in which settlement first appears: 1 is 2016-07 and holds everything standing by then, 2 is 2017-01, and so on to 20, which is 2026-01. Pixel size: about 10 m."
+     "0 = no settlement. 1 to 21 = the half-yearly satellite map in which settlement first appears: 1 is 2016-07 and holds everything standing by then, 2 is 2017-01, and so on to 21, which is 2026-07. Pixel size: about 10 m."
     ],
     [
      "cog.outl(f.pixel_meaning(\"covered-agriculture\"))",
@@ -546,7 +571,11 @@
     ],
     [
      "cog.out(f.data_version())",
-     "sensisat 0.1.0, data of 2026-12-25"
+     "data version 2026-12-26"
+    ],
+    [
+     "cog.out(f.data_version_link())",
+     "start at <a href=\"https://data.sensisat.org/versions/2026-12-26/catalog.json\">versions/2026-12-26/catalog.json</a>"
     ],
     [
      "cog.out(str(f.judged_squares(\"not_built\", \"built_before_2015\")))",
@@ -567,32 +596,40 @@
    ],
    "viewer/es/about-the-data.html": [
     [
+     "cog.out(f.tracker_until(language=\"es\") + \".\")",
+     "julio de 2026."
+    ],
+    [
+     "cog.out(km2(f.tracker_with_greenhouses(), 1))",
+     "296,3"
+    ],
+    [
      "cog.out(km2(area(\"buildings-dated\")))",
      "104,32"
     ],
     [
      "cog.out(km2(area(\"density-current\")))",
-     "320,95"
+     "320,92"
     ],
     [
      "cog.out(km2(area(\"settlement-era-b\"), 1))",
-     "262,5"
+     "255,0"
     ],
     [
      "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\"), 1))",
-     "42,8"
+     "41,3"
     ],
     [
      "lo, hi, n = f.seam_drop_range()\n  assert n == 5, f\"the prose says 'five main islands' but the criterion selects {n}\"\n  cog.out(f\"{lo:.0f}–{hi:.0f} %\")",
-     "26-52 %"
+     "28-52 %"
     ],
     [
      "cog.out(f\"{f.undated_share():.0f} %\")",
-     "36 %"
+     "35 %"
     ],
     [
      "cog.out(f\"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².\")",
-     "87 km²."
+     "82 km²."
     ],
     [
      "cog.out(f\"{f.dated_share():.1f} %\")",
@@ -607,48 +644,52 @@
      "2026-09-19,"
     ],
     [
+     "cog.out(km2(f.lost_cover(), 3))",
+     "0,096"
+    ],
+    [
      "cog.out(km2(area(\"covered-agriculture\", \"Gran Canaria\")))",
      "27,06"
     ],
     [
      "cog.out(f\"{f.greenhouse_flagged_share('Gran Canaria'):.1f} %\")",
-     "72,6 %"
+     "69,0 %"
     ],
     [
      "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\", \"Gran Canaria\"), 1))",
-     "19,6"
+     "18,7"
     ],
     [
      "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\"), 1))",
-     "42,8"
+     "41,3"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'La Gomera'):.1f} %\")",
-     "21,5 %"
+     "22,6 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'La Palma'):.1f} %\")",
-     "36,7 %"
+     "36,9 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'El Hierro'):.1f} %\")",
-     "24,1 %"
+     "24,8 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Gran Canaria'):.1f} %\")",
-     "68,0 %"
+     "69,6 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Tenerife'):.1f} %\")",
-     "58,4 %"
+     "59,2 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Lanzarote'):.1f} %\")",
-     "85,1 %"
+     "85,5 %"
     ],
     [
      "cog.outl(f\"{f.dated_share('settlement-era-a', 'Fuerteventura'):.1f} %\")",
-     "68,8 %"
+     "69,8 %"
     ],
     [
      "lo, hi = f.baseline_year_share_range(); cog.out(f\"{lo:.0f}–{hi:.0f} %\")",
@@ -672,7 +713,7 @@
     ],
     [
      "cog.outl(f.pixel_meaning(\"settlement-era-b\", language=\"es\"))",
-     "0 = sin zona construida. De 1 a 20 = el mapa semestral de satélite en el que la zona construida aparece por primera vez: 1 es 2016-07 y contiene todo lo que ya existía entonces, 2 es 2017-01, y así hasta 20, que es 2026-01. Tamaño del píxel: unos 10 m."
+     "0 = sin zona construida. De 1 a 21 = el mapa semestral de satélite en el que la zona construida aparece por primera vez: 1 es 2016-07 y contiene todo lo que ya existía entonces, 2 es 2017-01, y así hasta 21, que es 2026-07. Tamaño del píxel: unos 10 m."
     ],
     [
      "cog.outl(f.pixel_meaning(\"covered-agriculture\", language=\"es\"))",
@@ -704,7 +745,11 @@
     ],
     [
      "cog.out(f.data_version(language=\"es\"))",
-     "sensisat 0.1.0, datos del 2026-12-25"
+     "versión de los datos: 2026-12-26"
+    ],
+    [
+     "cog.out(f.data_version_link(language=\"es\"))",
+     "empiezan en <a href=\"https://data.sensisat.org/versions/2026-12-26/catalog.json\">versions/2026-12-26/catalog.json</a>"
     ],
     [
      "cog.out(str(f.judged_squares(\"not_built\", \"built_before_2015\")))",
@@ -730,11 +775,11 @@
     ],
     [
      "cog.out(f.square_size(\"settlement-era-a\") + \"<br>\" + km2(f.size_mib(\"settlement-era-a\"), 1) + \" MiB\")",
-     "10 m<br>6.6 MiB"
+     "10 m<br>6.5 MiB"
     ],
     [
      "cog.out(f.square_size(\"settlement-era-b\") + \"<br>\" + km2(f.size_mib(\"settlement-era-b\"), 1) + \" MiB\")",
-     "10 m<br>4.7 MiB"
+     "10 m<br>4.6 MiB"
     ],
     [
      "cog.out(f.square_size(\"covered-agriculture\") + \"<br>\" + km2(f.size_mib(\"covered-agriculture\"), 1) + \" MiB\")",
@@ -742,11 +787,11 @@
     ],
     [
      "cog.out(f.square_size(\"density-current\") + \"<br>\" + km2(f.size_mib(\"density-current\"), 1) + \" MiB\")",
-     "10 m<br>12.5 MiB"
+     "10 m<br>12.3 MiB"
     ],
     [
      "cog.out(f.square_size(\"density-trend\") + \"<br>\" + km2(f.size_mib(\"density-trend\"), 1) + \" MiB\")",
-     "92 m<br>6.1 MiB"
+     "92 m<br>6.2 MiB"
     ],
     [
      "cog.out(f.square_size(\"loss-events\") + \"<br>\" + km2(f.size_mib(\"loss-events\"), 1) + \" MiB\")",
@@ -762,27 +807,27 @@
     ],
     [
      "cog.out(\"{:.0f}–{:.0f} %\".format(*f.seam_drop_range()[:2]))",
-     "26–52 %"
+     "28–52 %"
     ],
     [
      "cog.out(f\"{f.undated_share():.0f} %\")",
-     "36 %"
+     "35 %"
     ],
     [
      "cog.out(km2(f.prop_sum(\"settlement-era-b\", \"greenhouse_removed_km2\"), 1) + \" km²\")",
-     "42.8 km²"
+     "41.3 km²"
     ],
     [
      "cog.out(km2(f.size_mib(\"settlement-era-b\"), 1) + \" MiB.\")",
-     "4.7 MiB."
+     "4.6 MiB."
     ],
     [
      "cog.out(km2(area(\"settlement-era-b\"), 1))",
-     "262.5"
+     "255.0"
     ],
     [
      "cog.out(f\"{f.zoomed_out(8)[0]:,.1f}\")",
-     "1,415.4"
+     "1,386.9"
     ],
     [
      "cog.out(f\"{f.zoomed_out(8)[1]:.1f}×\")",
@@ -790,23 +835,23 @@
     ],
     [
      "cog.out(f\"{f.zoomed_out(32)[0]:,.1f}\")",
-     "4,022.6"
+     "3,993.3"
     ],
     [
      "cog.out(f\"{f.zoomed_out(32)[1]:.1f}×\")",
-     "15.3×"
+     "15.7×"
     ],
     [
      "cog.out(f\"{f.zoomed_out_land_share(32):.0f} %\")",
-     "54 %"
+     "53 %"
     ],
     [
      "cog.out(f\"{f.zoomed_out(32, 'Gran Canaria')[1]:.0f}×\")",
-     "12×"
+     "13×"
     ],
     [
      "cog.out(f\"{f.zoomed_out(32, 'El Hierro')[1]:.0f}×\")",
-     "43×"
+     "45×"
     ],
     [
      "cog.out(km2(area(\"buildings-dated\")))",
@@ -814,11 +859,11 @@
     ],
     [
      "cog.out(km2(f.size_published(), 1) + \" MiB,\")",
-     "47.7 MiB,"
+     "47.4 MiB,"
     ],
     [
      "cog.out(km2(f.size_layers(), 1) + \" MiB\")",
-     "46.9 MiB"
+     "46.6 MiB"
     ],
     [
      "cog.out(km2(max(f.size_mib(x) for x in f.stats()), 1) + \" MiB,\")",
@@ -845,73 +890,73 @@
    "area(covered-agriculture, La Palma)": 6.199,
    "area(covered-agriculture, Lanzarote)": 0.076,
    "area(covered-agriculture, Tenerife)": 28.14,
-   "area(density-current)": 320.948,
-   "area(density-current, El Hierro)": 2.688,
-   "area(density-current, Fuerteventura)": 37.238,
-   "area(density-current, Gran Canaria)": 110.62,
-   "area(density-current, La Gomera)": 4.684,
-   "area(density-current, La Graciosa)": 0.182,
-   "area(density-current, La Palma)": 12.461,
-   "area(density-current, Lanzarote)": 33.649,
-   "area(density-current, Tenerife)": 119.426,
-   "area(density-trend)": 152.866,
-   "area(density-trend, El Hierro)": 1.622,
-   "area(density-trend, Fuerteventura)": 14.776,
-   "area(density-trend, Gran Canaria)": 49.048,
-   "area(density-trend, La Gomera)": 2.251,
-   "area(density-trend, La Graciosa)": 0.084,
-   "area(density-trend, La Palma)": 9.331,
-   "area(density-trend, Lanzarote)": 17.465,
-   "area(density-trend, Tenerife)": 58.289,
-   "area(loss-events)": 167.19,
-   "area(loss-events, El Hierro)": 1.561,
-   "area(loss-events, Fuerteventura)": 13.718,
-   "area(loss-events, Gran Canaria)": 56.177,
-   "area(loss-events, La Gomera)": 2.139,
-   "area(loss-events, La Graciosa)": 0.191,
-   "area(loss-events, La Palma)": 7.629,
-   "area(loss-events, Lanzarote)": 25.145,
-   "area(loss-events, Tenerife)": 60.63,
-   "area(settlement-era-a)": 239.057,
-   "area(settlement-era-a, El Hierro)": 2.482,
-   "area(settlement-era-a, Fuerteventura)": 23.259,
-   "area(settlement-era-a, Gran Canaria)": 75.426,
-   "area(settlement-era-a, La Gomera)": 3.217,
+   "area(density-current)": 320.921,
+   "area(density-current, El Hierro)": 2.684,
+   "area(density-current, Fuerteventura)": 37.239,
+   "area(density-current, Gran Canaria)": 110.609,
+   "area(density-current, La Gomera)": 4.687,
+   "area(density-current, La Graciosa)": 0.181,
+   "area(density-current, La Palma)": 12.45,
+   "area(density-current, Lanzarote)": 33.662,
+   "area(density-current, Tenerife)": 119.409,
+   "area(density-trend)": 153.08,
+   "area(density-trend, El Hierro)": 1.626,
+   "area(density-trend, Fuerteventura)": 14.82,
+   "area(density-trend, Gran Canaria)": 49.125,
+   "area(density-trend, La Gomera)": 2.246,
+   "area(density-trend, La Graciosa)": 0.086,
+   "area(density-trend, La Palma)": 9.367,
+   "area(density-trend, Lanzarote)": 17.454,
+   "area(density-trend, Tenerife)": 58.356,
+   "area(loss-events)": 167.154,
+   "area(loss-events, El Hierro)": 1.573,
+   "area(loss-events, Fuerteventura)": 13.715,
+   "area(loss-events, Gran Canaria)": 56.157,
+   "area(loss-events, La Gomera)": 2.142,
+   "area(loss-events, La Graciosa)": 0.195,
+   "area(loss-events, La Palma)": 7.654,
+   "area(loss-events, Lanzarote)": 25.149,
+   "area(loss-events, Tenerife)": 60.569,
+   "area(settlement-era-a)": 232.673,
+   "area(settlement-era-a, El Hierro)": 2.285,
+   "area(settlement-era-a, Fuerteventura)": 22.489,
+   "area(settlement-era-a, Gran Canaria)": 72.649,
+   "area(settlement-era-a, La Gomera)": 3.044,
    "area(settlement-era-a, La Graciosa)": 0.16,
-   "area(settlement-era-a, La Palma)": 11.397,
-   "area(settlement-era-a, Lanzarote)": 28.067,
-   "area(settlement-era-a, Tenerife)": 95.049,
-   "area(settlement-era-b)": 262.482,
-   "area(settlement-era-b, El Hierro)": 2.713,
-   "area(settlement-era-b, Fuerteventura)": 26.398,
-   "area(settlement-era-b, Gran Canaria)": 82.279,
-   "area(settlement-era-b, La Gomera)": 3.642,
+   "area(settlement-era-a, La Palma)": 11.35,
+   "area(settlement-era-a, Lanzarote)": 27.765,
+   "area(settlement-era-a, Tenerife)": 92.931,
+   "area(settlement-era-b)": 254.992,
+   "area(settlement-era-b, El Hierro)": 2.491,
+   "area(settlement-era-b, Fuerteventura)": 25.506,
+   "area(settlement-era-b, Gran Canaria)": 78.83,
+   "area(settlement-era-b, La Gomera)": 3.413,
    "area(settlement-era-b, La Graciosa)": 0.167,
-   "area(settlement-era-b, La Palma)": 12.582,
-   "area(settlement-era-b, Lanzarote)": 30.51,
-   "area(settlement-era-b, Tenerife)": 104.191,
+   "area(settlement-era-b, La Palma)": 12.56,
+   "area(settlement-era-b, Lanzarote)": 30.208,
+   "area(settlement-era-b, Tenerife)": 101.817,
    "crash_pct()": 10.436,
    "dated_share()": 98.842,
-   "greenhouse_flagged_share()": 67.578,
-   "growth_pct(era-a, Gran Canaria, 1995, 2015)": 5.268,
+   "greenhouse_flagged_share()": 65.331,
+   "growth_pct(era-a, Gran Canaria, 1995, 2015)": 5.228,
    "land_share(buildings-dated)": 1.395,
    "land_share(covered-agriculture)": 0.846,
-   "land_share(settlement-era-a)": 3.198,
-   "land_share(settlement-era-b)": 3.511,
+   "land_share(settlement-era-a)": 3.112,
+   "land_share(settlement-era-b)": 3.411,
    "recent_growth_cadastre()": 2.999,
-   "recent_growth_ghsl()": 19.257,
-   "sealed_vs_built_ratio()": 2.1,
-   "size_layers()": 46.924,
+   "recent_growth_ghsl()": 19.285,
+   "sealed_vs_built_ratio()": 2.096,
+   "size_layers()": 46.601,
    "size_mib(buildings-dated)": 13.319,
    "size_mib(covered-agriculture)": 1.808,
-   "size_mib(density-current)": 12.519,
-   "size_mib(density-trend)": 6.104,
-   "size_mib(loss-events)": 1.867,
-   "size_mib(settlement-era-a)": 6.599,
-   "size_mib(settlement-era-b)": 4.708,
-   "size_published()": 47.731,
-   "size_six_layers()": 34.405,
-   "undated_share()": 36.257
+   "size_mib(density-current)": 12.259,
+   "size_mib(density-trend)": 6.195,
+   "size_mib(loss-events)": 1.868,
+   "size_mib(settlement-era-a)": 6.527,
+   "size_mib(settlement-era-b)": 4.624,
+   "size_published()": 47.414,
+   "size_six_layers()": 34.342,
+   "undated_share()": 35.283
   },
   "page_registries": {
    "viewer/how-it-works.html": [
@@ -952,7 +997,6 @@
   "registry": [
    "0.017–0.052 %",
    "0.060 km²",
-   "0.094 km²",
    "0.909 km²",
    "1 %",
    "1.0 %",
@@ -985,7 +1029,6 @@
    "259.3",
    "30 %",
    "30 m",
-   "305.2",
    "308 km²",
    "32 %",
    "33.8 %",
@@ -995,9 +1038,7 @@
    "38 %",
    "4.7",
    "4.7×",
-   "41 m",
    "44.8 %",
-   "46 m",
    "46 years",
    "469.5",
    "474,292",
@@ -2731,9 +2772,17 @@
      "0.28",
      "0.29",
      "0.32",
+     "0.37.",
+     "0.38",
+     "0.41",
+     "0.415,",
+     "0.419",
      "0.42",
      "0.50",
+     "0.55",
      "0.59",
+     "0.63 km²",
+     "0.90",
      "01",
      "01-01",
      "1",
@@ -2744,6 +2793,7 @@
      "1.80",
      "10 m",
      "100 %",
+     "11.02",
      "11.26",
      "11.40",
      "115 km²",
@@ -2768,14 +2818,20 @@
      "2.89",
      "22 m",
      "22.84 km²",
+     "23 %",
      "23.26",
+     "232.67",
      "239.06",
      "24 m",
+     "254.99",
      "255",
+     "262.48",
+     "28 %",
      "28.01",
      "28.07",
      "3",
      "3.06",
+     "3.12",
      "3.22",
      "3.30",
      "3.69",
@@ -2795,9 +2851,11 @@
      "46 m",
      "5 m",
      "5.43",
+     "52 %",
      "57 %",
      "6 m",
      "6.15",
+     "61 %",
      "61.4",
      "63.3 %",
      "7 m",
@@ -2809,6 +2867,7 @@
      "78.5 %",
      "8 m",
      "8.8",
+     "8.92",
      "88-01",
      "9 m",
      "9.6 %",
@@ -2820,7 +2879,7 @@
      "95 %"
     ],
     "## 6. Running it": [
-     "1,",
+     "1",
      "28.8 %",
      "38023",
      "5 %",
@@ -3417,6 +3476,49 @@
      "844 ×",
      "900,"
     ],
+    "## 11. The link to a view": [
+     "1",
+     "1 m",
+     "10",
+     "10 m",
+     "100",
+     "100 m",
+     "1280",
+     "2",
+     "26",
+     "3",
+     "4",
+     "5",
+     "6"
+    ],
+    "## 12. The background map": [
+     "0.2",
+     "1",
+     "1024",
+     "140",
+     "145",
+     "16",
+     "16,",
+     "17",
+     "2",
+     "21",
+     "2160",
+     "250.",
+     "256",
+     "2560",
+     "3",
+     "30",
+     "3840 ×",
+     "4",
+     "40",
+     "47",
+     "48",
+     "55",
+     "59.",
+     "65 %",
+     "7",
+     "92"
+    ],
     "## 3. Things that had to be got right, and were not obvious": [
      "0",
      "0.47 %",
@@ -3519,23 +3621,30 @@
      "970"
     ],
     "## 7. Deployment": [
+     "0.43 MiB",
      "0.88 MiB",
      "1.27",
      "1.5",
      "10",
      "10 m",
+     "10,000",
      "100311",
      "19.89 km²",
+     "2",
      "200",
      "292",
+     "4",
      "4.22 MiB",
      "4.6",
      "4.97",
+     "404.",
      "5",
      "5 m",
+     "50",
      "5m",
      "6",
      "64.3",
+     "69",
      "7",
      "70",
      "8.5 MiB",
@@ -3543,18 +3652,26 @@
     ],
     "## 9. On a phone, and the test in a real browser": [
      "1",
+     "1024",
      "1080",
      "1133 ×",
      "1280 ×",
      "1366 ×",
      "144",
+     "15",
      "1536 ×",
+     "16",
      "2",
+     "20",
+     "3",
+     "3.3",
      "360",
      "40 %",
+     "400",
      "44",
      "500",
      "60 %",
+     "64",
      "640",
      "650",
      "650.",
@@ -3569,21 +3686,11 @@
   },
   "tokens": {
    "README.md": [
-    "10 m",
-    "100.3",
-    "152.9",
-    "259.3",
-    "30 m",
-    "305.2",
-    "308 km²",
-    "341.5",
-    "376.9",
-    "469.5"
+    "308 km²"
    ],
    "viewer/about-the-data.html": [
     "0.017–0.052 %",
     "0.060 km²",
-    "0.094 km²",
     "0.909 km²",
     "1.0 %",
     "1.1",
@@ -3614,7 +3721,6 @@
     "259.3",
     "30 %",
     "30 m",
-    "305.2",
     "308 km²",
     "32 %",
     "33.8 %",
@@ -3624,9 +3730,7 @@
     "38 %",
     "4.7",
     "4.7×",
-    "41 m",
     "44.8 %",
-    "46 m",
     "46 years",
     "469.5",
     "474,292",
@@ -3679,7 +3783,6 @@
    "viewer/es/about-the-data.html": [
     "0.017–0.052 %",
     "0.060 km²",
-    "0.094 km²",
     "0.909 km²",
     "1.0 %",
     "1.1",
@@ -3710,7 +3813,6 @@
     "259.3",
     "30 %",
     "30 m",
-    "305.2",
     "308 km²",
     "32 %",
     "33.8 %",
@@ -3720,9 +3822,7 @@
     "38 %",
     "4.7",
     "4.7×",
-    "41 m",
     "44.8 %",
-    "46 m",
     "46 years",
     "469.5",
     "474,292",
@@ -3805,6 +3905,7 @@
     "64",
     "8×"
    ],
+   "viewer/link.js": [],
    "viewer/number.js": [],
    "viewer/text.en.js": [
     "1 %",
@@ -3826,15 +3927,16 @@
     "75 %",
     "92 m"
    ],
-   "viewer/text.js": []
+   "viewer/text.js": [],
+   "viewer/watch.js": []
   }
  },
- "fingerprint": "3bae17e09532946c9a30569ce34e484721f28a5b1df10ad364678371a5c144b1",
+ "fingerprint": "96cd1e63c8f78aba2382794dfcf4f545a485e4d5858bb248d392152cba20393d",
  "judgements": {
-  "declarations_plausible": "One new declaration, in section 6 of pipeline.md, on a municipality that is missing: 28.8 % is the share of Gran Canaria's built area in its largest municipality, measured again on 2026-12-26 by the author of the change; 5 % is LARGEST_FALL in cadastre.py; 38023 is the code of a municipality in an example command. Read each against the text and the code.",
-  "generated_from_right_fact": "One region differs: figure-provenance.md counts one more section declaration, which is right, because pipeline.md has one more. No page or map text changed.",
-  "registry_holds_no_live_claim": "No entry differs."
+  "declarations_plausible": "docs/viewer.md section 12: the squares, KiB and seconds are measurements of 2026-12-26 named in its declaration (40 squares and 92 KiB against 55 and 145 agree with the pull request); 1024 is maxTilesLoading in viewer/app.js, 16 is OpenLayers' own; Esri's retirement in December 2029 is cited to Esri's page. Section 9 now says 1024 beside 16.",
+  "generated_from_right_fact": "Only figure-provenance.md's own counts changed, 89 sections and 101 declarations, because of the new section 12 of docs/viewer.md.",
+  "registry_holds_no_live_claim": "No entry added or changed; no new figure reaches a reader of the site."
  },
- "reviewed": "2026-12-26",
- "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from the last review; a separate session reviewed the branch in several rounds; the owner has not read it yet)"
+ "reviewed": "2026-12-27",
+ "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from the last review; the owner has not read it yet)"
 }

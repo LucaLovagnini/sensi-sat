@@ -134,7 +134,13 @@
       <tr role="row"><td role="cell">CORINE 2018 (satellite, EU)</td><td role="cell">“artificial surfaces”: also quarries, dumps and sports grounds</td><td role="cell">none: we only use it to check our totals</td><td class="num" role="cell">469.5</td></tr>
       <tr role="row"><td role="cell">WSF Evolution (satellite, German Aerospace Center)</td><td role="cell">30 m squares with <em>any</em> settlement in them</td><td role="cell"><em>Settlement extent to 2015</em>, for the years</td><td class="num" role="cell">376.9</td></tr>
       <tr role="row"><td role="cell">Copernicus Imperviousness (satellite, EU)</td><td role="cell">m² of ground covered by buildings, roads, car parks or paving</td><td role="cell"><em>Sealed surface, 2024</em></td><td class="num" role="cell">341.5</td></tr>
-      <tr role="row"><td role="cell">WSF Tracker (satellite, German Aerospace Center and MindEarth)</td><td role="cell">10 m squares with any settlement in them, up to January 2026. Many greenhouses are counted too</td><td role="cell"><em>Settlement extent 2016 →</em>, and <em>Settlement extent to 2015</em> for the places</td><td class="num" role="cell">305.2</td></tr>
+      <tr role="row"><td role="cell">WSF Tracker (satellite, German Aerospace Center and MindEarth)</td><td role="cell">10 m squares with any settlement in them, up to
+        <!--[[[cog cog.out(f.tracker_until() + ".") ]]]-->
+        July 2026.
+        <!--[[[end]]]-->
+        Many greenhouses are counted too</td><td role="cell"><em>Settlement extent 2016 →</em>, and <em>Settlement extent to 2015</em> for the places</td><td class="num" role="cell"><!--[[[cog cog.out(km2(f.tracker_with_greenhouses(), 1)) ]]]-->
+        296.3
+        <!--[[[end]]]--></td></tr>
       <tr role="row"><td role="cell">Copernicus Impervious Built-Up (satellite, EU)</td><td role="cell">10 m squares with buildings in them</td><td role="cell"><em>Built-up gained and lost</em>, in the version that records change</td><td class="num" role="cell">259.3</td></tr>
       <tr role="row"><td role="cell">GHSL (satellite, European Commission)</td><td role="cell">m² of ground covered by buildings</td><td role="cell"><em>Built surface trend (GHSL)</em></td><td class="num" role="cell">152.9</td></tr>
       <tr role="row"><td role="cell">Cadastre, as summarised by <a href="https://essd.copernicus.org/articles/15/4713/2023/">HISDAC-ES</a> (Uhl et&nbsp;al. 2023)</td><td role="cell">the outlines of registered buildings, and nothing else</td><td role="cell"><em>Buildings, dated (cadastre)</em>, directly from the register</td><td class="num" role="cell">100.3</td></tr>
@@ -156,7 +162,7 @@
   <!--[[[end]]]-->
   km² of buildings and
   <!--[[[cog cog.out(km2(area("density-current"))) ]]]-->
-  320.95
+  320.92
   <!--[[[end]]]-->
   km² of <em>sealed surface</em>: ground covered by anything water cannot pass through,
   such as buildings, roads and paving. Both are true: they measure different things, and the buildings run to 2026 while the
@@ -175,11 +181,11 @@
     <li><strong>Settlement extent 2016 →: less than in <a href="#table-2">Table 2</a></strong> (the WSF
     Tracker row), for the same reason. The layer has about
     <!--[[[cog cog.out(km2(area("settlement-era-b"), 1)) ]]]-->
-    262.5
+    255.0
     <!--[[[end]]]-->
     km², because we take out about
     <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1)) ]]]-->
-    42.8
+    41.3
     <!--[[[end]]]-->
     km² of greenhouses.</li>
   </ul>
@@ -284,7 +290,7 @@
   assert n == 5, f"the prose says 'five main islands' but the criterion selects {n}"
   cog.out(f"{lo:.0f}–{hi:.0f} %")
   ]]]-->
-  26–52 %
+  28–52 %
   <!--[[[end]]]--></strong>
   less settled land than WSF Evolution. Nothing was demolished. Most of the difference comes from
   the size of the squares: a square counts in full even if only a corner of it is built, so the
@@ -298,6 +304,10 @@
   <p class="warn"><strong>Do not add the two settlement layers together.</strong> The layer from
   2016 starts with everything that was already standing in July 2016. The earlier layer shows
   the same ground, so you would count it twice.</p>
+
+  <p>The producer of WSF Tracker publishes a new version about twice a year. The latest one also
+  revised the places and dates of earlier years. So the area of both layers can change when we
+  update them, with nothing built or demolished.</p>
 </section>
 
 <section id="year-unknown">
@@ -346,11 +356,11 @@
 
   <p>In all the islands, the violet part is
   <strong><!--[[[cog cog.out(f"{f.undated_share():.0f} %") ]]]-->
-  36 %
+  35 %
   <!--[[[end]]]--></strong>
   of the settled land in this layer:
   <!--[[[cog cog.out(f"{f.prop_sum('settlement-era-a', 'pre-2016, undated'):.0f} km².") ]]]-->
-  87 km².
+  82 km².
   <!--[[[end]]]-->
   Most of it is places that WSF Evolution missed. We do not guess the year. Land with no year has
   its own colour, and it stays on the screen whatever year you choose. The “Added since” view
@@ -475,7 +485,10 @@
   the Tajogaite eruption buried on La Palma in 2021, including in the village of Todoque.
   Between 2021 and 2024,
   <strong>0.060 km²</strong> of built-up land was lost inside the lava flow, most of the
-  0.094 km² lost in all the islands in those years.</p>
+  <!--[[[cog cog.out(km2(f.lost_cover(), 3)) ]]]-->
+  0.096
+  <!--[[[end]]]-->
+  km² lost in all the islands in those years.</p>
 
   <p><strong>Do not read this as the size of the disaster.</strong> The real loss was
   larger. Copernicus’s own map for 2021 already lacks much of the village, but this layer
@@ -502,18 +515,18 @@
   <!--[[[end]]]-->
   km² of greenhouse parcels, and WSF Tracker, the dataset behind our settlement layer from 2016, marks
   <strong><!--[[[cog cog.out(f"{f.greenhouse_flagged_share('Gran Canaria'):.1f} %") ]]]-->
-  72.6 %
+  69.0 %
   <!--[[[end]]]--></strong>
   of that area as built-up. The 2021 edition of Copernicus Impervious Built-Up marked only
   <strong>9.5 %</strong>.</p>
 
   <p>If we left the greenhouses in, they would add
   <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2", "Gran Canaria"), 1)) ]]]-->
-  19.6
+  18.7
   <!--[[[end]]]-->
   km² to the settled land of Gran Canaria in the layer <em>Settlement extent 2016 →</em>, and
   <!--[[[cog cog.out(km2(f.prop_sum("settlement-era-b", "greenhouse_removed_km2"), 1)) ]]]-->
-  42.8
+  41.3
   <!--[[[end]]]-->
   km² to that of all the islands. If we deleted them, we would hide ground that really is
   covered, which matters if you study habitats. So we <strong>take them out
@@ -533,37 +546,37 @@
     <tbody>
       <tr><td>La Gomera</td><td class="num">72.8 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'La Gomera'):.1f} %") ]]]-->
-21.5 %
+22.6 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>La Palma</td><td class="num">74.5 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'La Palma'):.1f} %") ]]]-->
-36.7 %
+36.9 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>El Hierro</td><td class="num">75.0 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'El Hierro'):.1f} %") ]]]-->
-24.1 %
+24.8 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>Gran Canaria</td><td class="num">58.4 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Gran Canaria'):.1f} %") ]]]-->
-68.0 %
+69.6 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>Tenerife</td><td class="num">59.3 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Tenerife'):.1f} %") ]]]-->
-58.4 %
+59.2 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>Lanzarote</td><td class="num">64.2 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Lanzarote'):.1f} %") ]]]-->
-85.1 %
+85.5 %
 <!--[[[end]]]-->
       </td></tr>
       <tr><td>Fuerteventura</td><td class="num">63.7 %</td><td class="num">
 <!--[[[cog cog.outl(f"{f.dated_share('settlement-era-a', 'Fuerteventura'):.1f} %") ]]]-->
-68.8 %
+69.8 %
 <!--[[[end]]]-->
       </td></tr>
     </tbody>
@@ -707,8 +720,8 @@
       <tr><td>Dynamic World — quoted in <a href="#appendix-rejected">Appendix B</a>, used in no layer</td><td><a href="https://dynamicworld.app/">Google</a>, with the National Geographic Society and the World Resources Institute; cite <a href="https://doi.org/10.1038/s41597-022-01307-4">Brown et&nbsp;al. (2022)</a></td><td>CC BY 4.0</td></tr>
     </tbody>
   </table></div>
-  <p>The map’s backgrounds (basemaps) come from Esri and from IGN, and the map shows
-  the credit of whichever one is on screen. The open-source code the map runs on is
+  <p>The map’s backgrounds (basemaps) come from IGN, Spain’s national mapping agency. The map
+  shows the credit of whichever one is on screen. Its grey map is drawn paler than IGN publishes it, so that the layers stand out. The open-source code the map runs on is
   listed, with its licences, in the
   <a href="THIRD-PARTY-NOTICES.txt">third-party notices</a>.</p>
   <p>Every number on this page comes from these datasets, or from the accuracy check in
@@ -723,44 +736,44 @@
   and whose pixels hold numbers instead of colours. Each covers all eight islands, and
   opens in any mapping program (a GIS, geographic information system) and in R or
   Python. Some files hold several <em>bands</em>: sets of values for the same pixels, one per
-  date for example. <a href="#table-7">Table 7</a> names the layers as the map’s menu does. Most of the files
-  have the same name, <code>archipelago.tif</code>, so rename each one as you save it.</p>
+  date for example. <a href="#table-7">Table 7</a> names the layers as the map’s menu does. All seven files
+  have the same name, so rename each one as you save it.</p>
 
   <div class="table-wrap" role="region" tabindex="0" aria-labelledby="table-7"><table>
     <caption id="table-7">Table 7. The seven layers: files, and what a pixel’s value means</caption>
     <thead><tr><th>layer, linked to its file</th><th>what a pixel’s value means</th></tr></thead>
     <tbody>
-      <tr><td class="layer"><a href="https://data.sensisat.org/buildings-dated/archipelago-5m.tif">Buildings, dated (cadastre)</a></td><td>
+      <tr><td class="layer"><a href="https://data.sensisat.org/buildings-dated/archipelago-2026-12.tif">Buildings, dated (cadastre)</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("buildings-dated")) ]]]-->
 0 = no building drawn. 1 to 127 = the year it was built or comprehensively rebuilt: add 1899, so 1 is 1900 or earlier and 127 is 2026. 255 = a registered outline without a year, which may not be a building. Pixel size: about 5 m.
 <!--[[[end]]]-->
       </td></tr>
-      <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-a/archipelago-aligned.tif">Settlement extent to 2015</a></td><td>
+      <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-a/archipelago-2026-12.tif">Settlement extent to 2015</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("settlement-era-a")) ]]]-->
 0 = no settlement. 86 to 116 = the year the satellite record first shows settlement there: add 1899, so 86 is 1985 or earlier and 116 is 2015. 255 = settled by 2016-07, year unknown. A second band only says whether the year is known: 1 = yes, 2 = no, 0 = no settlement. Pixel size: about 10 m.
 <!--[[[end]]]-->
       </td></tr>
-      <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-b/archipelago.tif">Settlement extent 2016 →</a></td><td>
+      <tr><td class="layer"><a href="https://data.sensisat.org/settlement-era-b/archipelago-2026-12.tif">Settlement extent 2016 →</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("settlement-era-b")) ]]]-->
-0 = no settlement. 1 to 20 = the half-yearly satellite map in which settlement first appears: 1 is 2016-07 and holds everything standing by then, 2 is 2017-01, and so on to 20, which is 2026-01. Pixel size: about 10 m.
+0 = no settlement. 1 to 21 = the half-yearly satellite map in which settlement first appears: 1 is 2016-07 and holds everything standing by then, 2 is 2017-01, and so on to 21, which is 2026-07. Pixel size: about 10 m.
 <!--[[[end]]]-->
       </td></tr>
-      <tr><td class="layer"><a href="https://data.sensisat.org/covered-agriculture/archipelago.tif">Covered agriculture (greenhouses)</a></td><td>
+      <tr><td class="layer"><a href="https://data.sensisat.org/covered-agriculture/archipelago-2026-12.tif">Covered agriculture (greenhouses)</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("covered-agriculture")) ]]]-->
 1 = greenhouse parcel. 0 = anything else. Pixel size: about 10 m.
 <!--[[[end]]]-->
       </td></tr>
-      <tr><td class="layer"><a href="https://data.sensisat.org/density-current/archipelago.tif">Sealed surface, 2024</a></td><td>
+      <tr><td class="layer"><a href="https://data.sensisat.org/density-current/archipelago-2026-12.tif">Sealed surface, 2024</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("density-current")) ]]]-->
 0 to 100 = the percentage of the pixel that is sealed, meaning covered by something water cannot pass through. Greenhouses are set to 0. Pixel size: about 10 m.
 <!--[[[end]]]-->
       </td></tr>
-      <tr><td class="layer"><a href="https://data.sensisat.org/density-trend/archipelago.tif">Built surface trend (GHSL)</a></td><td>
+      <tr><td class="layer"><a href="https://data.sensisat.org/density-trend/archipelago-2026-12.tif">Built surface trend (GHSL)</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("density-trend")) ]]]-->
 Square metres of built surface in the cell. 10 bands, one per date: band 1 is 1975, then every 5 years to band 10, 2020. Only 1975, 1990 and 2000 were observed; the other dates are interpolated, meaning estimated from images of other years, so never use this layer to date recent growth. Cell size: about 92 m.
 <!--[[[end]]]-->
       </td></tr>
-      <tr><td class="layer"><a href="https://data.sensisat.org/loss-events/archipelago.tif">Built-up gained and lost</a></td><td>
+      <tr><td class="layer"><a href="https://data.sensisat.org/loss-events/archipelago-2026-12.tif">Built-up gained and lost</a></td><td>
 <!--[[[cog cog.outl(f.pixel_meaning("loss-events")) ]]]-->
 One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In both, with “cover” meaning built-up land: 0 = unchanged non-built-up, 1 = new cover, 2 = loss of cover, 10 = unchanged built-up, 11 = increased built-up density, 12 = decreased built-up density. The sea, and ground the producer could not map, are also 0. Pixel size: about 20 m.
 <!--[[[end]]]-->
@@ -798,8 +811,7 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
       surface, 2024, add up the percentages instead of counting pixels, and divide by a
       hundred.</li>
       <li><strong>Built surface trend (GHSL) is the exception.</strong> Its cells already
-      hold square metres: add them up as downloaded, and do not convert it. It is also drawn
-      slightly out of place (<a href="#appendix-ghsl">Appendix E</a>).</li>
+      hold square metres: add them up as downloaded, and do not convert it.</li>
       <li><strong>Empty pixels may be skipped.</strong> <span id="nodata-layers">Buildings,
       dated (cadastre); Settlement extent to 2015; Settlement extent 2016 →; Covered
       agriculture (greenhouses); Built-up gained and lost</span>: these files mark empty
@@ -841,15 +853,24 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
     our reading is not legal advice.</li>
   </ul>
   <p>Cite the version of the data you used, because the numbers change when we update the
-  sources or the method:</p>
+  sources or the method. The map shows it at the foot of its panel:</p>
   <blockquote class="cite">Lovagnini, L. (2026). <cite>SensiSat — urban expansion in
   the Canary Islands, 1900–2026</cite>
   (<!--[[[cog cog.out(f.data_version()) ]]]-->
-  sensisat 0.1.0, data of 2026-12-25
+  data version 2026-12-26
   <!--[[[end]]]-->).
   https://sensisat.org — accessed [date]. Licence: CC BY 4.0.</blockquote>
   <p>If you quote a single number, name its layer too, as the map does: the same word
   means different things in different layers (<a href="#definitions">Section 2</a>).</p>
+  <p>For a number read on the map, also give the year or period, and the words under
+  the number, which say what area it is of. Add the link that “Copy link to this view”
+  gives: it opens the same place, layer and year. A larger or smaller screen shows more or less ground
+  around that place, so there a number “in view” can be different. The number of a whole island is the
+  same on every screen.</p>
+  <p>After an update of the data, that link opens the new version. The files of each version stay online. Those of this version
+  <!--[[[cog cog.out(f.data_version_link()) ]]]-->
+  start at <a href="https://data.sensisat.org/versions/2026-12-26/catalog.json">versions/2026-12-26/catalog.json</a>
+  <!--[[[end]]]-->. For another version, put its name in that address.</p>
 
   <h3 id="report">Found an error? Tell us</h3>
   <p>A wrong year, a missing building, something drawn where nothing stands: a person who
@@ -864,7 +885,7 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   <h2>Appendix A. How we measured built-up area and its growth</h2>
 
   <p><strong>Built-up area by dataset</strong> (<a href="#table-2">Table 2</a>). We measured the six satellite datasets in the same
-  way, in September 2026:</p>
+  way, WSF Tracker in December 2026 and the others in September 2026:</p>
   <ol>
     <li>We downloaded each dataset from the organisation that makes it. Of WSF Tracker, which covers
     the whole world, we read only the parts with the islands.</li>
@@ -1017,9 +1038,6 @@ One band per period: band 1 covers 2018-2021 and band 2 covers 2021-2024. In bot
   <p>For those years we trust the cadastre more. It shows how building collapsed after the
   2008 crash, and this layer does not. So use this layer for the long trend, and use
   <em>Buildings, dated (cadastre)</em> to see when recent building happened.</p>
-
-  <p>The whole layer is also drawn half a square out of place: about 46 m too far north and
-  41 m too far east. This hardly changes the totals, and we will correct it.</p>
 </section>
 
 <section id="references" class="appendix">

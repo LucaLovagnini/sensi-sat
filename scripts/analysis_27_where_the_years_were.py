@@ -27,8 +27,11 @@ Outputs
 
     python scripts/analysis_27_where_the_years_were.py
 
-The old file is needed: https://data.sensisat.org/settlement-era-a/archipelago.tif, saved in
-data/processed/settlement-era-a/.
+Three files of December 2026 are needed, which a build no longer makes. They stay on the server:
+save each under data/processed/ in the folder of its layer.
+  https://data.sensisat.org/settlement-era-a/archipelago.tif
+  https://data.sensisat.org/settlement-era-a/archipelago-aligned.tif
+  https://data.sensisat.org/settlement-era-b/archipelago.tif
 """
 
 from __future__ import annotations
@@ -57,8 +60,10 @@ from sensisat.grid import PIXEL_DEG, for_island, parts_of, snap
 from sensisat.raster import area_km2
 
 OUT = FIGURES / "data"
-NEW = mosaic_path(PROCESSED, "settlement-era-a")
+# The files of December 2026 by name: later ones stand on the places of another release.
+NEW = PROCESSED / "settlement-era-a" / "archipelago-aligned.tif"
 OLD = NEW.with_name("archipelago.tif")
+PLACES = PROCESSED / "settlement-era-b" / "archipelago.tif"
 REACH = 6                                       # 10 m squares, in each direction
 LEAST_SETTLED_KM2 = 2                           # below it, WSF Evolution's own offset is not given
 #: The edges of the tiles that cross an island, where the join changed from one to the next.
@@ -115,7 +120,7 @@ def island(name: str) -> tuple[dict, list[dict]]:
     transform, shape = for_island(name)
     land = derive.island_mask(name, transform, shape)
     old, new = (np.where(land, read(p, transform, shape), 0) for p in (OLD, NEW))
-    later = np.where(land, read(mosaic_path(PROCESSED, "settlement-era-b"), transform, shape), 0) == 1
+    later = np.where(land, read(PLACES, transform, shape), 0) == 1
     fine = read(mosaic_path(PROCESSED, "buildings-dated"), transform, shape)
     fine = (fine > 0) & (fine <= 2015 - enc.YEAR_OFFSET)
     buildings = fine.reshape(shape[0], 2, shape[1], 2).any(axis=(1, 3)) & land
@@ -184,8 +189,8 @@ def island(name: str) -> tuple[dict, list[dict]]:
 
 
 def main() -> None:
-    if not OLD.exists():
-        raise SystemExit(f"{OLD} is missing: see the end of this script's description")
+    if missing := [str(path) for path in (OLD, NEW, PLACES) if not path.exists()]:
+        raise SystemExit(f"{', '.join(missing)} missing: see the end of this script's description")
     with ProcessPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(island, ISLAND_BBOX))
     moved = pd.DataFrame([row for row, _ in results])

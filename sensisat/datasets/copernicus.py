@@ -58,7 +58,7 @@ from rasterio.warp import Resampling, transform_bounds
 
 from ..config import ISLAND_BBOX, RAW
 from ..grid import for_island
-from ..raster import resample_to
+from ..raster import read_window, resample_to
 
 NAME = "Copernicus Land Monitoring Service (EEA)"
 LICENSE = "Copernicus / EEA, free reuse with attribution"
@@ -193,10 +193,14 @@ def load(product: str, bbox=None, *, island: str | None = None):
     if bbox is None:
         bbox = ISLAND_BBOX[island] if island else None
     paths = tiles(product)
+    # `read_window` widens the box to whole pixels of the product. A box in degrees never
+    # starts at one, and the picture was drawn up to 17 m away because of it (issue #69).
+    if bbox:
+        return read_window(paths, transform_bounds("EPSG:4326", NATIVE_CRS, *bbox, densify_pts=21),
+                           nodata=spec["nodata"])
     srcs = [rasterio.open(p) for p in paths]
     try:
-        bounds = transform_bounds("EPSG:4326", srcs[0].crs, *bbox, densify_pts=21) if bbox else None
-        arr, transform = merge(srcs, bounds=bounds, nodata=spec["nodata"])
+        arr, transform = merge(srcs, nodata=spec["nodata"])
         return arr[0], transform, srcs[0].crs
     finally:
         for s in srcs:
@@ -229,8 +233,13 @@ def on_grid(product: str, island: str, *, transform: Affine | None = None,
     if resampling is None:
         resampling = Resampling.bilinear if spec["kind"] == "density" else Resampling.nearest
     dtype = "float32" if spec["kind"] == "density" else arr.dtype.name
+    # Bilinear blends the four nearest squares. GDAL widens that blend when it thinks the new
+    # pixels are larger than the old ones, and it judges by the size of the two pictures. Ours
+    # is turned against the source's, so the source picture is larger for the same ground, and
+    # each percentage was blurred by 1 to 3 points on average. The scale is 1: both are 10 m.
+    options = {"XSCALE": 1, "YSCALE": 1} if resampling == Resampling.bilinear else {}
     out = resample_to(arr.astype(dtype), src_transform, src_crs, transform, shape, "EPSG:4326",
-                      nodata=spec["nodata"], resampling=resampling)
+                      nodata=spec["nodata"], resampling=resampling, **options)
     return out, transform, "EPSG:4326"
 
 

@@ -10,7 +10,16 @@ import rasterio
 
 from sensisat.config import EARTH_EQUATORIAL_M_PER_DEG, EARTH_MERIDIONAL_M_PER_DEG, pixel_area_m2
 from sensisat.grid import PIXEL_DEG
-from sensisat.raster import area_km2, fraction_grid, iou, place_tiles, row_areas_m2, write_cog
+from sensisat.raster import (
+    area_km2,
+    fraction_grid,
+    iou,
+    place_tiles,
+    read_window,
+    resample_to,
+    row_areas_m2,
+    write_cog,
+)
 
 
 def test_pixel_area_shrinks_with_latitude():
@@ -91,6 +100,73 @@ def test_each_tile_is_placed_from_its_own_corner(tmp_path, tiny_transform):
                     from_upper, from_lower = from_upper + (values is upper), from_lower + (values is lower)
             assert placed[row, col] == want, (row, col)
     assert min(from_upper, from_lower) > 300, "one of the two tiles was hardly used"
+
+
+def _value_at(arr, transform, lon, lat):
+    col, row = ~transform * (lon, lat)
+    return arr[math.floor(row), math.floor(col)]
+
+
+def test_a_window_keeps_every_pixel_in_its_own_place(tmp_path):
+    """Issue #69. The box asked for starts inside a pixel, as an island's box always does.
+    rasterio's merge then calls the corner of the box the corner of its first pixel, and
+    the whole picture moves: GHSL was drawn half a cell out, 46 m north and 41 m east."""
+    step = 1 / 1200
+    west, north = -16.0, 28.5
+    values = np.arange(1, 1201).reshape(30, 40)              # every pixel can be told apart
+    left = _tile(tmp_path / "l.tif", west, north, step, values)
+    right = _tile(tmp_path / "r.tif", west + 40 * step, north, step, values + 5000)
+    for part in (.25, .5, .9):
+        box = (west + (10 + part) * step, north - (20 + part) * step,
+               west + (60 + part) * step, north - (5 + part) * step)
+        arr, transform, _ = read_window([left, right], box)
+        for col in range(11, 60):
+            for row in range(6, 20):
+                lon, lat = west + (col + .5) * step, north - (row + .5) * step
+                want = values[row, col] if col < 40 else values[row, col - 40] + 5000
+                assert _value_at(arr, transform, lon, lat) == want, (part, row, col)
+        # It covers the box, with less than one pixel to spare on each side.
+        w, n = transform.c, transform.f
+        e, s = w + arr.shape[1] * step, n - arr.shape[0] * step
+        assert all(-1e-9 <= gap < step for gap in (box[0] - w, n - box[3], e - box[2], box[1] - s))
+
+
+def test_a_box_on_whole_pixels_is_read_as_it_is(tmp_path):
+    step = 1 / 1200
+    tile = _tile(tmp_path / "t.tif", -16.0, 28.5, step, np.arange(1, 1201).reshape(30, 40))
+    arr, _, _ = read_window([tile], (-16.0 + 3 * step, 28.5 - 9 * step, -16.0 + 7 * step, 28.5 - 4 * step))
+    assert arr.shape == (5, 4) and arr[0, 0] == 4 * 40 + 3 + 1
+
+
+def test_tiles_that_do_not_line_up_are_refused(tmp_path):
+    import pytest
+    step = 1 / 1200
+    a = _tile(tmp_path / "a.tif", -16.0, 28.5, step, np.ones((10, 10)))
+    shifted = _tile(tmp_path / "b.tif", -16.0 + 10.4 * step, 28.5, step, np.ones((10, 10)))
+    finer = _tile(tmp_path / "c.tif", -16.0 + 10 * step, 28.5, step / 2, np.ones((10, 10)))
+    for other in (shifted, finer):
+        with pytest.raises(ValueError, match="use place_tiles"):
+            read_window([a, other], (-16.0, 28.5 - 5 * step, -16.0 + 15 * step, 28.5))
+
+
+def test_a_reprojection_picks_the_pixel_that_is_really_there():
+    """Copernicus is in EPSG:3035, a projection in metres for all of Europe, and the islands
+    are at its far corner, where its straight lines are most bent on our grid. Compared with
+    the position of each pixel worked out one by one."""
+    from rasterio.transform import from_origin
+    from rasterio.warp import transform as reproject_points
+
+    from sensisat.grid import snap
+    ours, shape = snap((-18.1, 27.62, -17.9, 27.70), PIXEL_DEG * 2)
+    cols, rows = np.meshgrid(np.arange(shape[1]) + .5, np.arange(shape[0]) + .5)
+    x, y = map(np.array, reproject_points("EPSG:4326", "EPSG:3035", (ours.c + cols * ours.a).ravel(),
+                                          (ours.f + rows * ours.e).ravel()))
+    source = from_origin(x.min() - 100, y.max() + 100, 20, 20)
+    size = (int((y.max() - y.min()) / 20) + 12, int((x.max() - x.min()) / 20) + 12)
+    values = np.random.default_rng(69).integers(1, 250, size).astype("uint8")
+    got = resample_to(values, source, "EPSG:3035", ours, shape, "EPSG:4326", nodata=255)
+    c, r = np.floor((x - source.c) / 20).astype(int), np.floor((source.f - y) / 20).astype(int)
+    assert (got.ravel() != values[r, c]).mean() < 1e-4
 
 
 def test_a_tile_outside_the_grid_or_in_another_projection_is_not_drawn(tmp_path, tiny_transform):

@@ -28,18 +28,51 @@ BBox = tuple[float, float, float, float]  # lon_min, lat_min, lon_max, lat_max
 
 
 def read_window(paths: list[Path] | list[str], bbox: BBox, nodata=0):
-    """Merge the given tiles and return only `bbox`. Returns (array, transform, crs).
+    """Merge the given tiles over `bbox`, every pixel in its own place.
+
+    Returns (array, transform, crs). `bbox` is in the tiles' own coordinates. The result
+    covers it and up to one source pixel more on each side.
 
     rasterio's merge reads just the requested window from each file, so passing a
-    whole archipelago's worth of tiles and asking for one island is cheap.
+    whole archipelago's worth of tiles and asking for one island is cheap. But it returns
+    the corner of the box it was asked for as the position of the first pixel, wherever
+    that pixel really begins, so a box that starts inside a pixel moves the picture by up
+    to one pixel (issue #69: the GHSL layer was drawn 46 m north and 41 m east of its
+    place). So the box asked for is first widened to whole pixels of the source (`_outward`).
     """
     srcs = [rasterio.open(p) for p in paths]
     try:
-        arr, transform = merge(srcs, bounds=bbox, nodata=nodata)
+        arr, transform = merge(srcs, bounds=_outward(bbox, srcs), nodata=nodata)
         return arr[0], transform, srcs[0].crs
     finally:
         for s in srcs:
             s.close()
+
+
+#: How far, in pixels, a position may be from a whole number and still count as one. Corners
+#: are stored in floating point: over a few million pixels the error reaches some 1e-5.
+_WHOLE = 1e-3
+
+
+def _outward(bounds: BBox, srcs) -> BBox:
+    """`bounds` widened to the edges of the sources' own pixels.
+
+    Tiles that do not share one lattice (the same pixel size, a whole number of pixels
+    apart) are refused: no box can be right for all of them. `place_tiles` takes those.
+    """
+    t = srcs[0].transform
+    px, py = t.a, -t.e
+    for s in srcs[1:]:
+        cols, rows = (s.transform.c - t.c) / px, (t.f - s.transform.f) / py
+        if (abs(s.transform.a / px - 1) > 1e-9 or abs(s.transform.e / t.e - 1) > 1e-9
+                or max(abs(cols - round(cols)), abs(rows - round(rows))) > _WHOLE):
+            raise ValueError(f"{s.name} is not on the pixel grid of {srcs[0].name}, so the two cannot "
+                             "be joined without moving one of them: use place_tiles")
+    west, south, east, north = bounds
+    return (t.c + math.floor((west - t.c) / px + _WHOLE) * px,
+            t.f - math.ceil((t.f - south) / py - _WHOLE) * py,
+            t.c + math.ceil((east - t.c) / px - _WHOLE) * px,
+            t.f - math.floor((t.f - north) / py + _WHOLE) * py)
 
 
 def place_tiles(paths: list[Path] | list[str], transform: Affine, shape: tuple[int, int],
@@ -50,12 +83,11 @@ def place_tiles(paths: list[Path] | list[str], transform: Affine, shape: tuple[i
     (nearest-neighbour, so a year is copied and never computed). Where tiles overlap, the
     first one with a value there wins.
 
-    Why not `read_window`. rasterio's merge has one output grid, whose corner is the corner
-    of the box asked for, and it moves each tile by a whole number of pixels to fit it. So
-    a tile lands up to one pixel from its true place, and two tiles of the same product by
-    different amounts: on Gran Canaria the years south of 28.01 N were drawn one 30 m
-    row further north than the rest (issue #69). Here nothing is moved: positions are
-    compared in degrees, and only the last step picks a pixel.
+    For values wanted on a grid that is not the source's. `read_window` answers on the
+    source's own pixels, and needs all the tiles to share them; here neither is needed,
+    because positions are compared in degrees and only the last step picks a pixel. It
+    replaced a plain rasterio merge that moved each tile to fit the box asked for: on Gran
+    Canaria the years south of 28.01 N were drawn one 30 m row too far north (issue #69).
     """
     height, width = shape
     lons = transform.c + (np.arange(width) + 0.5) * transform.a
@@ -138,14 +170,22 @@ def to_web_mercator(arr: np.ndarray, transform: Affine, crs, bounds_3857, width:
 
 def resample_to(arr: np.ndarray, transform: Affine, crs,
                 ref_transform: Affine, ref_shape: tuple[int, int], ref_crs,
-                nodata=0, resampling: Resampling = Resampling.nearest) -> np.ndarray:
-    """Put `arr` onto the grid of another raster, so the two can be compared pixel by pixel."""
+                nodata=0, resampling: Resampling = Resampling.nearest, **gdal_options) -> np.ndarray:
+    """Put `arr` onto the grid of another raster, so the two can be compared pixel by pixel.
+    `gdal_options` go to GDAL's warper as they are.
+
+    `tolerance=0` makes GDAL work out the position of every pixel. By default it works out a
+    few in each row and draws straight lines between them, allowing an error of an eighth of
+    a pixel: enough to pick the neighbour for 4 % of the coloured pixels of the 20 m change
+    layer on La Gomera and El Hierro (issue #69).
+    """
     dst = np.zeros(ref_shape, dtype=arr.dtype)
     reproject(
         arr, dst,
         src_transform=transform, src_crs=crs,
         dst_transform=ref_transform, dst_crs=ref_crs,
-        resampling=resampling, src_nodata=nodata, dst_nodata=nodata,
+        resampling=resampling, src_nodata=nodata, dst_nodata=nodata, tolerance=0,
+        **gdal_options,
     )
     return dst
 

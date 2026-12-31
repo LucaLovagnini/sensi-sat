@@ -19,6 +19,10 @@ SHA-256 in `data/raw/manifest.json`; the rasters actually used total ~200 MiB. T
 inputs are not auto-fetched: the Copernicus Built-Up Change package (needs a free
 CLMS account; place under `data/raw/hrl/110241/`) and the HISDAC-ES municipal tables.
 
+*Added 2026-12-26 (issue #69):* until then `raster.read_window` could place a source up to one
+of its pixels away. The totals here hardly depend on it, but an analysis that reads a satellite
+source and is run again now gives slightly other numbers than these.
+
 Evidence tags: **measured** = computed here · **verified** = read in a primary
 source · **estimate** = our arithmetic, shown.
 
@@ -317,6 +321,10 @@ Two consequences for the plan:
 
 ## 6. WSF Tracker: plausible, but the seam is worse than we thought (analysis 10)
 <!-- figures: scripts/analysis_10_wsf_tracker.py; scripts/analysis_03_seam_factors.py; docs/figures/data/m0_wsf_tracker.csv; docs/figures/data/m0_wsf_tracker_lava.csv; docs/figures/data/m0_seam_factors.csv @ 2026-09-19 -->
+
+*Added 2026-12-26 (issue #58):* the release measured here, up to January 2026, no longer
+exists, so these numbers cannot be measured again. The analyses that read it refuse to run on
+another one. What the release we use now changed is in `docs/pipeline.md` §3.
 
 Read directly from the GeoZarr on source.coop over anonymous HTTP range requests —
 no bulk download of the 1.54M × 4.01M global grid, only the windows we ask for.

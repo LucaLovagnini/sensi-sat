@@ -83,7 +83,7 @@ def main():
 
     # ---- 3. independent footprint vs WSF / Tracker at the seam years (Gran Canaria) ----
     gc = ISLAND_BBOX["Gran Canaria"]; z = zones.islands(); zg = z[z.name == "Gran Canaria"]
-    trk, tt, tc = wt.load(gc); mt = zone_masks(zg, tt, trk.shape, tc)["Gran Canaria"]
+    trk, tt, tc = wt.load(gc, release=wt.M0_RELEASE); mt = zone_masks(zg, tt, trk.shape, tc)["Gran Canaria"]
     ibu21_t = resample_to(b21.astype("uint8"), t21, c21, tt, trk.shape, tc).astype(bool) & mt
     ibu18_t = resample_to(b18.astype("uint8"), t21, c21, tt, trk.shape, tc).astype(bool) & mt
     trk21 = (trk > 0) & (trk <= 11) & mt   # built by 2021-07

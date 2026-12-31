@@ -20,6 +20,7 @@ the live catalogue or the live index.json still references.
 
 A key is refused if any of these holds:
   * it is in KEPT: nothing links to it any more, but maps already in browsers read it;
+  * it is a layer's map of the whole archipelago, or in versions/: data somebody may have cited;
   * it is a file in dist/data/ — it is published, so it is not an orphan;
   * a link in dist/data/ points at it;
   * a link in the LIVE catalogue or LIVE index.json points at it.
@@ -33,6 +34,7 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -40,6 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from publish import DATA  # noqa: E402
+from upload_r2 import MANIFEST  # noqa: E402
 
 from sensisat.catalog import _slug  # noqa: E402
 from sensisat.config import ISLAND_BBOX  # noqa: E402
@@ -49,14 +52,22 @@ LIVE = "https://data.sensisat.org"
 BUCKET = "sensisat-data"
 
 
+_BEFORE_UPDATE = "a map or an index.json from before the data update of December 2026 reads it"
+
 #: Files no catalogue links to that must stay, and why. A browser keeps index.json and the
 #: start of a raster for a while, so a map opened before a release goes on asking for the
-#: files of the release before. Take a key out once no such copy can be left.
+#: files of the release before. This says why each is there; `refusals` keeps every map of the
+#: archipelago anyway, since 2026-12-26, because each belongs to a version of the data.
 KEPT = {
     "buildings-dated/archipelago.tif":
         "the 10 m building layer: a map or an index.json from before the 5 m release reads it",
     "settlement-era-a/archipelago.tif":
         "the years up to 30 m out of place: a map or an index.json from before they were moved reads it",
+    # The files of the releases of 2026-12-24 and 25, before the data update of 2026-12.
+    "buildings-dated/archipelago-5m.tif": _BEFORE_UPDATE,
+    "settlement-era-a/archipelago-aligned.tif": _BEFORE_UPDATE,
+    **{f"{layer}/archipelago.tif": _BEFORE_UPDATE for layer in (
+        "settlement-era-b", "covered-agriculture", "density-current", "density-trend", "loss-events")},
 }
 
 
@@ -113,8 +124,9 @@ def _get(url: str) -> str:
         return r.read().decode()
 
 
-def _exists(key: str) -> bool:
-    """True on 200, False ONLY on a confirmed 404; anything else stops the prune.
+def head(key: str):
+    """What the live server says of a file: its headers, or None ONLY on a confirmed 404.
+    Anything else stops the script (`upload_r2.py` asks too).
 
     It used to return False on any failure, so a 403 or a timeout read as "already
     gone" and a dry run could finish green having checked nothing (CodeRabbit,
@@ -124,16 +136,22 @@ def _exists(key: str) -> bool:
     """
     import urllib.error
 
-    req = urllib.request.Request(f"{LIVE}/{key}", method="HEAD", headers=HEADERS)
+    # The query makes it an address the CDN has not seen: it could hold an old answer, and it would
+    # keep a 404 for some minutes, in which a file sent straight after looked absent to the map.
+    req = urllib.request.Request(f"{LIVE}/{key}?asked={time.time_ns()}", method="HEAD", headers=HEADERS)
     try:
-        with urllib.request.urlopen(req, timeout=30):          # noqa: S310
-            return True
+        with urllib.request.urlopen(req, timeout=30) as answer:          # noqa: S310
+            return answer.headers
     except urllib.error.HTTPError as err:
         if err.code == 404:
-            return False
+            return None
         raise SystemExit(f"HEAD {key} answered {err.code}; refusing to guess whether it exists") from err
     except OSError as err:
         raise SystemExit(f"HEAD {key} failed ({err}); refusing to guess whether it exists") from err
+
+
+def _exists(key: str) -> bool:
+    return head(key) is not None
 
 
 def refusals(candidates: list[str], published: set[str], local_links: set[str],
@@ -149,6 +167,8 @@ def refusals(candidates: list[str], published: set[str], local_links: set[str],
             why[key] = "the LIVE catalogue or index still links to it — upload first"
         elif key in local_links:
             why[key] = "a link in dist/data points at it"
+        elif key.startswith("versions/") or key.rsplit("/", 1)[-1].startswith("archipelago"):
+            why[key] = "part of a version of the data that a paper may cite"
     return why
 
 
@@ -185,12 +205,16 @@ def main() -> int:
         print("\ndry run — nothing deleted. Re-run with --yes to delete the DELETE lines.")
         return 0
 
+    # upload_r2.py skips what this record says is online, so what is deleted leaves it too.
+    record = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     failed = 0
     for key in present:
         r = subprocess.run(["npx", "wrangler", "r2", "object", "delete",
                             f"{BUCKET}/{key}", "--remote"], capture_output=True, text=True)
         ok = r.returncode == 0
         failed += not ok
+        if ok and record.pop(key, None):
+            MANIFEST.write_text(json.dumps(record, indent=1, sort_keys=True))
         print(f"  {'deleted' if ok else 'FAILED '} {key}")
     return 1 if failed else 0
 

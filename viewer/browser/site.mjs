@@ -6,7 +6,7 @@
  * are the published ones, which are (data/processed/statistics/layers.json), so the
  * numbers on screen are as long as the real ones. The rasters are small invented files.
  *
- * Nothing leaves the machine. A request to one of the two basemap providers is answered
+ * Nothing leaves the machine. A request to IGN, whose maps are the background, is answered
  * here with a plain grey picture; any other request to another machine is refused, and
  * written down in `problems`, which every test must find empty.
  */
@@ -58,9 +58,10 @@ for (const [id, islands] of Object.entries(statistics)) {
   const one = islands['Gran Canaria'].properties;
   const bands = one.periods?.length ?? (id === 'density-trend' ? one.epochs.length : 1);
   // Fine enough for the "zoomed out" warning, which is long, to be on screen as it is on
-  // the site, for the first layer on a large screen too; coarser for the layers with many
-  // bands, which would be large files.
-  const pixel = bands > 1 ? 0.01 : id === 'buildings-dated' ? 0.0008 : 0.0015;
+  // the site, for the first layer on a large screen too, and not on a phone that shows three
+  // islands; coarser for the layers with many bands, which would be large files. Not under 256
+  // rows, though: such a file is read whole when it opens, and the real ones come in pieces.
+  const pixel = bands > 1 ? 0.008 : id === 'buildings-dated' ? 0.00078 : 0.0015;
   files.set(`/data/${id}.tif`, raster({pixel, bands, value: 1}));
   layers[id] = {
     title: id, asset: `${id}.tif`, stats: one,
@@ -71,7 +72,7 @@ for (const [id, islands] of Object.entries(statistics)) {
 // The ground a pixel covers. Its size also sets how wide a view is still counted (budgetBlock
 // in count.js): with half a pixel of the site, a town is, and three islands together are not.
 files.set('/data/index.json', Buffer.from(JSON.stringify({
-  layers, ground_area: {lat0: 27.5, step: 2.1, pixel_deg: 180 / 4007501.6686, values: [22.1, 21.7]},
+  version: '2000-01-02', layers, ground_area: {lat0: 27.5, step: 2.1, pixel_deg: 180 / 4007501.6686, values: [22.1, 21.7]},
 })));
 
 /** The km² of one layer that the map must show: every island's last total up to `key`. */
@@ -98,12 +99,32 @@ function find(path) {
   return url.href.startsWith(viewer.href) && existsSync(url) ? read(url) : null;
 }
 
+/**
+ * For the pages opened with `cached`: what the server does with a request for the data, 'hold' to
+ * leave it without an answer, and which it was asked for. A test sets `rule`.
+ */
+export const wire = {on: false, asked: [], rule: () => 'pass'};
+
 const server = http.createServer((request, response) => {
   const {pathname} = new URL(request.url, 'http://127.0.0.1');
   const path = pathname.endsWith('/') ? `${pathname}index.html` : pathname;
-  const body = find(path);
+  // Without interception this server plays IGN too, whose address is taken out of the script.
+  if (wire.on && /^\/wmt?s/.test(path)) { response.writeHead(200, {'Content-Type': 'image/png'}).end(GREY); return; }
+  const found = find(path);
+  const body = wire.on && path === '/app.bundle.js' ? Buffer.from(String(found).replaceAll('https://www.ign.es/', '/')) : found;
   if (!body) { response.writeHead(404).end(); return; }
   const headers = {...headersFor(path), 'Accept-Ranges': 'bytes'};
+  if (wire.on) {
+    // Nothing is intercepted then, so the policy keeps the page on this machine.
+    headers['Content-Security-Policy'] = policy.replaceAll(/ https:[^ ;]+/g, '');
+    if (path.startsWith('/data/')) {
+      Object.assign(headers, {'Cache-Control': 'public, max-age=3600', ETag: '"1"'});
+      const one = {path, range: request.headers.range, open: true};
+      wire.asked.push(one);
+      response.on('close', () => { one.open = false; });
+      if (wire.rule(one) === 'hold') return;
+    }
+  }
   // Rasters are read in pieces: the browser names the bytes it wants.
   const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? '');
   if (!range) { response.writeHead(200, {...headers, 'Content-Length': body.length}).end(body); return; }
@@ -114,7 +135,7 @@ const server = http.createServer((request, response) => {
 
 /* ------------------------------------------------------------------- the browser */
 
-const BASEMAPS = ['server.arcgisonline.com', 'www.ign.es'];
+const BASEMAPS = ['www.ign.es'];
 const GREY = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4ceIsAAS5Al5VkNNHAAAAAElFTkSuQmCC', 'base64');
 
 /** CI runs Chromium. The others, for a check by hand: `SENSISAT_BROWSER=webkit npm run test:browser`. */
@@ -164,25 +185,36 @@ const NO_DATA = [
  * no error in the console, and no request to another machine.
  *
  * `without` takes something away from the visitor: 'script', the 'data', a CSS unit, 'dvh',
- * the selector 'focus-visible', the functions that no 'browser of 2020' has, or
+ * the selector 'focus-visible', 'WebGL', the functions that no 'browser of 2020' has, or
  * the 'chart' from index.html, as in a copy older than the script.
  * Without the data some problems must come, and only those are not counted: NO_DATA.
  * `wide` gives the page the widest letters a visitor can have. The font is the system's own, and
  * that of Linux and of many phones is wider than a Mac's: more lines, less room. DejaVu Sans is
  * Linux's; Verdana has the same widths, and every Mac has it.
  *
+ * `prepare` is given the page before it loads, to block its files for example, and `expected`
+ * the problems that then must not count: patterns for the whole message.
+ *
+ * With `cached` nothing is intercepted, because that switches the browser's cache off: `wire`
+ * answers for the data, and there is no basemap.
+ *
+ * `until` is the event that ends the wait for the page, as in Playwright's `page.goto`.
+ *
  * `old` names files to serve as they were at BEFORE, for a visitor who loads the page during
  * a release and gets a part of each.
  */
-export async function open(path, {width, height, touch = false, wide = false, without, old = []}, use) {
+export async function open(path, {width, height, touch = false, wide = false, without, old = [], prepare, expected = [], cached = false,
+                                  until = 'load'}, use) {
   const context = await browser.newContext({viewport: {width, height}, hasTouch: touch,
     ...(touch && ENGINE !== 'firefox' && {isMobile: true}), javaScriptEnabled: without !== 'script'});
   context.setDefaultTimeout(10_000);
   const problems = [];
-  const note = (problem) => { if (without !== 'data' || !NO_DATA.some((known) => known.test(problem))) problems.push(problem); };
+  const known = without === 'data' ? NO_DATA : expected;
+  const note = (problem) => { if (!known.some((pattern) => pattern.test(problem))) problems.push(problem); };
   const listed = () => problems.map((problem) => `\n  ${problem}`).join('');
   try {
-    await context.route((url) => url.origin !== origin, (route) => {
+    wire.on = cached;
+    if (!cached) await context.route((url) => url.origin !== origin, (route) => {
       const url = new URL(route.request().url());
       if (['data:', 'blob:'].includes(url.protocol)) return route.continue();
       if (BASEMAPS.includes(url.hostname)) {
@@ -205,6 +237,15 @@ export async function open(path, {width, height, touch = false, wide = false, wi
       await context.addInitScript(() => {
         delete Object.hasOwn;
         for (const list of [Array, String, Object.getPrototypeOf(Int8Array)]) delete list.prototype.at;
+      });
+    }
+    if (without === 'WebGL') {
+      await context.addInitScript(() => {
+        const {getContext} = HTMLCanvasElement.prototype;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+          // By every name it has: Safari's engine knows it as "webkit-3d" too.
+          return /webgl|3d/.test(kind) ? null : getContext.call(this, kind, ...options);
+        };
       });
     }
     if (without === 'focus-visible') {
@@ -238,7 +279,8 @@ export async function open(path, {width, height, touch = false, wide = false, wi
     await coverage.start(page);
     page.on('console', (m) => { if (m.type() === 'error') note(`console: ${m.text()} (${m.location().url})`); });
     page.on('pageerror', (error) => note(`uncaught: ${error.message}`));
-    await page.goto(origin + path);
+    await prepare?.(page);
+    await page.goto(origin + path, {waitUntil: until});
     await use(page);
     await coverage.stop(page);
   } catch (error) {
@@ -270,3 +312,9 @@ export const drawn = (page, id) => page.waitForFunction((wanted) => {
   const said = await page.locator('#status').textContent({timeout: 1000}).catch(() => '(no status line)');
   throw new Error(`the map has not drawn ${id}, and its status line says "${said}"`, {cause: error});
 });
+
+// Each layer, and each step of the GHSL slider, draws on a new canvas and gives the one before back at
+// once. Safari's engine goes on counting those for a while, and says so in the console from the
+// sixteenth on.
+export const CANVASES = [/^console: There are too many active WebGL contexts on this page, the oldest context will be lost\. \([^)]*\)$/,
+                  /^console: WebGL: INVALID_OPERATION: loseContext: context already lost \([^)]*\)$/];

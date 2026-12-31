@@ -81,7 +81,7 @@ PROVINCES = ("35", "38")  # Las Palmas; Santa Cruz de Tenerife
 
 DEST = RAW / "catastro"
 INDEX = DEST / "municipality_index.json"
-#: What the last accepted reading of the register held, as `_on_disk` gives it: how many
+#: What the last accepted reading of the register held, as `on_disk` gives it: how many
 #: buildings, and how many with a year, in each municipality of each island.
 #: In git, because the downloads are not: a new computer has nothing else to compare with.
 #: Not in data/processed/statistics/, because everything there is published.
@@ -198,6 +198,8 @@ def _check_archive(code: str) -> None:
 
 def fetch_municipality(code: str, url: str, *, quiet: bool = True) -> Path:
     """Download one municipality and unzip the parts we use. Returns its directory."""
+    if _archive(code).exists():
+        _check_archive(code)                    # `fetch` would record whatever file is there as the right one
     fetch(url, _archive(code), quiet=quiet)
     return unpack(code)
 
@@ -226,9 +228,10 @@ def unpack(code: str) -> Path:
                 part = target.with_name(target.name + ".part")
                 with zf.open(member) as src, part.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
-                os.replace(part, target)
-                # GDAL's notes on the file it replaces, which `_bounds_of` would believe.
+                # GDAL's notes on the file that goes, which `_bounds_of` would believe. First, so
+                # that an interruption cannot leave them beside the new file.
                 target.with_suffix(".gfs").unlink(missing_ok=True)
+                os.replace(part, target)
     except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
         raise ValueError(f"{_named(code)}: {zip_path} is damaged ({exc}): delete it, and it is downloaded again") from exc
     return gml.parent
@@ -449,43 +452,66 @@ def _recorded() -> dict[str, dict[str, dict[str, int]]]:
     return json.loads(RECORD.read_text()) if RECORD.exists() else {}
 
 
-def _on_disk(islands: list[str]) -> dict[str, dict[str, dict[str, int]]]:
+#: The files behind the last `on_disk`, and when each had last changed, just before it was read.
+_read: dict[Path, int | None] = {}
+
+
+def _last_change(path: Path) -> int | None:
+    """The time the system gives a file at every write (ctime). No program can set it, so a file
+    that was replaced and put back has another one. Reading or copying it does not count, but a
+    new link, permission or attribute does: the build then stops for nothing, and runs again."""
+    return path.stat().st_ctime_ns if path.exists() else None
+
+
+def on_disk(islands: list[str]) -> dict[str, dict[str, dict[str, int]]]:
     """{island: {municipality: its counts}}. One that reaches two islands counts in full on both.
 
     Counts what the archives hold, unpacking them again where the files on disk are others.
     """
+    build_index()                               # made now, if it is not there
+    _read.clear()
+    _read[INDEX] = _last_change(INDEX)
     codes = {island: codes_for(island) for island in islands}
     counts = {}
     for code in sorted(set().union(*codes.values())):
         _check_archive(code)
         unpack(code)
+        _read[_gml(code)] = _last_change(_gml(code))
         counts[code] = count_buildings(code)
     return {island: {code: counts[code] for code in codes[island]} for island in islands}
 
 
-def changes(islands: list[str]) -> list[Change]:
-    """Where the register on disk is not the accepted one, the serious ones first.
+def changed_since_read() -> list[str]:
+    """The files that `on_disk` read and that have changed since: buildings of a municipality,
+    or the index that says which municipalities each island has."""
+    return [path.name for path, then in _read.items() if _last_change(path) != then]
+
+
+def changes(islands: list[str], now: dict | None = None) -> list[Change]:
+    """Where the register on disk is not the accepted one, the serious ones first. `now` is
+    what `on_disk` gave, if it was read already.
 
     The size of a layer cannot show that a town is missing: without its largest one, 28.8 %
     of Gran Canaria's built area, the island still passed the check on its total (issue #70).
     So the municipalities are compared by name, and any difference counts.
     """
-    before, now = _recorded(), _on_disk(islands)
+    before, now = _recorded(), now or on_disk(islands)
     found = [Change(island, code, was, count) for island in islands
              for code in sorted({*before.get(island, {}), *now[island]})
              if (was := before.get(island, {}).get(code)) != (count := now[island].get(code))]
     return sorted(found, key=lambda c: (not c.serious, -(c.was or c.now)["buildings"]))      # largest towns first
 
 
-def accept(islands: list[str], named: list[str]) -> list[Change]:
-    """Make what is on disk the accepted reading of these islands.
+def accept(islands: list[str], named: list[str], now: dict | None = None) -> list[Change]:
+    """Make what is on disk, or the reading `now` of it, the accepted reading of these islands.
 
     A serious change is accepted only if its municipality is in `named`. If one is not,
     nothing is written, and those are returned.
     """
-    if refused := [c for c in changes(islands) if c.serious and c.code not in named]:
+    now = now or on_disk(islands)
+    if refused := [c for c in changes(islands, now) if c.serious and c.code not in named]:
         return refused
-    _write_whole(RECORD, {**_recorded(), **_on_disk(islands)})
+    _write_whole(RECORD, {**_recorded(), **now})
     return []
 
 

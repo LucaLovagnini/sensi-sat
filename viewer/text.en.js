@@ -19,7 +19,7 @@
  *     and `seam`. The titles of the layers and the names of the basemaps are also shown as
  *     plain text, in the status line and the basemap note, so they can hold neither. All the
  *     rest is plain text: `note`, `seam`, `growth.curve`, `growth.curveSince`,
- *     `precision`, `basemapNotes`, `controls` and `status`.
+ *     `precision`, `basemapNotes`, `controls`, `link`, `problems` and `status`.
  */
 import { FACTS } from './facts.generated.js';
 
@@ -228,10 +228,9 @@ export default {
 
   /** The basemap buttons, by their name in BASEMAPS (app.js). */
   basemaps: {
-    light: 'Map', pnoa: 'Aerial', pnoaYear: 'Aerial by year', satellite: 'Satellite',
+    light: 'Map', pnoa: 'Aerial', pnoaYear: 'Aerial by year',
   },
   basemapNotes: {
-    unavailable: 'Aerial imagery unavailable here — PNOA covers Spain only.',
     photograph: (year) => `Aerial photograph from ${year}.`,
     nearestPhotograph: ({year, flights}) => `Aerial photograph from ${year} — the nearest PNOA flight. The Canaries are `
       + `photographed about every three years (${flights.join(', ')}), not annually.`,
@@ -253,13 +252,33 @@ export default {
     stop: 'Stop',
   },
 
+  /** The link to the view on screen: after the button that copies it, and when one is opened. */
+  link: {
+    copied: 'Link copied. A smaller or larger screen shows less or more ground, so the number there can be different.',
+    refused: 'The browser did not let us copy the link. Here it is, for you to copy.',
+    // One line: the number and its warning must stay in sight on a low laptop.
+    unreadable: '⚠ A part of this link could not be read.',
+  },
+
+  /** The message over the map when it cannot do its work (`tell` in app.js), and its button. */
+  problems: {
+    layer: 'This layer could not be loaded, so the map does not show it. The numbers are still right.',
+    part: 'Part of this layer could not be loaded. A place that looks empty may not be.',
+    data: 'The data of the map could not be loaded.',
+    slow: 'The map is taking long to load. The connection may be slow. It will appear when it arrives.',
+    again: 'Trying again…',
+    noWebGL: 'This browser cannot draw the layers: WebGL, which they need, is missing or switched off. The numbers and the links still work.',
+    lost: 'The browser has stopped drawing the layers. The numbers are still right.',
+    background: 'Part of the background did not load. The layer over it is not affected.',
+    retry: 'Try again',
+  },
+
   /** The line at the foot of the panel. `reason` is the browser's own message. */
   status: {
     loading: 'loading raster…',
     ready: ({title, period}) => (period
       ? `${title}, ${period} — Canary Islands` : `${title} — Canary Islands`),
     notPublished: (layer) => `no data published for ${layer}`,
-    rasterError: (reason) => `raster error: ${reason}`,
     rasterUnreadable: (reason) => `could not read the raster: ${reason}`,
     catalogueUnreadable: (reason) => `could not load the catalogue: ${reason}`,
     catalogueNotFound: (places) => `no catalogue found in ${places.join(' or ')}`,
