@@ -247,7 +247,7 @@ function functionSource(name) {
 /** Elements that remember what was set on them, made when they are asked for. */
 function fakeElements() {
   const made = {};
-  return (id) => (made[id] ??= {style: {}, setAttribute(name, value) { this[name] = value; }, classList: {toggle() {}, remove() {}}, parentElement: {style: {}},
+  return (id) => (made[id] ??= {style: {}, dataset: {}, getBoundingClientRect() {}, setAttribute(name, value) { this[name] = value; }, classList: {add() {}, remove() {}, toggle() {}}, parentElement: {style: {}},
                                 dispatchEvent() { this.oninput?.({target: this}); }});
 }
 
@@ -284,10 +284,10 @@ test('changing the layer changes its link, and leaves no warning of the one befo
   const LAYERS = {binary: {kind: 'binary', about: 'greenhouses'},
                   trend: {kind: 'trend', about: 'appendix-ghsl', epochs: [1975, 2020]}};
   const state = {layer: 'trend', year: 2020}, el = fakeElements();
-  const sync = new Function('LAYERS', 'T', 'state', 'el', 'renderLegend', 'modeNote', 'showPrecision', 'sliderYear', 'lastOf',
-    `${functionSource('syncTimeControls')}; return syncTimeControls;`)(
+  const sync = new Function('LAYERS', 'T', 'state', 'el', 'renderLegend', 'modeNote', 'precisionNote', 'sliderYear', 'lastOf',
+    `${functionSource('showPrecision')}; ${functionSource('syncTimeControls')}; return syncTimeControls;`)(
     LAYERS, {layers: {binary: {note: 'a'}, trend: {note: 'b'}}}, state, el, () => {}, () => '',
-    () => { el('precision-note').textContent = state.layer === 'trend' ? 'a warning' : ''; }, () => state.year, (list) => list[list.length - 1]);
+    () => (state.layer === 'trend' ? 'a warning' : ''), () => state.year, (list) => list[list.length - 1]);
   sync();
   assert.equal(el('layer-about').hash, 'appendix-ghsl');
   assert.equal(el('precision-note').textContent, 'a warning');
@@ -302,7 +302,7 @@ test('Play goes on to the end and round again, and rests on the years the regist
   const timers = [], el = fakeElements(), state = {layer: 'buildings-dated', playing: false};
   el('precision-note').scrollIntoView = () => {};
   const play = new Function('el', 'state', 'T', 'playName', 'CADASTRE_MAJOR_BUCKETS', 'setTimeout', 'clearTimeout', 'Event',
-    `let playTimer = null, press = null; const showPrecision = () => {};
+    `let playTimer = null, press = null; const showPrecision = () => {}; const document = {querySelector: () => ({scrollIntoView() {}})};
      ${['setPlaying', 'playOn', 'slideTo'].map(functionSource).join('\n')}\n${source}
      return {playOn, hold: (on) => { press = on; playOn(); }};`)(
     el, state, T, 'Play', new Set([1950]), (run, wait) => timers.push({run, wait}), (id) => { if (id) timers[id - 1].run = () => {}; },

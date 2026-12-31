@@ -157,7 +157,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 #growth-pointed { position: absolute; top: 0; bottom: 0; left: 0; right: 0; pointer-events: none; font-size: 11px; line-height: 15px; }
 #growth-pointed[hidden] { display: none; }
 #growth-pointed i { position: absolute; top: 0; left: var(--at); height: 54px; border-left: 1px dashed var(--text); }
-#growth-pointed span { position: absolute; bottom: 0; left: clamp(1.4em, var(--at), 100% - 1.4em); transform: translateX(-50%); }
+#growth-pointed span { position: absolute; bottom: 0; left: clamp(1.4em, var(--at), 100% - 1.4em); transform: translateX(-50%); padding: 0 4px; background: var(--panel); }
 .plot path { fill: none; vector-effect: non-scaling-stroke; }
 .plot .until { fill: rgba(255, 178, 0, .38); }       /* the colours of the map in each view */
 .plot .since { fill: rgba(255, 90, 60, .5); }

@@ -1020,18 +1020,15 @@ function precisionNote() {
 }
 
 /**
- * Write that warning. On the oldest years of the buildings it always takes the room of its longest
- * text (style.css draws `data-room`, unseen), or the legend and the chart under it would jump at
- * every round year. While the years play it has that room on every year. And it does not give it
- * back while somebody is on the chart, which would move away from under them.
+ * Write that warning. On the building layer it takes the room of its longest text (style.css draws
+ * `data-room`, unseen) from the first time it is needed, or the legend and the chart would jump at
+ * every year that has more to say, or less. Not before: as the map opens, that room is the legend's.
  */
 function showPrecision() {
   const note = el('precision-note');
   note.textContent = precisionNote();
-  const keeps = state.layer === 'buildings-dated' && (state.playing || sliderYear() <= CADASTRE_BUCKETED_UNTIL
-    || (note.dataset.room && (press || pointed.mouse)));
-  if (keeps) note.dataset.room = T.precision.roundYear(CADASTRE_BUCKETED_UNTIL);
-  else delete note.dataset.room;
+  if (state.layer !== 'buildings-dated') delete note.dataset.room;
+  else if (state.playing || note.textContent) note.dataset.room = T.precision.roundYear(CADASTRE_BUCKETED_UNTIL);
 }
 
 /** The year or epoch "Added since" counts from, as the reader should see it named. */
@@ -1348,21 +1345,12 @@ pointer.id = 'growth-pointed';
 pointer.innerHTML = '<i></i><span></span>';
 
 function drawPointed() {
-  const {min, max} = LAYERS[state.layer], text = pointer.lastChild;
+  const {min, max} = LAYERS[state.layer];
   if (!pointer.isConnected) el('growth-curve').append(pointer);
   pointer.hidden = pointed.year == null;
-  // Without one nothing is measured: this runs at every year that Play goes by.
-  let box = null;
-  if (!pointer.hidden) {
-    pointer.style.setProperty('--at', `${100 * (pointed.year - min) / (max - min)}%`);
-    text.textContent = pointed.year;
-    box = text.getBoundingClientRect();
-  }
-  // It takes the place of a year of the axis that it would touch.
-  for (const year of el('growth-years').children) {
-    const {left, right} = box ? year.getBoundingClientRect() : {};
-    year.style.visibility = box && left < box.right + 3 && right > box.left - 3 ? 'hidden' : '';
-  }
+  if (pointer.hidden) return;
+  pointer.style.setProperty('--at', `${100 * (pointed.year - min) / (max - min)}%`);
+  pointer.lastChild.textContent = pointed.year;
 }
 
 function renderGrowth(entry) {
@@ -1659,7 +1647,6 @@ function setPlaying(on) {
   button.title = on ? T.controls.stop : playName;
   // A screen reader says the year when it changes. Not eight times a second.
   el('year-out').setAttribute('aria-live', on ? 'off' : 'polite');
-  showPrecision();
 }
 
 let playTimer = null;
@@ -1670,14 +1657,18 @@ let playTimer = null;
  *
  * A year the register uses for "date unknown" looks like a building boom when it goes by in a
  * flash, so Play stops on it long enough to read the warning. The year and the warning light up
- * meanwhile (`waiting` in style.css), so that the wait does not look like a fault.
+ * meanwhile (`waiting` in style.css), so that the wait does not look like a fault. Each wait has a
+ * light of its own, also from one round year straight to another.
  */
 function playOn() {
   clearTimeout(playTimer);
-  if (press) { el('panel').classList.remove('waiting'); return; }
+  const lit = el('panel').classList;
+  lit.remove('waiting');
+  if (press) return;
   const slider = el('year');
   const waits = state.layer === 'buildings-dated' && CADASTRE_MAJOR_BUCKETS.has(+slider.value);
-  el('panel').classList.toggle('waiting', waits);
+  // Measured in between, or the browser would not see that it went, and the light would go on.
+  if (waits) { el('panel').getBoundingClientRect(); lit.add('waiting'); }
   playTimer = setTimeout(() => {
     // One step, not one year: the WSF Tracker slider moves by half-years.
     const next = +slider.value + (+slider.step || 1);
@@ -1699,8 +1690,9 @@ let press = null;
  * Touching the chart chooses the year, for a mouse and a finger only. The keyboard and a screen
  * reader have the slider, and here they would find the same control twice.
  *
- * A mouse chooses at once. A finger may be about to scroll the panel, so it chooses when it is
- * lifted, or from when it has moved sideways. A finger that moves up or down is the browser's
+ * A mouse chooses at once. A finger may be about to scroll the panel, so it chooses with a tap, or
+ * from when it has moved sideways. The browser says what a tap is, with a `click`: a touch that only
+ * stops a panel that is still gliding is none. A finger that moves up or down is the browser's too
  * (`touch-action` in style.css).
  */
 function listenToChart() {
@@ -1710,34 +1702,29 @@ function listenToChart() {
     const {left, width} = plot.getBoundingClientRect();
     return yearAt(clientX - left, width, {from: LAYERS[state.layer].min, to: LAYERS[state.layer].max});
   };
-  // The warnings above the chart come and go with the year. It stays under the finger. Safari scrolls
-  // by whole pixels, and what is left over is kept for the next time, or the chart would creep.
-  let over = 0;
-  const inPlace = (change) => {
-    const top = plot.getBoundingClientRect().top - over;
-    change();
-    const off = () => plot.getBoundingClientRect().top - top;
-    el('panel').scrollTop += off();
-    over = Math.abs(off()) < 1 ? off() : 0;
-  };
   const choose = (event) => {
     if (el('growth').hidden) return;
     pointed.year = yearUnder(event);
-    if (pointed.year === sliderYear()) drawPointed();
-    else inPlace(() => slideTo(pointed.year));
+    if (pointed.year === sliderYear()) { drawPointed(); return; }
+    const {top} = plot.getBoundingClientRect();
+    slideTo(pointed.year);
+    // The warning about recent buildings comes and goes above the chart, which stays under the finger.
+    el('panel').scrollTop += plot.getBoundingClientRect().top - top;
   };
+  let tap = false;                         // a finger that has not moved
   const letGo = () => {
     if (!press) return;
     if (plot.hasPointerCapture(press.id)) plot.releasePointerCapture(press.id);
     press = null;
-    inPlace(showPrecision);
     if (state.playing) playOn();
   };
 
   plot.addEventListener('pointerdown', (event) => {
+    tap = false;
     if (!event.isPrimary) { letGo(); return; }       // two fingers enlarge the page
     if (event.button !== 0) return;
     pointed.mouse = event.pointerType === 'mouse';
+    tap = !pointed.mouse;
     press = {id: event.pointerId, x: event.clientX, y: event.clientY, chooses: pointed.mouse};
     if (state.playing) playOn();
     if (!pointed.mouse) return;
@@ -1751,21 +1738,19 @@ function listenToChart() {
     if (press && !press.chooses) {
       const across = Math.abs(event.clientX - press.x), down = Math.abs(event.clientY - press.y);
       if (Math.max(across, down) < 8) return;        // no finger is quite still
+      tap = false;
       if (down >= across) { letGo(); return; }
       press.chooses = true;
     }
     if (press) choose(event);
     else if (event.pointerType === 'mouse') { Object.assign(pointed, {year: yearUnder(event), mouse: true}); drawPointed(); }
   });
-  plot.addEventListener('pointerup', (event) => {
-    if (press && event.isPrimary) { choose(event); letGo(); }
-  });
-  plot.addEventListener('pointercancel', letGo);
+  plot.addEventListener('click', (event) => { if (tap) choose(event); });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) plot.addEventListener(end, letGo);
   plot.addEventListener('pointerleave', () => {
     if (!pointed.mouse) return;
     Object.assign(pointed, {year: null, mouse: false});
     drawPointed();
-    inPlace(showPrecision);
   });
   // A drag would mark the texts it goes over.
   plot.addEventListener('mousedown', (event) => event.preventDefault());
@@ -1996,6 +1981,7 @@ function init(catalog) {
       b.classList.add('on');
       state.mode = b.dataset.mode;
       syncTimeControls(); syncBasemapYear(); restyle(); renderLegend(); noteView();
+      if (state.playing) playOn();         // each view has a year of its own
     };
   });
 
@@ -2028,8 +2014,13 @@ function init(catalog) {
     }
     setPlaying(true);
     playOn();
-    // On a low screen the warning is below the edge, and it is what the years wait for.
-    if (state.layer === 'buildings-dated') el('precision-note').scrollIntoView({block: 'nearest'});
+    // On a low screen the warning is below the edge, and it is what the years wait for. The year and
+    // this button come first, where there is no room for all.
+    if (state.layer === 'buildings-dated') {
+      showPrecision();
+      el('precision-note').scrollIntoView({block: 'nearest'});
+      document.querySelector('.year-row').scrollIntoView({block: 'nearest'});
+    }
   };
   listenToChart();
 

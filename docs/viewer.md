@@ -164,10 +164,12 @@ over, or when another year or layer is chosen. A screen reader is told nothing, 
 
 **Nothing moves when it lights up.** The warning of a round year has more lines than that of the
 years between, and from 1981 there is none, so the legend and the chart used to jump at each of them.
-Now the warning keeps the room of its longest text on every year up to 1980, and on every year while
-the years play. `style.css` draws that text unseen behind the one on show, so the room is right in every
-language, width and font. Pressing Play scrolls the panel as far as the warning needs: on a low
-phone it is below the edge.
+Now the warning takes the room of its longest text the first time it is needed, on a year up to 1980 or
+when Play is pressed, and keeps it until another layer is chosen. Not from the start: as the map opens,
+that room would push the legend out of sight on a low phone, and the chart on a laptop (§9). `style.css`
+draws that text unseen behind the one on show, so the room is right in every language, width and font.
+Pressing Play scrolls the panel as far as the warning needs, because on a low phone it is below the edge,
+but never so far that the year and the button are out of sight.
 
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented
@@ -821,7 +823,7 @@ screen keeps the old order, with three changes:
   the panel, and now it is in sight, in "Added since" too, down to 1366 × 650. From 1080 px of
   height up the note is open and there is no button, except where the screen is up to 760 px wide.
 - **What can still need a scroll on a low laptop**, with the usual letters: at 1366 × 650 the end
-  of the legend, on "Buildings, dated" up to 1980 and while the years play (§4), and the note about "Added
+  of the legend, on "Buildings, dated" once the warning about rounded years has its room (§4), and the note about "Added
   since". At 1536 × 730 and on a tablet of 1133 × 744 the legend is in sight at every year, and
   that note can be below the edge.
 - **The button is hidden until `app.js` can answer it.** Without the script, the note and the
@@ -1040,9 +1042,10 @@ views (issue #105). It moves the slider and lets the slider do the rest (`slideT
 one way to change the year, and the map, the number and the address follow as they always did.
 
 - **A mouse chooses when its button goes down.** Before that, a dashed line and a year under the chart
-  say which year a click would choose. That year takes the place of a year of the axis that it would touch.
-- **A finger chooses when it is lifted, or from when it has moved 8 px sideways.** Until then it may be
-  about to scroll the panel, and a scroll must not change the year. Up and down is left to the browser
+  say which year a click would choose. It covers a year of the axis that is under it.
+- **A finger chooses with a tap, or from when it has moved 8 px sideways.** Until then it may be
+  about to scroll the panel, and a scroll must not change the year. The browser says what a tap is, with a
+  `click`: a touch that only stops a panel that is still gliding is none. Up and down is left to the browser
   (`touch-action: pan-y`), and so are two fingers, which enlarge the page. The year stays written under the
   chart after a touch, because on a phone the large one is then above the edge of the panel.
 - **There are 54 px to touch**, the height of the chart, so nothing had to grow. On the two sides the place
@@ -1050,8 +1053,7 @@ one way to change the year, and the map, the number and the address follow as th
   Safari on a Mac the scroll bar can take that room on the right after a scroll.
 - **The chart stays under the finger.** A warning that comes or goes above it would push it away by up
   to 113 px, twice its own height, and the next touch would land on something else. The panel is scrolled by
-  as much. Safari scrolls by whole pixels, so what is left over is kept for the next time. And while the
-  mouse is on the chart, the warning about rounded years keeps its room.
+  as much.
 - **Play goes on from the year that is chosen**, as it does after the slider. While the chart is held the years wait,
   so that they do not run away from under a finger that is still. Let go on a round year, it waits there
   the whole 1.5 s.

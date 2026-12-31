@@ -1284,7 +1284,7 @@ const waiting = (page) => page.locator('#panel.waiting').count();
 for (const [name, screen] of both({'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE, 'a small phone': SMALL_PHONE,
                                     'a small phone with wide letters': WIDE_SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE,
                                     'a very small phone with wide letters': {width: 320, height: 568, touch: true, wide: true},
-                                    'a desktop': DESKTOP, 'a low laptop': LOW_LAPTOP, 'a low laptop with wide letters': {...LOW_LAPTOP, wide: true}})) {
+                                    'an enlarged page': ENLARGED, 'a desktop': DESKTOP, 'a low laptop': LOW_LAPTOP, 'a low laptop with wide letters': {...LOW_LAPTOP, wide: true}})) {
   test(`${name}: Play lights up the year and its warning at the round years only, in sight, and nothing jumps`, () => openMap(screen, async (page) => {
     const words = textsOf(screen.language ?? 'en').precision;
     await slideTo(page, 1948);
@@ -1293,10 +1293,12 @@ for (const [name, screen] of both({'a phone': PHONE, 'a phone with wide letters'
     await playsTo(page, 1950, 1950);
     assert.equal(await waiting(page), 1);
     assert.equal(await page.locator('#precision-note').innerText(), words.roundYear(1950));
-    assert.deepEqual(await hidden(page, ['#year-out', '#play', '#readout .big', '#precision-note']), []);
+    // Enlarged to twice its size there is no room for all: the year and the button come first.
+    const seen = ['#year-out', '#play', ...(screen.width === ENLARGED.width ? [] : ['#readout .big', '#precision-note'])];
+    assert.deepEqual(await hidden(page, seen), []);
     assert.deepEqual(await tooWide(page), []);
     await playsTo(page, 1951, 1953);
-    assert.deepEqual(await hidden(page, ['#precision-note']), []);
+    assert.deepEqual(await hidden(page, seen), []);
     // Over the end of the years with a warning, and round again to the first one.
     await slideTo(page, 1979);
     await playsTo(page, 1981, 1985);
@@ -1340,6 +1342,20 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await playsTo(page, 1988, 1999);
       await page.click('#play');
     }
+    // The other view has a year of its own: the light and the wait are those of the year on screen.
+    await page.click('#viewmodes [data-mode=since]');
+    await slideTo(page, 1983);
+    await page.click('#viewmodes [data-mode=state]');
+    await slideTo(page, 1950);
+    await page.click('#play');
+    assert.equal(await waiting(page), 1);
+    await page.click('#viewmodes [data-mode=since]');
+    assert.equal(await waiting(page), 0, 'after the other view');
+    await playsTo(page, 1984, 1999);
+    await page.click('#viewmodes [data-mode=state]');
+    assert.equal(await waiting(page), 1, 'the year of the other view is a round one');
+    assert.equal(await page.locator('#year-out').innerText(), '1950');
+    await page.click('#play');
     // Chosen while the years play, a round year is given the whole wait too.
     await slideTo(page, 1985);
     await page.click('#play');
@@ -1375,6 +1391,15 @@ for (const [name, media, animation] of [['usually', {reducedMotion: 'no-preferen
     await page.click('#play');
     await page.waitForTimeout(600);
     for (const [i, now] of (await look()).entries()) assert.deepEqual(now, {animationName: animation, outlineStyle: 'solid', seen: true, color: before[i].color});
+    // From one round year straight to another: a new wait, and a light that begins with it.
+    const age = await page.evaluate(() => {
+      const slider = document.querySelector('#year'), light = () => document.querySelector('#year-out').getAnimations()[0]?.currentTime ?? 0;
+      const old = light();
+      slider.value = 1960; slider.dispatchEvent(new Event('input'));
+      return [old, light()];
+    });
+    assert.equal(await waiting(page), 1);
+    if (animation !== 'none') assert.ok(age[0] > 300 && age[1] < 100, `the light was ${age[0]} ms old, and at the next year ${age[1]}`);
   }));
 }
 
@@ -1462,21 +1487,29 @@ for (const [name, screen] of both({'a phone': PHONE, 'a small phone with wide le
 
   test(`${name}: the chart stays under the finger or the mouse when a warning comes or goes above it`, () => openMap(screen, async (page) => {
     await moveTo(page, TENERIFE, 0.05, 'near');
-    await page.click('#viewmodes [data-mode=since]');
-    await slideTo(page, 1995);
     const top = () => page.locator('#growth .plot').evaluate((plot) => plot.getBoundingClientRect().top);
     const note = () => page.locator('#precision-note').evaluate((e) => e.getBoundingClientRect().height);
     const caption = page.locator('#caption');
-    const point = await onChart(page, 1950), was = await top();
+    // As the map opens, the warning about rounded years has no room yet: that is the legend's.
     assert.equal(await note(), 0);
-    for (const [year, warned] of [[1950, true], [1955, true], [1990, false], [2016, false], [1960, true], [2016, false], [2026, false]]) {
-      await press(page, [(await onChart(page, year))[0], point[1]]);
-      await page.waitForTimeout(100);
-      assert.equal(await chosen(page), year);
-      if (warned) assert.ok(await note() > 0);
-      assert.equal(await caption.isVisible(), year === 2016);
-      assert.ok(Math.abs(await top() - was) <= 1, `${year}: the chart is at ${await top()}, and it was at ${was}`);
+    let room;
+    for (const mode of ['state', 'since']) {
+      await page.click(`#viewmodes [data-mode=${mode}]`);
+      const [, middle] = await onChart(page, 1950), was = await top();
+      for (const year of [1950, 1955, 1990, 2016, 1960, 2016, 2026]) {
+        await press(page, [(await onChart(page, year))[0], middle]);
+        await page.waitForTimeout(100);
+        assert.equal(await chosen(page), year);
+        room ??= await note();
+        assert.ok(room > 0 && await note() === room, `${mode}, ${year}: the warning has ${await note()} px, and had ${room}`);
+        assert.equal(await caption.isVisible(), mode === 'since' && year === 2016);
+        // Safari scrolls by whole pixels, twice each time the warning about recent buildings comes and goes.
+        assert.ok(Math.abs(await top() - was) <= 2, `${mode}, ${year}: the chart is at ${await top()}, and it was at ${was}`);
+      }
     }
+    // Another layer needs none, and gives the room back.
+    await chooseLayer(page, 'settlement-era-a');
+    assert.equal(await note(), 0);
   }));
 }
 
@@ -1491,12 +1524,15 @@ for (const [name, screen] of both({'a desktop': DESKTOP, 'a laptop with a touch 
       await move(year);
       assert.equal(await written(page), String(year));
       assert.equal(await chosen(page), LAST, 'the mouse alone chose a year');
-      // No two years are written over each other, or over the edge.
-      const [boxes, edge] = await page.evaluate(() => [[...document.querySelectorAll('#growth-years span, #growth-pointed span')]
-        .filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => e.getBoundingClientRect()).map(({left, right}) => [left, right])
-        .sort((a, b) => a[0] - b[0]), document.querySelector('#growth-curve').getBoundingClientRect()]);
-      for (const [i, [left]] of boxes.entries()) assert.ok(i === 0 || left > boxes[i - 1][1], `at ${year}, years are written over each other`);
-      assert.ok(boxes[0][0] >= edge.left - 0.5 && boxes[boxes.length - 1][1] <= edge.right + 0.5, `${year} is over the edge`);
+      // It covers a year of the axis that is under it, and its letters stay inside the picture.
+      const [box, edge, behind] = await page.evaluate(() => {
+        const text = document.querySelector('#growth-pointed span'), letters = document.createRange();
+        letters.selectNodeContents(text);
+        return [letters, document.querySelector('#growth-curve')].map((e) => { const {left, right} = e.getBoundingClientRect(); return {left, right}; })
+          .concat(getComputedStyle(text).backgroundColor);
+      });
+      assert.ok(box.left >= edge.left - 0.5 && box.right <= edge.right + 0.5, `${year} is over the edge`);
+      assert.match(behind, /^rgb\(/, 'two years are written over each other');
     }
     assert.equal(await page.locator('#growth').evaluate((e) => e.getBoundingClientRect().height), height, 'the chart grew');
 
@@ -1518,7 +1554,6 @@ for (const [name, screen] of both({'a desktop': DESKTOP, 'a laptop with a touch 
     assert.equal(await page.evaluate(() => String(getSelection())), '', 'the drag marked some text');
     await page.mouse.move(100, 100);
     assert.equal(await page.locator('#growth-pointed').isVisible(), false);
-    assert.equal(await page.locator('#growth-years span').evaluateAll((all) => all.every((e) => getComputedStyle(e).visibility === 'visible')), true);
     // The button can go up unseen, in a menu of the browser.
     await page.mouse.move(...await onChart(page, 1940));
     await page.locator('#growth .plot').evaluate((e) => {
@@ -1543,14 +1578,21 @@ for (const [name, screen] of both({'a phone': PHONE, 'a small phone with wide le
     for (const mode of ['state', 'since']) {
       await page.click(`#viewmodes [data-mode=${mode}]`);
       await slideTo(page, 2000);
-      const from = await onChart(page, 1990), to = await onChart(page, 1950), before = await scrolled();
+      const from = await onChart(page, 1990), to = await onChart(page, 1950);
       // It drifts, as a finger does.
       await finger(page, path(from, [to[0], to[1] + 20]));
       assert.equal(await chosen(page), 1950, mode);
       assert.equal(await written(page), '1950');
-      // The chart was kept under the finger: the panel moved by the warning that came, and no more.
-      const room = await page.locator('#precision-note').evaluate((e) => e.getBoundingClientRect().height + parseFloat(getComputedStyle(e.parentElement).rowGap));
-      assert.ok(Math.abs(await scrolled() - before - room) <= 1.5, `the panel moved by ${await scrolled() - before}, and the warning has ${room}`);
+      // The finger went down by 20 px, and the panel did not go with it.
+      const {y: top, height} = await page.locator('#growth .plot').boundingBox();
+      assert.ok(Math.abs(top + height / 2 - from[1]) <= 1.5, `the chart moved by ${top + height / 2 - from[1]}`);
+      // A touch that only stops a panel that is still gliding: the browser sends no click.
+      await page.locator('#growth .plot').evaluate((plot) => {
+        const {left, top: y, width} = plot.getBoundingClientRect();
+        for (const type of ['pointerdown', 'pointerup']) plot.dispatchEvent(new PointerEvent(type, {clientX: left + width / 2, clientY: y + 20,
+          pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true}));
+      });
+      assert.equal(await chosen(page), 1950, `${mode}: a touch that is no tap chose a year`);
 
       // Up, and down: the year stays, also when the finger is not quite straight.
       for (const distance of [-120, 120]) {
@@ -1589,6 +1631,17 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     await letGo();
     assert.equal(await waiting(page), 1, 'let go on a round year, it waits as at any other');
     await playsTo(page, 1951, 1956);
+    await page.click('#play');
+    // The browser can take the pointer away, without a word on the button or the finger.
+    await page.click('#play');
+    await page.locator('#growth .plot').evaluate((plot) => plot.addEventListener('pointerdown', (e) => { window.held = e.pointerId; }));
+    await page.mouse.move(...await onChart(page, 1985));
+    await page.mouse.down();
+    await page.mouse.move(...await onChart(page, 1984));      // the browser holds it from the next event
+    await page.locator('#growth .plot').evaluate((plot) => plot.releasePointerCapture(window.held));
+    await page.mouse.move(...await onChart(page, 1986));      // the page is told with the next event
+    await playsTo(page, 1989, 2015);      // on from the year it was let go at
+    await page.mouse.up();
     await page.click('#play');
     // Stopped while it is held, it stays stopped.
     await page.click('#play');
