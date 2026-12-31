@@ -338,7 +338,7 @@
     "viewer/app.js; measured:the built map against a server on this machine, with Chrome's network emulation and with a server that never answers the first request, 2026-12-26 (issue #65) @ 2026-12-26",
     "viewer/growth.js; data/processed/statistics/layers.json; measured:new footprint per year on all the islands, read from the published statistics on 2026-12-25 (issue #83); measured:the curve and the panel in Chromium at 1440 × 900 with wide letters, 2026-12-25 (issue #80); measured:the lines of every layer's caption in Chromium, on panels of 1280, 844, 390, 360, 320 and 195 px screens, in both languages, with usual and wide letters, 2026-12-26; measured:the legend in Chromium at 844 × 340, 844 × 390 and 320 × 568, on every layer, 2026-12-26 @ 2026-12-26",
     "viewer/link.js; measured:ten views of the published building layer opened again from their address in Chromium, at 1280 × 800 and 390 × 844, 2026-12-26 (issue #67); measured:history.replaceState called until it refused, in WebKit 27.2, 2026-12-26: 100 calls in 10 seconds; measured:the place of the map as it opens at 1280 × 800, on a map of 390 × 338, with the published boxes of the islands, 2026-12-26 @ 2026-12-26",
-    "measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); measured:the requests open at once in quick panning and in Play against an invented server, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26 @ 2026-12-26"
+    "measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); measured:the requests open at once in quick panning and in Play against an invented server, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26; measured:one address asked 12 times and the same square under 20 new ones on 2026-12-27, and one square of each of IGN's three services with and without the parameter on 2026-12-31 (issue #122) @ 2026-12-31"
    ]
   },
   "generated": {
@@ -3495,12 +3495,16 @@
      "0.2",
      "1",
      "1024",
+     "12",
+     "12,",
      "140",
      "145",
      "16",
      "16,",
      "17",
      "2",
+     "20",
+     "20.",
      "21",
      "2160",
      "250.",
@@ -3513,6 +3517,7 @@
      "40",
      "47",
      "48",
+     "520",
      "55",
      "59.",
      "65 %",
@@ -3931,12 +3936,12 @@
    "viewer/watch.js": []
   }
  },
- "fingerprint": "96cd1e63c8f78aba2382794dfcf4f545a485e4d5858bb248d392152cba20393d",
+ "fingerprint": "f50197249fa4830fd96304f677da2961bb70a067949dd0adcbcfca30e161db4e",
  "judgements": {
-  "declarations_plausible": "docs/viewer.md section 12: the squares, KiB and seconds are measurements of 2026-12-26 named in its declaration (40 squares and 92 KiB against 55 and 145 agree with the pull request); 1024 is maxTilesLoading in viewer/app.js, 16 is OpenLayers' own; Esri's retirement in December 2029 is cited to Esri's page. Section 9 now says 1024 beside 16.",
-  "generated_from_right_fact": "Only figure-provenance.md's own counts changed, 89 sections and 101 declarations, because of the new section 12 of docs/viewer.md.",
+  "declarations_plausible": "docs/viewer.md section 12: the error 520, 12 of 12 and 20 of 20 are the measurements of 2026-12-27 written in issue #122; that the three services accept the parameter was measured on 2026-12-31, one square of each, with the same size in bytes with and without it. The other figures of the section are as reviewed before.",
+  "generated_from_right_fact": "No generated region changed: the only difference to the review of 2026-12-27 is the text and the declaration of section 12 of docs/viewer.md.",
   "registry_holds_no_live_claim": "No entry added or changed; no new figure reaches a reader of the site."
  },
- "reviewed": "2026-12-27",
- "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from the last review; the owner has not read it yet)"
+ "reviewed": "2026-12-31",
+ "reviewer": "Claude Opus 5.6 (agent for issue #122; read the changed section and its evidence, not every other region again)"
 }

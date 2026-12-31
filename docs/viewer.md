@@ -1109,7 +1109,7 @@ one size of screen, and the link alone does not give it back on another. A citat
 "How to cite" says this to the reader, and the button says the part about the screen.
 
 ## 12. The background map
-<!-- figures: measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); measured:the requests open at once in quick panning and in Play against an invented server, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26 @ 2026-12-26 -->
+<!-- figures: measured:277 squares of Esri's grey map and 217 of IGN's asked for one at a time, the capabilities document of IGN's service, and the opening view in Chromium at 1280 × 800 and 390 × 844, 2026-12-26 (issue #68); measured:the requests open at once in quick panning and in Play against an invented server, 2026-12-26 (issue #68); external:Esri's own page of World Light Gray Base on arcgis.com, read 2026-12-26; measured:one address asked 12 times and the same square under 20 new ones on 2026-12-27, and one square of each of IGN's three services with and without the parameter on 2026-12-31 (issue #122) @ 2026-12-31 -->
 
 The grey map under the layers is IGN's: layer `IGNBase-gris` of the service `ign-base`, under
 CC BY 4.0. It was Esri's World Light Gray. Esri's page calls that one deprecated, says that it
@@ -1141,10 +1141,20 @@ retires in December 2029, and puts it under Esri's own licence agreement (issue 
 - **When squares do not come**, the grey map has white in their place and a photograph has near-black,
   so the layer is still readable, and the map says so in the place of its other messages (§9), where a
   phone shows it too. A message about the layer comes first. OpenLayers does not ask again for a
-  square that failed, so the message is there whenever that square is in the view, and only then. The
-  button asks for all of them again, and so does going to another year of "Aerial by year" and back.
+  square that failed, so the message is there whenever that square is in the view, and only then.
   What is said stays until the new squares have come or failed, so neither Play nor a move of the map
   repeats it.
+- **A square that fails is asked for once more, under another address, before anything is said**
+  (`loadSquare` in `viewer/app.js`, issue #122). IGN's server answered some exact addresses with an
+  error (520) every time, 12 of 12, while the same square with one more parameter came, 20 of 20. So
+  the second address has `again=` and some random letters at its end. The parameter means nothing to
+  IGN: its three services answered an address with it as they did without it. The page remembers which
+  addresses failed, and does not ask for them again until it is closed.
+- **A server that is down gets two requests for each square, and no more by itself.** "Try again" asks
+  once for each square that failed and is on the screen, at a new address; one that failed elsewhere is
+  asked for when the map comes back to it. The squares that came are not asked for again. Going to
+  another year of "Aerial by year" and back asks for that photograph anew. One that has left the map
+  gets no second request.
 - **A photograph never stands under the name of another year.** Each year is a source of its own
   (`changePhotograph` in `viewer/app.js`). With one source for all, OpenLayers drew the squares of the
   year before where those of the new one had failed. The photograph before stays behind the new one

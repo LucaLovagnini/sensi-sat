@@ -1192,7 +1192,7 @@ test('by keyboard: when the button goes, the focus is on the menu of the layers'
 
 /* ------------------------------------------------------------------ the background */
 
-/** The map with IGN in the hands of the test: `lost(url)` says which squares do not come. */
+/** The map with IGN in the hands of the test: `lost(url)` says which squares do not come, or with which error. */
 function visitWithout({language = 'en', ...screen}, lost, use, also = []) {
   const ign = {lost, asked: []};
   // Each browser says in its own way that a square did not come.
@@ -1201,7 +1201,9 @@ function visitWithout({language = 'en', ...screen}, lost, use, also = []) {
     page.route(/^https:\/\/www\.ign\.es\//, (route) => {
       const url = new URL(route.request().url());
       ign.asked.push(url);
-      return ign.lost(url) ? route.abort() : route.fallback();
+      const how = ign.lost(url);
+      if (typeof how === 'number') return route.fulfill({status: how});
+      return how ? route.abort() : route.fallback();
     })}, (page) => use(page, ign, textsOf(language)));
 }
 /** The colour of the map's corner, where there is sea and no layer. */
@@ -1321,6 +1323,7 @@ test('late squares of the year before say nothing about the year on the map', ()
     await says(page, null);
     assert.deepEqual(await heard(page), []);
     await turns(page, PHOTOGRAPH);
+    assert.equal(hold.routes.length, 0, 'squares that nobody waits for any more are asked for again');
 
     // The other way round: those of 2009 arrive, and squares of 2018 are missing.
     hold.year = 'PNOA2009';
@@ -1497,27 +1500,170 @@ test('while the years go by, one photograph takes the place of another without a
     assert.ok(frames.all > 20 && frames.dark === 0, `${frames.dark} dark frames of ${frames.all}`);
   }));
 
-test('one square that did not come is said where it is missing, and nowhere else', () => {
-  const at = ({searchParams: s}) => ['TILEMATRIX', 'TILEROW', 'TILECOL'].map((k) => s.get(k)).join();
-  let gone;
-  return visitWithout(DESKTOP, (url) => at(url) === gone, async (page, ign, {problems, basemaps, basemapNotes}) => {
+/** Which square an address asks for, whatever else is in it. */
+const squareOf = ({pathname, searchParams: s}) =>
+  [pathname, ...['LAYERS', 'BBOX', 'TILEMATRIX', 'TILEROW', 'TILECOL'].map((name) => s.get(name))].join(' ');
+/** The addresses that were asked for, by their square. */
+const bySquare = (asked) => {
+  const squares = new Map();
+  for (const url of asked) squares.set(squareOf(url), [...squares.get(squareOf(url)) ?? [], url.href]);
+  return squares;
+};
+/** Wait until this is so. */
+const until = async (page, what, holds) => {
+  for (let i = 0; i < 100 && !holds(); i++) await page.waitForTimeout(50);
+  assert.ok(holds(), what);
+};
+/** Wait until every square of the background that the map needs, where it is now, has come or has failed. */
+const settled = (page) => page.waitForFunction(() => {
+  const {map} = window.sensisat, layer = map.getLayers().item(0), states = new Map();
+  let wanted = {};
+  map.once('postrender', ({frameState}) => { wanted = frameState?.wantedTiles[layer.getSource().ol_uid] ?? {}; });
+  map.renderSync();
+  layer.getRenderer().getTileCache().forEach((tile) => states.set(tile.getKey(), tile.getState()));
+  return Object.keys(wanted).length > 0 && Object.keys(wanted).every((name) => [2, 3].includes(states.get(name)));
+});
+
+test('a server that refuses the first address of every square: each comes under a second one, and nothing is said', () => {
+  // As IGN's did: 520, for one exact address, every time.
+  const refused = new Map();
+  return visitWithout(DESKTOP, (url) => {
+    if (!refused.has(squareOf(url))) refused.set(squareOf(url), url.href);
+    return refused.get(squareOf(url)) === url.href && 520;
+  }, async (page, ign) => {
+    await listen(page);
     await drawn(page, 'buildings-dated');
-    // Straight over the squares of one level of IGN's grid, where the map asks for that level.
-    const over = (center, level) => page.evaluate(([to, resolution]) => {
-      const view = window.sensisat.map.getView();
-      view.setCenter(to);
-      view.setResolution(resolution);
-    }, [center, 180 / 256 / 2 ** level]);
-    const [lon, lat] = [-15.42, 28.14], wide = 180 / 2 ** 14;
-    gone = [14, Math.floor((90 - lat) / wide), Math.floor((lon + 180) / wide)].join();
-    await over([lon, lat], 14);
+    for (const [id, colour] of [['light', [219, 219, 222]], ['pnoa', PHOTOGRAPH], ['pnoaYear', PHOTOGRAPH]]) {
+      if (id === 'pnoaYear') await setYear(page, 2015);     // the last year has the picture of 'pnoa'
+      if (id !== 'light') await chooseBackground(page, id);
+      await turns(page, colour);
+      await settled(page);
+    }
+    assert.deepEqual(await heard(page), []);
+    const asked = bySquare(ign.asked);
+    assert.deepEqual(new Set(ign.asked.map((url) => url.pathname)),
+                     new Set(['/wmts/ign-base', '/wms-inspire/pnoa-ma', '/wms/pnoa-historico']));
+    for (const [first, second, ...more] of asked.values()) {
+      assert.ok(second?.startsWith(`${first}&again=`), `${first}, and then ${second}`);
+      assert.deepEqual(more, []);
+    }
+
+    // The background again: the address that failed is not asked for a second time.
+    const before = ign.asked.length;
+    await chooseBackground(page, 'light');
+    await until(page, 'the grey map is not asked for again', () => ign.asked.length > before);
+    await settled(page);
+    assert.ok(ign.asked.slice(before).every((url) => refused.get(squareOf(url)) !== url.href), 'an address that failed is asked for again');
+    assert.deepEqual(await heard(page), []);
+  });
+});
+
+test('a server that is down is asked twice for each square, and once more at each press, never at the same address', () =>
+  visitWithout(DESKTOP, () => 520, async (page, ign, {problems}) => {
+    await drawn(page, 'buildings-dated');
     await says(page, problems.background);
-    await over([-16.6, 28.3], 14);
+    await settled(page);
+    await page.waitForTimeout(700);                        // time for what must not come
+    for (const all of bySquare(ign.asked).values()) assert.equal(all.length, 2, `asked ${all.length} times: ${all[0]}`);
+    let seen;
+    await listen(page);
+    for (let press = 1; press <= 3; press++) {
+      const before = ign.asked.length;
+      await page.evaluate(() => { window.said = []; });
+      await retry(page).click();
+      await page.waitForFunction((words) => window.said.at(-1) === words, problems.background);
+      await settled(page);
+      await page.waitForTimeout(700);
+      assert.deepEqual(await heard(page), [problems.again, problems.background]);
+      const now = bySquare(ign.asked.slice(before));
+      assert.equal(now.size, ign.asked.length - before, 'a square is asked for more than once at one press');
+      assert.ok(now.size > 10 && now.size === (seen ?? now.size), `${now.size} squares asked for, and ${seen} before`);
+      seen = now.size;
+    }
+    assert.equal(new Set(ign.asked.map(String)).size, ign.asked.length, 'an address that failed is asked for again');
+  }));
+
+/** Straight over the squares of one level of IGN's grid, where the map asks for that level. */
+const over = (page, center, level) => page.evaluate(([to, resolution]) => {
+  const view = window.sensisat.map.getView();
+  view.setCenter(to);
+  view.setResolution(resolution);
+}, [center, 180 / 256 / 2 ** level]);
+/** The square of that level under a place, as TILEMATRIX, TILEROW and TILECOL. */
+const squareAt = ([lon, lat], level) => {
+  const wide = 180 / 2 ** level;
+  return [level, Math.floor((90 - lat) / wide), Math.floor((lon + 180) / wide)].join();
+};
+const inGrid = ({searchParams: s}) => ['TILEMATRIX', 'TILEROW', 'TILECOL'].map((name) => s.get(name)).join();
+
+test('trying again asks only for the squares that failed, elsewhere when the map comes back to them', () => {
+  const here = [-15.42, 28.14], there = [-16.6, 28.3], gone = [squareAt(here, 14), squareAt(there, 14)];
+  return visitWithout(DESKTOP, (url) => gone.includes(inGrid(url)), async (page, ign, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    for (const place of [here, there]) {
+      await over(page, place, 14);
+      await says(page, problems.background);
+      await settled(page);
+    }
+    const lost = [...gone], before = ign.asked.length;
+    gone.length = 0;
+    await retry(page).click();
     await says(page, null);
-    await over([lon, lat], 14);                          // it is not asked for again
+    await settled(page);
+    assert.deepEqual(ign.asked.slice(before).map(inGrid), [lost[1]]);
+    // The other one failed before the button was pressed: asked for when it is seen, without a press.
+    await over(page, here, 14);
+    await until(page, 'the square of the first place is not asked for', () => ign.asked.length > before + 1);
+    await settled(page);
+    await says(page, null);
+    assert.deepEqual(ign.asked.slice(before).map(inGrid), [lost[1], lost[0]]);
+  });
+});
+
+test('back at a place whose squares were thrown away, the message waits for their answers', () => {
+  const here = [-15.42, 28.14], there = [-16.6, 28.3], gone = squareAt(there, 14);
+  return visitWithout(DESKTOP, (url) => inGrid(url) === gone, async (page, ign, {problems}) => {
+    const held = [];
+    let holding = false;
+    await page.route(/^https:\/\/www\.ign\.es\//, (route) => {
+      if (!holding) return route.fallback();
+      held.push(route);
+      return undefined;
+    });
+    await drawn(page, 'buildings-dated');
+    await over(page, here, 14);
+    await settled(page);
+    await over(page, there, 14);
+    await says(page, problems.background);
+    await settled(page);
+    // OpenLayers keeps some hundred squares. Here it throws all of them away, as after a long tour.
+    await page.evaluate(() => window.sensisat.map.getLayers().item(0).getRenderer().getTileCache().clear());
+    holding = true;
+    await listen(page);
+    await over(page, here, 14);
+    await until(page, 'the squares are not asked for again, so this test sees nothing', () => held.length > 4);
+    const last = held.pop();
+    await Promise.all(held.splice(0).map((route) => route.fallback()));
+    await page.waitForTimeout(500);
+    assert.deepEqual(await heard(page), [], 'the message changed before all the squares had answered');
+    holding = false;
+    await last.fallback();
+    await says(page, null);
+  });
+});
+
+test('one square that did not come is said where it is missing, and nowhere else', () => {
+  const place = [-15.42, 28.14], gone = squareAt(place, 14);
+  return visitWithout(DESKTOP, (url) => inGrid(url) === gone, async (page, ign, {problems, basemaps, basemapNotes}) => {
+    await drawn(page, 'buildings-dated');
+    await over(page, place, 14);
+    await says(page, problems.background);
+    await over(page, [-16.6, 28.3], 14);
+    await says(page, null);
+    await over(page, place, 14);                         // it is not asked for again
     await says(page, problems.background);
     // Closer, on other squares: nothing is missing, and the other note has its place.
-    await over([lon, lat], 17);
+    await over(page, place, 17);
     await says(page, null);
     const note = await page.locator('#basemap-note').textContent();
     assert.ok(note.startsWith(basemapNotes.stretched({title: basemaps.light, deeper: []})), note);
