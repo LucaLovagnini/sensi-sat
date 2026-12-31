@@ -90,9 +90,9 @@ def fetch(island: str, release: str, store) -> Path:
     return writing.replace(part_of(path))
 
 
-def empty_blocks(island: str, values: np.ndarray, known: np.ndarray, blocks: tuple[int, int]) -> list[str]:
+def empty_blocks(island: str, values: np.ndarray, known: np.ndarray, blocks: tuple[int, int]) -> dict[str, int]:
     """The blocks of the producer's store with nothing in them where our copy has something,
-    those with most of it first: a hole among places of a few houses must not be overlooked.
+    and how many squares it has there.
 
     A block that the store cannot give comes back as zeros, without an error: "no settlement",
     and a hole in the map for ever once the producer has deleted the release. The blocks are counted
@@ -100,23 +100,30 @@ def empty_blocks(island: str, values: np.ndarray, known: np.ndarray, blocks: tup
     of ours, each with something left in it.
     """
     rows, cols, _ = wt.window_for(ISLAND_BBOX[island])
-    found = []
+    found = {}
     for top in range(rows.start // blocks[0] * blocks[0], rows.stop, blocks[0]):
         for left in range(cols.start // blocks[1] * blocks[1], cols.stop, blocks[1]):
             r0, c0 = max(top - rows.start, 0), max(left - cols.start, 0)
             r1, c1 = min(top + blocks[0], rows.stop) - rows.start, min(left + blocks[1], cols.stop) - cols.start
             here = (slice(r0, r1), slice(c0, c1))
             if not values[here].any() and (n := int(np.count_nonzero(known[here]))):
-                found.append((n, f"nothing is settled in rows {r0}-{r1}, columns {c0}-{c1}, where our copy has {n} squares"))
-    return [where for _, where in sorted(found, key=lambda one: -one[0])]
+                found[f"nothing is settled in rows {r0}-{r1}, columns {c0}-{c1}, where our copy has {n} squares"] = n
+    return found
 
 
 def refuse(release: str, wrong: dict[str, list[str]], files: dict[str, Path], failed: dict[str, str],
-           code: str | None) -> None:
-    """Say what is wrong, where the files are, and what to do. `code` accepts it, None if nothing can."""
+           code: str | None, empty: dict[str, dict[str, int]]) -> None:
+    """Say what is wrong, where the files are, and what to do. `code` accepts it, None if nothing can.
+    `empty`: what `empty_blocks` found on each island. The largest are named first, because one code
+    accepts them all and a real hole must not hide among places of a few houses."""
     print(f"{release} was not saved:")
-    for why in dict.fromkeys(w for reasons in wrong.values() for w in reasons):
+    blocks = sorted(((n, i, why) for i in wrong for why, n in empty.get(i, {}).items() if why in wrong[i]), reverse=True)
+    for why in dict.fromkeys(w for i, reasons in wrong.items() for w in reasons if w not in empty.get(i, {})):
         print(f"  {', '.join(i for i in wrong if why in wrong[i])}: {why}")
+    for _, island, why in blocks:
+        print(f"  {island}: {why}")
+    if blocks:
+        print(f"  Empty blocks: {len(blocks)}, where our copy has {sum(n for n, _, _ in blocks):,} squares in all")
     for island, why in failed.items():
         print(f"  {island}: no file to check. {why}")
     if wrong:
@@ -158,7 +165,7 @@ def main() -> int:
     read_on = kept.get("read_on", time.strftime("%Y-%m-%d"))
     islands, sums, files, failed, unusable, unchecked = {}, {}, {}, {}, {}, {}
     wrong: dict[str, list[str]] = {island: [] for island in ISLAND_BBOX}
-    newest = 0
+    newest, empty = 0, {}
     for island in ISLAND_BBOX:
         try:
             files[island] = on_disk(island, release) or fetch(island, release, store)
@@ -192,7 +199,8 @@ def main() -> int:
         except (OSError, ValueError) as why:        # a damaged file of the old release costs only the check
             unchecked[island] = f"cannot be used ({why})"
         else:
-            wrong[island] += empty_blocks(island, values, known, blocks)
+            empty[island] = empty_blocks(island, values, known, blocks)
+            wrong[island] += empty[island]
     # Asked of the release and not of each island, where half a year can pass without a new building.
     if release != wt.RELEASE and not failed and not unusable and newest < epochs:
         for reasons in wrong.values():
@@ -206,7 +214,7 @@ def main() -> int:
     if failed or unusable or (wrong and args.accept_refused != code):
         if args.accept_refused:
             print(f"{args.accept_refused} does not stand for what is wrong now:")
-        refuse(release, wrong | unusable, files, failed, None if failed or unusable else code)
+        refuse(release, wrong | unusable, files, failed, None if failed or unusable else code, empty)
         not_checked(release, unchecked)
         return 1
     for island, reasons in wrong.items():

@@ -149,7 +149,7 @@ def saving(tmp_path, monkeypatch):
         """From now on the producer has no such release."""
         monkeypatch.setattr(wt, "open_store", lambda release: pytest.fail("the producer's server was asked"))
     monkeypatch.setattr(wt, "open_store", lambda release: Array())
-    yield SimpleNamespace(script=script, theirs=theirs, asked=asked, run=run, deleted=deleted, windows=windows, store=Array,
+    yield SimpleNamespace(script=script, theirs=theirs, asked=asked, run=run, known=wt._island, deleted=deleted, windows=windows, store=Array,
                           folder=wt.island_path("El Hierro", NEXT).parent)
     wt._island.cache_clear()
 
@@ -348,8 +348,9 @@ def test_the_blocks_are_those_the_store_says_it_has(saving):
     assert saving.run() == 1
 
 
-def test_the_empty_block_with_most_settlement_is_named_first(saving, monkeypatch, capsys):
-    """One code accepts the whole list, so the hole must not stand below places of a few houses."""
+def test_the_empty_blocks_with_most_settlement_are_named_first(saving, monkeypatch, capsys):
+    """One code accepts the whole list, so a hole must not stand below places of a few houses, on
+    whatever island they are."""
     ours = np.minimum(saving.theirs["El Hierro"], 21)
     small, large = block("El Hierro", (1, 0)), block("El Hierro", (1, 1))
     ours[small] = 0
@@ -357,9 +358,15 @@ def test_the_empty_block_with_most_settlement_is_named_first(saving, monkeypatch
     write(wt.island_path("El Hierro"), ours)
     monkeypatch.setitem(wt.VALUES_SHA256, "El Hierro", hashlib.sha256(ours.tobytes()).hexdigest())
     saving.theirs["El Hierro"][small] = saving.theirs["El Hierro"][large] = 0
+    top = block("La Graciosa", (1, 1))
+    saving.theirs["La Graciosa"][top] = 0
+    counts = {"La Graciosa": np.count_nonzero(saving.known("La Graciosa")[top]), "El Hierro": np.count_nonzero(ours[large])}
+    first, second = sorted(counts, key=counts.get, reverse=True)
     assert saving.run() == 1
-    counts = [int(line.split()[-2]) for line in capsys.readouterr().out.splitlines() if "our copy has" in line]
-    assert len(counts) == 2 and counts[0] > 1 == counts[1]
+    said = [line.strip() for line in capsys.readouterr().out.splitlines() if "our copy has" in line]
+    assert [(line.split(":")[0], int(line.split()[-2])) for line in said[:3]] == [
+        (first, counts[first]), (second, counts[second]), ("El Hierro", 1)]
+    assert said[3:] == [f"Empty blocks: 3, where our copy has {sum(counts.values()) + 1:,} squares in all"]
 
 
 def test_one_settled_square_in_an_empty_block_is_enough_to_ask(saving, monkeypatch, capsys):
