@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import zipfile
 
 import pytest
@@ -112,8 +113,20 @@ def test_a_date_that_nobody_wrote_twice(feeds):
     assert more.after(said, "2016 or later — the class M3 tested:\n", "of") == [0, 1]
 
 
-@pytest.mark.parametrize("content", [b"PK and then nothing",
-                                     more.zipped({"A.ES.SDGC.BU.38048.otherconstruction.gml": ""})])
+def damaged() -> bytes:
+    """A compressed file whose first bytes are not what a compressed file begins with."""
+    out, name = io.BytesIO(), "A.ES.SDGC.BU.38048.building.gml"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(name, "".join(SECOND))
+    content = bytearray(out.getvalue())
+    content[30 + len(name)] = 0xFF                              # after the header of 30 bytes and the name
+    return bytes(content)
+
+
+@pytest.mark.parametrize("content", [b"PK and then nothing", damaged(),
+                                     more.zipped({"A.ES.SDGC.BU.38048.otherconstruction.gml": ""}),
+                                     more.zipped({"A.ES.SDGC.BU.38048.building.gml": "<gml:FeatureCollection/>"})],
+                         ids=["no archive", "damaged", "no file of buildings", "no building in it"])
 def test_a_municipality_that_cannot_be_read_stops_it(feeds, content):
     """Left out without a word, its buildings would be missing from every share."""
     (feeds.raw / "catastro" / "A.ES.SDGC.BU.38048.zip").write_bytes(content)

@@ -63,6 +63,7 @@ import argparse
 import re
 import sys
 import zipfile
+import zlib
 from collections import Counter
 from pathlib import Path
 
@@ -85,11 +86,13 @@ def scan(paths: list[Path]):
         try:
             with zipfile.ZipFile(z) as zf:
                 n = next(x for x in zf.namelist() if x.endswith("building.gml"))
-                txt = zf.read(n).decode("utf-8", "replace")
-        except (zipfile.BadZipFile, StopIteration) as exc:
+                found = FEAT.findall(zf.read(n).decode("utf-8", "replace"))
+        except (zipfile.BadZipFile, zlib.error, EOFError, StopIteration):
+            found = []
+        if not found:
             # Passed over, its buildings would be missing from every share below.
-            raise ValueError(f"{z} holds no buildings that can be read") from exc
-        for body in FEAT.findall(txt):
+            raise ValueError(f"{z} holds no buildings that can be read")
+        for body in found:
             c = CONS.search(body)
             life = LIFE.search(body)
             rows.append({
