@@ -573,6 +573,7 @@ existed** (before the merge of `feat/go-live`, 31 December 2026): GitHub runs th
 version before must come back. Both runs end red, which alone says nothing: in the first, `try` must be the job that failed.
 In the second, the job "Bring back the version before" must be green, and its summary say "Went back". (The second ends green and does nothing if `main` gets a
 newer commit meanwhile.) After the first, the test address has the broken map until the next run.
+Start a trial again with "Run workflow", never with "Re-run": a repeated run can find the test address in use, and then it only stops.
 
 ### The version of the data
 <!-- figures: sensisat/data_version.py; scripts/publish.py; scripts/upload_r2.py; measured:the copy of version 2026-12-25 as publish.keep_version writes it, and the seven map files, 2026-12-26; list-price:the 10 GB that R2 stores for free, docs/design/scaling.md §6; measured:HEAD requests against data.sensisat.org, 2026-12-26; external:Cloudflare, "Gradual rollouts" of static assets, read 2026-12-26 @ 2026-12-26 -->

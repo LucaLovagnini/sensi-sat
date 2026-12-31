@@ -63,9 +63,20 @@ others() {
       '[.workflow_runs[] | select(.id != $me and .status != "completed" and (.display_title | startswith($start)))] | length'
 }
 
+is_trial() { [[ -n ${TRIAL:-} && $TRIAL != "nothing is wrong" ]]; }
+
+# "Re-run failed jobs" does not run the job "turn" again. So a repeated job that changes something at
+# Cloudflare looks by itself, and does not wait: somebody is there to start it again.
+alone_if_repeated() {
+  local other
+  (( ${GITHUB_RUN_ATTEMPT:-1} > 1 )) || return 0
+  if is_trial; then other=$(others); else other=$(others "trial:"); fi
+  (( other == 0 )) || stop "Another run has not ended, and nothing was changed. When it has, start \"Run workflow\" on main."
+}
+
 case "${1:-}" in
   turn)
-    if [[ -n ${TRIAL:-} && $TRIAL != "nothing is wrong" ]]; then
+    if is_trial; then
       other=$(others)
       (( other == 0 )) || stop "Another release or trial runs or waits. Start this trial again when it has ended."
       exit 0
@@ -84,6 +95,7 @@ case "${1:-}" in
     ;;
 
   upload)
+    alone_if_repeated
     before=$(now_live)
     WRANGLER_OUTPUT_FILE_PATH=$(mktemp)
     export WRANGLER_OUTPUT_FILE_PATH
@@ -112,6 +124,7 @@ case "${1:-}" in
 
   live)
     is_version "$VERSION" || stop "no version to put live: $VERSION"
+    alone_if_repeated
     newest=$(newest_on_main)
     if [[ $newest != "$GITHUB_SHA" ]]; then
       (( ${GITHUB_RUN_ATTEMPT:-1} == 1 )) || stop "$REPEATED"
@@ -140,20 +153,22 @@ case "${1:-}" in
     is_version "$BEFORE" || stop "no version to go back to: $BEFORE"
     # More than once: until this works, visitors have a version that failed its check.
     told=""
-    for _ in 1 2 3 4 5 6; do
+    for try in 1 2 3 4 5 6 last; do
       now=$(now_live) || now="a version that Cloudflare does not name"
       if [[ $now == "$BEFORE" ]]; then
         if [[ $told ]]; then say "Went back: sensisat.org has version $BEFORE again."
         else say "sensisat.org has the version before, $BEFORE. Nothing to do."; fi
         exit 0
+      elif is_version "$now" && [[ $now != "$VERSION" ]]; then
+        stop "sensisat.org has version $now, which this release did not put there. Somebody has to look."
+      elif [[ $try == last ]]; then
+        break                                      # it was only one more look, after the sixth try
       elif [[ $now == "$VERSION" ]]; then
+        told=yes                                   # also if the answer is an error: it can have worked
         # Not `wrangler rollback`: this is the command that has just worked with this key.
         if quietly versions deploy "$BEFORE@100%" --yes --message "back from $GITHUB_SHA" > /dev/null; then
-          told=yes
           continue                                 # and read at once whether it is so
         fi
-      elif is_version "$now"; then
-        stop "sensisat.org has version $now, which this release did not put there. Somebody has to look."
       fi
       sleep "${PAUSE:-20}"
     done
