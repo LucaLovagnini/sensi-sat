@@ -1,0 +1,83 @@
+"""Points the whole package at a toy archipelago, for one test."""
+
+from __future__ import annotations
+
+import importlib
+import pkgutil
+import shutil
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import requests
+
+import sensisat
+from sensisat.config import DATA, ISLAND_AREA_KM2, ISLAND_BBOX, ROOT
+
+from .make import BOXES, LAND, Toy, km2
+from .server import Server
+
+
+class Clock:
+    """Time that passes only when somebody sleeps, so that no test waits for a polite pause."""
+
+    def __init__(self) -> None:
+        self.now, self.slept = 1_000_000.0, []
+
+    def time(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+def _our_modules() -> list:
+    """Every module of the package, and the scripts that a test has imported."""
+    for module in pkgutil.walk_packages(sensisat.__path__, "sensisat."):
+        importlib.import_module(module.name)
+    folders = (ROOT / "sensisat", ROOT / "scripts")
+    return [m for m in list(sys.modules.values())
+            if (file := getattr(m, "__file__", None)) and any(Path(file).is_relative_to(f) for f in folders)]
+
+
+def install(made: Toy, folder: Path, patch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """A copy of the toy in `folder`, and the package working on it and on nothing else.
+
+    A folder such as `config.RAW` is bound to its name in every module that imports it, and
+    some modules make others from it. So every path under data/, in every module, is moved to
+    the copy: a list of them would be out of date with the next module. The two tables of the
+    islands are one dictionary each, shared by all modules, and are changed in place.
+    """
+    data = folder / "data"
+    shutil.copytree(made.raw, data / "raw")
+    for name in ("interim", "processed", "zones"):
+        (data / name).mkdir()
+    for module in _our_modules():
+        for name, value in list(vars(module).items()):
+            if isinstance(value, Path) and value.is_relative_to(DATA):
+                patch.setattr(module, name, data / value.relative_to(DATA))
+
+    for table, values in ((ISLAND_BBOX, BOXES), (ISLAND_AREA_KM2, {i: km2(i, LAND[i]) for i in BOXES})):
+        for island in list(table):
+            if island in values:
+                patch.setitem(table, island, values[island])
+            else:
+                patch.delitem(table, island)
+
+    from sensisat import zones
+    from sensisat.datasets import cadastre, wsf_tracker
+
+    patch.setattr(cadastre, "RECORD", data / "accepted.json")       # the real one is in git
+    patch.setattr(wsf_tracker, "VALUES_SHA256", made.checksums)
+    wsf_tracker._island.cache_clear()
+    clock = Clock()
+    patch.setattr(zones, "time", clock)
+    patch.setitem(zones._LAST_CALL, "t", 0.0)
+
+    server = Server(made.online)
+    for method in ("get", "head", "post"):
+        patch.setattr(requests, method, getattr(server, method))
+    return SimpleNamespace(raw=data / "raw", zones=data / "zones", processed=data / "processed",
+                           server=server, clock=clock)

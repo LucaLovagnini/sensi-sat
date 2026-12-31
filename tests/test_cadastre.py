@@ -11,11 +11,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import geopandas as gpd
+import numpy as np
 import pytest
 from shapely.geometry import box
 
 from sensisat import zones
 from sensisat.datasets import cadastre
+from sensisat.grid import for_island, split
+from sensisat.raster import area_km2
 
 
 @pytest.fixture
@@ -335,3 +338,55 @@ def test_the_accepted_reading_covers_every_island() -> None:
     assert {i: len(codes) for i, codes in accepted.items()} == {
         i: entry["properties"]["municipalities"] for i, entry in published.items()}
     assert all(0 < n["dated"] <= n["buildings"] for codes in accepted.values() for n in codes.values())
+
+
+# ---------------------------------------------------------------------------
+# Drawing the outlines, on the toy archipelago
+# ---------------------------------------------------------------------------
+
+def test_the_oldest_building_of_a_place_gives_its_year(toy, capsys) -> None:
+    """Six outlines of 60 m, five places. 60 m are 6 rows of 9.98 m by 7 columns of 8.83 m,
+    so 42 middles of pixels, or 1 row or column more or less where the edge falls.
+
+    1: 1970, and another town hall has one of 1930 there: 1930 stays. 2: 1850, drawn as 1900.
+    3 and 4: "--01-01" and "88-01-01", which could be 1888 or 1988: built, year unknown.
+    5: 2010 and 1960, one over the other: 1960.
+    """
+    drawn, transform, crs = cadastre.year_first_built("Gran Canaria")
+    assert drawn.shape == for_island("Gran Canaria")[1] and transform == for_island("Gran Canaria")[0]
+    values, pixels = np.unique(drawn[drawn > 0], return_counts=True)
+    assert [int(cadastre.decode_year(v)) for v in values] == [1900, 1930, 1960, -1]
+    assert ((pixels[:3] >= 35) & (pixels[:3] <= 56)).all() and 70 <= pixels[3] <= 112
+    assert "Gran Canaria: municipality   2/2  38048" in capsys.readouterr().out
+
+    built = area_km2(cadastre.built_mask(drawn, 1930), transform)
+    assert built == pytest.approx(2 * 0.060 ** 2, rel=0.15)
+    # On the finer grid of the published layer, the same ground.
+    fine, fine_transform = split(*for_island("Gran Canaria"), 2)
+    finer, _, _ = cadastre.year_first_built("Gran Canaria", transform=fine, shape=fine_transform, progress=False)
+    assert area_km2(finer > 0, fine) == pytest.approx(5 * 0.060 ** 2, rel=0.05)
+
+
+def test_an_island_without_a_town_hall_of_its_own_has_its_buildings(toy) -> None:
+    """La Graciosa belongs to Teguise, whose middle is on Lanzarote."""
+    index = cadastre.build_index()
+    assert index["35024"]["island"] == "Lanzarote"
+    assert cadastre.codes_for("La Graciosa") == cadastre.codes_for("Lanzarote") == ["35024"]
+    years = {i: set(cadastre.decode_year(np.unique(cadastre.year_first_built(i, progress=False)[0])).tolist()) - {0}
+             for i in ("Lanzarote", "La Graciosa")}
+    assert 1985 in years["La Graciosa"] and 1999 in years["Lanzarote"]
+
+
+def test_an_island_without_municipalities_is_an_error_and_not_an_empty_map(toy) -> None:
+    with pytest.raises(LookupError, match="no cadastral municipalities indexed for 'Gran Canaria'"):
+        cadastre.year_first_built("Gran Canaria", codes=[])
+
+
+def test_the_position_of_a_municipality_is_the_same_from_its_notes_and_from_its_outlines(toy) -> None:
+    """GDAL writes notes beside a file it has read (.gfs), and they are read instead of 40 MB."""
+    cadastre.build_index()
+    notes = cadastre._gml("35001").with_suffix(".gfs")
+    assert notes.exists()
+    from_notes = cadastre._bounds_of("35001")
+    notes.unlink()
+    assert cadastre._bounds_of("35001") == pytest.approx(from_notes, abs=2e-5)
