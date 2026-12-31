@@ -19,6 +19,7 @@ The order "upload the new items, then prune" is enforced here by refusing any ke
 the live catalogue or the live index.json still references.
 
 A key is refused if any of these holds:
+  * it is not written as our file names are (`WRITTEN`): the server could read it as another file;
   * it is in KEPT: nothing links to it any more, but maps already in browsers read it;
   * it is a map file, whatever its name, that is not one of the per-island files; or it is in
     versions/. Either can be part of a version of the data that somebody has cited;
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -70,6 +72,12 @@ KEPT = {
     **{f"{layer}/archipelago.tif": _BEFORE_UPDATE for layer in (
         "settlement-era-b", "covered-agriculture", "density-current", "density-trend", "loss-events")},
 }
+
+
+#: How every file we publish is named. wrangler puts a key into the address of the request as it
+#: is, so `./versions/…`, `a/../versions/…` or `….tif?x` would pass as an unknown name here and
+#: delete the real file there.
+WRITTEN = re.compile(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*")
 
 
 def per_island_keys() -> list[str]:
@@ -164,7 +172,9 @@ def refusals(candidates: list[str], published: set[str], local_links: set[str],
     version, can be free."""
     why, islands = {}, set(per_island_keys())
     for key in candidates:
-        if key in KEPT:
+        if not WRITTEN.fullmatch(key):
+            why[key] = "not written as our file names are: the server could take it for another file"
+        elif key in KEPT:
             why[key] = f"KEPT, {KEPT[key]}"
         elif key in published:
             why[key] = "published in dist/data"

@@ -491,6 +491,9 @@ def test_a_file_changed_after_an_interrupted_move_is_not_overwritten(earlier, mo
         during.setattr(staging, "complete", lambda folder: staging.to_move(folder).exists() and _stops())
         earlier()
     (earlier.folder / "statistics" / "layers.json").write_text('{"from a pull": {}}')
+    listed = json.loads(staging.to_move(earlier.folder).read_text())
+    listed["moved"]["loss-events/collection.json"] = [None, None]           # the name of the data is in it
+    staging.to_move(earlier.folder).write_text(json.dumps(listed))
     before = _files(earlier.folder)
     monkeypatch.setattr(publish, "PROCESSED", earlier.folder)
     monkeypatch.setattr(publish, "assemble", _forbidden)
@@ -498,7 +501,8 @@ def test_a_file_changed_after_an_interrupted_move_is_not_overwritten(earlier, mo
     monkeypatch.setattr(sys, "argv", ["publish.py"])
     assert publish.main() == 3
     out = capsys.readouterr().out
-    assert out.count(f"statistics/layers.json changed there since. Move {staging.folder(earlier.folder)} somewhere else") == 2
+    assert out.count(f"statistics/layers.json changed there since. Move {staging.folder(earlier.folder)} "
+                     "somewhere else and build this again: density-trend. ") == 2
     assert out.count("Keep it until that has worked") == 2 and "Delete" not in out
     assert _files(earlier.folder) == before
     staging.folder(earlier.folder).rename(earlier.folder.with_name("kept"))

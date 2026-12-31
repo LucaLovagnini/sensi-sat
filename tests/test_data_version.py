@@ -756,6 +756,18 @@ def test_nothing_a_paper_may_cite_is_ever_pruned():
     assert set(refusals(keys, set(), set(), set())) == set(keys)
 
 
+@pytest.mark.parametrize("key", [
+    "./versions/2000-01-01/index.json", "/versions/2000-01-01/index.json", "versions//2000-01-01/index.json",
+    "density-trend/../versions/2000-01-01/index.json", "density-trend/archipelago-2000-01.tif?x",
+    "density-trend/archipelago-2000-01.tif#x", "density-trend/archipelago-2000-01%2Etif",
+    "density-trend\\archipelago-2000-01.tif", "density-trend/archipelago-2000-01.tif ",
+    "density-trend/archipelago-2000-01.tif\n", "./density-trend/tenerife.tif", "statistics/", ""])
+def test_a_name_that_the_server_could_read_as_another_file_is_refused(key):
+    """wrangler puts it into the address as it is, and there it becomes the real file."""
+    from prune_r2 import refusals
+    assert "not written as" in refusals([key], set(), set(), set()).get(key, "")
+
+
 def test_no_map_of_a_version_has_the_name_of_an_island_file():
     """Those are the only map files that prune_r2.py may delete."""
     from prune_r2 import per_island_keys, refusals

@@ -85,6 +85,13 @@ def to_move(processed: Path) -> Path:
     return folder(processed) / "to-move.json"
 
 
+def _to_build(names: dict) -> str:
+    """What has to be built again. A layer counts if one of its maps moved: the catalogue, which
+    has files in the folder of every layer, is written again by any build."""
+    layers = sorted({name.split("/")[0] for name in names["moved"] if name.endswith(".tif")})
+    return ", ".join(layers) or "the statistics"
+
+
 def complete(processed: Path) -> bool:
     """Do the moves on the list, or those that are left of them. False if there is no list."""
     swap = to_move(processed)
@@ -92,9 +99,8 @@ def complete(processed: Path) -> bool:
         return False
     names = json.loads(swap.read_text())
     if not all(isinstance(contents, list) for contents in names["moved"].values()):
-        layers = sorted({name.split("/")[0] for name in names["moved"] if "/" in name} - {"statistics"})
         raise Edited(f"{folder(processed)} is from a build of an older version, interrupted while its files moved: "
-                     f"{', '.join(layers) or 'the statistics'}. Move that folder somewhere else and build the same "
+                     f"{_to_build(names)}. Move that folder somewhere else and build the same "
                      "again. Keep it until that has worked: a layer whose source is gone cannot be built")
     # A file that is no longer in the copy was moved before the interruption. Those have their
     # new content in the real folder, and those that are left the old one, or someone changed them.
@@ -102,7 +108,7 @@ def complete(processed: Path) -> bool:
     if edited := [name for name, (old, new) in names["moved"].items()
                   if _digest(processed / name) != (old if name in left else new)]:
         raise Edited(f"a build was interrupted while its files moved into {processed}, and {', '.join(edited)} "
-                     f"changed there since. Move {folder(processed)} somewhere else and build the same layers again. "
+                     f"changed there since. Move {folder(processed)} somewhere else and build this again: {_to_build(names)}. "
                      "Keep it until that has worked: it can hold the only copy of files that were still to move, "
                      "and a layer whose source is gone cannot be built")
     for name in names["gone"]:
