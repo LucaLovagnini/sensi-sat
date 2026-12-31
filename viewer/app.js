@@ -18,6 +18,8 @@
 // "is not a function", nowhere near the import that caused it. Found exactly that
 // way while wiring the readout's file cache.
 import OLMap from 'ol/Map.js';
+import TileState from 'ol/TileState.js';
+import { load as loadImage } from 'ol/Image.js';
 import View from 'ol/View.js';
 import { defaults as defaultControls } from 'ol/control/defaults.js';
 import TileLayer from 'ol/layer/Tile.js';
@@ -542,23 +544,51 @@ function basemapSource(key) {
 }
 
 /**
- * Of each background's source: the squares that did not come (where they are, and their level), and
- * the names of those that came or failed.
+ * Of each background's source: the squares that have come or failed, by the name OpenLayers gives
+ * them, and how often the visitor has pressed "Try again".
  */
 const squares = new WeakMap();
 /** The photographs name no projection: they are asked for in that of the view. */
 const projectionOf = (source) => source.getProjection() ?? get(VIEW);
 
+/**
+ * The address to ask for in the place of one that has failed.
+ *
+ * IGN's server can answer one exact address with an error every time, as if it remembered the error,
+ * while the same square with one more parameter comes (issue #122). The parameter means nothing to
+ * the server. It is new after every failure, and not a count, which would be the same for everybody.
+ */
+const instead = new Map();
+
+/**
+ * Load a square of a background. If its own address fails, ask once more under another one, before
+ * anything is said. Not a third time: a server that is down must not get request after request.
+ */
+async function loadSquare(source, tile, address) {
+  const asked = instead.get(address) ?? address;
+  const image = new Image();
+  image.crossOrigin = tile.getCrossOrigin();
+  const came = await loadImage(image, asked).then(() => true, () => false);
+  // Drawn at once later, without a pause. An image that is here but cannot be decoded yet still draws.
+  if (came) await image.decode().catch(() => {});
+  else {
+    const letters = Math.random().toString(36).slice(2);
+    instead.set(address, `${address}&again=${letters}`);
+  }
+  if (tile.getState() !== TileState.LOADING) return;         // OpenLayers has thrown it away meanwhile
+  if (came) tile.setImage(image);
+  else if (asked === address && source === base.getSource()) await loadSquare(source, tile, address);
+  else tile.setState(TileState.ERROR);
+}
+
 function watched(source) {
-  const its = {missing: new Map(), over: new Set()};
+  const its = {over: new Map(), pressed: 0};
   squares.set(source, its);
+  source.setTileLoadFunction((tile, address) => loadSquare(source, tile, address));
   source.on(['tileloadend', 'tileloaderror'], ({type, tile}) => {
-    const {tileCoord} = tile, failed = type === 'tileloaderror', grid = source.getTileGridForProjection(projectionOf(source));
-    if (failed) its.missing.set(String(tileCoord), {level: tileCoord[0], grid, extent: grid.getTileCoordExtent(tileCoord)});
-    else its.missing.delete(String(tileCoord));
-    its.over.add(tile.getKey());
+    its.over.set(tile.getKey(), {tile, pressed: its.pressed});
     if (source !== base.getSource()) return;
-    if (failed || answered(source)) forgetPhotograph();
+    if (type === 'tileloaderror' || answered(source)) forgetPhotograph();
     syncBackground();
   });
   return source;
@@ -567,39 +597,49 @@ function watched(source) {
 /**
  * Whether every square that the map needs of it now has come or failed. Not every one that was asked
  * for: while the map is dragged, OpenLayers asks for two at a time. And now, not once: a move of the
- * map needs others.
+ * map needs others, and one that came long ago may have been thrown away and be on its way again.
  */
 function answered(source) {
   const wanted = wantedPieces[getUid(source)], {over} = squares.get(source);
-  return Boolean(wanted) && Object.keys(wanted).every((name) => over.has(name));
+  return Boolean(wanted) && Object.keys(wanted).every((name) =>
+    [TileState.LOADED, TileState.ERROR].includes(over.get(name)?.tile.getState()));
+}
+
+/** The squares that failed and are missing from what is on the screen now. */
+function missingSquares(source) {
+  const projection = projectionOf(source), view = map.getView();
+  const grid = source.getTileGridForProjection(projection);
+  const seen = transformExtent(view.calculateExtent(map.getSize()), VIEW, projection);
+  const level = grid.getZForResolution(view.getResolution() * get(VIEW).getMetersPerUnit() / projection.getMetersPerUnit());
+  return [...squares.get(source).over.values()].filter(({tile}) => tile.getState() === TileState.ERROR
+    && tile.tileCoord[0] === level && intersects(grid.getTileCoordExtent(tile.tileCoord), seen));
 }
 
 /**
  * Say so when a square of the background is missing from what is on the screen now.
  *
- * Every time the map stops, because a square that failed is not asked for again: it is missing
- * whenever the map comes back to it, and not elsewhere, nor at another level of detail.
+ * Every time the map stops, because OpenLayers does not ask again for a square that failed: it is
+ * missing whenever the map comes back to it, and not elsewhere, nor at another level of detail.
+ * One that failed before the visitor pressed "Try again" is asked for again when it is seen.
  *
- * What is said stays until the squares of a new source, or of a new place, have their answers. That nothing has failed yet does not mean
- * that all is well: with every year of Play the message would go and come back, be read out again,
- * and take the focus away from its button.
+ * What is said stays until the squares of a new source, or of a new place, have their answers. That
+ * nothing has failed yet does not mean that all is well: with every year of Play the message would
+ * go and come back, be read out again, and take the focus away from its button.
  */
 function syncBackground() {
-  const source = base.getSource(), projection = projectionOf(source), view = map.getView();
-  const size = map.getSize(), {missing} = squares.get(source);
-  if (!size) return;
-  const seen = transformExtent(view.calculateExtent(size), VIEW, projection);
-  const resolution = view.getResolution() * get(VIEW).getMetersPerUnit() / projection.getMetersPerUnit();
-  const gone = [...missing.values()].some(({level, grid, extent}) =>
-    level === grid.getZForResolution(resolution) && intersects(extent, seen));
-  if (gone) tell('background', retryBackground, 'background');
+  if (!map.getSize()) return;
+  const source = base.getSource(), {pressed} = squares.get(source);
+  const missing = missingSquares(source), before = missing.filter((square) => square.pressed < pressed);
+  for (const {tile} of before) tile.load();
+  if (missing.length > before.length) tell('background', retryBackground, 'background');
   else if (answered(source)) tell(null, null, 'background');
 }
 
-/** A new source asks for every square again. */
+/** Ask again for the squares that failed, and not for the others, which are there. */
 function retryBackground() {
-  setBasemap(activeBasemap());
+  squares.get(base.getSource()).pressed += 1;
   tell('again', retryBackground, 'background');
+  syncBackground();
 }
 
 /** Which basemap is selected — read from the lit button, the thing the user can see. */
