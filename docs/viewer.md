@@ -141,10 +141,10 @@ description of each layer), which is slower but never stale (CLAUDE.md #20).
 That sentence is shown on `settlement-era-a` only, the layer it was measured on.
 It used to appear on every timed layer, including the cadastre, where it is not
 true: there the same island and years give two maps that do not look alike
-(issue #30). The cadastre's own "added since" note says instead that some of what
-it colours is renovation: its year means "built or comprehensively rebuilt". It also
-says that red does not mean the land was empty before, because over an old photograph a
-building under a red square looks like a mistake of ours (issue #113). The panel does not
+(issue #30). The cadastre's own "added since" note says instead that red
+does not mean the land was empty before: some of these buildings replaced an older one, and
+a rebuilt one takes a new year. Without it, a building under a red square in an old
+photograph looks like a mistake (issue #113). The panel does not
 repeat it in "State at year", where the list under the chart says that demolished buildings
 are missing. The mode is not offered on the GHSL trend layer, whose map does not draw it, and every
 layer opens in "State at year".
@@ -160,14 +160,20 @@ the photograph under them can be seen (issue #113). It is one rule for every lay
 background: `strength()` in `app.js` turns it into the opacity of the layer, and whatever draws
 a layer must ask it. It reads nothing from the file and changes no number, and the legend keeps
 its full colours. Its lowest value, `min` in `index.html`, is not zero: a layer that is gone
-would seem to be missing. The setting stays when the layer or the background changes. A link
-does not carry it, and opening one puts it back, so that whoever opens a link sees the colours
-of the legend. It is `hidden` in the page and `showLayer` shows it, so nobody can move it while
-nothing answers: before the data has come, without WebGL, or in the minutes after a release when
-a browser can have the new page and the script before it. The slider stands above the note about
-the photograph, whose length changes with the year: below it, Play would move it under the
-finger. Its line would push the warning about a zoomed-out picture below the edge of a small
-desktop, so there, as on a phone, the name "View" stands beside its buttons and not above.
+would seem to be missing. It is one lowest value for all the layers, and it is chosen for the
+photograph. The palest squares, such as ground that is hardly sealed, are close to invisible
+there, as they are pale at full strength too. The setting stays when the layer or the background
+changes. A link does not carry it, and opening one puts it back, so that whoever opens a link
+sees the colours of the legend. It is `hidden` in the page and `showLayer` shows it, so nobody
+can move it while nothing answers: before the data has come, without WebGL, or in the minutes
+after a release when a browser can have the new page and the script before it. The slider stands
+above the note about the photograph, whose length changes with the year: below it, Play would
+move it under the finger.
+
+The panel has no room to spare, and nothing may leave the screen for this slider: so "View" and
+"Period" stand beside their buttons, as on a phone, the space between the blocks is smaller, and
+where a finger can touch the screen the slider answers over a larger area than it takes. Measure
+the panel again before adding a line to it.
 
 **"We don't know" survives to the screen.** The undated class — pixels that are
 built but carry no year — is drawn in its own colour and never given an invented
@@ -904,10 +910,9 @@ screen keeps the old order, with three changes:
   it each time one of them came or went;
 - the note about the change of method comes after the legend. It has five lines, and before the
   legend it pushed it below the edge at 1536 × 730;
-- on a screen lower than 1080 px, the note about "Added since" comes after both. Above the slider,
+- on a screen lower than 800 px, the note about "Added since" comes after both. Above the slider,
   it pushed the warning about rounded years, which is about the number, below the edge at
-  1366 × 650. The limit was 800 px until the note got its sentence about red (issue #113), which
-  did the same to the legend at 1280 × 800.
+  1366 × 650.
 
 - **The map keeps 40 % of an upright screen** and the panel takes 60 %, or 360 px if that is
   more: a short phone needs that much to show the number. The panel never takes more than 75 %,

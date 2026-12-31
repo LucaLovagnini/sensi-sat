@@ -812,6 +812,11 @@ let dataLayer = null;
  */
 const strength = () => 0.92 * (el('fade')?.value ?? 100) / 100;
 function fadeLayer() {
+  const slider = el('fade');
+  // What a screen reader says: the bare number does not tell that it is a share.
+  slider?.setAttribute('aria-valuetext', `${slider.value} %`);
+  // After "Try again" the new picture lies over the one before until it is complete. For that
+  // moment faded squares look stronger than was asked.
   for (const layer of [dataLayer, kept]) layer?.setOpacity(strength());
 }
 

@@ -674,7 +674,7 @@ test('the slider changes the year in the note, and leaves the keyboard on its li
     const slider = document.querySelector('#year');
     slider.value = 1999; slider.dispatchEvent(new Event('input'));      // as Play does
   });
-  assert.match(await page.locator('#mode-note').innerText(), /after 1999\. Some of it is renovation/);
+  assert.match(await page.locator('#mode-note').innerText(), /after 1999\. Red does not mean/);
   assert.equal(await page.evaluate(() => document.activeElement.closest('#mode-note')?.id), 'mode-note');
 }));
 
@@ -1294,6 +1294,8 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
     for (const [key, value] of [['Home', '15'], ['ArrowRight', '20'], ['End', '100'], ['ArrowLeft', '95']]) {
       await page.keyboard.press(key);
       assert.equal(await slider.inputValue(), value, key);
+      // What a screen reader says: the number alone does not tell that it is a share.
+      assert.equal(await slider.getAttribute('aria-valuetext'), `${value} %`);
     }
     assert.ok(await strengthOf(page) < strong);
     await slider.scrollIntoViewIfNeeded();
@@ -1305,8 +1307,8 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
 
   test(`${name}: "Added since" on the cadastre says that red is not always new ground`, () => openMap(screen, async (page) => {
     const sentence = screen.language
-      ? 'El rojo no significa que antes el terreno estuviera vacío: algunos de estos edificios sustituyeron a otro más antiguo.'
-      : 'Red does not mean the land was empty before: some of these replaced an older building.';
+      ? 'El rojo no significa que antes el terreno estuviera vacío: algunos de estos edificios sustituyeron a otro más antiguo, y uno rehabilitado integralmente recibe otro año (Sobre los datos).'
+      : 'Red does not mean the land was empty before: some of these buildings replaced an older one, and a rebuilt one takes a new year (About the data).';
     await page.click('#viewmodes [data-mode=since]');
     assert.ok((await page.locator('#mode-note').innerText()).endsWith(sentence));
   }));
@@ -1366,6 +1368,29 @@ test('during a release: with a script that does not know the slider that fades t
   })}, async (page) => {
     assert.equal(await page.locator('#fade').isVisible(), false);
   }));
+
+// What the line of the slider and the longer note pushed below the edge, before they had room.
+// Without a year, the one that the view opens on, which has the longest notes.
+const FULL = {'a desktop': [DESKTOP, 'buildings-dated', 'since', null, 'light', '#caption'],
+              'a large desktop': [LARGE_DESKTOP, 'buildings-dated', 'since', null, 'pnoaYear', '#legend'],
+              'a tablet on its side': [TABLET.across, 'buildings-dated', 'state', 1960, 'light', '#legend'],
+              'a low laptop': [LOW_LAPTOP, 'loss-events', null, null, 'light', '#legend']};
+for (const [name, [size, id, mode, year, background, last]] of Object.entries(FULL)) for (const language of ['en', 'es']) {
+  test(`${name}${language === 'es' ? ', in Spanish' : ''}: the slider that fades the squares pushes nothing out of sight`, () =>
+    openMap({...size, language}, async (page) => {
+      await chooseLayer(page, id);
+      await page.click(`#basemaps [data-base=${background}]`);
+      if (mode) await page.click(`#viewmodes [data-mode=${mode}]`);
+      if (year) await slideTo(page, year);
+      assert.deepEqual(await hidden(page, ['#fade', '#readout', '#legend', last]), []);
+      // It answers over more than its line, and never in the place of a control beside it.
+      const covered = await page.evaluate(() => [...document.querySelectorAll('#basemaps button, #layer')].filter((control) => {
+        const {left, right, top, bottom} = control.getBoundingClientRect();
+        return [top + 1, bottom - 1].some((y) => [left + 9, right - 9].some((x) => !control.contains(document.elementFromPoint(x, y))));
+      }).map((control) => control.textContent));
+      assert.deepEqual(covered, []);
+    }));
+}
 
 test('the squares stay faded on another layer, year and background, and a link shows them in full', () =>
   openMap({...DESKTOP, expected: CANVASES}, async (page) => {
