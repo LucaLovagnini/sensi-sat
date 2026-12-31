@@ -60,5 +60,7 @@ def test_a_municipality_without_an_outline_adds_nothing(layer, monkeypatch):
         found = whole(code)
         return found.assign(geometry=None) if code == "38048" else found
     monkeypatch.setattr(cadastre, "buildings", buildings)
-    table = layer.run(SCRIPT).table("m0_buildings_not_drawn_5m.csv").set_index("island")
-    assert table.loc[GC].tolist() == [7, 1, 14.3]
+    run = layer.run(SCRIPT)
+    assert run.table("m0_buildings_not_drawn_5m.csv").set_index("island").loc[GC].tolist() == [7, 1, 14.3]
+    # Six of 4 m2 now, of nine. It has no size, which is not a size of zero, and spoils no total.
+    assert more.after(run.said, "median outline", "outlines", "drawn") == [4, .04, 1.75]
