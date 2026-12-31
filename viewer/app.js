@@ -776,6 +776,15 @@ function extentOnScreen() {
 let dataLayer = null;
 
 /**
+ * How strongly the layer is drawn, from the slider under the backgrounds. Only the picture: the
+ * numbers and the legend never ask. An index.html older than this script has no slider.
+ */
+const strength = () => 0.92 * (el('fade')?.value ?? 100) / 100;
+function fadeLayer() {
+  for (const layer of [dataLayer, kept]) layer?.setOpacity(strength());
+}
+
+/**
  * Whether this browser can draw a layer. It takes WebGL, which draws with the graphics card, and
  * textures that hold numbers and not only colours. Without them the basemap still draws, and the
  * numbers, which are read and counted without WebGL, are the same.
@@ -943,7 +952,7 @@ async function showLayer(again = false) {
   // of one file, and one can be left before it came and chosen again.
   source.setKey(`${entry.asset}#${++sources}`);
   const layer = new WebGLTileLayer({
-    source, style: {color: colourFor(state.layer), variables: variables()}, opacity: 0.92,
+    source, style: {color: colourFor(state.layer), variables: variables()}, opacity: strength(),
   });
 
   dataLayer = layer;
@@ -1754,6 +1763,9 @@ function openView(hash) {
       map.getView().setCenter([link.place.lon, link.place.lat]);
       map.getView().setZoom(link.place.zoom);
     } else goHome();
+    // A link shows the colours of its legend, also in a map where they were faded.
+    if (el('fade')) el('fade').value = 100;
+    fadeLayer();
     el('layer').value = link.layer;
     setLayer(link.layer, link);
     if (link.basemap !== activeBasemap()) setBasemap(link.basemap);
@@ -1822,6 +1834,8 @@ function init(catalog) {
   basemapBox.querySelectorAll('button').forEach((b) => {
     b.onclick = () => { setBasemap(b.dataset.base); noteView(); };
   });
+
+  if (el('fade')) el('fade').oninput = fadeLayer;
 
   layerSel.onchange = () => { setLayer(layerSel.value); noteView(); };
 

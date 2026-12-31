@@ -73,6 +73,10 @@ select {
 }
 .modes button.on { background: var(--accent); color: #12181f; border-color: var(--accent); font-weight: 600; }
 
+/* How strongly the layer is drawn: one line, the name beside its slider. */
+#fade-field { flex-flow: row wrap; align-items: center; gap: 0 10px; }
+#fade { flex: 1 1 100px; min-width: 0; }
+
 .year-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .slider { flex: 0 0 100%; }
 #year-out { font-size: 30px; font-variant-numeric: tabular-nums; font-weight: 600; }

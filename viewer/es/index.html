@@ -64,6 +64,12 @@
     <!-- en 1d43d772 4e40a02c: Basemap -->
     <span>Mapa de fondo</span>
     <div class="modes modes-wrap" id="basemaps"></div>
+    <!-- Never down to nothing, or the layer would seem to be missing. -->
+    <label class="field" id="fade-field">
+      <!-- en bcc21161 85bef21c: Coloured squares -->
+      <span>Cuadrados de color</span>
+      <input type="range" id="fade" min="15" max="100" value="100" step="5">
+    </label>
     <p id="basemap-note" class="note"></p>
   </div>
 

@@ -75,7 +75,7 @@ const tooWide = (page) => page.evaluate(({width}) => {
   return out;
 }, page.viewportSize());
 
-/** What an element looks like: the colour of its corner, and how many pixels differ from it. */
+/** What an element looks like: the colours of its corner and its middle, and how many pixels differ from the corner. */
 const picture = async (page, selector) => {
   // Once more if the element was written again in between, as the table of the chart is when the
   // view has been measured.
@@ -87,9 +87,10 @@ const picture = async (page, selector) => {
     context.drawImage(image, 0, 0);
     const {data: pixels} = context.getImageData(0, 0, image.width, image.height);
     const corner = [...pixels.slice(0, 3)];
+    const centre = 4 * (Math.floor(image.height / 2) * image.width + Math.floor(image.width / 2));
     let others = 0;
     for (let i = 0; i < pixels.length; i += 4) if (corner.some((v, k) => Math.abs(v - pixels[i + k]) > 40)) others += 1;
-    return {corner, others};
+    return {corner, middle: [...pixels.slice(centre, centre + 3)], others};
   }, png);
 };
 
@@ -1249,3 +1250,90 @@ for (const [name, screen] of both({'a desktop': DESKTOP, 'a low laptop': {width:
     }
   }));
 }
+
+/* ------------------------------------------------------- the slider that fades the squares */
+
+const fadeTo = (page, value) => page.locator('#fade').evaluate((slider, to) => {
+  slider.value = to; slider.dispatchEvent(new Event('input'));
+}, value);
+const strengthOf = (page) => page.evaluate(() => window.sensisat.layer.getOpacity());
+
+for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  test(`${name}: the coloured squares fade, never completely, and no number changes`, () => openMap(screen, async (page) => {
+    await moveTo(page, TENERIFE, 0.05, 'near');
+    const {min, max, step, value} = await page.locator('#fade').evaluate(({min, max, step, value}) => ({min: +min, max: +max, step: +step, value: +value}));
+    assert.equal(value, max, 'the map opens with the colours of the legend');
+    const seen = await viewOf(page), written = await addressOf(page), full = (await picture(page, '#map')).middle;
+    // The same place without the layer: what is left when nothing of it is drawn.
+    await page.evaluate(() => window.sensisat.layer.setVisible(false));
+    const without = (await picture(page, '#map')).middle;
+    await page.evaluate(() => window.sensisat.layer.setVisible(true));
+    const drawnOver = (colour) => Math.max(...colour.map((v, i) => Math.abs(v - without[i])));
+
+    let before = Infinity;
+    for (let at = max; at >= min; at -= step) {
+      await fadeTo(page, at);
+      // Counted again, and not only left as it was.
+      await page.evaluate(() => window.sensisat.updateScope());
+      assert.deepEqual(await viewOf(page), seen, `at ${at}`);
+      if (![100, 70, 40, min].includes(at)) continue;
+      const now = drawnOver((await picture(page, '#map')).middle);
+      assert.ok(now < before, `at ${at} the squares are as strong as before: ${now}, after ${before}`);
+      before = now;
+    }
+    assert.ok(before >= 8 && before <= 0.2 * drawnOver(full), `at the lowest end the squares differ from the background by ${before}`);
+    assert.equal(await addressOf(page), written, 'the link keeps the setting');
+    await fadeTo(page, max);
+    assert.deepEqual((await picture(page, '#map')).middle, full);
+  }));
+
+  test(`${name}: the slider that fades the squares works by keyboard and by touch`, () => openMap(screen, async (page) => {
+    const slider = page.getByRole('slider', {name: screen.language ? 'Cuadrados de color' : 'Coloured squares', exact: true});
+    const strong = await strengthOf(page);
+    await slider.focus();
+    for (const [key, value] of [['Home', '15'], ['ArrowRight', '20'], ['End', '100'], ['ArrowLeft', '95']]) {
+      await page.keyboard.press(key);
+      assert.equal(await slider.inputValue(), value, key);
+    }
+    assert.ok(await strengthOf(page) < strong);
+    await slider.scrollIntoViewIfNeeded();
+    assert.deepEqual(await hidden(page, ['#fade']), []);
+    const {x, y, height} = await slider.boundingBox();
+    await (screen.touch ? page.touchscreen.tap(x + 4, y + height / 2) : page.mouse.click(x + 4, y + height / 2));
+    await page.waitForFunction(() => window.sensisat.layer.getOpacity() < 0.2);
+  }));
+
+  test(`${name}: "Added since" on the cadastre says that red is not always new ground`, () => openMap(screen, async (page) => {
+    const sentence = screen.language
+      ? 'El rojo no significa que antes el terreno estuviera vacío: algunos de estos edificios sustituyeron a otro más antiguo.'
+      : 'Red does not mean the land was empty before: some of these replaced an older building.';
+    await page.click('#viewmodes [data-mode=since]');
+    assert.ok((await page.locator('#mode-note').innerText()).endsWith(sentence));
+  }));
+}
+
+test('the squares stay faded on another layer, year and background, and a link shows them in full', () =>
+  openMap({...DESKTOP, expected: CANVASES}, async (page) => {
+    const strong = await strengthOf(page);
+    await fadeTo(page, 15);
+    const faint = await strengthOf(page);
+    assert.ok(faint < strong / 5);
+    for (const id of [...LAYERS.slice(1), LAYERS[0]]) {
+      await chooseLayer(page, id);
+      if (id === 'density-trend') { await slideTo(page, 2); await drawn(page, id); }     // another picture of the same layer
+      assert.equal(await strengthOf(page), faint, id);
+    }
+    for (const background of ['pnoa', 'pnoaYear', 'light']) {
+      await page.click(`#basemaps [data-base=${background}]`);
+      assert.equal(await strengthOf(page), faint, background);
+    }
+    // Another year of the layer on the map keeps its picture; a page that is loaded has a new one.
+    for (const open of [() => page.evaluate(() => { location.hash = '#layer=buildings-dated&year=1990'; }), () => page.reload()]) {
+      await fadeTo(page, 15);
+      await open();
+      await page.waitForFunction(() => document.querySelector('#year-out')?.textContent === '1990');
+      await drawn(page, 'buildings-dated');
+      assert.equal(await page.locator('#fade').inputValue(), '100');
+      assert.equal(await strengthOf(page), strong);
+    }
+  }));
