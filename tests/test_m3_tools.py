@@ -77,16 +77,23 @@ def diagnosis(toy, tmp_path):
     from sensisat.raster import write_cog
 
     m3.build(toy)
-    write_sample(tmp_path / "sample", POINTS)
-    labels = write_labels(tmp_path / "labels.json", ANSWERS, POINTS)
-    # The ground around "e" is sealed for 90 %, "f" lies in the open, inside a greenhouse parcel.
-    transform, shape = layers.for_island(GC)
-    sealed, glass = np.zeros(shape, "uint8"), np.zeros(shape, "uint8")
-    sealed[44, 122], glass[45, 123] = 90, 1
-    for name, values in (("density-current", sealed), ("covered-agriculture", glass)):
-        write_cog(toy.processed / name / f"{_slug(GC)}.tif", values, transform, "EPSG:4326")
-    return lambda: toy.run("m3_diagnose.py", "--labels", labels,
-                           "--sample", str(tmp_path / "sample" / "map_claims.json")).said
+
+    def run(points=None, answers=None, percent=None) -> str:
+        """With more points than those above, their answers, and more ground that is sealed."""
+        points, answers = {**POINTS, **(points or {})}, {**ANSWERS, **(answers or {})}
+        write_sample(tmp_path / "sample", points)
+        labels = write_labels(tmp_path / "labels.json", answers, points)
+        # The ground around "e" is sealed for 90 %, "f" lies in the open, inside a greenhouse parcel.
+        transform, shape = layers.for_island(GC)
+        sealed, glass = np.zeros(shape, "uint8"), np.zeros(shape, "uint8")
+        for place, value in {(44, 122): 90, **(percent or {})}.items():
+            sealed[place] = value
+        glass[45, 123] = 1
+        for name, values in (("density-current", sealed), ("covered-agriculture", glass)):
+            write_cog(toy.processed / name / f"{_slug(GC)}.tif", values, transform, "EPSG:4326")
+        return toy.run("m3_diagnose.py", "--labels", labels,
+                       "--sample", str(tmp_path / "sample" / "map_claims.json")).said
+    return run
 
 
 def test_a_disagreement_is_measured_from_the_nearest_building(diagnosis):
@@ -106,6 +113,20 @@ def test_the_undated_points_are_compared_with_other_products(diagnosis):
     built, nothing = said.split("undated, photos show NOTHING built")
     assert re.search(r"median Copernicus sealing +: 90 %\n +inside a mapped greenhouse +: 0 / 1", built)
     assert re.search(r"median Copernicus sealing +: 0 %\n +inside a mapped greenhouse +: 1 / 1", nothing)
+
+
+def test_a_median_is_the_one_in_the_middle(diagnosis):
+    """Of several points, and not their mean, the first or the largest. Three below the old town are 3, 4
+    and 11 rows of 9.93 m from it; three undated ones are sealed for 90, 35 and 40 %, and
+    three without a building for 0, 60 and 5 %."""
+    more = {"g2": (63, 50, "not_built"), "g3": (70, 50, "not_built"),
+            "e2": (44, 123, "undated"), "e3": (44, 124, "undated"),
+            "f2": (46, 123, "undated"), "f3": (46, 124, "undated")}
+    said = diagnosis(more, {"g2": ("not", "built"), "g3": ("not", "built"), "e2": ("built", "built"), "e3": ("built", "built"),
+                            "f2": ("not", "not"), "f3": ("not", "not")},
+                     {(44, 123): 35, (44, 124): 40, (46, 123): 60, (46, 124): 5})
+    assert re.search(r"not_built -> new_2015_2024 +n=  3  median +39\.7 m ", said)
+    assert re.findall(r"median Copernicus sealing +: (\d+) %", said) == ["40", "5"]
 
 
 def test_the_year_of_the_map_is_given_for_each_outcome(diagnosis):
@@ -239,18 +260,18 @@ def dating(toy):
 
 def test_the_share_that_was_there_already_is_read_between_two_anchors(dating, monkeypatch, capsys):
     """In every band of density: how often WSF 2015, a satellite map, sees something on the new
-    buildings, against how often on old ones and on empty ground. Made up here: it sees all the
-    old ones, nothing of the empty ground, and a third of the new. So a third was there already."""
+    buildings, against how often on old ones and on empty ground. Made up here: it sees 8 in ten of
+    the old ones, 1 in ten of the empty places, where nothing stands, and 45 in a hundred of the
+    new. That is half of the way from 10 to 80 %, so half of them were there already."""
     rows, columns = plan.LAND[GC].cells
     years, seen = (np.zeros(plan.corner(GC)[2:], kind) for kind in ("uint8", bool))
-    height, width = years[rows, columns].shape
-    pattern = np.arange(height * width).reshape(height, width)
-    years[rows, columns] = np.choose(pattern % 4, [71, 119, 119, 0])        # 1970, 2018, 2018, nothing
-    years[rows, columns][pattern % 97 == 0] = 255
-    new = years == 119
-    seen |= years == 71
-    third = np.flatnonzero(new)[::3]
-    seen.flat[third] = True
+    # Scattered by chance: in regular rows, the old and the new ones would each have a density of
+    # their own, and only the edges would be compared.
+    chance = np.random.default_rng(3)
+    years[rows, columns] = chance.choice([71, 119, 0, 255], years[rows, columns].shape, p=[.25, .49, .25, .01])
+    for code, share in ((71, .8), (0, .1), (119, .45)):
+        places = np.flatnonzero(years == code)
+        seen.flat[chance.permutation(places)[:round(share * places.size)]] = True
 
     from sensisat.grid import CRS, for_island
     transform, shape = for_island(GC)
@@ -265,9 +286,9 @@ def test_the_share_that_was_there_already_is_read_between_two_anchors(dating, mo
     dating.main()
     said = capsys.readouterr().out
     share = float(re.search(r"weighted by pixel count: ([\d.]+)%", said)[1])
-    assert share == pytest.approx(100 / 3, abs=0.5)
-    assert re.search(r"built by 2015 +WSF 2015 fires on 100\.0 %", said)
-    assert re.search(r"nothing built +WSF 2015 fires on +0\.0 %", said)
+    assert share == pytest.approx(50, abs=1.5)
+    assert re.search(r"built by 2015 +WSF 2015 fires on +80\.0 %", said)
+    assert re.search(r"NEW 2016-2024 +WSF 2015 fires on +45\.0 %", said)
 
 
 def test_the_satellite_map_is_put_on_our_grid_from_every_tile(dating):
