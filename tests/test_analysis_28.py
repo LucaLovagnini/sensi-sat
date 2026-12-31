@@ -24,6 +24,7 @@ SCRIPT = "analysis_28_tracker_2607.py"
 GC = "Gran Canaria"
 LAST, NEWEST = plan.Patch(66, 72, 42, 48), plan.Patch(120, 132, 63, 69)      # 36 and 72 squares
 YEAR_BEFORE = plan.Patch(75, 78, 42, 48)                                     # 18
+JULY_2021 = plan.Patch(177, 189, 144, 156)                                   # 144, under Copernicus' second square
 
 
 @pytest.fixture
@@ -54,8 +55,8 @@ def sources(toy):
 def releases(sources):
     """Both releases, and the two layers that say what stands on the land the new one dropped."""
     era_b = sources.processed / "settlement-era-b"
-    old = {plan.TOWN: 1, plan.HAMLET: 1, plan.SUBURB: 5, plan.ACROSS: 3, YEAR_BEFORE: 19, LAST: 20, plan.RAFT: 1}
-    new = {plan.TOWN: 1, plan.ACROSS: 12, plan.NEW_TOWN: 20, NEWEST: 21, YEAR_BEFORE: 19, LAST: 20, plan.RAFT: 2}
+    old = {plan.TOWN: 1, plan.HAMLET: 1, plan.SUBURB: 5, plan.ACROSS: 3, YEAR_BEFORE: 19, LAST: 20, JULY_2021: 11, plan.RAFT: 1}
+    new = {plan.TOWN: 1, plan.ACROSS: 12, plan.NEW_TOWN: 20, NEWEST: 21, YEAR_BEFORE: 19, LAST: 20, JULY_2021: 11, plan.RAFT: 2}
     village = {"Lanzarote": {plan.Patch(60, 72, 60, 72): 1}, "La Graciosa": {plan.Patch(45, 51, 60, 66): 1}}
     more.published(era_b / "archipelago.tif", {GC: old, **village})
     more.published(mosaic_path(sources.processed, "settlement-era-b"), {GC: new, **village})
@@ -70,27 +71,27 @@ def releases(sources):
 
 
 def test_what_the_new_release_changed(releases):
-    """Gran Canaria. The old one: TOWN, HAMLET, SUBURB, ACROSS and the two late ones, 324 + 81 + 216 +
-    144 + 18 + 36. The new one has HAMLET and SUBURB no more, NEW_TOWN with a date that the old one had
+    """Gran Canaria. The old one: TOWN, HAMLET, SUBURB, ACROSS, JULY_2021 and the two late ones, 324 +
+    81 + 216 + 144 + 144 + 18 + 36. The new one has HAMLET and SUBURB no more, NEW_TOWN with a date that the old one had
     too, 72 squares with the new date, and ACROSS with another date. The raft is at sea."""
     table = releases.run(SCRIPT).table("wsf_tracker_releases.csv").set_index("island")
 
     def km2(squares: int):
         return pytest.approx(squares * plan.km2(GC, plan.Patch(90, 91, 0, 1)), abs=6e-4, rel=1e-3)
     assert table.loc[GC].to_dict() == {
-        "old_km2": km2(819), "new_km2": km2(810), "dropped_km2": km2(297), "dropped_from_first_map_km2": km2(81),
+        "old_km2": km2(963), "new_km2": km2(954), "dropped_km2": km2(297), "dropped_from_first_map_km2": km2(81),
         "added_to_the_same_dates_km2": km2(216), "newest_half_year_km2": km2(72), "another_date_km2": km2(144),
         "first_map_old_km2": km2(405), "first_map_new_km2": km2(324)}
     assert table.loc["Lanzarote", ["old_km2", "new_km2", "first_map_new_km2"]].tolist() == [km2(144)] * 3
-    assert table.loc["archipelago", "old_km2"] == km2(819 + 144 + 36) and table.loc["archipelago", "dropped_km2"] == km2(297)
+    assert table.loc["archipelago", "old_km2"] == km2(963 + 144 + 36) and table.loc["archipelago", "dropped_km2"] == km2(297)
 
 
 def test_what_stands_on_the_land_that_was_dropped(releases):
-    """Kept: TOWN, 80 % sealed and half of it with a building, ACROSS, the two late ones, and the villages
-    of the other islands, 702 squares in all. Dropped: HAMLET, 11 % sealed and a third with a building,
+    """Kept: TOWN, 80 % sealed and half of it with a building, ACROSS, JULY_2021, the two late ones, and
+    the villages of the other islands, 846 squares in all. Dropped: HAMLET, 11 % sealed and a third with a building,
     and SUBURB with neither."""
     table = releases.run(SCRIPT).table("wsf_tracker_dropped.csv").set_index("land")
-    expected = {"kept": (702, 162, 324 * 80), "dropped": (297, 27, 81 * 11), "added": (216, 0, 216 * 50),
+    expected = {"kept": (846, 162, 324 * 80), "dropped": (297, 27, 81 * 11), "added": (216, 0, 216 * 50),
                 "newest half-year": (72, 0, 72 * 25)}
     assert list(table.index) == list(expected)
     for land, (squares, built, sealed) in expected.items():
@@ -99,15 +100,15 @@ def test_what_stands_on_the_land_that_was_dropped(releases):
 
 
 def test_each_release_beside_the_map_of_another_producer(releases):
-    """Up to July 2021 the old release has TOWN, HAMLET, SUBURB and ACROSS; the new one says that ACROSS is
-    of January 2022, so only TOWN is left. Copernicus has two squares of 300 m, one around TOWN."""
+    """Up to July 2021 the old release has TOWN, HAMLET, SUBURB, ACROSS and JULY_2021 itself; the new one says
+    that ACROSS is of January 2022, so TOWN and JULY_2021 are left. Copernicus has two squares of 300 m, one around TOWN."""
     table = releases.run(SCRIPT).table("wsf_tracker_checks.csv").set_index("release")
     land = more.in_europe(plan.LAND[GC])
     file = next((releases.raw / "hrl" / "110252").rglob("*IBU_S2021*E16N10*.tif"))
     theirs = unary_union([more.stamp(file, place, 300, 1) for place in plan.SEALED]) & land      # as they were
     others = 180 * plan.km2(GC, plan.Patch(90, 91, 0, 1)) * 1e6                 # the two villages, not in theirs
-    for release, patches in (("up to January 2026", (plan.TOWN, plan.HAMLET, plan.SUBURB, plan.ACROSS)),
-                             ("World_WSF_2607", (plan.TOWN,))):
+    for release, patches in (("up to January 2026", (plan.TOWN, plan.HAMLET, plan.SUBURB, plan.ACROSS, JULY_2021)),
+                             ("World_WSF_2607", (plan.TOWN, JULY_2021))):
         ours = unary_union([more.in_europe(p) for p in patches])
         assert table.loc[release, "agreement_with_copernicus_2021"] == pytest.approx(
             (ours & theirs).area / ((ours | theirs).area + others), abs=.006)

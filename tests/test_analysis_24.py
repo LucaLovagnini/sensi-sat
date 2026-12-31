@@ -25,7 +25,7 @@ REGISTER = {
               more.building(GC, 80.25, 80.75, 2, 1990),                 # drawn without the other
               more.building(GC, 90, 90, 20, 1990), more.building(GC, 90.25, 90.25, 2, 1960)],
     "38048": [more.building(GC, 100, 100, 2, 1930)],                    # not drawn, in another municipality
-    "35024": [more.building("Lanzarote", 100, 100, 200, 1999), more.building("La Graciosa", 60, 60, 2, 1985)]}
+    "35024": [more.building("Lanzarote", 100, 100, 900, 1999), more.building("La Graciosa", 60, 60, 2, 1985)]}
 
 
 @pytest.fixture
@@ -42,8 +42,8 @@ def test_a_building_between_the_centres_is_not_drawn(layer):
     run = layer.run(SCRIPT)
     assert run.table("m0_buildings_not_drawn_5m.csv").to_numpy().tolist() == [
         [GC, 8, 2, 25.0], ["La Graciosa", 1, 1, 100.0], ["Lanzarote", 1, 0, 0.0], ["archipelago", 10, 3, 30.0]]
-    # Seven of 4 m2, two of 400 and one of 40,000: 0.0408 km2.
-    assert more.after(run.said, "median outline", "outlines", "drawn") == [4, .04, 1.75]
+    # Seven of 4 m2, two of 400 and one of 810,000: 0.8108 km2, and 2 % more would print as 0.83.
+    assert more.after(run.said, "median outline", "outlines", "drawn") == [4, .81, 1.75]
 
 
 def test_a_layer_of_larger_pixels_draws_fewer(layer):
@@ -63,4 +63,4 @@ def test_a_municipality_without_an_outline_adds_nothing(layer, monkeypatch):
     run = layer.run(SCRIPT)
     assert run.table("m0_buildings_not_drawn_5m.csv").set_index("island").loc[GC].tolist() == [7, 1, 14.3]
     # Six of 4 m2 now, of nine. It has no size, which is not a size of zero, and spoils no total.
-    assert more.after(run.said, "median outline", "outlines", "drawn") == [4, .04, 1.75]
+    assert more.after(run.said, "median outline", "outlines", "drawn") == [4, .81, 1.75]

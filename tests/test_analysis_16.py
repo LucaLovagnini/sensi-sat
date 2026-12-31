@@ -5,6 +5,8 @@ Squares are planted in metres, so their areas are known: 300 x 300 m is 0.09 km2
 
 from __future__ import annotations
 
+import hashlib
+
 import pytest
 import rasterio
 from affine import Affine
@@ -63,6 +65,11 @@ def maps(toy, monkeypatch):
     more.add_islands(toy, La_Gomera=squares(0, 1, -1, 1), Tenerife=squares(0, 2, 0, 2), Fuerteventura=squares(11, 12, 1, 2))
     more.add_place(toy, "Tajogaite", "bare_rock", more.outline(plan.Patch(160, 206, 126, 174)))
     crops.fetch_island("gc")
+    # In Tracker, something of January 2022 too, half a year after the map it is compared with.
+    path = wsf_tracker.island_path(GC)
+    more.paint(path, GC, {plan.FIELD: 12})
+    with rasterio.open(path) as tracker:
+        monkeypatch.setitem(wsf_tracker.VALUES_SHA256, GC, hashlib.sha256(tracker.read(1).tobytes()).hexdigest())
     monkeypatch.setattr(wsf_tracker, "M0_RELEASE", wsf_tracker.RELEASE)   # the toy's stands in for the deleted one
     return built_2021
 
@@ -90,7 +97,7 @@ def test_what_the_lava_buried(toy, maps):
 
 def test_beside_the_other_maps_of_gran_canaria(toy, maps):
     """In pixels of 10 m. Tracker by July 2021: TOWN 324, SUBURB 216, HAMLET 81, ACROSS 144, NEW_TOWN
-    216 and GREENHOUSES 540, but not RAFT, at sea: 1521. WSF 2019 has the first two, ACROSS and
+    216 and GREENHOUSES 540, but not RAFT, at sea, nor FIELD, of 2022: 1521. WSF 2019 has the first two, ACROSS and
     NEW_TOWN: 900 of them, so the two share 900 / 1521 = 0.59 of what either calls built."""
     said = toy.run(SCRIPT).said.split("10 m footprints on Tracker's grid")[1]
     tracker = (plan.TOWN, plan.SUBURB, plan.HAMLET, plan.ACROSS, plan.NEW_TOWN, plan.GREENHOUSES)

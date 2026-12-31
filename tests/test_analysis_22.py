@@ -40,11 +40,16 @@ def layer(toy, monkeypatch):
       column of its square: a square that is out of place by a little has two of them, or none;
     - rows 30 to 33, columns 10 to 19: 40 squares full of buildings of 1990;
     - rows 40 to 44, columns 10 to 19: 50 squares half full of buildings of 1991;
+    - row 67, columns 10 to 19: a pixel of 1980 in each of 10 squares on the southern coast. The land
+      ends a third of the way into them, so their centre is at sea: surface, and no extent;
     - and four that count for nothing: of 2016, without a year, and at sea."""
     more.one_process(monkeypatch)
+    monkeypatch.setitem(plan.LAND, GC, plan.Patch(21, 202, 21, 201))     # one row of 10 m more than the toy's
+    more.add_islands(toy)
     year = {y: int(enc.encode_year(y)) for y in (1950, 1980, 1990, 1991, 2000, 2016)}
     half = {plan.Patch(6 * r, 6 * r + 3, 60, 120): year[1991] for r in range(40, 45)}
-    cells = {GC: {**one_pixel_in_each(10, 10, 10, 10, 1980, (5, 5)), block(30, 10, 4, 10): year[1990], **half,
+    cells = {GC: {**one_pixel_in_each(10, 10, 10, 10, 1980, (5, 5)),
+                  **one_pixel_in_each(67, 10, 1, 10, 1980, (1, 5)), block(30, 10, 4, 10): year[1990], **half,
                   block(50, 10, 1, 1): year[2016], block(50, 20, 2, 2): enc.UNDATED, block(2, 20, 1, 5): year[1950]},
              # In the box of Lanzarote and on La Graciosa: it must not count twice.
              "Lanzarote": {block(20, 20, 2, 2): year[1980], block(24, 20, 2, 1): year[2000]},
@@ -75,16 +80,16 @@ def squares(count: float) -> float:
 
 
 def test_extent_and_surface_from_one_source(satellite):
-    """In 1990, 140 squares, and 100 pixels + 40 squares of buildings: 1540 pixels. By 2015, 190
-    squares, and 50 x 18 pixels more: 2440."""
+    """In 1990, 140 squares, and 110 pixels + 40 squares of buildings: 1550 pixels. By 2015, 190
+    squares, and 50 x 18 pixels more: 2450."""
     run = satellite.run(SCRIPT, "--growth-only")
     table = run.table("m0_extent_surface_cadastre_5m.csv").set_index("island")
     row = table.loc[GC]
     assert row[["extent_1990", "extent_2015"]].tolist() == pytest.approx([squares(140), squares(190)], abs=.0051)
-    assert row[["surface_1990", "surface_2015"]].tolist() == pytest.approx([squares(1540 / 36), squares(2440 / 36)], abs=.0051)
+    assert row[["surface_1990", "surface_2015"]].tolist() == pytest.approx([squares(1550 / 36), squares(2450 / 36)], abs=.0051)
     # A percentage does not round the area away, so a single square too many would show: 0.7 %.
     assert row["extent_growth_pct"] == pytest.approx(100 * (190 / 140 - 1), abs=.11)
-    assert row["surface_growth_pct"] == pytest.approx(100 * (2440 / 1540 - 1), abs=.11)
+    assert row["surface_growth_pct"] == pytest.approx(100 * (2450 / 1550 - 1), abs=.11)
     # Lanzarote: 4 squares, and 2 more, of its own. With the 9 of La Graciosa it would be 15 %.
     assert table.loc["Lanzarote", ["extent_growth_pct", "surface_growth_pct"]].tolist() == [50, 50]
     assert table.loc["La Graciosa", ["extent_growth_pct", "surface_growth_pct"]].tolist() == [0, 0]
