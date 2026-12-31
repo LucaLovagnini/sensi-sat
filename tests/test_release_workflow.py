@@ -108,13 +108,18 @@ if [ -n "$REFUSED" ] && [[ "$*" == "$REFUSED"* ]] && [ "$(grep -c "^$REFUSED" "$
 fi
 echo "logged in to $ACCOUNT" >&2
 case "$*" in
-  "deployments status --json") echo "{\\"annotations\\": {\\"workers/message\\": \\"$MESSAGE\\"}, \\"author_email\\": \\"$ACCOUNT\\", \\"versions\\": [$(cat "$HERE/live")]}" ;;
+  "deployments status --json")
+    if [ "$(grep -c "^versions deploy" "$HERE/asked")" -gt 0 ] && [ "$(wc -l < "$HERE/pauses")" -lt "${LAG:-0}" ]; then
+      echo "{\\"versions\\": [{\\"version_id\\": \\"$VERSION\\"}]}"; exit
+    fi
+    echo "{\\"annotations\\": {\\"workers/message\\": \\"$MESSAGE\\"}, \\"author_email\\": \\"$ACCOUNT\\", \\"versions\\": [$(cat "$HERE/live")]}" ;;
   "versions upload --preview-alias test --message abc")
     echo '{"type": "wrangler-session"}' > "$WRANGLER_OUTPUT_FILE_PATH"
     echo "{\\"type\\": \\"version-upload\\", \\"version_id\\": \\"$UPLOADED\\"}" >> "$WRANGLER_OUTPUT_FILE_PATH"
     if [ -n "$MEANWHILE" ]; then echo "{\\"version_id\\": \\"$MEANWHILE\\"}" > "$HERE/live"; fi ;;
   "versions deploy "*"@100% --yes --message "*)
-    version="${3%@*}"; echo "{\\"version_id\\": \\"$version\\"}" > "$HERE/live" ;;
+    version="${3%@*}"; echo "{\\"version_id\\": \\"$version\\"}" > "$HERE/live"
+    if [ -n "$LIES" ]; then cat "$HERE/refusal" >&2; exit 1; fi ;;
   *) echo "not expected: $*" >&2; exit 9 ;;
 esac
 """
@@ -147,7 +152,7 @@ def release(tmp_path):
     """Run one step of release.sh, with `live` as what sensisat.org has."""
     if shutil.which("jq") is None:
         pytest.fail("release.sh reads wrangler's answers with jq, and it is not installed here")
-    for name, text in (("wrangler", WRANGLER), ("gh", GH)):
+    for name, text in (("wrangler", WRANGLER), ("gh", GH), ("sleep", '#!/bin/bash\necho >> "$HERE/pauses"\n')):
         (tmp_path / name).write_text(text)
         (tmp_path / name).chmod(0o755)
 
@@ -155,7 +160,7 @@ def release(tmp_path):
         def __init__(self, step: str, live: str = OLD, **settings):
             (tmp_path / "live").write_text(json.dumps({"version_id": live}))
             (tmp_path / "refusal").write_text(REFUSAL)
-            for name in ("out", "asked", "questions"):
+            for name in ("out", "asked", "questions", "pauses"):
                 (tmp_path / name).write_text("")
             done = subprocess.run([RELEASE / "release.sh", step], capture_output=True, text=True, timeout=20, env={
                 "PATH": f"{tmp_path}:{os.environ['PATH']}", "HERE": str(tmp_path), "GITHUB_OUTPUT": str(tmp_path / "out"),
@@ -191,9 +196,17 @@ def test_going_live_says_first_what_to_go_back_to(release):
 def test_a_repeated_job_does_not_take_its_own_version_for_the_one_before(release):
     """Going back to it would change nothing, and say that all is well."""
     for settings, why in (({"live": NEW}, f"had {OLD} when this release started"),
-                          ({"live": OTHER, "LIVE": OTHER, "MESSAGE": "abc", "GITHUB_RUN_ATTEMPT": "2"}, "go back by hand")):
+                          ({"live": OTHER, "LIVE": OTHER, "MESSAGE": "abc", "GITHUB_RUN_ATTEMPT": "2", "RUNS": _runs()}, "go back by hand")):
         done = release("live", VERSION=NEW, **settings)
         assert (done.code, done.output) == (1, "") and why in done.said and "versions deploy" not in done.asked
+
+
+@pytest.mark.parametrize("settings", [{"live": NEW}, {"live": OTHER, "LIVE": OTHER, "MESSAGE": "abc"}],
+                         ids=["its version is live", "its commit is live"])
+def test_a_repeated_job_says_that_the_site_is_wrong_also_while_a_trial_runs(release, settings):
+    """"Try again later" would hide that visitors have a version that failed its check."""
+    done = release("live", VERSION=NEW, GITHUB_RUN_ATTEMPT="2", RUNS=_runs(("in_progress", "trial: a")), **settings)
+    assert (done.code, done.output) == (1, "") and "go back by hand" in done.said and "versions deploy" not in done.asked
 
 
 def test_a_release_of_what_is_live_already_ends_in_green_and_changes_nothing(release):
@@ -219,7 +232,7 @@ def test_github_is_asked_again_when_it_does_not_answer(release, silent, code):
 def test_an_older_commit_does_not_go_live(release):
     done = release("live", VERSION=NEW, NEWEST="def")
     assert (done.code, done.output, done.live) == (0, "", OLD) and "newer commit" in done.said
-    assert release("live", VERSION=NEW, NEWEST="def", GITHUB_RUN_ATTEMPT="2").code == 1       # "Re-run failed jobs" skips "turn"
+    assert release("live", VERSION=NEW, NEWEST="def", GITHUB_RUN_ATTEMPT="2", RUNS=_runs()).code == 1       # "Re-run failed jobs" skips "turn"
 
 
 def test_nothing_goes_live_or_back_without_a_version(release):
@@ -308,3 +321,30 @@ def test_a_way_back_that_never_works_says_what_is_live_and_what_to_type(release,
     assert (done.code, done.live) == (1, NEW) and "Went back" not in done.said
     assert f"COULD NOT GO BACK. sensisat.org has {live}; the version that failed is {NEW}." in done.said
     assert f"npx wrangler versions deploy {OLD}@100% --yes" in done.said
+
+
+@pytest.mark.parametrize("settings", [{"LIES": "yes"}, {"REFUSED": "versions deploy", "TIMES": "5"}, {"LAG": "3"}],
+                         ids=["an error, though it worked", "only the sixth try works", "Cloudflare says so only after three pauses"])
+def test_whoever_went_back_says_so(release, settings):
+    done = release("back", live=NEW, VERSION=NEW, BEFORE=OLD, **settings)
+    assert (done.code, done.live) == (0, OLD), done.said
+    assert f"Went back: sensisat.org has version {OLD} again" in done.said and "Nothing to do" not in done.said
+
+
+@pytest.mark.parametrize("step", ["upload", "live"])
+@pytest.mark.parametrize("trial, attempt, others, goes", [
+    ("a failed check of sensisat.org", "1", [("in_progress", "release of a")], True),       # "turn" has looked
+    ("a failed check of sensisat.org", "2", [("in_progress", "release of a")], False),
+    ("a failed check of sensisat.org", "2", [("completed", "release of a")], True),
+    ("", "2", [("in_progress", "trial: a")], False),
+    ("", "2", [("pending", "release of a")], True),                                         # that one waits for this run
+])
+def test_a_repeated_job_looks_for_other_runs_by_itself(release, step, trial, attempt, others, goes):
+    """"Re-run failed jobs" does not run "turn" again."""
+    done = release(step, VERSION=NEW, TRIAL=trial, GITHUB_RUN_ATTEMPT=attempt, RUNS=_runs(*others))
+    assert (done.code == 0) == goes, done.said
+    if not goes:
+        assert not re.search("versions (upload|deploy)", done.asked) and 'start "Run workflow" on main' in done.said
+        assert (f'choose the trial "{trial}"' in done.said) == bool(trial)      # the first choice there is a real release
+    assert JOBS[step]["permissions"] == {"contents": "read", "actions": "read"}
+    assert {"TRIAL", "GH_TOKEN"} <= set(JOBS[step]["steps"][-1]["env"])

@@ -2,8 +2,8 @@
 #
 # CI ("continuous integration") means a GitHub machine checks out the branch and runs
 # the commands a contributor runs locally: ruff, pytest (which also runs the viewer's
-# own `node --test` suite), the coverage reports, the viewer bundle build and the
-# browser tests.
+# own `node --test` suite), the viewer bundle build, the browser tests, and the check
+# that the tests run no less of the code than before.
 # CONTRIBUTING.md says why the suite refuses network access and what a pull request
 # from a fork can see.
 #
@@ -42,8 +42,8 @@ jobs:
   tests:                      # this job name is the status check branch protection can require
     runs-on: ubuntu-latest
     # A hung run stops here instead of occupying the runner for hours. Most of a run is the
-    # browser tests: with 408 of them it took 20 minutes, which was the limit before.
-    timeout-minutes: 30
+    # browser tests: 467 of them took 24 minutes one file at a time (now two, viewer/browser/run.mjs).
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6.1.0
         with:
@@ -96,12 +96,13 @@ jobs:
       # data/processed/statistics/sizes.json, which build.py writes.
       #
       # --cov measures which lines the tests executed, child processes included
-      # ([tool.coverage] in pyproject.toml), and lists the lines no test reached. For
-      # information only: there is no threshold yet (issue #42).
+      # ([tool.coverage] in pyproject.toml), and lists the lines no test reached. The
+      # last step compares the total with its floor.
       #
       # Run even when the lint failed (not when an installation did), so a lint error
       # cannot hide the test results.
       - name: Tests, with Python coverage
+        id: python
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.npm.outcome == 'success' }}
         run: python -m pytest -q -rs -p no:cacheprovider --cov --cov-report=term-missing:skip-covered
         env:
@@ -139,23 +140,32 @@ jobs:
 
       # The pages load nothing from outside: the test answers for the basemap providers and
       # fails on any other request. A skipped test fails the step (viewer/browser/run.mjs).
+      # Chromium also records which code of the map each page ran, for the next step.
       - name: Browser tests
+        id: pages
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         run: npm run test:browser
         working-directory: viewer
 
-      # Last, the coverage reports, which are for information: placed after every
-      # check, so a failure in this tooling can hide none of them. They keep the
-      # default condition (run only when every step before passed): after a failure the
-      # run is red for a stated reason, and a partial report would only add noise.
+      # Last, the coverage: a check since issue #107. Neither language may fall below its
+      # floor, the share of its lines that tests must run (coverage-floor.json). Both steps
+      # need whole runs of the tests above, and no more: a failure anywhere else, such as a
+      # figure review that is not current yet, does not hide their answer. After a failed
+      # test they do not run, because their figures would be about half a run, and the job
+      # is red already.
       #
-      # The viewer's tests again, under monocart-coverage-reports, which counts the
-      # lines of code each JavaScript file executed, comments and blank lines left out
-      # (its settings are in viewer/mcr.config.mjs). A failing test fails this step.
+      # The viewer's tests again, under monocart-coverage-reports, which counts the lines of
+      # code that ran in each JavaScript file, comments and blank lines left out, and adds
+      # what the browser tests ran (viewer/mcr.config.mjs). A failing test fails this step,
+      # and so does a missing record of the browser tests.
       - name: Viewer coverage
+        id: viewer
+        if: ${{ !cancelled() && steps.pages.outcome == 'success' }}
         run: npm run coverage
         working-directory: viewer
 
-      # One line per language and one for both, from the two reports.
-      - name: Coverage summary
+      # One line per language and one for both, then the floors. A report that is missing or
+      # counted nothing fails, like a figure that is too low.
+      - name: Coverage is not below its floor
+        if: ${{ !cancelled() && steps.python.outcome == 'success' && steps.viewer.outcome == 'success' }}
         run: python scripts/coverage_summary.py

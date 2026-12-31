@@ -595,6 +595,8 @@ existed** (before the merge of `feat/go-live`, 31 December 2026): GitHub runs th
 version before must come back. Both runs end red, which alone says nothing: in the first, `try` must be the job that failed.
 In the second, the job "Bring back the version before" must be green, and its summary say "Went back". (The second ends green and does nothing if `main` gets a
 newer commit meanwhile.) After the first, the test address has the broken map until the next run.
+Start a trial again with "Run workflow", never with "Re-run": a repeated run can find the test address in use, and then it stops. "Re-run
+failed jobs" of the first trial also ends red at `try` when the test address has another build by then, which proves nothing.
 
 ### The version of the data
 <!-- figures: sensisat/data_version.py; scripts/publish.py; scripts/upload_r2.py; measured:the copy of version 2026-12-25 as publish.keep_version writes it, and the seven map files, 2026-12-26; list-price:the 10 GB that R2 stores for free, docs/design/scaling.md §6; measured:HEAD requests against data.sensisat.org, 2026-12-26; external:Cloudflare, "Gradual rollouts" of static assets, read 2026-12-26 @ 2026-12-26 -->
@@ -986,7 +988,14 @@ statistics are the published ones.
 
 It is not part of `npm test`, so `pytest` and the publishing scripts do not need a browser. In CI
 it is a step of the `tests` job. A missing browser fails it, and so does a skipped test or fewer
-tests than `run.mjs` records. The clone must have the whole history of git: the test of a release,
+tests than `run.mjs` records. In Chromium it also writes down which code of the bundle the
+pages in English on a screen of 1280 × 800 ran (`viewer/browser/coverage.mjs`; every page would
+take too long), and `npm run coverage` turns that into lines of `app.js` and
+the other modules and adds the lines that `npm test` ran. The bundle under test is the one the site
+ships, byte for byte: its source map is a file of its own, which is not published. The figure counts
+a line as covered when a page or a test ran it, whether or not a test looked at the result.
+
+The clone must have the whole history of git: the test of a release,
 when a visitor can get the new script with the old page, takes that page from its commit.
 
 The tests of the map run twice, in English and in Spanish, because Spanish needs more room.
