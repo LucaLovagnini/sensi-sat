@@ -1306,7 +1306,8 @@ archipelago.
 does not let a page copy, the link appears in a field, selected. On the site it gives the canonical address,
 without `www.` and without what other sites add after a "?". While the years are playing, it stops them.
 While the map still glides or zooms, the button ends the movement at once, where it would come to rest: the
-place on the way is one that nobody chose. For a moment after a move, or a change of the window's size, the
+place on the way is one that nobody chose. Around the pointer, with the wheel or a double click, OpenLayers does
+not say where a zoom ends, and `app.js` works it out from the last two frames. For a moment after a move, or a change of the window's size, the
 number is still that of the ground before. The button then puts the number of
 the whole islands of the new place there at once, with their names, so that nobody takes a link and the
 number of another place. A browser can answer late whether it copied; if the view has changed by then,

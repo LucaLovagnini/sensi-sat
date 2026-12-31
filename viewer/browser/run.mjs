@@ -11,7 +11,7 @@ import {fileURLToPath} from 'node:url';
 import {newRun} from './coverage.mjs';
 
 /** How many tests there are. Raise it with every new one; lower it only on purpose. */
-const AT_LEAST = 585;
+const AT_LEAST = 587;
 
 const countsForCoverage = newRun();
 const seen = {passed: 0, failed: 0, 'not run': []};

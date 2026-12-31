@@ -1139,6 +1139,52 @@ for (const [name, move, wanted] of [
   }));
 }
 
+for (const [name, turn] of [['the wheel', (page) => page.mouse.wheel(0, -240)], ['a double click', (page, at) => page.mouse.dblclick(...at)]]) {
+  test(`a link copied while the map zooms around the pointer, with ${name}, is of the place where it would have ended`, () => openMap(DESKTOP, async (page) => {
+    const {link} = textsOf('en');
+    await clipboard(page, 'says yes');
+    const box = await page.locator('#map').boundingBox(), at = [box.x + box.width * 0.85, box.y + box.height * 0.2];
+    const place = () => page.evaluate(() => {
+      const view = window.sensisat.map.getView();
+      return [...view.getCenter(), view.getZoom()];
+    });
+    const start = async () => {
+      await moveTo(page, TENERIFE, 0.05, 'near');
+      const from = await place();
+      await page.mouse.move(...at);
+      await turn(page, at);
+      return from;
+    };
+    // Left to itself.
+    const from = await start();
+    await page.waitForFunction((zoom) => window.sensisat.map.getView().getZoom() > zoom, from[2]);
+    await page.waitForFunction(() => !window.sensisat.map.getView().getAnimating());
+    await page.waitForTimeout(400);
+    const end = await place();
+    assert.ok(Math.abs(end[0] - from[0]) > 0.002 && Math.abs(end[1] - from[1]) > 0.002, 'it zoomed around the middle, so this test sees nothing');
+    // And cut short, on the way.
+    const again = await start();
+    await page.waitForFunction((zoom) => {
+      const view = window.sensisat.map.getView();
+      if (!view.getAnimating() || view.getZoom() < zoom + 0.05) return false;
+      window.left = Math.abs(view.getState().nextResolution / view.getResolution() - 1);
+      document.querySelector('#copy-link').click();
+      return true;
+    }, again[2]);
+    assert.ok(await page.evaluate(() => window.left) > 0.01, 'it had ended already, so this test sees nothing');
+    const now = await place(), copied = new URLSearchParams(new URL(await page.evaluate(() => window.copied)).hash.slice(1));
+    // Less than a pixel of the screen apart, which has 0.00003 degrees.
+    for (const [i, part] of ['lon', 'lat'].entries()) {
+      assert.ok(Math.abs(now[i] - end[i]) < 3e-5, `${part}: the map is at ${now[i]}, and would have ended at ${end[i]}`);
+      assert.ok(Math.abs(copied.get(part) - end[i]) < 3e-5, `${part}: the link is of ${copied.get(part)}, and the map would have ended at ${end[i]}`);
+    }
+    assert.ok(Math.abs(now[2] - end[2]) < 0.01 && Math.abs(copied.get('zoom') - end[2]) < 0.01, `zoom ${now[2]}, and not ${end[2]}`);
+    await page.waitForTimeout(1000);
+    assert.deepEqual(await place(), now, 'the map moved on');
+    assert.equal(await page.locator('#copy-note').innerText(), link.copied);
+  }));
+}
+
 test('the slider leaves the table of the decades alone, also just after a count', () => openMap(DESKTOP, async (page) => {
   await page.evaluate(() => {
     window.written = 0;

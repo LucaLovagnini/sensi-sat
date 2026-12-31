@@ -1990,16 +1990,33 @@ function openView(hash) {
 }
 
 /**
+ * How far the middle of the map moves for each step of the resolution, in the zoom that is going on.
+ *
+ * With the wheel or a double click the map zooms around the pointer, and OpenLayers does not say
+ * where that is, nor where the middle will end. But the middle then moves in a straight line with
+ * the resolution, so the last two frames tell.
+ */
+let drift = [0, 0], drawnBefore = null;
+map.on('postrender', ({frameState}) => {
+  if (!frameState) return;
+  const {center, resolution} = frameState.viewState, was = drawnBefore;
+  if (was && was.resolution !== resolution) drift = center.map((v, i) => (v - was.center[i]) / (resolution - was.resolution));
+  else if (!map.getView().getAnimating()) drift = [0, 0];
+  drawnBefore = {center, resolution};
+});
+
+/**
  * End a movement of the map at once, where it would come to rest: after a flick it glides for half a
- * second, and it takes a moment to zoom. The place on the way is one that nobody chose.
+ * second, and it takes a moment to zoom. The place on the way is one that nobody chose. Not by
+ * waiting: Safari lets a page copy only at the very moment of the press.
  */
 function comeToRest() {
   const view = map.getView();
   if (view.getAnimating()) {
-    const {nextCenter, nextResolution} = view.getState();
+    const {center, resolution, nextCenter, nextResolution} = view.getState();
     view.cancelAnimations();
-    if (nextCenter) view.setCenter(nextCenter);
     if (nextResolution) view.setResolution(nextResolution);
+    view.setCenter(nextCenter ?? center.map((v, i) => v + drift[i] * (nextResolution - resolution)));
   }
   // Now, and not with the next frame, which would find another view and take away what is said of this one.
   try { map.renderSync(); } catch { /* a browser that cannot draw: showLayer() says it */ }
