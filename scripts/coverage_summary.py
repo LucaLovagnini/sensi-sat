@@ -25,7 +25,8 @@ was set, only so that a failure can name the files that lost something.
 - **Raising it**: `--set-floor` writes the figures just measured, and git shows the
   change. The floor is what GitHub measures, where the tests that read the map files
   skip, so the command refuses to run in a copy that has those files. It is not raised
-  by itself: that would need a workflow allowed to write to the repository.
+  by itself: that would need a workflow allowed to write to the repository. It stops
+  at 80 % (`GOAL`), for each language: above that, a pull request may lose some.
 - **Lowering it** is the same command. The usual reason is a change that deletes
   well-tested code: the share falls although no test was lost, and the failure says so.
 
@@ -57,6 +58,9 @@ NAMES = {"python": "Python", "map": "Map"}
 #: on the machine: on its letters, which decide what has room, and on its speed. In three
 #: runs of the same code the figure moved by 1 line of 1,999.
 MARGIN = {"python": 0.0, "map": 0.5}
+#: The floor follows the measured figure up to here and stays (issue #107): a higher one would ask
+#: for tests of what is hardest to test, and fail pull requests for a line or two.
+GOAL = 80.0
 
 #: What one language's report says: lines and branches as (covered, total), and the
 #: same for the lines of each file, by its path in the repository.
@@ -133,7 +137,7 @@ def below_the_floor(key: str, measured: Measured, floor: dict, root: Path = ROOT
 
 def floor_text(measured: dict[str, Measured]) -> str:
     """coverage-floor.json: the floors first, then one line per file, so that git shows a change well."""
-    floors = {key: math.floor(10 * (_figure(one) - MARGIN[key]) + 1e-6) / 10 for key, one in measured.items()}
+    floors = {key: min(GOAL, math.floor(10 * (_figure(one) - MARGIN[key]) + 1e-6) / 10) for key, one in measured.items()}
     blocks = [f'    "{key}": {{\n' + ",\n".join(f"      {json.dumps(path)}: {json.dumps(list(pair))}"
                                                  for path, pair in sorted(one["files"].items())) + "\n    }"
               for key, one in measured.items()]
@@ -197,8 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     print("floor    " + ", ".join(f"{NAMES[key]} {least} %" for key, least in floor["floor"].items())
           + ": neither is below it")
     for key, one in measured.items():
-        if (above := _figure(one) - floor["floor"][key] - MARGIN[key]) >= 1:
-            print(f"{NAMES[key]} is {above:.1f} points above what its floor allows: raise it with --set-floor.")
+        if (above := min(GOAL, _figure(one) - MARGIN[key]) - floor["floor"][key]) >= 1:
+            print(f"{NAMES[key]}'s floor can go up by {above:.1f} points: raise it with --set-floor.")
     if MAP_FILES.exists():
         print("This copy has the map files, so more tests ran than on GitHub, where Python's figure is a little lower.")
     return 0
