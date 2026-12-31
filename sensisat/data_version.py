@@ -27,7 +27,7 @@ RECORD = "statistics/version.json"
 STATISTICS = ("statistics/layers.json", "statistics/seam.json")
 #: A day, and `-2` after it for a second version of the same day. The checks on the Spanish page
 #: read it as a date; with `.2` they see a decimal point, and with a letter another sentence.
-NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-([2-9]|[1-9]\d))?")
+NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-([2-9]|[1-9]\d+))?")
 
 
 def contents() -> list[str]:
@@ -70,7 +70,7 @@ def renew(processed: Path, wanted: str | None = None) -> bool:
 
 def problems(processed: Path = PROCESSED) -> list[str]:
     """Why the data in `processed` is not the version its record names. A clone without the
-    map files checks what it has: the statistics, and the names of the files."""
+    map files checks what it has: the statistics, which are in git, and the names of the files."""
     recorded, named = read(processed).get("files", {}), name(processed)
     said = {n: json.loads((Path(processed) / n).read_text()).get("version")
             for n in ("catalog.json", *(f"{layer}/collection.json" for layer in LAYERS))
@@ -78,5 +78,6 @@ def problems(processed: Path = PROCESSED) -> list[str]:
     here = _digests(Path(processed))
     return [f"{n} is not in {RECORD}" for n in contents() if n not in recorded] + \
            [f"{n} is in {RECORD} and is not published" for n in recorded if n not in contents()] + \
+           [f"{n} is missing" for n in STATISTICS if n not in here] + \
            [f"{n} has changed" for n in here if n in recorded and here[n] != recorded[n]] + \
            [f"{n} says version {version}, not {named}" for n, version in said.items() if version != named]
