@@ -3,12 +3,14 @@ the sheet to look at, and the check without anybody's judgements."""
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import sys
 
 import numpy as np
 import pytest
+from scipy.ndimage import uniform_filter
 from toy import m3
 from toy import make as plan
 
@@ -282,19 +284,32 @@ def dating(toy):
 
 
 def test_the_share_that_was_there_already_is_read_between_two_anchors(dating, monkeypatch, capsys):
-    """In every band of density: how often WSF 2015, a satellite map, sees something on the new
-    buildings, against how often on old ones and on empty ground. Made up here: it sees 8 in ten of
-    the old ones, 1 in ten of the empty places, where nothing stands, and 45 in a hundred of the
-    new. That is half of the way from 10 to 80 %, so half of them were there already."""
+    """In every band of density, the share of old buildings in the 7 x 7 pixels around: how often WSF
+    2015, a satellite map, sees something on the new buildings, against how often on old ones and on
+    empty ground. Made up here, and not the same in the country as in the town:
+
+    under 20 %: 6 in ten of the old, 2 of the empty, 3 of the new. From 2 to 6, 3 is a quarter.
+    from 20 % on: 9 in ten of the old, 1 of the empty, 7 of the new. From 1 to 9, 7 is three quarters.
+    """
     rows, columns = plan.LAND[GC].cells
     years, seen = (np.zeros(plan.corner(GC)[2:], kind) for kind in ("uint8", bool))
     # Scattered by chance: in regular rows, the old and the new ones would each have a density of
     # their own, and only the edges would be compared.
     chance = np.random.default_rng(3)
-    years[rows, columns] = chance.choice([71, 119, 0, 255], years[rows, columns].shape, p=[.25, .49, .25, .01])
-    for code, share in ((71, .8), (0, .1), (119, .45)):
-        places = np.flatnonzero(years == code)
-        seen.flat[chance.permutation(places)[:round(share * places.size)]] = True
+    height, width = years[rows, columns].shape
+    country = chance.choice([71, 119, 0, 255], (height, width // 2), p=[.10, .44, .45, .01])
+    town = chance.choice([71, 119, 0, 255], (height, width - width // 2), p=[.40, .39, .20, .01])
+    years[rows, columns] = np.hstack([country, town])
+    density = uniform_filter((years == 71).astype("float32"), size=7, mode="constant")
+    edges, land = dating.BINS, np.zeros_like(seen)
+    land[rows, columns] = True
+    shares = {}
+    for low, high in itertools.pairwise(edges):
+        old, empty, new = (.6, .2, .3) if high <= .20 else (.9, .1, .7)
+        for code, share in ((71, old), (0, empty), (119, new)):
+            places = np.flatnonzero((years == code) & land & (density >= low) & (density < high))
+            seen.flat[chance.permutation(places)[:round(share * places.size)]] = True
+            shares[low, code] = places.size
 
     from sensisat.grid import CRS, for_island
     transform, shape = for_island(GC)
@@ -308,10 +323,14 @@ def test_the_share_that_was_there_already_is_read_between_two_anchors(dating, mo
     monkeypatch.setattr(dating, "wsf2015_on_grid", lambda *grid: seen)
     dating.main()
     said = capsys.readouterr().out
-    share = float(re.search(r"weighted by pixel count: ([\d.]+)%", said)[1])
-    assert share == pytest.approx(50, abs=1.5)
-    assert re.search(r"built by 2015 +WSF 2015 fires on +80\.0 %", said)
-    assert re.search(r"NEW 2016-2024 +WSF 2015 fires on +45\.0 %", said)
+    bands = {int(low) / 100: (int(count.replace(",", "")), float(share)) for low, count, share in re.findall(
+        r"^ +(\d+)%-\d+% +([\d,]+) .* ([\d.]+)%$", said, re.M)}
+    assert {.05, .10, .20, .35} <= set(bands), "too few places in a band for the script to use it"
+    for low, (count, share) in bands.items():
+        assert count == shares[low, 119] and share == pytest.approx(25 if low < .20 else 75, abs=4)
+    pooled = float(re.search(r"weighted by pixel count: ([\d.]+)%", said)[1])
+    whole = sum(count for count, _ in bands.values())
+    assert pooled == pytest.approx(sum(count * (25 if low < .20 else 75) for low, (count, _) in bands.items()) / whole, abs=1.5)
 
 
 def test_the_satellite_map_is_put_on_our_grid_from_every_tile(dating):

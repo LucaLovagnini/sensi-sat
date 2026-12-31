@@ -6,9 +6,8 @@ sheet. Those folders are not moved to the toy as the data is, because the same s
 there. And one wrong path could empty the working copy, with 13 GB of downloads in it. So Python
 itself is asked to tell of every file it opens for writing, moves or deletes, before it does.
 
-Not seen: other programs that a test starts; what GDAL (the library that writes map files)
-writes, whose folders are all moved; and `os.open` with a name inside an open folder, of which Python
-does not say the folder (nothing in sensisat/ or scripts/ does that).
+Not seen: other programs that a test starts, and what GDAL (the library that writes map files)
+writes, whose folders are all moved.
 """
 
 from __future__ import annotations
@@ -26,6 +25,7 @@ _CHANGES = {"os.remove": [(0, 1)], "os.rmdir": [(0, 1)], "os.mkdir": [(0, 2)], "
             "os.symlink": [(1, 2)], "os.link": [(1, 3)], "shutil.rmtree": [(0, 1)]}
 #: These change the file behind a link: its rights, its owner, its dates.
 _THROUGH_A_LINK = {"os.chmod": (0, 2), "os.chown": (0, 3), "os.utime": (0, 3)}
+_real_open = os.open
 _state = {"on": False, "installed": False, "mine": "", "attempts": []}
 
 
@@ -85,6 +85,14 @@ def _hook(event: str, args: tuple) -> None:
             raise PermissionError(errno.EPERM, f"a test on the toy archipelago would have changed it ({event})", path)
 
 
+def _open(path, flags, mode=0o777, *, dir_fd=None):
+    """`os.open`. Of a name inside an open folder Python tells the guard only the name, so a file to
+    write in is opened by its whole path."""
+    if dir_fd is not None and flags & _WRITES:
+        path, dir_fd = os.path.join(_from(dir_fd), os.fsdecode(path)), None
+    return _real_open(path, flags, mode, dir_fd=dir_fd)
+
+
 @contextmanager
 def only_its_own_folder(folder: Path):
     """Allows `folder` alone, where install.py also puts what is temporary. Gives the list of what was
@@ -94,9 +102,9 @@ def only_its_own_folder(folder: Path):
         sys.addaudithook(_hook)                             # for good: Python cannot take one away
         _state["installed"] = True
     _state["mine"] = os.path.realpath(folder)
-    _state["on"], _state["attempts"] = True, []
+    _state["on"], _state["attempts"], os.open = True, [], _open
     try:
         yield _state["attempts"]
     finally:
-        _state["on"] = False
+        _state["on"], os.open = False, _real_open
     assert not _state["attempts"], f"refused on the toy, and not noticed by the test: {_state['attempts']}"

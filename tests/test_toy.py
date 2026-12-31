@@ -147,14 +147,48 @@ def test_making_a_folder_that_is_there_already_is_no_change(toy, tmp_path):
     toy.refused.clear()
 
 
-def test_the_guard_is_asked_and_a_refusal_that_a_script_swallowed_fails_the_test(_toy_files, tmp_path):
-    """"! drawing failed: PermissionError", and on it goes, as if nothing had been tried. This one is
-    tried for real, with a new file."""
+@pytest.fixture
+def elsewhere(tmp_path_factory):
+    """A second temporary folder, which is not the test's own: here things are tried for real.
+    To be asked for before `toy`, which would not let it be made."""
+    folder = tmp_path_factory.mktemp("elsewhere")
+    (folder / "x").write_text("x")
+    return folder
+
+
+@pytest.mark.parametrize("here", ["there", "in its own folder"])
+def test_what_is_tried_for_real_outside_the_own_folder_changes_nothing(elsewhere, toy, tmp_path, monkeypatch, here):
+    monkeypatch.chdir(elsewhere if here == "there" else tmp_path)
+    x, inside = elsewhere / "x", os.open(elsewhere, os.O_RDONLY)
+    (tmp_path / "link").symlink_to(x)
+    (tmp_path / "own").write_text("own")
+    tries = [lambda: x.write_text("y"), lambda: (tmp_path / "link").write_text("y"), x.unlink, lambda: x.chmod(0o777),
+             lambda: x.rename(tmp_path / "x"), lambda: shutil.rmtree(elsewhere), lambda: shutil.copy(tmp_path / "own", x),
+             lambda: os.unlink("x", dir_fd=inside), lambda: os.open("x", os.O_WRONLY | os.O_TRUNC, dir_fd=inside),
+             lambda: os.open("new", WRITE, dir_fd=inside), lambda: sqlite3.connect(elsewhere / "new.db")]
+    try:
+        for number, attempt in enumerate(tries):
+            with pytest.raises(PermissionError, match="would have changed"):
+                attempt()
+            assert len(toy.refused) == number + 1
+        assert [p.name for p in elsewhere.iterdir()] == ["x"] and x.read_text() == "x"
+        # And by the same way into the own folder, from wherever the test stands.
+        mine = os.open(tmp_path, os.O_RDONLY)
+        os.close(os.open("new", WRITE, dir_fd=mine))
+        os.close(mine)
+        assert (tmp_path / "new").exists() and len(toy.refused) == len(tries)
+    finally:
+        os.close(inside)
+        toy.refused.clear()
+
+
+def test_a_refusal_that_a_script_swallowed_fails_the_test(_toy_files, tmp_path, elsewhere):
+    """"! drawing failed: PermissionError", and on it goes, as if nothing had been tried."""
     with pytest.raises(AssertionError, match="not noticed by the test: .*zz_new"):
         with pytest.MonkeyPatch.context() as patch, installed(_toy_files, tmp_path, patch):
             with contextlib.suppress(Exception):
-                (config.ROOT / "zz_new").write_text("x")
-    assert not (config.ROOT / "zz_new").exists()
+                (elsewhere / "zz_new").write_text("x")
+    assert not (elsewhere / "zz_new").exists() and os.open is guard._real_open
 
 
 def test_what_a_failed_script_said_is_not_lost(toy, monkeypatch, capsys):
