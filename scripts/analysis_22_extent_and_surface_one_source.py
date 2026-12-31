@@ -39,7 +39,6 @@ import numpy as np
 import pandas as pd
 import rasterio
 from rasterio.merge import merge
-from rasterio.warp import Resampling, reproject
 from rasterio.windows import from_bounds
 
 import sys
@@ -47,7 +46,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sensisat import zones
+from sensisat import grid, zones
 from sensisat.catalog import mosaic_path
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW
 from sensisat.datasets import wsf
@@ -97,6 +96,19 @@ def quality_of(name: str) -> list[dict]:
     return image_quality(name, isl[isl["name"] == name])
 
 
+def squares_holding_any(built: np.ndarray, at, transform, shape: tuple[int, int]) -> np.ndarray:
+    """The large pixels that hold any of the small ones in `built`.
+
+    Every large pixel must be cut into whole small ones, and is then asked about its own and no
+    others. GDAL's `max` is not used for it: it also asks the neighbours that touch the edge within
+    its rounding error, which made the extents 6 to 10 % too large (issue #128).
+    """
+    parts = round(transform.a / at.a)
+    if not grid.nests((at, built.shape), (transform, shape), parts):
+        raise ValueError("the small pixels do not divide the large ones evenly")
+    return built.reshape(shape[0], parts, shape[1], parts).any(axis=(1, 3))
+
+
 def measure(name: str) -> tuple[dict, dict]:
     isl = zones.islands()
     polygon = isl[isl["name"] == name]
@@ -108,15 +120,13 @@ def measure(name: str) -> tuple[dict, dict]:
         window = from_bounds(*bounds, src.transform).round_offsets().round_lengths()
         codes = src.read(1, window=window, boundless=True, fill_value=0)
         at, code_crs = src.window_transform(window), src.crs
+    assert code_crs == crs, f"{name}: the two rasters are in different coordinates"
     year = np.where((codes > 0) & (codes < UNDATED), codes.astype(int) + YEAR_OFFSET, 0)
     on_land = zone_masks(polygon, at, codes.shape, code_crs)[name]
 
     def extent(y: int) -> np.ndarray:
         """The 30 m pixels holding any building dated up to `y`."""
-        out = np.zeros(evo.shape, np.float32)
-        reproject(((year > 0) & (year <= y) & on_land).astype(np.float32), out, src_transform=at,
-                  src_crs=code_crs, dst_transform=transform, dst_crs=crs, resampling=Resampling.max)
-        return (out > 0) & land
+        return squares_holding_any((year > 0) & (year <= y) & on_land, at, transform, evo.shape) & land
 
     grew = {}
     for y in (FIRST, LAST):
