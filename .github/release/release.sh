@@ -71,7 +71,10 @@ alone_if_repeated() {
   local other
   (( ${GITHUB_RUN_ATTEMPT:-1} > 1 )) || return 0
   if is_trial; then other=$(others); else other=$(others "trial:"); fi
-  (( other == 0 )) || stop "Another run has not ended, and nothing was changed. When it has, start \"Run workflow\" on main."
+  (( other == 0 )) && return
+  local again='start "Run workflow" on main'
+  if is_trial; then again+=", and choose the trial \"$TRIAL\" there"; fi
+  stop "Another run has not ended, so this job did nothing, and sensisat.org was not changed. When that run has ended, $again."
 }
 
 case "${1:-}" in
@@ -166,10 +169,9 @@ case "${1:-}" in
       elif [[ $now == "$VERSION" ]]; then
         told=yes                                   # also if the answer is an error: it can have worked
         # Not `wrangler rollback`: this is the command that has just worked with this key.
-        if quietly versions deploy "$BEFORE@100%" --yes --message "back from $GITHUB_SHA" > /dev/null; then
-          continue                                 # and read at once whether it is so
-        fi
+        quietly versions deploy "$BEFORE@100%" --yes --message "back from $GITHUB_SHA" > /dev/null || true
       fi
+      # Also after a try that worked: Cloudflare may need a moment to say so.
       sleep "${PAUSE:-20}"
     done
     stop "COULD NOT GO BACK. sensisat.org has $now; the version that failed is $VERSION. Go back by hand: npx wrangler versions deploy $BEFORE@100% --yes"

@@ -108,7 +108,11 @@ if [ -n "$REFUSED" ] && [[ "$*" == "$REFUSED"* ]] && [ "$(grep -c "^$REFUSED" "$
 fi
 echo "logged in to $ACCOUNT" >&2
 case "$*" in
-  "deployments status --json") echo "{\\"annotations\\": {\\"workers/message\\": \\"$MESSAGE\\"}, \\"author_email\\": \\"$ACCOUNT\\", \\"versions\\": [$(cat "$HERE/live")]}" ;;
+  "deployments status --json")
+    if [ "$(grep -c "^versions deploy" "$HERE/asked")" -gt 0 ] && [ "$(wc -l < "$HERE/pauses")" -lt "${LAG:-0}" ]; then
+      echo "{\\"versions\\": [{\\"version_id\\": \\"$VERSION\\"}]}"; exit
+    fi
+    echo "{\\"annotations\\": {\\"workers/message\\": \\"$MESSAGE\\"}, \\"author_email\\": \\"$ACCOUNT\\", \\"versions\\": [$(cat "$HERE/live")]}" ;;
   "versions upload --preview-alias test --message abc")
     echo '{"type": "wrangler-session"}' > "$WRANGLER_OUTPUT_FILE_PATH"
     echo "{\\"type\\": \\"version-upload\\", \\"version_id\\": \\"$UPLOADED\\"}" >> "$WRANGLER_OUTPUT_FILE_PATH"
@@ -148,7 +152,7 @@ def release(tmp_path):
     """Run one step of release.sh, with `live` as what sensisat.org has."""
     if shutil.which("jq") is None:
         pytest.fail("release.sh reads wrangler's answers with jq, and it is not installed here")
-    for name, text in (("wrangler", WRANGLER), ("gh", GH)):
+    for name, text in (("wrangler", WRANGLER), ("gh", GH), ("sleep", '#!/bin/bash\necho >> "$HERE/pauses"\n')):
         (tmp_path / name).write_text(text)
         (tmp_path / name).chmod(0o755)
 
@@ -156,7 +160,7 @@ def release(tmp_path):
         def __init__(self, step: str, live: str = OLD, **settings):
             (tmp_path / "live").write_text(json.dumps({"version_id": live}))
             (tmp_path / "refusal").write_text(REFUSAL)
-            for name in ("out", "asked", "questions"):
+            for name in ("out", "asked", "questions", "pauses"):
                 (tmp_path / name).write_text("")
             done = subprocess.run([RELEASE / "release.sh", step], capture_output=True, text=True, timeout=20, env={
                 "PATH": f"{tmp_path}:{os.environ['PATH']}", "HERE": str(tmp_path), "GITHUB_OUTPUT": str(tmp_path / "out"),
@@ -311,8 +315,8 @@ def test_a_way_back_that_never_works_says_what_is_live_and_what_to_type(release,
     assert f"npx wrangler versions deploy {OLD}@100% --yes" in done.said
 
 
-@pytest.mark.parametrize("settings", [{"LIES": "yes"}, {"REFUSED": "versions deploy", "TIMES": "5"}],
-                         ids=["an error, though it worked", "only the sixth try works"])
+@pytest.mark.parametrize("settings", [{"LIES": "yes"}, {"REFUSED": "versions deploy", "TIMES": "5"}, {"LAG": "3"}],
+                         ids=["an error, though it worked", "only the sixth try works", "Cloudflare says so only after three pauses"])
 def test_whoever_went_back_says_so(release, settings):
     done = release("back", live=NEW, VERSION=NEW, BEFORE=OLD, **settings)
     assert (done.code, done.live) == (0, OLD), done.said
@@ -333,5 +337,6 @@ def test_a_repeated_job_looks_for_other_runs_by_itself(release, step, trial, att
     assert (done.code == 0) == goes, done.said
     if not goes:
         assert not re.search("versions (upload|deploy)", done.asked) and 'start "Run workflow" on main' in done.said
+        assert (f'choose the trial "{trial}"' in done.said) == bool(trial)      # the first choice there is a real release
     assert JOBS[step]["permissions"] == {"contents": "read", "actions": "read"}
     assert {"TRIAL", "GH_TOKEN"} <= set(JOBS[step]["steps"][-1]["env"])
