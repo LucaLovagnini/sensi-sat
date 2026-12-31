@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import sys
+import tomllib
+from fnmatch import fnmatch
 
 import pytest
 
@@ -191,6 +193,16 @@ def test_the_floor_is_not_set_where_more_tests_run_than_on_github(reports, tmp_p
     assert reports("--set-floor") == 1
     assert "more tests ran here than on GitHub" in capsys.readouterr().out
     assert not (tmp_path / "coverage-floor.json").exists()
+
+
+def test_a_file_left_out_by_a_decision_is_not_counted():
+    """The settings named three files and the figure counted them all the same, whenever a
+    test had started Python in another folder: 285 lines, 22 of them covered."""
+    omit = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["coverage"]["run"]["omit"]
+    counted = json.loads((ROOT / "coverage-floor.json").read_text())["files"]["python"]
+    assert omit and not [path for path in counted for pattern in omit if fnmatch(f"/{path}", pattern)]
+    # A pattern that matches nothing would pass too.
+    assert all(list(ROOT.glob(pattern.removeprefix("*/"))) for pattern in omit)
 
 
 def test_the_floor_file_of_this_repository_is_as_the_command_writes_it():

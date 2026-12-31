@@ -110,16 +110,18 @@ patch = ["subprocess"]
 # Decision D1 of issue #42 also leaves out viewer/serve.py (the local development
 # server) and docs/figures/src/*.py (the sources of the published figures); both sit
 # outside sensisat/ and scripts/, so `source` above already leaves them out.
+# The `*/` is needed: a plain path is looked for under the folder a process was started
+# in, and the tests start some in a temporary folder. Those counted all three files.
 omit = [
     # D5: the download run of milestone M0. It calls the WSF and GHSL adapters' fetch
     # functions, which are measured on their own, and prints what was fetched.
-    "scripts/fetch_m0.py",
+    "*/scripts/fetch_m0.py",
     # D5: a one-off tool that put code older than the reviewer in front of it
     # (CLAUDE.md, "Existing code"): it builds branches with git and can push them.
-    "scripts/review_sweep.py",
+    "*/scripts/review_sweep.py",
     # D5: the acceptance script of milestone M4c, which closed on 2026-09-21. It
     # rewrites the public page and restores it, so it cannot run safely as a test.
-    "scripts/verify_m4c.py",
+    "*/scripts/verify_m4c.py",
 ]
 
 [tool.coverage.report]
