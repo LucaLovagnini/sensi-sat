@@ -222,7 +222,7 @@
     "sensisat/config.py; external:design target set by Luca (plan §4 decision 4) @ 2026-09-18",
     "docs/validation.md; docs/data-evaluation.md; scripts/m3_rescore.py @ 2026-12-25",
     "scripts/build.py; scripts/fetch_m0.py; docs/pipeline.md @ 2026-09-21",
-    "docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py @ 2026-12-31",
+    "docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py; scripts/analysis_28_tracker_2607.py; sensisat/facts.py @ 2026-12-31",
     "scripts/build.py; scripts/publish.py @ 2026-09-21"
    ],
    "docs/concepts.md": [
@@ -1172,10 +1172,11 @@
      "15",
      "18",
      "1980 years",
-     "27",
+     "29",
      "5 m",
      "7",
-     "8"
+     "8",
+     "80 %"
     ],
     "## Project Overview": [
      "1,000",
@@ -1186,7 +1187,9 @@
     "## Things that are easy to get wrong here": [
      "0.0 m",
      "0.58–1.26",
+     "1,",
      "1,300",
+     "10 %",
      "10 m",
      "100",
      "100 km²",
@@ -1194,6 +1197,7 @@
      "100.",
      "100.3 km²",
      "11 %",
+     "11 km²",
      "12 %",
      "12.8 km²",
      "121 m²",
@@ -1203,6 +1207,7 @@
      "152.9,",
      "162 %",
      "167.1 %",
+     "17 m",
      "185",
      "2",
      "2.6 m",
@@ -1211,9 +1216,13 @@
      "217",
      "259 km²",
      "259.3,",
+     "2607",
+     "2607,",
      "26–52 %",
      "28",
+     "28–52 %",
      "29 %",
+     "296.3",
      "3",
      "30 m",
      "305.2",
@@ -1226,14 +1235,18 @@
      "376.9,",
      "4",
      "400 %",
+     "41 m",
      "45",
+     "46 m",
      "469.5,",
      "49",
      "5 %",
      "5 m",
      "557",
      "5×",
+     "6",
      "64",
+     "69 %",
      "72 %",
      "78–87 %",
      "81 %",
@@ -4129,12 +4142,12 @@
    "viewer/watch.js": []
   }
  },
- "fingerprint": "841d629993860d455aaeb6dfb08103f91fb2bacbf7302a8f4126c7a32107073d",
+ "fingerprint": "34625903e71a0cfbfef40353557580cbb4a3d1c196f539d1a20f66ce7b100b69",
  "judgements": {
-  "declarations_plausible": "docs/viewer.md section 11, the link to a view: the new tokens are no measurements. 360 is the degrees of one round of the globe, and 38, 038 and 25 are the numbers of the signs & and % in links that another program wrote, compared with the pattern in viewer/link.js.",
+  "declarations_plausible": "CLAUDE.md, the traps: 296.3 km² and 69 % are WSF Tracker's release 2607 (facts.tracker_with_greenhouses and facts.greenhouse_flagged_share; 69.0 % counted again from the sources), 28-52 % follows from docs/figures/data/seam_2607.csv on the five largest islands (0.722 to 0.479), and the older values are named as M0's. Layout: the analysis scripts now end at 29. data-evaluation.md section 13 and pipeline.md: conditions added, no figure changed.",
   "generated_from_right_fact": "No generated figure changed since the last review.",
   "registry_holds_no_live_claim": "Unchanged: no entry added, removed or reworded."
  },
  "reviewed": "2027-01-01",
- "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from the last review; the owner has not read it yet)"
+ "reviewer": "Claude Opus 5.6 (session lead, who wrote the last corrections; a session that did not write the change compared it with the code; the owner has not read it yet)"
 }

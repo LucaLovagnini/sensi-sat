@@ -35,7 +35,8 @@ about working here:
 M0 (data evaluation), M1 (source decisions), M2 (processing pipeline), M3
 (accuracy assessment), M4 (viewer) and M4b (the public "about the data" page) are
 complete. The site is live but **unannounced** at
-`https://sensisat.org`. **M4c** — figure provenance, every published
+`https://sensisat.org`, and since 2026-12-31 **every merge into `main` is published there by
+itself** (see "Releases"). **M4c** — figure provenance, every published
 number accounted for — was **implemented 2026-09-21** (`docs/design/figure-provenance.md`;
 acceptance `python scripts/verify_m4c.py`). **The repository went public on
 2026-09-21** after the checklist at the end of this file was walked. **M5** — the
@@ -92,8 +93,8 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | | |
 |---|---|
 | `sensisat/` | the package — adapters, grid, encoding, derivation, QA, catalogue |
-| `scripts/analysis_01..27` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
-| `scripts/build.py` | M2: produce, check and catalogue the seven layers |
+| `scripts/analysis_01..29` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
+| `scripts/build.py` | M2: produce, check and catalogue the seven layers. It works in `data/processed-staging/` and changes `data/processed` only if the layers pass their checks |
 | `scripts/verify_m2.py` | M2's acceptance criteria as an executable check |
 | `scripts/m3_*.py` | M3: `sample` (draw), `label` via viewer, `score` (Olofsson), `rescore` (the same judgements against the 5 m layer, Stehman), `diagnose`, `recheck`, `review` |
 | `scripts/sync_docs.py` | rewrite (or `--check`) every live figure in the documents |
@@ -111,7 +112,10 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | `.githooks/pre-push` | refuses to push while the review is stale; enable per clone with `git config core.hooksPath .githooks` |
 | `tests/conftest.py` | the rules every test runs under: no network for the whole session (Python sockets in the test process, proxies cleared); a test reading the untracked build carries `needs_rasters` or `needs_index`; every skip and xfail is counted by reason; `SENSISAT_CI` refuses any skip not in `ALLOWED_IN_CI` or not in its recorded count; `SENSISAT_NO_SKIPS`, set by every gate that runs pytest, refuses them all |
 | `.github/workflows/tests.yml` | CI on every pull request and merge: ruff, pytest under `SENSISAT_CI` with coverage, the viewer's coverage, the bundle build, the browser tests, and that the figure review is current; forks get no secrets. The figure gate runs there; only the tests that read the rasters, STAC items or `index.json` skip |
-| `scripts/coverage_summary.py` | the share of lines the tests executed, per language and combined, from `pytest --cov` (`[tool.coverage]` in `pyproject.toml`) and `npm run coverage` (monocart-coverage-reports, set up in `viewer/mcr.config.mjs`). Measured, not yet required; any file left out is listed there with its reason |
+| `scripts/coverage_summary.py`, `coverage-floor.json` | the share of lines the tests executed, per language, from `pytest --cov` (`[tool.coverage]` in `pyproject.toml`) and `npm run coverage` (monocart-coverage-reports, set up in `viewer/mcr.config.mjs`), which first needs a whole `npm run test:browser` in Chromium. **Required since #107**: the `tests` check fails when a language is below its floor in the json file. The floor is 80 %, and we measure more than that, so it does not notice every new script without tests: write them anyway. `--set-floor` writes it, in a fresh clone. Any file left out is listed there with its reason |
+| `tests/toy/` | three invented islands in the real format of every source. A test that takes the fixture `toy` has the whole package at work on them, and may write only in its own temporary folder |
+| `sensisat/data_version.py` | the name of the published data, a day, for a paper to cite. `build.py` gives it; a test refuses data that changed and kept its name |
+| `.github/workflows/release.yml`, `.github/release/` | **merging into `main` publishes**: the pages are built, tried in a browser at a test address, put on sensisat.org, tried there, and taken back if that fails. `docs/viewer.md` §7, "The release that GitHub makes" |
 | `constraints.txt` | the exact Python package versions CI installs; install with `-c constraints.txt` to test what CI tests, and refresh it on purpose in its own pull request |
 | `.coderabbit.yaml` | the second reviewer's instructions — points it at the traps below, per path |
 | `.claude/skills/triage-review/` | how every review thread is answered: verify, then fixed / rejected / parked, reply, resolve |
@@ -157,7 +161,7 @@ pytest && ruff check .          # M0 analysis scripts have relaxed layout rules
 ```
 
 ## Things that are easy to get wrong here
-<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py @ 2026-12-31 -->
+<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py; scripts/analysis_28_tracker_2607.py; sensisat/facts.py @ 2026-12-31 -->
 
 These each cost real time to find. Read before touching the data code.
 
@@ -184,19 +188,20 @@ These each cost real time to find. Read before touching the data code.
    islands (analysis 22, on the 5 m layer). WSF Evolution's 1994 and 2000 jumps on Fuerteventura and
    Lanzarote are late detection, not building.
 4. **Every product means something different by "built".** Archipelago totals:
-   CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, WSF Tracker 305.2 (with
-   greenhouses), Copernicus built-up 259.3, GHSL 152.9, cadastre 100.3 km². None is wrong. State the definition.
+   CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, WSF Tracker 296.3 (measured on
+   release 2607, with greenhouses; 305.2 in the one M0 measured), Copernicus built-up 259.3, GHSL 152.9, cadastre 100.3 km². None is wrong. State the definition.
 5. **Never resample a category.** Years, epochs and class codes move with
    nearest-neighbour only; averaging 1994 and 2006 gives a date nothing happened.
 6. **A COG is defined by its byte layout**, not by having overviews. Write through
    `raster.write_cog`, which uses GDAL's COG driver; appending overviews to a
    GeoTIFF fails `rio cogeo validate --strict`.
 7. **The 2015/2016 seam is declared, never blended.** Measured on the two source
-   products, the masked 10 m Tracker baseline reads 26–52 % less than WSF Evolution's
-   30 m map, because the method changed. On the published layers it shows as
+   products, the masked 10 m Tracker baseline reads 28–52 % less than WSF Evolution's
+   30 m map on the five largest islands (26–52 % in M0, on a release that no longer exists), because
+   the method changed. On the published layers it shows as
    era-a's undated class, not as a drop. See `docs/design/seam-harmonization.md`.
-8. **Greenhouses read as buildings to radar.** WSF Tracker flags 72 % of Gran
-   Canaria's greenhouse parcels as built-up. They are masked out of the urban
+8. **Greenhouses read as buildings to radar.** WSF Tracker's release 2607 flags 69 % of
+   Gran Canaria's greenhouse parcels as built-up (72 % in the release M0 measured). They are masked out of the urban
    layers and published as `covered-agriculture` (decision M1.2).
 9. **`stats.zonal()` must stay the only implementation** of per-zone statistics
    (decision 7). `tests/test_api_parity.py` enforces it.
@@ -252,13 +257,13 @@ These each cost real time to find. Read before touching the data code.
     puts its **largest increment of the whole series in 2015–2020**, when the
     cadastre records 11 % of the pre-crash rate. Use it for the long trend and for
     density, never for timing after ~2005 (`data-evaluation.md` §12).
-20. **The viewer reads `data/processed/index.json`, not the STAC items.** It is a
-    flattened runtime index (one request instead of a 64-file STAC walk) written by
-    **`publish.py`, not `build.py`** — so a rebuild leaves it stale while every gate
-    passes and every STAC item on disk is correct, and the only symptom is the
-    viewer quietly showing old numbers. `build.py` now deletes it, because
-    `loadCatalog()` falls back to the STAC walk when it is missing: slower and right
-    beats fast and stale. Run `python scripts/publish.py` after any rebuild.
+20. **The viewer reads `index.json`, not the STAC items**, and `publish.py` writes it, not
+    `build.py`. It is a flattened runtime index (one request instead of a 64-file STAC walk).
+    `build.py` deletes it, because a stale one shows old numbers while every gate passes. Run
+    `python scripts/publish.py` after any rebuild. Without it the map on your own computer can
+    read the published one: old numbers again, until `publish.py` has run (issue #100). Online, each page
+    reads the index of its own version, `versions/<name>/index.json`, whose folder never changes
+    (`docs/viewer.md` §7). So **new data is uploaded BEFORE its pull request is merged**.
 21. **Numbers in documents are generated, not typed — but only the marked ones.**
     A figure derived from the current build goes in `sensisat/facts.py` and is
     written into the document by `cog` through `scripts/sync_docs.py`. `build.py`
@@ -311,11 +316,21 @@ These each cost real time to find. Read before touching the data code.
     the release.** Change the Spanish, then run
     `python scripts/translation.py accept <file> <text>`. Never edit the `<!-- en … -->`
     comment above a Spanish text by hand.
-28. **Joining tiles with rasterio's `merge` moves them.** It fits every tile to the box asked
-    for, by whole source pixels, and returns the box's corner as if nothing had moved. The
-    years of `settlement-era-a` were up to 30 m away because of it, by a different amount for
-    each tile (issue #69, `docs/pipeline.md` §3). Place tiles with `raster.place_tiles`.
-    `raster.read_window` still has the fault, and GHSL and the seam still use it.
+28. **Joining tiles with rasterio's `merge` moves them, unless the box asked for starts on a
+    pixel's edge.** It returns the box's corner as if nothing had moved. Until December 2026
+    GHSL was drawn 46 m north and 41 m east of its place because of it, Copernicus up to 17 m and the years of
+    `settlement-era-a` up to 30 m (issue #69, `docs/pipeline.md` §3). Read with
+    `raster.read_window`, which widens the box to whole pixels first, or with
+    `raster.place_tiles` for a grid that is not the source's. Never call `merge` on a box
+    directly (analysis 22 still does, for its scores of the images).
+29. **WSF Tracker is read from our own copy, never from its producer.** Each release is deleted
+    when the next comes out, about twice a year, and can revise the past: 2607 dropped 11 km² that
+    the one before called built. Move to another only on purpose, after comparing the two
+    (`docs/pipeline.md` §3).
+30. **Do not ask GDAL's `max` whether a large pixel holds any small one.** It also asks the
+    neighbours that touch the edge within its rounding error, which made extents 6 to 10 % too
+    large (issue #128). Where the two grids nest, group the small pixels:
+    `reshape(h, k, w, k).any(axis=(1, 3))`, after `grid.nests`.
 
 ## Before the site goes public
 <!-- figures: scripts/build.py; scripts/publish.py @ 2026-09-21 -->
@@ -339,7 +354,7 @@ gate (M4c).** Walk it in order; each line is a command or a look.
    is stale); open the viewer and the page from `dist/` in a browser.
 6. `git config core.hooksPath .githooks` is set in the clone that will push.
 7. `python scripts/verify_m4b.py` — every promised topic present, every external
-   link resolving, the accuracy section carrying real figures. **Its repository-link
+   link resolving (a DOI is looked up in its registry and not opened), the accuracy section carrying real figures. **Its repository-link
    check fails until step 9**; everything else must pass here.
 8. The repository README says what the numbers are conditional on, and links to
    the page rather than restating figures.
@@ -352,6 +367,25 @@ gate (M4c).** Walk it in order; each line is a command or a look.
     its share-alike clause is judged not to reach layers cut to an OSM coastline
     (decided 2026-12-22, issue #40, `LICENSE-DATA.md`). The STAC collections say `CC-BY-4.0`
     (`python scripts/build.py --catalog-only` rewrites the catalogue from disk).
+
+## Releases: merging is publishing
+Since 2026-12-31 (#110) a merge into `main` puts its pages on sensisat.org without another step.
+`docs/viewer.md` has the details, the way back and the two trials. The rules:
+
+- **Merge only what may go online now**, and watch the run of `release` until it ends. If the job
+  `live` or `try-live` does not pass, look at the job `back`. If it ran, it must be green and its
+  summary must say "Went back" or that the version before is the one online. If it was skipped,
+  `live` stopped before it changed anything. In any other case somebody must go back by hand.
+- **New data goes up first**: `python scripts/publish.py && python scripts/upload_r2.py --allow-index`, on the computer that
+  built it. Then merge. The other way round, the release refuses.
+- By hand: `python scripts/publish.py --pages` assembles the pages alone, and `npx wrangler deploy`
+  puts them online, only if GitHub cannot. `cd viewer && npm run check:site --
+  https://sensisat.org` tries a published site in a browser.
+- **Give `npx wrangler rollback` a version id, always.** Without one it takes the
+  deployment before the current one, which after a way back is the wrong one.
+- Start "Run workflow" on `main` to repeat a release. Never re-run a run from before the merge of
+  `feat/go-live` (#130): those have no job `turn`, and ignore these rules.
+- Cloudflare's Web Analytics stays off for sensisat.org: its script breaks the check.
 
 ## Planning: work lives in GitHub issues
 
@@ -388,7 +422,8 @@ model family: CodeRabbit states that code is sent to "OpenAI and/or Anthropic".
    (with the commit), **rejected** (with the evidence) or **parked** (with the issue),
    reply, and only then resolve. **If the answers change code, run `/code-review` again**
    before pushing and triggering CodeRabbit again.
-5. Merge, **only when the commit being merged says "Review completed"**. Branch
+5. Merge, **only when the commit being merged says "Review completed"**. Merging also
+   publishes (see "Releases"). Branch
    protection refuses the merge until CodeRabbit's status exists, the `tests` workflow
    has passed (required since 2026-12-03, #55) and every conversation is resolved, but
    it cannot tell a skipped or paused review from a real one, so this check is ours
