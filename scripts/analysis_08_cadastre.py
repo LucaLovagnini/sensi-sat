@@ -40,14 +40,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sensisat import zones  # noqa: E402
-from sensisat.config import FIGURES, ISLAND_BBOX, RAW  # noqa: E402
+from sensisat import archives, zones  # noqa: E402
+from sensisat.config import FIGURES, ISLAND_BBOX  # noqa: E402
 from sensisat.datasets import wsf, wsf_tracker as wt  # noqa: E402
+from sensisat.evaluate import HISDAC as HIS, HISDAC_ARCHIVE, MINCOY  # noqa: E402
 from sensisat.raster import area_km2, resample_to  # noqa: E402
 from sensisat.stats import zone_masks  # noqa: E402
 
-HIS = RAW / "hisdac_es" / "canary"
-MINCOY = HIS / "can_regcan_age" / "hisdac_es_age_mincoy_v1_100.tif"
 BUFA = HIS / "can_regcan_evolution" / "hisdac_es_evol_bufa_v1_100_{year}.tif"
 OUT_WSF = FIGURES / "data" / "m0_cadastre_vs_wsf.csv"
 OUT_BUFA = FIGURES / "data" / "m0_cadastre_bufa_series.csv"
@@ -147,6 +146,7 @@ def bufa_series(islands: list[str]) -> pd.DataFrame:
 
 
 def main(tracker_islands: list[str]):
+    archives.check(HISDAC_ARCHIVE, HIS)
     print("Q1/Q2 - WSF Evolution against the cadastre (30 m grid, cadastre cells 100 m):")
     rows = [wsf_vs_cadastre(i) for i in ISLAND_BBOX]
     df = pd.DataFrame(rows)

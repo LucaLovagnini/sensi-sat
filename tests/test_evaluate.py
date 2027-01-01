@@ -53,3 +53,10 @@ def test_the_report_gives_the_growth_between_the_first_and_the_last_year(years, 
     row = evaluate.report("Evolution", array, transform, CRS)
     assert (row["km2_1985"], row["km2_2015"], row["growth_pct"]) == (0.01, 0.06, 500.0)
     assert "growth 1985->2015 +500 %" in capsys.readouterr().out
+
+
+def test_a_newer_archive_that_nobody_unpacked_stops_the_test(years):
+    """The register's map in squares of 100 m is unpacked by hand."""
+    evaluate.HISDAC_ARCHIVE.write_bytes(plan._zip({"can_regcan_age/hisdac_es_age_mincoy_v1_100.tif": b"another"}))
+    with pytest.raises(ValueError, match="canary is not what is in .*REGCAN_202308.zip"):
+        evaluate.cadastre_cell_test(*years, CRS, "Gran Canaria")

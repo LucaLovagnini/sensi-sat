@@ -16,7 +16,7 @@ Outputs
     python scripts/analysis_03_seam_factors.py
 """
 from __future__ import annotations
-import glob, warnings, zipfile
+import warnings
 import geopandas as gpd, numpy as np, pandas as pd, rasterio
 from rasterio.features import rasterize
 from rasterio.transform import Affine
@@ -28,22 +28,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensisat import zones
-from sensisat.config import FIGURES, ISLAND_BBOX, RAW
-from sensisat.datasets import ghsl, wsf, wsf_tracker as wt
+from sensisat.config import FIGURES, ISLAND_BBOX
+from sensisat.datasets import crops, ghsl, wsf, wsf_tracker as wt
 from sensisat.raster import area_km2, resample_to
 from sensisat.stats import zone_masks
 CODE = {"Gran Canaria":"gc","Tenerife":"tf","Fuerteventura":"fv","Lanzarote":"lz","La Palma":"lp"}
 
 def greenhouse_mask(island, shape, transform, crs):
-    d = RAW/"mapa_cultivos"; code = CODE[island]
-    z = d/f"{code}_shp.zip"
-    if not z.exists():
-        from sensisat.download import fetch
-        fetch(f"https://opendata.sitcan.es/upload/medio-rural/gobcan_mapa-cultivos_{code}_shp.zip", z, quiet=True)
-    out = d/code
-    if not out.exists():
-        with zipfile.ZipFile(z) as zf: zf.extractall(out)
-    g = gpd.read_file(glob.glob(str(out/"**"/"*.shp"), recursive=True)[0])
+    g = gpd.read_file(crops.fetch_island(CODE[island]))
     g = g[g["TECNICA_NA"] == "Invernadero"].to_crs(crs)
     if g.empty: return np.zeros(shape, bool)
     return rasterize(((geom,1) for geom in g.geometry), out_shape=shape, transform=transform, fill=0, dtype="uint8").astype(bool)

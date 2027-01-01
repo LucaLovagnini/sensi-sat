@@ -93,3 +93,30 @@ def test_a_download_that_is_not_there_says_which_and_how_to_get_it(toy):
         cop.tiles("ibu_2018")
     with pytest.raises(ValueError, match="unknown product 'ibu_1999'"):
         cop.tiles("ibu_1999")
+
+
+def zip_the_order(toy, order: str) -> None:
+    """What a download leaves: an archive of the order, in it an archive per tile, all unpacked."""
+    results = toy.raw / "hrl" / order / "Results"
+    for tile in [p for p in results.iterdir() if p.is_dir()]:
+        (results / f"{tile.name}.zip").write_bytes(plan._zip({p.name: p.read_bytes() for p in tile.iterdir()}))
+    (toy.raw / "hrl" / f"{order}.zip").write_bytes(
+        plan._zip({f"Results/{p.name}": p.read_bytes() for p in results.glob("*.zip")}))
+
+
+@pytest.mark.parametrize("newer", ["the archive of a tile", "the archive of the order"])
+def test_a_newer_order_that_nobody_unpacked_stops_the_build(toy, newer):
+    zip_the_order(toy, "110281")
+    assert len(cop.tiles("imd_2024")) == 2 and len(cop.legend("imd_2024")) == 102
+    results = toy.raw / "hrl" / "110281" / "Results"
+    tile = next(results.glob("*E16N10*.zip"))
+    other = plan._zip({f"{tile.stem}.tif": b"another map"})
+    if newer == "the archive of a tile":
+        tile.write_bytes(other)
+        (toy.raw / "hrl" / "110281.zip").unlink()
+    else:
+        (toy.raw / "hrl" / "110281.zip").write_bytes(plan._zip({f"Results/{tile.name}": other}))
+    for read in (cop.tiles, cop.legend):
+        with pytest.raises(ValueError, match="is not what is in .*Unpack the archive there again") as stopped:
+            read("imd_2024")
+        assert tile.stem in str(stopped.value)

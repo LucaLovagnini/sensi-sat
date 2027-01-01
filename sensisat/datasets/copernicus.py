@@ -56,6 +56,7 @@ from rasterio.merge import merge
 from rasterio.transform import Affine
 from rasterio.warp import Resampling, transform_bounds
 
+from .. import archives
 from ..config import ISLAND_BBOX, RAW
 from ..grid import for_island
 from ..raster import read_window, resample_to
@@ -120,9 +121,21 @@ _SLD_ENTRY = re.compile(r"<[^>]*ColorMapEntry\b[^>]*/?>")
 _SLD_ATTR = re.compile(r'(\w+)="([^"]*)"')
 
 
+def check_order(order: str) -> None:
+    """Stop if the unpacked files of an order are not those of its archives.
+
+    An order is an archive of archives, one per tile, and a person unpacks both by hand. So both
+    are compared, where they are still on disk.
+    """
+    archives.check(ROOT / f"{order}.zip", ROOT / order)
+    for tile in sorted((ROOT / order / "Results").glob("*.zip")):
+        archives.check(tile, tile.with_suffix(""))
+
+
 def tiles(product: str) -> list[Path]:
     """Every GeoTIFF belonging to a product, in its download bundle."""
     spec = _spec(product)
+    check_order(spec["order"])
     found = sorted((ROOT / spec["order"]).rglob(spec["glob"]))
     if not found:
         raise FileNotFoundError(
@@ -148,6 +161,7 @@ def legend(product: str) -> dict[int, str]:
     special codes, so `special_codes()` is the useful call there.
     """
     spec = _spec(product)
+    check_order(spec["order"])
     sld = next((p for p in sorted((ROOT / spec["order"]).rglob("*.sld"))
                 if _matches_product(p, product)), None)
     if sld is None:

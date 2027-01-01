@@ -43,3 +43,9 @@ def test_artificial_land_is_cut_to_the_coast_and_compared_with_the_record(toy, c
     total = town + quarry + lanzarote
     assert more.row(said, "archipelago") == pytest.approx([total, .15, total - .15], abs=.0055)
     assert corine.read_text() == before                              # the record is history: only read
+
+
+def test_a_newer_archive_that_nobody_unpacked_stops_the_script(toy, corine):
+    (toy.raw / "corine" / "CLC2018_GPKG.zip").write_bytes(plan._zip({"CLC2018_ES.gpkg": b"another"}))
+    with pytest.raises(ValueError, match="CLC2018 is not what is in .*CLC2018_GPKG.zip"):
+        toy.run("analysis_17_corine.py")

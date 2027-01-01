@@ -23,10 +23,9 @@ License: CC BY 4.0 (European Union, JRC).
 
 from __future__ import annotations
 
-import shutil
-import zipfile
 from pathlib import Path
 
+from ..archives import unpack
 from ..config import CANARIES_BBOX, RAW
 from ..download import fetch
 from ..raster import read_window
@@ -120,18 +119,10 @@ def fetch_tiles(epoch: int, bbox=CANARIES_BBOX, *, quiet: bool = False) -> list[
 def _unzip_tif(zip_path: Path, dest_dir: Path) -> Path:
     """The map inside one archive. Every tile we ask for has land in it, so one without a map is
     an error: left out, it would read as ground where nothing was ever built."""
-    with zipfile.ZipFile(zip_path) as zf:
-        names = [n for n in zf.namelist() if n.lower().endswith(".tif")]
-        if not names:
-            raise ValueError(f"{zip_path} holds no map: delete it, and it is downloaded again")
-        target = dest_dir / Path(names[0]).name
-        if not target.exists():
-            # Under another name until it is whole, or the next run would trust half a file.
-            part = target.with_name(target.name + ".part")
-            with zf.open(names[0]) as src, part.open("wb") as dst:
-                shutil.copyfileobj(src, dst)
-            part.replace(target)
-        return target
+    maps = unpack(zip_path, dest_dir, lambda name: name.lower().endswith(".tif"))
+    if not maps:
+        raise ValueError(f"{zip_path} holds no map: delete it, and it is downloaded again")
+    return maps[0]
 
 
 def load(epoch: int, bbox=CANARIES_BBOX, *, paths=None):
