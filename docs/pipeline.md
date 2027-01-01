@@ -306,7 +306,8 @@ build of the new one, and also measures the join of 2015/2016 on it. Its tables 
 `RELEASE` and the checksums, give the changed files a new name (`LayerSpec.mosaic_name`, and
 `KEPT` in `scripts/prune_r2.py`), and build everything. Last, run analysis 28 with `--seam`: it
 writes the join of the release now in use into `docs/figures/data`, where `scripts/verify_m2.py`
-looks for it.
+looks for it. Without options it then refuses, because it would write over the tables of release
+2607, which this section cites.
 
 ## 4. The checks that run on every build
 <!-- figures: sensisat/qa.py @ 2026-09-19 -->
