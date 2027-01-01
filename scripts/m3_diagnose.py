@@ -5,8 +5,8 @@ disagreement, and the cause decides whether a number is publishable. Three
 questions, each answered from data the interpreter never saw:
 
 1. **How far is a disagreeing point from the nearest thing the map calls built?**
-   A disagreement on a pixel touching a footprint is the interpreter and the map
-   splitting a 10 m square; a disagreement 50 m from anything is a real miss.
+   A disagreement on a square touching a footprint is the interpreter and the map
+   splitting one place; a disagreement 50 m from anything is a real miss.
    They carry the same weight in the estimator and mean opposite things.
 
 2. **Does an independent product agree with the interpreter?** Copernicus
@@ -22,7 +22,13 @@ The map asked is the one the sample was drawn from, with 10 m pixels, drawn agai
 the register (`m3_old_map.py`): the published layer has had 5 m pixels since 2026-12-25.
 
     python scripts/m3_diagnose.py --labels docs/figures/data/m3_labels_30m.json \\
-        --sample data/processed/m3_30m/map_claims.json
+        --sample data/processed/m3_30m/map_claims.json --unit-px 3
+
+`--unit-px` is the side of the judged square in 10 m pixels, as in `m3_sample.py`: 3 for the run
+on 30 m squares, where the question is "is there a building ANYWHERE in the square", and 1, the
+default, for the run on single pixels. Until 2027-01-01 the script had no such option and read
+only the pixel in the middle of every square. Without the option it still does: that is how the
+numbers of September 2026 come out again (docs/validation.md, section 6).
 """
 
 from __future__ import annotations
@@ -43,8 +49,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from m3_old_map import ten_metre_map  # noqa: E402
-from m3_score import reference_class  # noqa: E402
+from m3_score import claim_holds, read_labels, reference_class, same_squares  # noqa: E402
 
+from sensisat import encoding as enc  # noqa: E402
 from sensisat.config import PROCESSED  # noqa: E402
 
 _OPEN: dict[str, rasterio.DatasetReader] = {}
@@ -61,8 +68,9 @@ def _src(layer: str, island: str) -> rasterio.DatasetReader | None:
     return _OPEN[key]
 
 
-def nearest_built_m(lon: float, lat: float, island: str, half: int = 20) -> float | None:
-    """Metres from this pixel to the nearest pixel `buildings-dated` calls built.
+def nearest_built_m(lon: float, lat: float, island: str, half: int = 20, unit_px: int = 1) -> float | None:
+    """Metres from this square to the nearest pixel `buildings-dated` calls built: 0 when one is
+    in the square. Counted from the square's outermost pixel on that side, centre to centre.
 
     The window is taken in integer pixels around the point's own row/col. Using
     `from_bounds` instead returns a fractional window whose transform is offset
@@ -78,25 +86,44 @@ def nearest_built_m(lon: float, lat: float, island: str, half: int = 20) -> floa
     ys, xs = np.nonzero(a > 0)
     if not len(ys):
         return None
-    dx = (xs - half) * src.transform.a * 111320 * np.cos(np.radians(lat))
-    dy = (ys - half) * src.transform.e * 110540
+    beyond = [np.maximum(np.abs(v - half) - unit_px // 2, 0) for v in (xs, ys)]
+    dx = beyond[0] * src.transform.a * 111320 * np.cos(np.radians(lat))
+    dy = beyond[1] * src.transform.e * 110540
     return float(np.hypot(dx, dy).min())
 
 
-def value_at(layer: str, lon: float, lat: float, island: str) -> int | None:
+def values_in(layer: str, lon: float, lat: float, island: str, unit_px: int = 1) -> np.ndarray | None:
+    """Every pixel of the layer in the square around a point."""
     src = _src(layer, island)
     if src is None:
         return None
-    return int(next(src.sample([(lon, lat)]))[0])
+    r, c = src.index(lon, lat)
+    half = unit_px // 2
+    return src.read(1, window=Window(c - half, r - half, unit_px, unit_px), boundless=True, fill_value=0)
+
+
+def claimed_year(codes: np.ndarray | None) -> int | None:
+    """The year the map claims for a square: the oldest in it, as the sample was drawn
+    (`coarsen` in m3_sample.py). None when nothing in it has a year."""
+    dated = [] if codes is None else codes[(codes > 0) & (codes != enc.UNDATED)]
+    return int(min(dated)) + enc.YEAR_OFFSET if len(dated) else None
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--labels", required=True, type=Path)
+    ap.add_argument("--table", type=Path, help="for a second reader's answers: the table that m3_recheck.py "
+                                               "--reader wrote (default: data/interim/judge-<reader>-table.json)")
     ap.add_argument("--sample", type=Path, default=PROCESSED / "m3" / "map_claims.json")
+    ap.add_argument("--unit-px", type=int, default=1,
+                    help="side of the judged square in 10 m pixels; 3 = the 30 m squares")
     args = ap.parse_args()
+    if args.unit_px < 1 or args.unit_px % 2 == 0:
+        ap.error("--unit-px must be odd: a point is the middle of its square's middle pixel")
 
-    rows = json.loads(args.labels.read_text())["labels"]
+    labels = read_labels(args.labels, args.table)
+    same_squares(labels, args.sample)
+    rows = list(labels.values())
     claims = json.loads(args.sample.read_text())["claims"]
     stratum = {c["id"]: c["stratum"] for c in claims}
     island = {c["id"]: c.get("island") for c in claims}
@@ -106,10 +133,11 @@ def main() -> None:
               and island.get(r["id"])]
 
     # -- 1. distance to the nearest built pixel -------------------------------
-    print("1. DISTANCE from the sampled pixel to the nearest pixel the map calls built")
+    print(f"1. DISTANCE from the sampled {'pixel' if args.unit_px == 1 else 'square'} to the nearest pixel the map calls built")
     print("   0.0 m means the point itself is built, so every agreement inside a")
     print("   built stratum must read 0.0 — that is the check on the sampling.\n")
-    groups: dict[str, list[tuple[str, float | None]]] = {}
+    groups: dict[tuple[str, str], list[tuple[str, float | None]]] = {}
+    right: dict[tuple[str, str], bool | None] = {}
     # A point whose island has no raster on disk was not measured at all. It must
     # not join the censored ones below, which WERE measured and found nothing.
     unmeasured = [r for r in judged if _src("buildings-dated", island[r["id"]]) is None]
@@ -117,10 +145,13 @@ def main() -> None:
         print(f"   {len(unmeasured)} points not measured: no buildings-dated raster for "
               f"{', '.join(sorted({island[r['id']] for r in unmeasured}))}\n")
     for r in (r for r in judged if r not in unmeasured):
-        key = f"{stratum[r['id']]} -> {reference_class(r['label_2015'], r['label_2024'])}"
+        key = stratum[r["id"]], reference_class(r["label_2015"], r["label_2024"])
         groups.setdefault(key, []).append(
-            (r["id"], nearest_built_m(r["lon"], r["lat"], island[r["id"]])))
-    for key in sorted(groups):
+            (r["id"], nearest_built_m(r["lon"], r["lat"], island[r["id"]], unit_px=args.unit_px)))
+        # The same rule as the accuracy: "undated" says only that a building is there.
+        right[key] = claim_holds(stratum[r["id"]], r["label_2015"], r["label_2024"])
+    for said, saw in sorted(groups):
+        key = said, saw
         v = groups[key]
         # None means "nothing built inside the search window" (about 200 m either
         # way): a censored distance, known only to be beyond the window. Coercing it
@@ -128,12 +159,11 @@ def main() -> None:
         # over the real distances and the censored ones are counted beside it.
         ds = [d for _, d in v if d is not None]
         censored = len(v) - len(ds)
-        said, saw = key.split(" -> ")
-        mark = "" if said == saw else "   <-- DISAGREES"
+        mark = "" if right[key] else "   <-- DISAGREES"
         median = f"{np.median(ds):5.1f} m" if ds else "    — m"
-        print(f"   {key:46s} n={len(v):3d}  median {median}"
+        print(f"   {f'{said} -> {saw}':46s} n={len(v):3d}  median {median}"
               f"{f'  ({censored} beyond 200 m, excluded)' if censored else ''}{mark}")
-        if said != saw and len(v) <= 6:
+        if not right[key] and len(v) <= 6:
             for pid, d in sorted(v, key=lambda x: (x[1] is None, x[1])):
                 shown = "nothing within 200 m" if d is None else f"{d:5.1f} m"
                 print(f"        {pid}  {shown}")
@@ -150,10 +180,10 @@ def main() -> None:
          lambda r: r["label_2015"] == "not" and r["label_2024"] == "not"),
     ):
         grp = [r for r in judged if stratum[r["id"]] == "undated" and pick(r)]
-        seal = [v for r in grp
-                if (v := value_at("density-current", r["lon"], r["lat"], island[r["id"]])) is not None]
-        gh = [v for r in grp
-              if (v := value_at("covered-agriculture", r["lon"], r["lat"], island[r["id"]])) is not None]
+        # The most sealed pixel, and any pixel of a greenhouse: the question is "anywhere in it".
+        seal, gh = ([int(v.max()) for r in grp
+                     if (v := values_in(layer, r["lon"], r["lat"], island[r["id"]], args.unit_px)) is not None]
+                    for layer in ("density-current", "covered-agriculture"))
         med = sorted(seal)[len(seal) // 2] if seal else "—"
         print(f"   undated, {name} (n={len(grp)}):")
         print(f"      median Copernicus sealing      : {med} %")
@@ -172,8 +202,7 @@ def main() -> None:
          lambda r: r["label_2015"] == "not" and r["label_2024"] == "not"),
     ):
         yrs = [y for r in judged if stratum[r["id"]] == "new_2015_2024" and pick(r)
-               if (v := value_at("buildings-dated", r["lon"], r["lat"], island[r["id"]]))
-               not in (None, 0, 255) and (y := v + 1899)]
+               if (y := claimed_year(values_in("buildings-dated", r["lon"], r["lat"], island[r["id"]], args.unit_px)))]
         print(f"   map says new, {name} (n={len(yrs)}):")
         print(f"      {dict(sorted(Counter(yrs).items()))}\n")
 

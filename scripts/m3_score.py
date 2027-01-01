@@ -31,6 +31,57 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from sensisat.config import INTERIM  # noqa: E402
+
+
+def table_of(reader: str) -> Path:
+    """Where the table of a second reader is kept: on the owner's computer, and not in git."""
+    return INTERIM / f"judge-{reader}-table.json"
+
+
+def read_labels(path: str | Path, table: str | Path | None = None) -> dict[str, dict]:
+    """The answers of one reader, by the square's id in the sample.
+
+    The ids of the sample were given class by class, so they tell what the map says. A second
+    reader therefore gets other ids (`m3_recheck.py --reader`), and a table leads back. Their file
+    names the sample it is about. Without its table, or with another one, nothing is read: the
+    answers would be counted for the wrong squares, or for none.
+    """
+    doc = json.loads(Path(path).read_text())
+    rows = {r["id"]: r for r in doc["labels"]}
+    if not doc.get("sample"):
+        if table:
+            raise SystemExit(f"{path} names no sample, so the table {table} is not about it")
+        return rows
+    table = Path(table) if table else table_of(doc.get("interpreter"))
+    if not table.exists():
+        raise SystemExit(f"{path} has the ids of a second reader, and the table that leads back to the "
+                         f"sample is not at {table}. Put it there, or give its place with --table")
+    key = json.loads(table.read_text())
+    squares = {p["id"]: p for p in key["points"]}
+    place = {i: (p["lon"], p["lat"]) for i, p in squares.items()}
+    if key["sample"] != doc["sample"] or place != {i: (r["lon"], r["lat"]) for i, r in rows.items()}:
+        raise SystemExit(f"{table} is the table of other squares than those of {path}")
+    return {squares[i]["real"]: {**r, "id": squares[i]["real"]} for i, r in rows.items()}
+
+
+def same_squares(labels: dict[str, dict], claims: str | Path) -> None:
+    """Stop if the answers are not about the squares of this sample, which lie in `points.json` beside
+    its claims. Every sample numbers its squares from p00001, so the ids alone fit any of them: the
+    answers about the squares of 30 m, counted against the older sample, gave a result like any other."""
+    points = Path(claims).parent / "points.json"
+    place = {p["id"]: (p["lon"], p["lat"]) for p in json.loads(points.read_text())["points"]} if points.exists() else None
+    placed = {i: (r["lon"], r["lat"]) for i, r in labels.items() if "lon" in r}
+    if place is None or len(placed) < len(labels):
+        print("NOT CHECKED that all the answers are about this sample: "
+              + (f"{points} is not here" if place is None else f"{len(labels) - len(placed)} answers do not say where their square is"))
+    # A square that the sample does not have is no mistake: a recheck holds a part of the first one's.
+    other = [i for i, where in placed.items() if place is not None and place.get(i, where) != where]
+    if other:
+        raise SystemExit(f"{len(other)} of the {len(labels)} answers are about other squares than those of {claims}. "
+                         "Name the sample that they were given for")
+
+
 # What the pair of photo judgements implies about the ground.
 #
 # "Built" here means A BUILDING — a roofed structure — and deliberately not "any
@@ -40,11 +91,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Labelling a road or a paved yard as built would score an omission against a map
 # that never claimed them, measuring the definition rather than the accuracy.
 #
-# Partial cover is judged at the CENTRE, because that is the rule the map itself
-# was drawn by: `rasterize(..., all_touched=False)` marks a pixel built when a
-# footprint covers its centre point, not when it merely overlaps the pixel. Scoring
-# by how much of the square is filled would compare against a quantity the map
-# never claimed.
+# The question is whether a building is ANYWHERE in the 30 m square, and the map's claim
+# about a square is made in the same way. The first run, on single 10 m pixels, was judged
+# at the pixel's centre, which is how the map decides one pixel: docs/validation.md, section 9.
 def reference_class(l2015: str, l2024: str) -> str | None:
     if l2015 == "unsure" or l2024 == "unsure" or not l2015 or not l2024:
         return None                       # excluded, and reported separately
@@ -75,14 +124,19 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--labels", required=True)
     ap.add_argument("--claims", default="data/processed/m3/map_claims.json")
+    ap.add_argument("--table", help="for a second reader's answers: the table that m3_recheck.py "
+                                    "--reader wrote (default: data/interim/judge-<reader>-table.json)")
     ap.add_argument("--tolerance-px", type=int, default=0,
                     help="count a point as agreeing if the map holds the reference "
                          "class within this many pixels (0 = strict)")
     args = ap.parse_args()
 
-    labels = {r["id"]: r for r in json.loads(Path(args.labels).read_text())["labels"]}
+    labels = read_labels(args.labels, args.table)
     claims_doc = json.loads(Path(args.claims).read_text())
     claims = {c["id"]: c for c in claims_doc["claims"]}
+    if labels and not labels.keys() & claims.keys():
+        raise SystemExit(f"no square of {args.labels} is in {args.claims}")
+    same_squares(labels, args.claims)
 
     strata = sorted({c["stratum"] for c in claims.values()})
     areas = {s: next(c["stratum_km2"] for c in claims.values() if c["stratum"] == s)

@@ -5,7 +5,7 @@ knowing they are disputed, corrects errors in one direction only: a wrong "not
 built" gets found and a wrong "built" does not, because nobody goes looking for it.
 That does not clean the reference data, it tilts it. So the sheet shows every point
 in the stratum, shuffled, with the original answer and the map's claim hidden until
-the reviewer asks for them.
+the reviewer asks for them, one square at a time.
 
 Re-judging blind also measures something the assessment never had: how repeatable
 one interpreter is. Two passes that disagree on 5 % of points put a floor under the
@@ -27,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from m3_score import claim_holds  # noqa: E402
+from m3_score import claim_holds, read_labels, same_squares  # noqa: E402
 
 from sensisat.config import PROCESSED  # noqa: E402
 
@@ -43,9 +43,7 @@ TEMPLATE = """<!doctype html>
            padding:14px 20px; z-index:5; }
   h1 { margin:0 0 4px; font-size:17px; font-weight:600; }
   p { margin:4px 0; color:var(--dim); font-size:13px; max-width:70ch; }
-  button { background:#1d2430; color:var(--fg); border:1px solid var(--line); border-radius:6px;
-           padding:6px 12px; font:inherit; cursor:pointer; margin-right:8px; }
-  button:hover { border-color:#3d4654; }
+  a { color:var(--fg); }
   .grid { display:grid; gap:22px; padding:20px; }
   .card { border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#161b22; }
   .pair { display:grid; grid-template-columns:1fr 1fr; gap:2px; background:var(--line); }
@@ -53,15 +51,13 @@ TEMPLATE = """<!doctype html>
   .cell img { width:100%%; height:100%%; display:block; object-fit:cover; }
   .cell span.yr { position:absolute; left:8px; top:8px; background:rgba(0,0,0,.65);
                   padding:2px 7px; border-radius:4px; font-size:12px; letter-spacing:.04em; }
-  /* the 10 m square, and the centre dot that is what actually gets judged */
+  /* the 30 m square. No mark at its centre: the question is the whole square */
   .cell::after { content:""; position:absolute; left:50%%; top:50%%; width:20%%; height:20%%;
                  transform:translate(-50%%,-50%%); border:2px solid #fff;
                  box-shadow:0 0 0 1px rgba(0,0,0,.7); pointer-events:none; }
-  .dot { display:none; }   /* no centre mark: the question is the whole square */
   .meta { padding:9px 12px; font-size:13px; display:flex; justify-content:space-between; gap:12px; }
   .id { color:var(--dim); font-variant-numeric:tabular-nums; }
-  .answer { display:none; }
-  body.revealed .answer { display:block; }
+  .answer summary { color:var(--dim); cursor:pointer; text-align:right; }
   .agree { color:var(--hit); } .disagree { color:var(--miss); }
   @media (max-width:760px) { .pair { grid-template-columns:1fr; } }
 </style></head>
@@ -72,15 +68,14 @@ TEMPLATE = """<!doctype html>
   is 30 m, and the question it was judged by is whether a building appears anywhere
   inside it.</p>
   <p><strong>Shown in shuffled order with the answers hidden</strong>, so that a
-  second look is not steered by what you or the map said the first time. Reveal only
-  after you have formed your own view of a card.</p>
+  second look is not steered by what you or the map said the first time. Each card shows
+  its own: open it only after you have formed your own view of that card.</p>
   <p><strong>This sheet is for looking, not for correcting.</strong> Changing answers
   on a set that was filtered to disagreements finds mistakes in one direction only —
   the ones that happen to favour the map — and tilts the reference data rather than
   cleaning it. To actually revise answers, use the blind recheck
   (<code>scripts/m3_recheck.py</code>), which contains the whole class.</p>
-  <button onclick="document.body.classList.toggle('revealed')">Show / hide the answers</button>
-  <button onclick="window.scrollTo(0,0)">Back to top</button>
+  <a href="#">Back to top</a>
 </header>
 <div class="grid">%(cards)s</div>
 </body></html>
@@ -89,12 +84,12 @@ TEMPLATE = """<!doctype html>
 CARD = """
   <div class="card">
     <div class="pair">
-      <div class="cell"><img loading="lazy" src="%(u2015)s" alt=""><span class="yr">2015</span><i class="dot"></i></div>
-      <div class="cell"><img loading="lazy" src="%(u2024)s" alt=""><span class="yr">recent</span><i class="dot"></i></div>
+      <div class="cell"><img loading="lazy" src="%(u2015)s" alt=""><span class="yr">2015</span></div>
+      <div class="cell"><img loading="lazy" src="%(u2024)s" alt=""><span class="yr">recent</span></div>
     </div>
     <div class="meta">
       <span class="id">%(pid)s &middot; %(lat).5f, %(lon).5f</span>
-      <span class="answer %(cls)s">you said %(said)s &nbsp;|&nbsp; map said %(claim)s</span>
+      <details class="answer %(cls)s"><summary>Show the answer</summary>you said %(said)s &nbsp;|&nbsp; map said %(claim)s</details>
     </div>
   </div>"""
 
@@ -121,6 +116,8 @@ def chip_url(lon: float, lat: float, recent: bool) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--labels", required=True, type=Path)
+    ap.add_argument("--table", type=Path, help="for a second reader's answers: the table that m3_recheck.py "
+                                               "--reader wrote (default: data/interim/judge-<reader>-table.json)")
     ap.add_argument("--sample", default="m3_30m")
     ap.add_argument("--stratum", default="undated")
     ap.add_argument("--only", choices=["all", "disputed"], default="all",
@@ -130,7 +127,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=7, help="shuffle seed, so the sheet is reproducible")
     args = ap.parse_args()
 
-    rows = {r["id"]: r for r in json.loads(args.labels.read_text())["labels"]}
+    rows = read_labels(args.labels, args.table)
+    same_squares(rows, PROCESSED / args.sample / "map_claims.json")
     claims = json.loads((PROCESSED / args.sample / "map_claims.json").read_text())["claims"]
     # map_claims.json deliberately holds no coordinates — it is the answer key, and
     # keeping the two apart is what let the labelling tool stay blind. The points

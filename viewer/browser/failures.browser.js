@@ -840,8 +840,11 @@ test('trying again stops what is being read without an error, and a real one is 
     await says(page, problems.part);
     files.now = 'hold';
     assert.ok((await read(page, moment)).every((end) => end === 'failed'), 'nothing was stopped, so this test sees nothing');
-    files.now = 'pass';
+    // Pressed while all is still held: on a slow computer the file that the page has asked for again can
+    // arrive here only now. Let through, it takes the message away, with its button.
     await press(page, DESKTOP);
+    files.now = 'pass';
+    await files.release();
     await drawn(page, 'buildings-dated');
     await says(page, null);
   });
@@ -1501,6 +1504,94 @@ test('moving the map while no background comes repeats nothing, and the button k
     await retry(page).click();
     await says(page, null);
   }));
+
+test('a square of the place before that fails after a jump, and before the map is drawn, does not take the message away', () => {
+  const here = [-15.6, 28.2], there = [-16.6, 28.2], last = squareAt(here, 14);
+  return visitWithout(DESKTOP, () => true, async (page, ign, {problems}) => {
+    const held = [];
+    await page.route(/^https:\/\/www\.ign\.es\//, (route) => {
+      const url = new URL(route.request().url());
+      if (inGrid(url) !== last || !url.searchParams.has('again')) return route.fallback();
+      held.push(route);
+      return undefined;
+    });
+    await drawn(page, 'buildings-dated');
+    await says(page, problems.background);
+    await settled(page);
+    await countAnswers(page);
+    await over(page, here, 14);
+    const number = await settled(page, 1, 2, 3);
+    await answered(page, number - 1);                      // all of this place but one
+    await until(page, 'the last square is not held, so this test sees nothing', () => held.length === 1);
+    await retry(page).focus();
+    await listen(page);
+    const unchanged = async (when) => {
+      assert.deepEqual(await heard(page), [], `the message changed ${when}`);
+      assert.ok(await retry(page).evaluate((button) => button === document.activeElement), `the focus is lost ${when}`);
+    };
+    await outOfSight(page);                                // no frame, as in the moment after a jump
+    await over(page, there, 14);
+    await held[0].abort();
+    await answered(page, number);
+    await unchanged('before the map was drawn');
+    await inSight(page);
+    await settled(page);
+    await unchanged('at the new place');
+  });
+});
+
+test('a square that fails just after a jump is not said at the new place, and is said if the map comes back', () => {
+  const here = [-15.6, 28.2], there = [-16.6, 28.2], last = squareAt(here, 14);
+  return visitWithout(DESKTOP, (url) => inGrid(url) === last && !url.searchParams.has('again'), async (page, ign, {problems}) => {
+    const held = [];
+    let all = false;
+    await page.route(/^https:\/\/www\.ign\.es\//, (route) => {
+      if (!all && inGrid(new URL(route.request().url())) !== last) return route.fallback();
+      if (!new URL(route.request().url()).searchParams.has('again') && !all) return route.fallback();
+      held.push(route);
+      return undefined;
+    });
+    /** At the first place, with one square on its way; then the view jumps and no frame is drawn. */
+    const jump = async (to) => {
+      await countAnswers(page);
+      await over(page, here, 14);
+      const number = await settled(page, 1, 2, 3);
+      await answered(page, number - 1);
+      await until(page, 'the last square is not held, so this test sees nothing', () => held.length === 1);
+      await listen(page);
+      await outOfSight(page);
+      await over(page, to, 14);
+      const [route] = held.splice(0);
+      all = true;                                          // the new place has no answers yet
+      await route.abort();
+      await answered(page, number);
+    };
+    await drawn(page, 'buildings-dated');
+    await settled(page);
+    await jump(there);
+    assert.deepEqual(await heard(page), [], 'said before the map was drawn');
+    await inSight(page);
+    await until(page, 'the new place asks for nothing, so this test sees nothing', () => held.length > 4);
+    await settled(page, 1);
+    assert.deepEqual(await heard(page), [], 'said at a place where nothing is missing');
+    all = false;
+    await Promise.all(held.splice(0).map((route) => route.fallback()));
+    await settled(page);
+    await says(page, null);
+    await over(page, here, 14);
+    await says(page, problems.background);
+
+    // There and back before a frame: the map has not moved, so nothing but the frame can say it.
+    await over(page, there, 14);
+    await chooseBackground(page, 'light');                 // a new source, which has asked for nothing at the first place
+    await settled(page);
+    await says(page, null);
+    await jump(there);
+    await over(page, here, 14);
+    await inSight(page);
+    await says(page, problems.background);
+  });
+});
 
 test('a photograph that never comes does not leave that of another year in its place', () =>
   visitWithout(DESKTOP, () => false, async (page) => {

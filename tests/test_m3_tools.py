@@ -7,6 +7,8 @@ import itertools
 import json
 import re
 import sys
+from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -20,6 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import m3_recheck  # noqa: E402
 import m3_review  # noqa: E402
+import m3_score  # noqa: E402
 
 GC = m3.GC
 
@@ -29,9 +32,14 @@ def middle(row: int, column: int) -> dict[str, float]:
     return {"lon": (west + east) / 2, "lat": (south + north) / 2}
 
 
+def top(patch) -> int:
+    """The first row of a patch."""
+    return patch.cells[0].start
+
+
 def write_sample(folder, points: dict[str, tuple]) -> None:
     """The two files of a sample: {id: (row, column, class of the map)}."""
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
     (folder / "points.json").write_text(json.dumps(
         {"pixel_m": 30, "points": [{"id": i, **middle(r, c)} for i, (r, c, _) in points.items()]}))
     (folder / "map_claims.json").write_text(json.dumps(
@@ -72,6 +80,16 @@ ANSWERS = {"a": ("built", "built"), "b": ("not", "built"), "c": ("built", "built
            "i": ("unsure", "built")}
 
 
+def other_ids(labels: str, folder) -> tuple[str, str, str]:
+    """The same answers as a second reader gives them back, and the option that names their table."""
+    rows = json.loads(Path(labels).read_text())["labels"]
+    squares = [{"id": f"s{n:04d}", "real": r["id"], "lon": r["lon"], "lat": r["lat"]} for n, r in enumerate(rows, 1)]
+    (folder / "b.json").write_text(json.dumps({"interpreter": "B", "sample": "1a2b", "labels": [
+        {**r, "id": s["id"]} for r, s in zip(rows, squares, strict=True)]}))
+    (folder / "elsewhere.json").write_text(json.dumps({"reader": "B", "sample": "1a2b", "points": squares}))
+    return str(folder / "b.json"), "--table", str(folder / "elsewhere.json")
+
+
 @pytest.fixture
 def diagnosis(toy, tmp_path):
     from sensisat import layers
@@ -80,11 +98,14 @@ def diagnosis(toy, tmp_path):
 
     m3.build(toy)
 
-    def run(points=None, answers=None, percent=None) -> str:
-        """With more points than those above, their answers, and more ground that is sealed."""
+    def run(points=None, answers=None, percent=None, *options: str, second_reader=False) -> str:
+        """With more points than those above, their answers, more ground that is sealed, and options."""
         points, answers = {**POINTS, **(points or {})}, {**ANSWERS, **(answers or {})}
         write_sample(tmp_path / "sample", points)
         labels = write_labels(tmp_path / "labels.json", answers, points)
+        if second_reader:
+            labels, *table = other_ids(labels, tmp_path)
+            options = (*options, *table)
         # The ground around "e" is sealed for 90 %, "f" lies in the open, inside a greenhouse parcel.
         transform, shape = layers.for_island(GC)
         sealed, glass = np.zeros(shape, "uint8"), np.zeros(shape, "uint8")
@@ -94,7 +115,7 @@ def diagnosis(toy, tmp_path):
         for name, values in (("density-current", sealed), ("covered-agriculture", glass)):
             write_cog(toy.processed / name / f"{_slug(GC)}.tif", values, transform, "EPSG:4326")
         return toy.run("m3_diagnose.py", "--labels", labels,
-                       "--sample", str(tmp_path / "sample" / "map_claims.json")).said
+                       "--sample", str(tmp_path / "sample" / "map_claims.json"), *options).said
     return run
 
 
@@ -110,11 +131,53 @@ def test_a_disagreement_is_measured_from_the_nearest_building(diagnosis):
     assert "n=  2" not in said.split("2. INDEPENDENT")[0], "the unsure point was counted"
 
 
+def test_an_undated_building_that_is_there_is_no_disagreement(diagnosis):
+    """ "Undated" says only that a building is there, and the photographs show one of some age."""
+    said = diagnosis({"e2": (44, 123, "undated")}, {"e2": ("not", "built")})
+    for seen, disagrees in (("built_before_2015", False), ("new_2015_2024", False), ("not_built", True)):
+        line = re.search(rf"^ +undated -> {seen} .*$", said, re.M)[0]
+        assert ("DISAGREES" in line) == disagrees, line
+
+
+def test_a_square_is_read_whole_when_it_is_larger_than_a_pixel(diagnosis):
+    """The question of the 30 m run is "anywhere in the square". The middle pixel of "n" and of "u" lies
+    one row above a building, which is in the square: a new one, and an undated one where the ground is
+    sealed for 70 %. "g" is three rows from the old town, and its square's edge two."""
+    points = {"n": (top(m3.NEW) - 1, 95, "new_2015_2024"), "u": (top(m3.UNDATED) - 1, 122, "undated")}
+    answers, percent = {"n": ("built", "built"), "u": ("built", "built")}, {(top(m3.UNDATED), 123): 70, (44, 122): 0}
+
+    def read(*options):
+        said = diagnosis(points, answers, percent, *options)
+        distances, rest = said.split("2. INDEPENDENT")
+        return (float(re.search(r"new_2015_2024 -> built_before_2015 +n=  2  median +([\d.]+) m", distances)[1]),
+                float(re.search(r"not_built -> new_2015_2024 +n=  1  median +([\d.]+) m", distances)[1]),
+                re.findall(r"median Copernicus sealing +: (\d+) %", rest)[0],
+                re.search(r"ALREADY BUILT in 2015 \(n=(\d)\)", rest)[1])
+
+    assert read() == (pytest.approx(9.93 / 2, abs=.1), 29.8, "0", "1")
+    assert read("--unit-px", "3") == (0, 19.9, "70", "2")
+
+
 def test_the_undated_points_are_compared_with_other_products(diagnosis):
     said = diagnosis().split("2. INDEPENDENT")[1]
     built, nothing = said.split("undated, photos show NOTHING built")
     assert re.search(r"median Copernicus sealing +: 90 %\n +inside a mapped greenhouse +: 0 / 1", built)
     assert re.search(r"median Copernicus sealing +: 0 %\n +inside a mapped greenhouse +: 1 / 1", nothing)
+
+
+def test_the_answers_of_a_second_reader_are_diagnosed_through_their_table(diagnosis):
+    assert diagnosis(second_reader=True) == diagnosis()
+
+
+def test_a_sheet_of_a_second_readers_answers_is_made_through_their_table(toy, tmp_path):
+    points = {i: p for i, p in SECOND.items() if p[2] == "undated"}
+    write_sample(toy.processed / "m3_30m", points)
+    labels = write_labels(tmp_path / "labels.json", {i: ("not", "not") for i in points}, points)
+    sheets = []
+    for given in ([labels], other_ids(labels, tmp_path)):
+        toy.run("m3_review.py", "--labels", *given, "--out", str(tmp_path / "sheet.html"))
+        sheets.append((tmp_path / "sheet.html").read_text())
+    assert sheets[0] == sheets[1] and "you said not / not" in sheets[0]
 
 
 def test_a_median_is_the_one_in_the_middle(diagnosis):
@@ -156,6 +219,153 @@ def test_the_second_reading_gets_every_judged_point_of_its_classes_and_no_mark(t
     assert order != sorted(order) and "9 points" in said
     toy.run("m3_recheck.py", "--labels", labels, "--out", "again")
     assert (toy.processed / "again" / "points.json").read_text() == (out / "points.json").read_text()
+
+
+#: As m3_sample.py numbers them: class after class, so that the number alone tells the class.
+BLOCKS = [("built_before_2015", 40), ("new_2015_2024", 20), ("undated", 20), ("not_built", 160)]
+
+
+@pytest.fixture
+def second(tmp_path, monkeypatch, capsys):
+    """Make the file for reader B from a sample numbered in blocks. Returns how, and what was there."""
+    classes = [name for name, n in BLOCKS for _ in range(n)]
+    claims = [{"id": f"p{n:05d}", "stratum": c, "stratum_km2": 1.0, "island": GC} for n, c in enumerate(classes, 1)]
+    points = [{"id": c["id"], "lon": round(-15.9 + n * .0012345, 7), "lat": round(27.7 + (n * 37 % 240) * .0023456, 7)}
+              for n, c in enumerate(claims)]
+    np.random.default_rng(1).shuffle(points)
+    folder = tmp_path / "processed" / "m3_30m"
+    folder.mkdir(parents=True)
+    (folder / "points.json").write_text(json.dumps({"island": "Canary Islands", "pixel_m": 30, "points": points}))
+    (folder / "map_claims.json").write_text(json.dumps({"strata": {}, "claims": claims}))
+    first = tmp_path / "first.json"
+    first.write_text(json.dumps({"labels": [{**p, "label_2015": "built", "label_2024": "not", "note": "my secret"} for p in points]}))
+    for module in (m3_recheck, m3_score):
+        monkeypatch.setattr(module, "INTERIM", tmp_path / "interim")
+    monkeypatch.setattr(m3_recheck, "PROCESSED", tmp_path / "processed")
+
+    def run(*options: str, strata=("not_built", "built_before_2015")) -> SimpleNamespace:
+        monkeypatch.setattr(sys, "argv", ["m3_recheck.py", "--labels", str(first), "--strata", *strata, "--reader", "B", *options])
+        m3_recheck.main()
+        page = (tmp_path / "interim" / "judge-B.html").read_text()
+        return SimpleNamespace(page=page, said=capsys.readouterr().out, first=first, folder=tmp_path / "interim", claims=folder / "map_claims.json",
+                               data=json.loads(re.search(r"window\.M3 = (.*);</script>", page)[1]),
+                               table=json.loads((tmp_path / "interim" / "judge-B-table.json").read_text()),
+                               stratum={c["id"]: c["stratum"] for c in claims}, place={(p["lon"], p["lat"]): p["id"] for p in points})
+    return run
+
+
+def answers_of(made, path, answer=lambda stratum: ("not", "not"), **head) -> str:
+    """What reader B downloads: the ids of their file, and an answer for each square by its class."""
+    real = {p["id"]: p["real"] for p in made.table["points"]}
+    rows = [{**p, **dict(zip(("label_2015", "label_2024"), answer(made.stratum[real[p["id"]]]), strict=True))} for p in made.data["points"]]
+    path.write_text(json.dumps({"interpreter": "B", "sample": made.data["sample"], "labels": rows, **head}))
+    return str(path)
+
+
+def test_nothing_in_the_file_for_a_second_reader_tells_the_class(second):
+    """Neither the class nor an answer, and no id of the sample, whose number gives the class away.
+    The new ids are the places in the file, and a class is not earlier in it than the other."""
+    made = second()
+    assert set(made.data) == {"reader", "sample", "island", "points"} and made.data["reader"] == "B"
+    assert all(set(p) == {"id", "lon", "lat"} for p in made.data["points"])
+    assert not re.search(r"\bp\d{5}\b", made.page) and "secret" not in made.page
+    squares = made.data["points"]
+    assert [p["id"] for p in squares] == [f"s{n:04d}" for n in range(1, 201)]
+    is_built = np.array([made.stratum[made.place[p["lon"], p["lat"]]] == "built_before_2015" for p in squares])
+    assert is_built.sum() == 40
+    # The mean place of 40 out of 200 is 99.5, with a standard error of sqrt((200² - 1) / 12 x 160 / 199 / 40) = 8.2.
+    # In blocks it would be 19.5 or 179.5. Chance goes beyond 5 standard errors about once in two million.
+    assert abs(np.flatnonzero(is_built).mean() - 99.5) < 5 * 8.2
+    assert np.array_equal(is_built, [made.stratum[p["real"]] == "built_before_2015" for p in made.table["points"]])
+
+
+def test_the_order_for_a_second_reader_cannot_be_drawn_again_from_the_public_seed(second, tmp_path):
+    """Undone with the seed in the script, the order would give back the classes, one after the other."""
+    made = second()
+    (tmp_path / "interim" / "judge-B-table.json").unlink()
+    again = second()
+    assert [p["lon"] for p in again.data["points"]] != [p["lon"] for p in made.data["points"]]
+    assert again.data["sample"] != made.data["sample"]
+
+
+def test_the_table_stays_with_the_owner_and_is_never_replaced(second):
+    import subprocess
+    made = second()
+    assert "judge-B-table.json" in made.said and "do not send it" in made.said
+    assert made.table["sample"] not in made.page.replace(json.dumps(made.data["sample"]), "")
+    assert subprocess.run(["git", "check-ignore", "-q", "data/interim/judge-B-table.json"], cwd=ROOT).returncode == 0
+    assert second().page == made.page, "the same squares again are the same file"
+    with pytest.raises(SystemExit, match="other squares or another reader"):
+        second(strata=("undated",))
+    assert json.loads((made.folder / "judge-B-table.json").read_text()) == made.table
+    assert (made.folder / "judge-B.html").read_text() == made.page
+
+
+def test_the_answers_of_a_second_reader_are_scored_through_the_table(second, tmp_path, monkeypatch, capsys):
+    """Right about every building, and one building seen on every square that the map calls empty."""
+    made = second()
+    path = answers_of(made, tmp_path / "b.json", lambda s: ("built", "built") if s == "built_before_2015" else ("not", "built"))
+    monkeypatch.setattr(sys, "argv", ["m3_score.py", "--labels", path, "--claims", str(made.claims)])
+    m3_score.main()
+    said = capsys.readouterr().out
+    assert "200 points judged, 200 usable" in said
+    assert re.search(r"built_before_2015 +40 +40 +0$", said, re.M) and re.search(r"not_built +160 +0 +160$", said, re.M)
+    monkeypatch.setattr(sys, "argv", ["m3_recheck.py", "--compare", "--sample", "m3_30m", "--pass1", str(made.first), "--pass2", path])
+    m3_recheck.main()
+    assert "200 points judged in both passes" in capsys.readouterr().out
+
+
+def test_answers_without_their_table_or_with_another_one_are_refused(second, tmp_path):
+    made = second()
+    good = made.folder / "judge-B-table.json"
+    path = answers_of(made, tmp_path / "b.json")
+    assert set(m3_score.read_labels(path)) == {p["real"] for p in made.table["points"]}
+
+    other = tmp_path / "other.json"
+    swapped = [{**p, "lon": q["lon"], "lat": q["lat"], "real": q["real"]}
+               for p, q in zip(made.table["points"], reversed(made.table["points"]), strict=True)]
+    for wrong in ({"sample": "00000000"}, {"points": made.table["points"][1:]}, {"points": swapped}):
+        other.write_text(json.dumps({**made.table, **wrong}))
+        with pytest.raises(SystemExit, match="other squares"):
+            m3_score.read_labels(path, other)
+    good.rename(tmp_path / "moved.json")
+    with pytest.raises(SystemExit, match="give its place with --table"):
+        m3_score.read_labels(path)
+    assert m3_score.read_labels(path, tmp_path / "moved.json")
+    with pytest.raises(SystemExit, match="names no sample"):
+        m3_score.read_labels(made.first, tmp_path / "moved.json")
+
+
+def test_answers_whose_ids_are_not_in_the_sample_are_not_scored_as_unanswered(second, tmp_path, monkeypatch):
+    made = second()
+    path = answers_of(made, tmp_path / "b.json", sample=None)
+    monkeypatch.setattr(sys, "argv", ["m3_score.py", "--labels", path, "--claims", str(made.claims)])
+    with pytest.raises(SystemExit, match="no square of"):
+        m3_score.main()
+
+
+def test_a_word_in_the_sample_cannot_end_the_script_of_the_file():
+    page = m3_recheck.one_file({"island": "</script><b>", "sample": "1", "points": []}, "B")
+    assert "</script><b>" not in page and json.loads(re.search(r"window\.M3 = (.*);</script>", page)[1])["island"] == "</script><b>"
+
+
+def test_the_reader_is_a_short_label_and_not_a_full_name():
+    import argparse
+    assert m3_recheck.reader_label("B") == "B"
+    for name in ("Ana Perez", "", "a" * 21, "../B"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            m3_recheck.reader_label(name)
+
+
+def test_another_sample_does_not_take_the_place_of_one_that_was_answered(toy, tmp_path):
+    write_sample(toy.processed / "m3_30m", SECOND)
+    labels = write_labels(tmp_path / "labels.json", {i: ("not", "built") for i in SECOND})
+    toy.run("m3_recheck.py", "--labels", labels)
+    files = {p: p.read_bytes() for p in (toy.processed / "m3_30m_recheck").iterdir()}
+    with pytest.raises(SystemExit, match="holds another sample"):
+        toy.run("m3_recheck.py", "--labels", labels, "--strata", "not_built")
+    assert {p: p.read_bytes() for p in files} == files
+    toy.run("m3_recheck.py", "--labels", labels)                                       # the same one again is fine
 
 
 @pytest.fixture
@@ -261,7 +471,10 @@ def test_the_sheet_hides_the_answers_and_colours_them_by_the_claim(toy, tmp_path
     labels, out = write_labels(tmp_path / "labels.json", answers), tmp_path / "sheet.html"
     said = toy.run("m3_review.py", "--labels", labels, "--out", str(out)).said
     sheet = out.read_text()
-    assert "4 points" in said and ".answer { display:none; }" in sheet
+    assert "4 points" in said
+    # Each answer in a fold of its own, closed, and nothing that opens them all.
+    assert len(re.findall(r'<details class="answer \w*"><summary>Show the answer</summary>', sheet)) == 4
+    assert "<button" not in sheet and "<script" not in sheet and "<details open" not in sheet
     colours = {pid: colour for pid, colour in re.findall(
         r'class="id">(\w+) .*?class="answer (\w*)"', sheet, re.S)}
     assert colours == {"u0": "agree", "u1": "agree", "u2": "disagree", "u3": ""}

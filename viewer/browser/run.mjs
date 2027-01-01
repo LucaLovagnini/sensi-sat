@@ -11,11 +11,11 @@ import {fileURLToPath} from 'node:url';
 import {newRun} from './coverage.mjs';
 
 /** How many tests there are. Raise it with every new one; lower it only on purpose. */
-const AT_LEAST = 608;
+const AT_LEAST = 642;
 
 const countsForCoverage = newRun();
 const seen = {passed: 0, failed: 0, 'not run': []};
-const files = ['layout', 'chart', 'failures', 'links', 'release'].map((name) => fileURLToPath(new URL(`${name}.browser.js`, import.meta.url)));
+const files = ['layout', 'chart', 'failures', 'links', 'release', 'label'].map((name) => fileURLToPath(new URL(`${name}.browser.js`, import.meta.url)));
 // Three files at a time, the longest first, each with a browser and a server of its own. The whole
 // takes at least as long as its longest file, so split one that grows. Most of a test is waiting,
 // and recording what the pages run (coverage.mjs) had made the whole a sixth (17 %) slower.

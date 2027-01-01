@@ -161,6 +161,52 @@ def test_the_real_judgements_give_the_published_figures(score):
     assert "71.8 % ± 9.6" in line(shares[shares.index("\n  undated\n"):], "the map's claim holds")
 
 
+def test_answers_about_another_sample_are_refused(tmp_path, capsys):
+    """Every sample numbers its squares from p00001, so the ids fit each of them."""
+    where = {"p00001": {"lon": -15.5, "lat": 28.0}, "p00002": {"lon": -15.6, "lat": 28.1}}
+    for name, points in (("asked", where), ("other", {**where, "p00002": {"lon": -16.5, "lat": 28.3}})):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "points.json").write_text(json.dumps({"points": [{"id": i, **p} for i, p in points.items()]}))
+    m3_score.same_squares(where, tmp_path / "asked" / "map_claims.json")
+    assert capsys.readouterr().out == ""
+    with pytest.raises(SystemExit, match="1 of the 2 answers are about other squares"):
+        m3_score.same_squares(where, tmp_path / "other" / "map_claims.json")
+    # A recheck holds only a part of the squares, under the same names.
+    (tmp_path / "part").mkdir()
+    (tmp_path / "part" / "points.json").write_text(json.dumps({"points": [{"id": "p00001", **where["p00001"]}]}))
+    m3_score.same_squares(where, tmp_path / "part" / "map_claims.json")
+    assert capsys.readouterr().out == ""
+    # What could not be looked at is said, and does not read as right.
+    m3_score.same_squares({**where, "p00002": {}}, tmp_path / "asked" / "map_claims.json")
+    assert "NOT CHECKED" in (said := capsys.readouterr().out) and "1 answers" in said
+    m3_score.same_squares(where, tmp_path / "gone" / "map_claims.json")
+    assert "NOT CHECKED" in capsys.readouterr().out
+
+
+def test_the_real_answers_fit_their_own_sample_and_the_older_scripts_default_stops(capsys, monkeypatch):
+    """The judgements that git tracks, against the sample that git tracks."""
+    labels = str(ROOT / "docs/figures/data/m3_labels_30m.json")
+    claims = ROOT / "data/processed/m3_30m/map_claims.json"
+    monkeypatch.setattr(sys, "argv", ["m3_score.py", "--labels", labels, "--claims", str(claims)])
+    assert m3_score.main() == 0
+    assert "NOT CHECKED" not in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", ["m3_score.py", "--labels", str(ROOT / "docs/figures/data/m3_labels.json"), "--claims", str(claims)])
+    with pytest.raises(SystemExit, match="500 of the 500 answers are about other squares"):
+        m3_score.main()
+
+
+@pytest.mark.parametrize("more", [("--compare", "--pass1", "m3_labels", "--pass2", "m3_labels_30m"),
+                                  ("--labels", "m3_labels", "--strata", "not_built", "--reader", "Z")],
+                         ids=["compared with another reading", "to choose the squares of a second reader"])
+def test_answers_about_another_sample_are_refused_by_the_recheck_too(monkeypatch, more):
+    import m3_recheck
+
+    files = [str(ROOT / f"docs/figures/data/{a}.json") if a.startswith("m3_labels") else a for a in more]
+    monkeypatch.setattr(sys, "argv", ["m3_recheck.py", "--sample", "m3_30m", *files])
+    with pytest.raises(SystemExit, match="500 of the 500 answers are about other squares"):
+        m3_recheck.main()
+
+
 # --------------------------------------------------------------- the one-pixel tolerance
 
 def test_with_a_tolerance_the_next_pixel_counts_and_the_heading_says_so(toy, tmp_path):

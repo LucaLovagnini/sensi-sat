@@ -30,8 +30,7 @@ import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
 import { setLevel as setLogLevel } from 'ol/console.js';
 import { getUid } from 'ol/util.js';
-import { createEmpty, extend, getCenter, getForViewAndSize, intersects, isEmpty } from 'ol/extent.js';
-import { get, transformExtent } from 'ol/proj.js';
+import { createEmpty, extend, getCenter, getForViewAndSize, isEmpty, equals as sameExtent } from 'ol/extent.js';
 import { getContext as webglContext } from 'ol/webgl.js';
 // geotiff.js directly, for COUNTING rather than drawing. It is already here as
 // OpenLayers' own dependency, so this costs no bundle weight. OL's GeoTIFF source
@@ -564,8 +563,6 @@ function basemapSource(key) {
  * them, and how often the visitor has pressed "Try again".
  */
 const squares = new WeakMap();
-/** The photographs name no projection: they are asked for in that of the view. */
-const projectionOf = (source) => source.getProjection() ?? get(VIEW);
 
 /**
  * The address to ask for in the place of one that has failed.
@@ -621,14 +618,15 @@ function answered(source) {
     [TileState.LOADED, TileState.ERROR].includes(over.get(name)?.tile.getState()));
 }
 
-/** The squares that failed and are missing from what is on the screen now. */
+/**
+ * The squares that failed and are missing from the picture, as it was last drawn. Not from where the
+ * view is now: after a jump and before the next frame, `answered` still asks about the place before.
+ * With the two about different places, nothing seemed missing, and the message went for a moment.
+ */
 function missingSquares(source) {
-  const projection = projectionOf(source), view = map.getView();
-  const grid = source.getTileGridForProjection(projection);
-  const seen = transformExtent(view.calculateExtent(map.getSize()), VIEW, projection);
-  const level = grid.getZForResolution(view.getResolution() * get(VIEW).getMetersPerUnit() / projection.getMetersPerUnit());
-  return [...squares.get(source).over.values()].filter(({tile}) => tile.getState() === TileState.ERROR
-    && tile.tileCoord[0] === level && intersects(grid.getTileCoordExtent(tile.tileCoord), seen));
+  const {over} = squares.get(source);
+  return Object.keys(wantedPieces[getUid(source)] ?? {}).map((name) => over.get(name))
+    .filter((square) => square?.tile.getState() === TileState.ERROR);
 }
 
 /**
@@ -644,6 +642,8 @@ function missingSquares(source) {
  */
 function syncBackground() {
   if (!map.getSize()) return;
+  toldTooEarly = !drawnHere();
+  if (toldTooEarly) return;
   const source = base.getSource(), {pressed} = squares.get(source);
   const missing = missingSquares(source), before = missing.filter((square) => square.pressed < pressed);
   for (const {tile} of before) tile.load();
@@ -927,8 +927,26 @@ let reading = null;
 let sources = 0;
 /** The pieces that the last frame of the map needed, by source: also those it could not ask for yet. */
 let wantedPieces = {};
+/** The last frame, and whether a square of the background answered when the view had already left it. */
+let lastFrame = null, toldTooEarly = false;
+/**
+ * Whether the map is drawn where the view is. After a jump, until the next frame, it is not: what is
+ * known about its squares is about the place before, which nobody sees any more.
+ */
+function drawnHere() {
+  const view = map.getView();
+  return Boolean(lastFrame) && lastFrame.viewState.resolution === view.getResolution()
+    && sameExtent(lastFrame.extent, view.calculateExtent(map.getSize()));
+}
 // Before `postrender` comes `moveend`, and what is done then has to know the new place.
-map.on(['moveend', 'postrender'], ({frameState}) => { if (frameState) wantedPieces = frameState.wantedTiles; });
+map.on(['moveend', 'postrender'], ({frameState}) => {
+  if (!frameState) return;
+  wantedPieces = frameState.wantedTiles;
+  lastFrame = frameState;
+});
+// Every change of the view or of the size draws a frame, but not every frame has a `moveend`: none
+// during a drag, nor when the map is back where it was.
+map.on('postrender', () => { if (toldTooEarly) syncBackground(); });
 
 /**
  * Why a request ends that we stop. Of some of its requests geotiff.js listens to the end only a
