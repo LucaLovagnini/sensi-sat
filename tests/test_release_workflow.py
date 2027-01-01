@@ -211,8 +211,14 @@ def test_a_repeated_job_says_that_the_site_is_wrong_also_while_a_trial_runs(rele
     """"Try again later" would hide that visitors have a version that failed its check."""
     done = release("live", VERSION=NEW, GITHUB_RUN_ATTEMPT="2", RUNS=_runs(("in_progress", "trial: a")), **settings)
     assert (done.code, done.output) == (1, "") and "go back by hand" in done.said and "versions deploy" not in done.asked
-    # The version that is live can also be the trial's own.
-    assert ("If a trial runs, wait for its end" in done.said) == (settings["live"] == NEW)
+    assert "wait for its end" not in done.said
+
+
+def test_a_repeated_job_that_finds_a_version_it_does_not_know_speaks_of_the_trial(release):
+    """The version of a trial goes away by itself, and going back by hand meanwhile would disturb it."""
+    done = release("live", VERSION=NEW, GITHUB_RUN_ATTEMPT="2", live=OTHER, RUNS=_runs(("in_progress", "trial: a")))
+    assert (done.code, done.output) == (1, "") and "versions deploy" not in done.asked
+    assert "wait for its end" in done.said and "If not: look at the site, and go back by hand if it is wrong." in done.said
 
 
 def test_a_release_of_what_is_live_already_ends_in_green_and_changes_nothing(release):

@@ -620,7 +620,8 @@ version before must come back. Both runs end red, which alone says nothing: in t
 In the second, the job "Bring back the version before" must be green, and its summary say "Went back". (The second ends green and does nothing if `main` gets a
 newer commit meanwhile.) After the first, the test address has the broken map until the next run.
 A repeated release that meets a trial stops and says so. A trial that changes sensisat.org brings the version before back by itself, so do not
-go back by hand meanwhile. When it has ended, start "Run workflow" on `main`.
+go back by hand meanwhile, unless the job says that this release's own version is live: that one failed its check, and nobody takes it away.
+When the trial has ended, start "Run workflow" on `main`.
 Start a trial again with "Run workflow", never with "Re-run": a repeated run can find the test address in use, and then it stops. "Re-run
 failed jobs" of the first trial also ends red at `try` when the test address has another build by then, which proves nothing.
 

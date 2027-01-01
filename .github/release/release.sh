@@ -135,7 +135,12 @@ case "${1:-}" in
       exit 0
     fi
     before=$(now_live)
-    [[ $before == "$LIVE" ]] || stop "sensisat.org has version $before, and had $LIVE when this release started. If a trial runs, wait for its end: it brings the version before back by itself. If none runs, look at the site, and go back by hand if it is wrong."
+    if [[ $before != "$LIVE" ]]; then
+      look="Look at the site, and go back by hand if it is wrong."
+      # This release's own version failed its check before, so nobody must wait. Another one can be a trial's.
+      if [[ $before != "$VERSION" ]]; then look="If the trial \"a failed check of sensisat.org\" runs, wait for its end: it brings the version before back by itself. If not: ${look,}"; fi
+      stop "sensisat.org has version $before, and had $LIVE when this release started. $look"
+    fi
     # A repeated run, after one that could not go back: the version now live can be a wrong one of this
     # very commit, and it must not become the one to go back to. The trial of the way back is made
     # with the commit that is live, after somebody has seen that it is right.
