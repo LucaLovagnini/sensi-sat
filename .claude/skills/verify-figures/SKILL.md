@@ -32,9 +32,16 @@ can be right and no longer fit the sentence beside it.
 - `sensisat/figures.py` now finds, or lets pass, other figures than before;
 - the owner asks for it, or wants to record a reading of their own.
 
-Many reviews of changes in a row rest on the last full one, so look how old that is:
-`git log -S'"read": "full"' --format='%h %ad %s' -- docs/figures-review.json`. The reviews before
-2027-01-01 have no such field; what they say about it is in the text of their `reviewer`.
+Many reviews of changes in a row rest on the last full one, so look how old that is. This prints
+what each record said, the newest first:
+
+```bash
+git log --format='%h %as' -- docs/figures-review.json | while read -r commit day; do
+  echo "$day $commit $(git show "$commit:docs/figures-review.json" | grep -E '"(read|by)":' | tr -d '\n')"; done
+```
+
+The reviews before 2027-01-01 have no such field; what they say about it is in the text of their
+`reviewer`.
 
 ## Procedure
 

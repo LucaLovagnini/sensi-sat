@@ -1291,7 +1291,7 @@ is a ceiling and not an estimate.
 building and 1.84 km² (27.2 %) are within 15 m of one. It would remove the lines, and with them real
 buildings beside greenhouses.
 
-**WSF Tracker lies about 2.5 m to the north-west of the ground.** The edges are more often on the
+**WSF Tracker lies 2 to 3 m to the north-west of the ground.** The edges are more often on the
 north side of a greenhouse than on the south (2.24 km² against 1.57), and more often west than east
 (2.04 km² against 1.58). To see why, the outlines were laid over the map and moved until they covered the
 most marked ground:
