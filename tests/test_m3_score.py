@@ -195,6 +195,18 @@ def test_the_real_answers_fit_their_own_sample_and_the_older_scripts_default_sto
         m3_score.main()
 
 
+@pytest.mark.parametrize("more", [("--compare", "--pass1", "m3_labels", "--pass2", "m3_labels_30m"),
+                                  ("--labels", "m3_labels", "--strata", "not_built", "--reader", "Z")],
+                         ids=["compared with another reading", "to choose the squares of a second reader"])
+def test_answers_about_another_sample_are_refused_by_the_recheck_too(monkeypatch, more):
+    import m3_recheck
+
+    files = [str(ROOT / f"docs/figures/data/{a}.json") if a.startswith("m3_labels") else a for a in more]
+    monkeypatch.setattr(sys, "argv", ["m3_recheck.py", "--sample", "m3_30m", *files])
+    with pytest.raises(SystemExit, match="500 of the 500 answers are about other squares"):
+        m3_recheck.main()
+
+
 # --------------------------------------------------------------- the one-pixel tolerance
 
 def test_with_a_tolerance_the_next_pixel_counts_and_the_heading_says_so(toy, tmp_path):

@@ -52,7 +52,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from m3_score import claim_holds, read_labels, table_of  # noqa: E402
+from m3_score import claim_holds, read_labels, same_squares, table_of  # noqa: E402
 
 from sensisat.config import INTERIM, PROCESSED, ROOT  # noqa: E402
 
@@ -112,6 +112,7 @@ def build(args) -> None:
     pts = {p["id"]: p for p in json.loads((src / "points.json").read_text())["points"]}
     doc = json.loads((src / "map_claims.json").read_text())
     rows = read_labels(args.labels)
+    same_squares(rows, PROCESSED / args.sample / "map_claims.json")
 
     keep = [c for c in doc["claims"]
             if c["stratum"] in args.strata and judged(rows, c["id"])]
@@ -150,6 +151,8 @@ def write_sample(out: Path, sample: dict, claims: dict) -> None:
 
 def compare(args) -> None:
     a, b = read_labels(args.pass1), read_labels(args.pass2, args.table)
+    for labels in (a, b):
+        same_squares(labels, PROCESSED / args.sample / "map_claims.json")
     doc = json.loads((PROCESSED / args.sample / "map_claims.json").read_text())
     stratum = {c["id"]: c["stratum"] for c in doc["claims"]}
 
