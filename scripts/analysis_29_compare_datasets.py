@@ -30,7 +30,8 @@ what a producer says it maps and what its map holds are not always the same:
    took out as a greenhouse: that is probably the edge of the greenhouse. And of the land without a year in "Settlement extent to 2015", how much is more
    than one square of WSF Evolution (30 m) away from everything that WSF Evolution ever marks.
 6. **Between the houses.** Of the 10 m squares beside a registered building that hold neither a
-   building nor any road, track or path, how much WSF Tracker marks: yards, gardens and the like.
+   building nor any road, track or path, how much WSF Tracker marks, and how much the published layer
+   does, which has no greenhouses: yards, gardens and the like.
    The page says that our settlement layers include a part of it, and few streets.
 
 7. **CORINE's roads.** What CORINE calls the ground of the paved road away from buildings: a town
@@ -210,7 +211,7 @@ def main() -> None:
     greenhouses, farmland, marked, widths = 0.0, 0.0, [], []
     on_greenhouses: dict[str, float] = {}
     violet_near = np.zeros((2, 4))   # all the islands, the picture: km², near a building, near a greenhouse only, of it edges
-    no_year = far_from_evolution = gaps = gaps_marked = 0.0
+    no_year = far_from_evolution = gaps = gaps_marked = gaps_in_layer = 0.0
 
     for island in ISLAND_BBOX:
         t, shape = grid.for_island(island)
@@ -259,6 +260,8 @@ def main() -> None:
         gap = land & ~drawn & (distance_m(drawn, t) < 15) & (to_way > 15)
         gaps += area_km2(gap, t)
         gaps_marked += area_km2(gap & (resample_to(*sources["WSF Tracker"], t, shape, DEGREES) > 0), t)
+        # The published layer has no greenhouses in it, so it marks a little less than its source.
+        gaps_in_layer += area_km2(gap & (published("settlement-era-b", t, shape) > 0), t)
         for where, x, y in (("road", "x", "y"), ("beside", "beside_x", "beside_y")):
             lon, lat = to_degrees.transform(p[x], p[y])
             d = pd.DataFrame({"where": where, "width": lines["width"].to_numpy()[p["road"]],
@@ -335,7 +338,8 @@ def main() -> None:
         "picture_no_year_near_a_building_pct": 100 * violet_near[1, 1] / violet_near[1, 0],
         "picture_no_year_near_a_greenhouse_only_pct": 100 * violet_near[1, 2] / violet_near[1, 0],
         "picture_no_year_near_a_greenhouse_only_touching_a_removed_square_pct": 100 * violet_near[1, 3] / violet_near[1, 2],
-        "land_beside_buildings_without_a_road_km2": gaps, "land_beside_buildings_marked_by_wsf_tracker_pct": 100 * gaps_marked / gaps}
+        "land_beside_buildings_without_a_road_km2": gaps, "land_beside_buildings_marked_by_wsf_tracker_pct": 100 * gaps_marked / gaps,
+        "land_beside_buildings_marked_by_settlement_layer_pct": 100 * gaps_in_layer / gaps}
     c = pd.Series(claims, name="value").rename_axis("what").round(1)
     c.to_csv(OUT / "datasets_page_claims.csv")
     print("\n" + c.to_string())
