@@ -63,7 +63,11 @@ def _allowed(path: str) -> bool:
 
 def _only_reads(address: str, path: str) -> bool:
     """Does this address of a database, which is at `path`, ask for reading alone (`mode=ro`)? One in WAL
-    mode, which its bytes 18 and 19 say, does not count: SQLite then makes two files beside it even to read."""
+    mode, which its bytes 18 and 19 say, does not count: SQLite then makes two files beside it even to read.
+    Nor does one whose bytes cannot be read here, or an address with a host, `file://localhost/…`: SQLite
+    leaves the host out, and `path` still has it."""
+    if address.startswith("file://") and not address.startswith("file:///"):
+        return False
     options = parse_qsl(address.partition("#")[0].partition("?")[2], keep_blank_values=True)
     if {value for name, value in options if name == "mode"} != {"ro"}:
         return False
@@ -71,7 +75,7 @@ def _only_reads(address: str, path: str) -> bool:
         with open(path, "rb") as file:
             return 2 not in file.read(20)[18:]
     except OSError:
-        return True                                         # no such file, and to read SQLite makes none
+        return False
 
 
 def _hook(event: str, args: tuple) -> None:

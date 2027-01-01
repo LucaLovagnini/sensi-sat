@@ -185,12 +185,16 @@ def test_a_database_outside_can_be_read(databases, toy):
     address = f"{(databases / 'plain.db').as_uri()}?mode=ro"
     with contextlib.closing(sqlite3.connect(address, uri=True)) as database:
         assert database.execute("select * from t").fetchall() == []
-    with pytest.raises(sqlite3.OperationalError):
-        sqlite3.connect(address.replace("plain", "none"), uri=True)
     assert not toy.refused
-    with pytest.raises(PermissionError, match="would have changed"):    # it would make wal.db-shm and wal.db-wal
-        sqlite3.connect(address.replace("plain", "wal"), uri=True)
+    wal = address.replace("plain", "wal")                   # it would make wal.db-shm and wal.db-wal
+    for refused in (wal, wal.replace("file:///", "file://localhost/"), address.replace("plain", "none")):
+        with pytest.raises(PermissionError, match="would have changed"):
+            sqlite3.connect(refused, uri=True).execute("select * from t")
     assert sorted(p.name for p in databases.iterdir()) == ["plain.db", "wal.db", "x"]
+    # Also when there is a file at the path with the host in it, which is not the one that SQLite opens.
+    plain = str(databases / "plain.db")
+    assert guard._only_reads(address, plain)
+    assert not guard._only_reads(address.replace("file:///", "file://localhost/"), plain)
     toy.refused.clear()
 
 
