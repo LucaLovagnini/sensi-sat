@@ -17,7 +17,7 @@ import os
 import sys
 from contextlib import contextmanager
 from pathlib import Path
-from urllib.parse import parse_qsl, unquote
+from urllib.parse import parse_qsl, unquote_to_bytes
 
 _WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 #: For each event, which of its arguments are paths that change, and which is the open folder that a
@@ -68,8 +68,8 @@ def _only_reads(address: str, path: str) -> bool:
     leaves the host out, and `path` still has it."""
     if address.startswith("file://") and not address.startswith("file:///"):
         return False
-    options = parse_qsl(address.partition("#")[0].partition("?")[2], keep_blank_values=True)
-    if {value for name, value in options if name == "mode"} != {"ro"}:
+    # Another option can make files too: `vfs=unix-dotfile` makes a folder beside the database.
+    if set(parse_qsl(address.partition("#")[0].partition("?")[2], keep_blank_values=True)) != {("mode", "ro")}:
         return False
     try:
         with open(path, "rb") as file:
@@ -103,7 +103,7 @@ def _hook(event: str, args: tuple) -> None:
             # without `uri=True`, unless SQLite was built to read addresses always. Python does not say
             # which, so both must be allowed. SQLite makes no folders, so as a name it can only be a
             # file in a folder that is there.
-            names = [unquote(name.removeprefix("file:").split("?")[0].split("#")[0])]
+            names = [os.fsdecode(unquote_to_bytes(os.fsencode(name.removeprefix("file:").split("?")[0].split("#")[0])))]
             if _only_reads(name, names[0]):
                 names = []                                  # as an address; the name of a file is still judged
             if os.path.isdir(os.path.dirname(name) or "."):
