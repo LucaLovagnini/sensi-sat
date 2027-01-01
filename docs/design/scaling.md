@@ -244,6 +244,11 @@ Assets has no way to exclude a directory from upload**: `.assetsignore` was trie
 2026-09-24 and is not honoured by wrangler 4.135 — it merely uploads the ignore file
 as well.
 
+**A release that changes only the credits** (the licence, or the producers named in the STAC catalogue)
+starts with `python scripts/build.py --catalog-only`, not with a build of the layers. It writes the
+catalogue again from the layers on disk, in which nothing changed. Then `publish.py` and the upload, as
+for any data.
+
 ### The pre-flight, run before the domain was bought
 
 Step 6 below was done *first*, deliberately, on the `r2.dev` dev URL. Cloudflare
