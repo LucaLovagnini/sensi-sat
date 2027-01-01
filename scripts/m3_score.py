@@ -64,6 +64,23 @@ def read_labels(path: str | Path, table: str | Path | None = None) -> dict[str, 
         raise SystemExit(f"{table} is the table of other squares than those of {path}")
     return {squares[i]["real"]: {**r, "id": squares[i]["real"]} for i, r in rows.items()}
 
+
+def same_squares(labels: dict[str, dict], claims: str | Path) -> None:
+    """Stop if the answers are not about the squares of this sample, which lie in `points.json` beside
+    its claims. Every sample numbers its squares from p00001, so the ids alone fit any of them: the
+    answers about the squares of 30 m, counted against the older sample, gave a result like any other."""
+    points = Path(claims).parent / "points.json"
+    place = {p["id"]: (p["lon"], p["lat"]) for p in json.loads(points.read_text())["points"]} if points.exists() else None
+    placed = {i: (r["lon"], r["lat"]) for i, r in labels.items() if "lon" in r}
+    if place is None or len(placed) < len(labels):
+        print("NOT CHECKED that all the answers are about this sample: "
+              + (f"{points} is not here" if place is None else f"{len(labels) - len(placed)} answers do not say where their square is"))
+    other = [i for i, where in placed.items() if place is not None and place.get(i) != where]
+    if other:
+        raise SystemExit(f"{len(other)} of the {len(labels)} answers are about other squares than those of {claims}. "
+                         "Name the sample that they were given for")
+
+
 # What the pair of photo judgements implies about the ground.
 #
 # "Built" here means A BUILDING — a roofed structure — and deliberately not "any
@@ -118,6 +135,7 @@ def main() -> int:
     claims = {c["id"]: c for c in claims_doc["claims"]}
     if labels and not labels.keys() & claims.keys():
         raise SystemExit(f"no square of {args.labels} is in {args.claims}")
+    same_squares(labels, args.claims)
 
     strata = sorted({c["stratum"] for c in claims.values()})
     areas = {s: next(c["stratum_km2"] for c in claims.values() if c["stratum"] == s)

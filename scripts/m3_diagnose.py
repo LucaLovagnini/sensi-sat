@@ -49,7 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from m3_old_map import ten_metre_map  # noqa: E402
-from m3_score import claim_holds, read_labels, reference_class  # noqa: E402
+from m3_score import claim_holds, read_labels, reference_class, same_squares  # noqa: E402
 
 from sensisat import encoding as enc  # noqa: E402
 from sensisat.config import PROCESSED  # noqa: E402
@@ -121,7 +121,9 @@ def main() -> None:
     if args.unit_px < 1 or args.unit_px % 2 == 0:
         ap.error("--unit-px must be odd: a point is the middle of its square's middle pixel")
 
-    rows = list(read_labels(args.labels, args.table).values())
+    labels = read_labels(args.labels, args.table)
+    same_squares(labels, args.sample)
+    rows = list(labels.values())
     claims = json.loads(args.sample.read_text())["claims"]
     stratum = {c["id"]: c["stratum"] for c in claims}
     island = {c["id"]: c.get("island") for c in claims}

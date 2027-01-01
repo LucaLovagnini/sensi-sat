@@ -27,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from m3_score import claim_holds, read_labels  # noqa: E402
+from m3_score import claim_holds, read_labels, same_squares  # noqa: E402
 
 from sensisat.config import PROCESSED  # noqa: E402
 
@@ -128,6 +128,7 @@ def main() -> None:
     args = ap.parse_args()
 
     rows = read_labels(args.labels, args.table)
+    same_squares(rows, PROCESSED / args.sample / "map_claims.json")
     claims = json.loads((PROCESSED / args.sample / "map_claims.json").read_text())["claims"]
     # map_claims.json deliberately holds no coordinates — it is the answer key, and
     # keeping the two apart is what let the labelling tool stay blind. The points
