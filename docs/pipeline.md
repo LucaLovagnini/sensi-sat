@@ -456,19 +456,28 @@ reading cannot accept a missing town with it. Then set the new reading date and 
 The downloads are not in git, and some of them cannot be downloaded again. So
 `docs/figures/data/downloads.csv` says which files the maps were made from: source, size, SHA-256
 (a fingerprint of the content), date, address, and whether that address still gives the same file
-later. The code does not read it: it goes on with its own record, `data/raw/manifest.json`. After
-any download, write the list again and commit it:
+later. The code does not read it: it goes on with its own record, `data/raw/manifest.json`.
 
 ```bash
-python scripts/list_downloads.py           # --check only compares
+python scripts/list_downloads.py                       # after a download: adds the new files
+python scripts/list_downloads.py --replace catastro    # after a new edition of a source took the place of the old
+python scripts/list_downloads.py --check               # only compares
 ```
 
-It adds what the code's record does not have: the Copernicus orders, CORINE, the roads and the
-outlines of OpenStreetMap. Their date is the one of the file on disk. It reads each file again, and
-stops if one is missing, has changed, or belongs to a source that it does not know. A forgotten list cannot
-go out: a test compares it with the downloads wherever there are any, and `scripts/publish.py` runs
-all the tests. On GitHub, where there are none, another test compares it with what the code says:
-the cadastre's reading date, the release of WSF Tracker and the fingerprint of the roads.
+The list is a record: it grows, and a line changes only on purpose. A listed file that is not on
+your computer stays in it. One that is there with another content stops the script, and nothing is
+written: put the right file back, or, if the maps are now made from a new edition, name its folder after
+`--replace`. To take a line out, delete it in the file. A release that is only kept beside the one in use, to
+compare them, does no harm, listed or not.
+
+It adds what the code's record does not have: the Copernicus orders, CORINE, and the roads and
+outlines of OpenStreetMap. Their date is the one of the file on disk.
+
+Two tests keep the list true. One compares every listed file that is on the computer with its
+listed content, and `scripts/publish.py` runs it too. A file that is not listed gives a warning there and no
+failure. The other needs no downloads, so GitHub runs it: everything that the code says the build
+reads must be listed (each municipality of the cadastre and its reading date, the release of WSF Tracker,
+the crop maps, GHSL, the Copernicus orders, the outlines).
 
 The sample of the accuracy assessment, `data/processed/m3_30m/`, is in git since 2027-01-01, where
 the scripts read it. A test compares its places with those of the judgements.

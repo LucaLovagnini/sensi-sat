@@ -97,7 +97,7 @@ ALLOWED_IN_CI = {
         "declared read date with it, so it can only run on a machine that fetched the "
         "cadastre. The other half, the published surfaces against that declared date, "
         "reads tracked files and runs everywhere. The same for docs/figures/data/downloads.csv: "
-        "one test compares it with the files, and another with what the code says.")),
+        "one test compares it with the files that are here, and another with what the code says.")),
 }
 
 #: Expected failures (xfail) a CI run accepts, in the same form. None today: an

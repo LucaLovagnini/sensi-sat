@@ -5,24 +5,37 @@ pass its files on). The list says which files they were: source, size, SHA-256 (
 the content: another file has another one), date, address, and whether that address still gives the
 same file to somebody who asks for it later.
 
-    python scripts/list_downloads.py            # write the list again: after every download
-    python scripts/list_downloads.py --check    # exit 1 if the list on file says something else
+    python scripts/list_downloads.py            # add the new files: after every download
+    python scripts/list_downloads.py --check    # exit 1 if a listed file here has another content
 
-The package keeps its own record, data/raw/manifest.json, and goes on reading and writing that one.
-It is not in git. This script copies it, and adds the files that no code downloaded: the archives
-that come from behind an account, and the answers of OpenStreetMap. Their address is the page that
-they come from, and their date is the one of the file on disk, which is what `date_from` says.
+    python scripts/list_downloads.py --replace catastro    # a new edition took the place of the old
 
-It reads every file again, and stops if one is missing, is not the one in the record, or belongs to
-a source that is not named below. `tests/test_list_downloads.py` runs the check wherever there are
-downloads, so `scripts/publish.py` does too: a list that was forgotten stops the next publication.
+**The list is a record.** It grows when there is a new file, and a line changes only when somebody
+says so. So it holds the same on every computer:
+
+- a listed file that is not here stays in the list. A computer with a few of the sources cannot make
+  the list shorter. To take a line out, delete it in the file;
+- a listed file that is here must have the listed content. If it has another one, the script stops and writes
+  nothing, because only a person knows if the file is damaged or a new edition. For a new edition,
+  `--replace` with the name of its folder writes the lines of the files that are here again;
+- a file with the listed content keeps its line, whatever date this computer has for it;
+- a file that is not listed is added, and `--check` only mentions it. So a release that was saved to
+  be compared can stand beside the one in use.
+
+The package keeps its own record of each computer, data/raw/manifest.json, which is not in git. New
+lines are copied from there, the newest entry of each file, because a source can move to another
+address. Added are the files that no code downloaded: the archives that come from behind an account,
+and the answers of OpenStreetMap. Their address is the page that they come from, and their date is
+the one of the file on disk, which is what `date_from` says.
+
+`tests/test_list_downloads.py` compares the listed files that are here with the list, so
+`scripts/publish.py` does too, and the list with what the code says that the build reads.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
-import io
 import sys
 import time
 from pathlib import Path
@@ -74,69 +87,93 @@ def _name(path: Path) -> str:
     return path.relative_to(config.RAW.parent.parent).as_posix()
 
 
-def _on_disk(path: Path, source: str, address: str, again: str) -> dict:
-    return {"source": source, "file": _name(path), "bytes": path.stat().st_size, "sha256": download._sha256(path),
-            "date": time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime)), "date_from": "the file on disk",
+def _path(name: str) -> Path:
+    return config.RAW.parent.parent / name
+
+
+def folder_of(name: str) -> str:
+    """The folder that says which source a listed file belongs to: "catastro", or "zones"."""
+    parts = name.split("/")
+    return parts[2] if parts[1] == "raw" else parts[1]
+
+
+def listed() -> dict[str, dict]:
+    """The list on file, by the name of each file."""
+    if not LIST.exists():
+        return {}
+    with LIST.open(newline="") as fh:
+        return {row["file"]: row for row in csv.DictReader(fh)}
+
+
+def here() -> dict[str, dict]:
+    """The source files on this computer: the address of each, and its entry in the record of the
+    downloads if it has one. Nothing is read from the files."""
+    newest: dict[str, dict] = {}
+    for entry in download._load_manifest().values():
+        if entry["path"] not in newest or entry["downloaded_at"] > newest[entry["path"]]["downloaded_at"]:
+            newest[entry["path"]] = entry
+    found = {name: {"address": entry["url"], "entry": entry} for name, entry in newest.items() if _path(name).exists()}
+    by_hand = [(path, address) for pattern, address in BY_HAND_FILES.items() for path in config.RAW.glob(pattern)]
+    by_hand += [(path, OVERPASS if "infra" in path.name or "roads" in path.name else NOMINATIM)
+                for path in config.ZONES.glob("*.geojson")]
+    for path, address in by_hand:
+        found.setdefault(_name(path), {"address": address, "entry": None})
+    return found
+
+
+def line(name: str, address: str, entry: dict | None) -> dict:
+    """A new line of the list, for a file that is here."""
+    path, folder = _path(name), folder_of(name)
+    if folder != "zones" and folder not in SOURCES:
+        raise SystemExit(f"{name} is of a source that is not in SOURCES: name it in scripts/list_downloads.py")
+    source, again = (OUTLINES, OSM) if folder == "zones" else SOURCES[folder]
+    content = download._sha256(path)
+    if entry and entry["sha256"] != content:
+        raise SystemExit(f"{name} is not the file that the record of the downloads names")
+    date = entry["downloaded_at"][:10] if entry else time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime))
+    return {"source": source, "file": name, "bytes": str(path.stat().st_size), "sha256": content, "date": date,
+            "date_from": "the record of the downloads" if entry else "the file on disk",
             "address": address, "same_file_again": again}
 
 
-def rows(listed: dict[str, dict]) -> list[dict]:
-    """The list as it should be now. `listed` is the one on file, by file name: a file that has not
-    changed keeps the date given there, because a copy to another disk can move the one on disk."""
-    unknown = sorted(p.name for p in config.RAW.iterdir() if p.is_dir() and p.name not in SOURCES)
-    if unknown:
-        raise SystemExit(f"data/raw has a source that is not in SOURCES: {', '.join(unknown)}. Name it in {__file__}")
-    out = []
-    for entry in download._load_manifest().values():
-        path = config.RAW.parent.parent / entry["path"]
-        if not path.exists():
-            raise SystemExit(f"{entry['path']} is in the record of the downloads and not on disk")
-        if download._sha256(path) != entry["sha256"]:
-            raise SystemExit(f"{entry['path']} is not the file that the record of the downloads names")
-        source, again = SOURCES[path.relative_to(config.RAW).parts[0]]
-        out.append({"source": source, "file": entry["path"], "bytes": entry["bytes"], "sha256": entry["sha256"],
-                    "date": entry["downloaded_at"][:10], "date_from": "the record of the downloads",
-                    "address": entry["url"], "same_file_again": again})
-    for pattern, address in BY_HAND_FILES.items():
-        out += [_on_disk(path, SOURCES[pattern.split("/")[0]][0], address, SOURCES[pattern.split("/")[0]][1])
-                for path in sorted(config.RAW.glob(pattern))]
-    for path in sorted(config.ZONES.glob("*.geojson")):
-        from_overpass = "infra" in path.name or "roads" in path.name
-        out.append(_on_disk(path, OUTLINES, OVERPASS if from_overpass else NOMINATIM, OSM))
-    for row in out:
-        before = listed.get(row["file"])
-        if row["date_from"] == "the file on disk" and before and before["sha256"] == row["sha256"]:
-            row["date"] = before["date"]
-    return sorted(out, key=lambda r: (r["source"], r["file"], r["address"]))
-
-
-def as_text(table: list[dict]) -> str:
-    out = io.StringIO()
-    writer = csv.DictWriter(out, COLUMNS, lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(table)
-    return out.getvalue()
+def changed(rows: dict[str, dict]) -> list[str]:
+    """The listed files that are here with another content."""
+    return [name for name, row in rows.items() if _path(name).exists() and download._sha256(_path(name)) != row["sha256"]]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--check", action="store_true", help="write nothing; exit 1 if the list on file is not this one")
+    what = ap.add_mutually_exclusive_group()
+    what.add_argument("--check", action="store_true", help="write nothing; exit 1 if a listed file here has another content")
+    what.add_argument("--replace", nargs="+", default=[], metavar="FOLDER", choices=[*SOURCES, "zones"],
+                      help="write the lines of this source again, from the files that are here")
     args = ap.parse_args()
-    if not download.MANIFEST.exists():
-        raise SystemExit("no downloads here: data/raw/manifest.json is missing, and the list on file stays as it is")
-    now = LIST.read_text() if LIST.exists() else ""
-    table = rows({r["file"]: r for r in csv.DictReader(io.StringIO(now))})
-    text = as_text(table)
-    if args.check:
-        if text == now:
-            print(f"  the list of downloads is current: {len(table)} files")
-            return 0
-        old, new = set(now.splitlines()), set(text.splitlines())
-        print("  STALE: docs/figures/data/downloads.csv is not what is in data/raw. Run python scripts/list_downloads.py",
-              *(f"    - {line}" for line in sorted(old - new)), *(f"    + {line}" for line in sorted(new - old)), sep="\n")
+    rows, files = listed(), here()
+    new = [name for name in files if name not in rows]
+    absent = [name for name in rows if not _path(name).exists()]
+    other = [name for name in changed(rows) if folder_of(name) not in args.replace]
+    unknown = sorted(p.name for p in config.RAW.iterdir() if p.is_dir() and p.name not in SOURCES)
+    if unknown:
+        print(f"  Folders of data/raw that this script does not know, so nothing of them is listed unless a program downloaded it: {', '.join(unknown)}")
+    if absent:
+        print(f"  {len(absent)} of the {len(rows)} listed files are not here. They stay in the list")
+    if other:
+        print("  Listed with another content than the files here have:", *(f"    {name}" for name in other),
+              "  If a file is damaged, put the right one back. If this is a new edition, and the maps are made from it:",
+              f"    python scripts/list_downloads.py --replace {' '.join(sorted({folder_of(n) for n in other}))}", sep="\n")
         return 1
-    LIST.write_text(text)
-    print(f"  {len(table)} files of {len({r['source'] for r in table})} sources -> docs/figures/data/{LIST.name}")
+    if args.check:
+        if new:
+            print("  Not in the list yet (python scripts/list_downloads.py adds them):", *(f"    {name}" for name in new), sep="\n")
+        print(f"  the {len(rows) - len(absent)} listed files that are here have the listed content")
+        return 0
+    again = [name for name in files if name in rows and folder_of(name) in args.replace]
+    rows |= {name: line(name, **files[name]) for name in new + again}
+    with LIST.open("w", newline="") as fh:
+        writer = csv.DictWriter(fh, COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(sorted(rows.values(), key=lambda r: (r["source"], r["file"])))
+    print(f"  {len(new)} files added, {len(again)} written again: {len(rows)} in docs/figures/data/{LIST.name}")
     return 0
 
 
