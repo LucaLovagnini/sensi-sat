@@ -14,7 +14,7 @@ import {numberFormat} from '../number.js';
 import {textsOf} from '../text.js';
 import {DESKTOP, ENLARGED, LAPTOP, LARGE_DESKTOP, LAYERS, ON_ITS_SIDE, PHONE, PHONES, SCREENS, SEA,
         SHORT_PHONE, SMALL_PHONE, TAB, TABLET, TENERIFE, UNTIMED, WIDE_PHONE, blocks, both, chooseLayer,
-        dot, hidden, inSpanish, moveTo, names, number, picture, shownNumber, tooWide} from './panel.mjs';
+        dot, hidden, inSpanish, moveTo, names, number, picture, shownNumber, slideTo, tooWide} from './panel.mjs';
 
 before(start);
 after(stop);
@@ -591,6 +591,44 @@ test('a laptop that can be touched has the large controls too, where there is ro
   const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.match(css, /\(pointer: coarse\), \(any-pointer: coarse\) and \(min-height: 800px\) \{/);
 });
+
+/** What the map says of whose its background is, and what of it cannot be read as the page stands: nothing is pressed. */
+const credits = (page) => page.evaluate(({width, height}) => {
+  const box = document.querySelector('.ol-attribution'), list = box.querySelector('ul'), out = [];
+  const words = document.createRange();
+  words.selectNodeContents(list);
+  const lines = [...words.getClientRects()].filter((line) => line.width && line.height);
+  if (!lines.length || !list.checkVisibility({opacityProperty: true, visibilityProperty: true})) out.push('it is not drawn');
+  for (const {left, right, top, bottom} of lines) {
+    if (left < 0 || top < 0 || right > width || bottom > height) out.push(`a line runs off the screen: ${[left, top, right, bottom]}`);
+    // Nothing lies over it, at its two ends and in between.
+    for (const part of [0.02, 0.25, 0.5, 0.75, 0.98]) {
+      const above = document.elementFromPoint(left + part * (right - left), (top + bottom) / 2);
+      if (!box.contains(above)) out.push(`over it lies ${above?.id || above?.className || above?.tagName}`);
+    }
+  }
+  return {text: list.innerText.trim(), hidden: out};
+}, page.viewportSize());
+
+for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
+  // The owner of each background asks that its name and its licence are shown, not that they can be found.
+  test(`${name}: whose the background is, and its licence, is in sight without a press, for each background`, () => openMap(screen, async (page) => {
+    const ign = '© Instituto Geográfico Nacional de España, CC BY 4.0 scne.es';
+    const says = async (text) => {
+      await page.waitForFunction((wanted) => document.querySelector('.ol-attribution ul').innerText.trim() === wanted, text)
+        .catch(async () => assert.equal((await credits(page)).text, text));
+      assert.deepEqual(await credits(page), {text, hidden: []});
+    };
+    await says(`Mapa Base ${ign}`);
+    await page.click('#basemaps [data-base=pnoa]');
+    await says(`PNOA ${ign} · NASA`);
+    await page.click('#basemaps [data-base=pnoaYear]');
+    await slideTo(page, 2006);
+    await says(`PNOA histórico ${ign}`);
+    await page.click('#basemaps [data-base=light]');
+    await says(`Mapa Base ${ign}`);
+  }));
+}
 
 for (const [name, screen] of Object.entries({'a phone': PHONE, 'a desktop': DESKTOP})) {
   test(`${name}: a link in a note has the colour of the site`, () => openMap(screen, async (page) => {

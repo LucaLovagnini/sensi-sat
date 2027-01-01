@@ -455,11 +455,11 @@ built-in.
 municipality or protected area (M5).
 Views up to about most of an island are counted exactly; above that the answer is
 whole islands, and a reader looking at two islands at once has no way to ask about
-the ground between them. The options
-were measured and are recorded in the plan: a coverage grid (retired — it cannot
-carry per-year at acceptable size) and a sparse per-cell table, which does not need
-a database to be useful because what makes it small is sparsity, not query
-execution.
+the ground between them. Two options were measured for the first plan: a coverage grid
+(retired — it cannot carry per-year at acceptable size) and a sparse per-cell table
+(viable), which does not need a database to be useful because what makes it small is
+sparsity, not query execution. That plan is lost. Since 2027-01-01 the panel is planned
+again in [issue #20](https://github.com/LucaLovagnini/sensi-sat/issues/20).
 
 ---
 
@@ -600,7 +600,7 @@ version at a test address, https://test-sensisat.ensi-at.workers.dev, and tries 
 | tests-passed | waits for the `tests` workflow of the same commit | no |
 | live | `wrangler versions deploy`, if this is still the newest commit on `main` | yes |
 | try-live | `check:site` on sensisat.org | no |
-| back | the version before, if the job above did not pass; the run is red | yes |
+| back | the version before, if the job above did not pass; the run is red. If the version before is live already, it looks once more, 20 seconds later | yes |
 
 **Merging into `main` is publishing**, since `GO_LIVE` in that file is `"on"`. With `"off"` the run ends after `try`, and
 going live is by hand, with the commands above.
@@ -626,6 +626,9 @@ existed** (before the merge of `feat/go-live`, 31 December 2026): GitHub runs th
 version before must come back. Both runs end red, which alone says nothing: in the first, `try` must be the job that failed.
 In the second, the job "Bring back the version before" must be green, and its summary say "Went back". (The second ends green and does nothing if `main` gets a
 newer commit meanwhile.) After the first, the test address has the broken map until the next run.
+A repeated release that meets a trial stops and says so. A trial that changes sensisat.org brings the version before back by itself, so do not
+go back by hand meanwhile, unless the job says that this release's own version is live: that one failed its check, and nobody takes it away.
+When the trial has ended, start "Run workflow" on `main`.
 Start a trial again with "Run workflow", never with "Re-run": a repeated run can find the test address in use, and then it stops. "Re-run
 failed jobs" of the first trial also ends red at `try` when the test address has another build by then, which proves nothing.
 
@@ -1324,7 +1327,8 @@ without `www.` and without what other sites add after a "?". While the years are
 While the map still glides or zooms, the button ends the movement at once, where it would come to rest: the
 place on the way is one that nobody chose. With the wheel or a double click the map zooms around the pointer.
 OpenLayers does not say where such a zoom ends, and `app.js` works it out from the last two frames, to less than
-a pixel. Pressed in the very moment in which such a zoom begins, it cannot, and the map ends around its middle. A zoom on a
+a pixel. Pressed in the very moment in which such a zoom begins, it cannot, and the map ends around its middle. The zoom
+buttons always zoom around the middle, so a press of one forgets what was worked out for the zoom before. A zoom on a
 trackpad follows the fingers and has no end of its own, so the map stays where it is.
 
 For a moment after a move, or a change of the window's size, the number is still that of the ground before. The

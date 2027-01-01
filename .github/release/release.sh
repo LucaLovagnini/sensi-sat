@@ -72,9 +72,10 @@ alone_if_repeated() {
   (( ${GITHUB_RUN_ATTEMPT:-1} > 1 )) || return 0
   if is_trial; then other=$(others); else other=$(others "trial:"); fi
   (( other == 0 )) && return
-  local again='start "Run workflow" on main'
-  if is_trial; then again+=", and choose the trial \"$TRIAL\" there"; fi
-  stop "Another run has not ended, so this job changed nothing. When that run has ended, $again."
+  local again='start "Run workflow" on main' what="Another run"
+  if is_trial; then again+=", and choose the trial \"$TRIAL\" there"
+  else what="A trial"; again+=". A trial that changes sensisat.org brings the version before back by itself: do not go back by hand meanwhile"; fi
+  stop "$what has not ended, so this job changed nothing. When that run has ended, $again."
 }
 
 case "${1:-}" in
@@ -134,7 +135,13 @@ case "${1:-}" in
       exit 0
     fi
     before=$(now_live)
-    [[ $before == "$LIVE" ]] || stop "sensisat.org has version $before, and had $LIVE when this release started. Look at the site, and go back by hand if it is wrong."
+    if [[ $before != "$LIVE" ]]; then
+      look="look at the site, and go back by hand if it is wrong."
+      # This release's own version failed its check before, so nobody must wait. Another one can be a trial's.
+      if [[ $before == "$VERSION" ]]; then look="It is this release's own version, whose check did not pass before. Do not wait for a trial: $look"
+      else look="If the trial \"a failed check of sensisat.org\" runs, wait for its end: it brings the version before back by itself. If not: $look"; fi
+      stop "sensisat.org has version $before, and had $LIVE when this release started. $look"
+    fi
     # A repeated run, after one that could not go back: the version now live can be a wrong one of this
     # very commit, and it must not become the one to go back to. The trial of the way back is made
     # with the commit that is live, after somebody has seen that it is right.
@@ -159,6 +166,12 @@ case "${1:-}" in
     told=""
     for try in 1 2 3 4 5 6 last; do
       now=$(now_live) || now="a version that Cloudflare does not name"
+      # Nothing was changed here, so Cloudflare may still be putting the failed version online. One more
+      # look, after one pause. If that one gets no clear answer, the one before it stands.
+      if [[ $now == "$BEFORE" && -z $told ]]; then
+        sleep "${PAUSE:-20}"
+        if later=$(now_live); then now=$later; fi
+      fi
       if [[ $now == "$BEFORE" ]]; then
         if [[ $told ]]; then say "Went back: sensisat.org has version $BEFORE again."
         else say "sensisat.org has the version before, $BEFORE. Nothing to do."; fi

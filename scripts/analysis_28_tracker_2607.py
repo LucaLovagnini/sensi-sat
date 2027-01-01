@@ -34,7 +34,9 @@ Outputs: docs/figures/data/wsf_tracker_releases.csv, wsf_tracker_dropped.csv,
 wsf_tracker_checks.csv, seam_2607.csv. With two names, tables of the same kind with the names
 of the releases in theirs, in data/interim/, which is not in git: they are no evidence of what
 is published. Once the new release is in use, --seam writes its table of the join beside the
-others in docs/figures/data, where scripts/verify_m2.py looks for it.
+others in docs/figures/data, where scripts/verify_m2.py looks for it. Without options the script
+then refuses: docs/pipeline.md cites the first three tables for release 2607, and they have no
+release in their names.
 """
 
 from __future__ import annotations
@@ -61,6 +63,7 @@ from sensisat.datasets import wsf_tracker as wt  # noqa: E402
 OUT = FIGURES / "data"
 OLD = PROCESSED / "settlement-era-b" / "archipelago.tif"
 OLD_LAST = 20                                    # January 2026
+MEASURED = "World_WSF_2607"                      # the release that the tables in OUT are about
 
 
 def km2(mask: np.ndarray, transform) -> float:
@@ -121,6 +124,10 @@ def old_and_new(island: str, releases: list[str] | None) -> tuple[np.ndarray, np
 
 
 def compare(releases: list[str] | None = None) -> None:
+    if not releases and wt.RELEASE != MEASURED:
+        raise SystemExit(f"The build uses {wt.RELEASE}, and docs/pipeline.md cites the tables in {OUT} for {MEASURED}. "
+                         "This run would write over them, so nothing was written. To compare two releases: "
+                         f"--releases {MEASURED} {wt.RELEASE}. For the join of the release in use: --seam")
     rows, seen = [], {}
     # The newest half-year that both have. What comes after it is one half-year, or more if we have
     # no copy of a release in between: "newer half-years" in the tables.
