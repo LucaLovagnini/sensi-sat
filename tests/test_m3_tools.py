@@ -190,6 +190,55 @@ def test_the_second_reading_gets_every_judged_point_of_its_classes_and_no_mark(t
     assert (toy.processed / "again" / "points.json").read_text() == (out / "points.json").read_text()
 
 
+def test_the_file_for_a_second_reader_holds_the_places_and_nothing_else(toy, tmp_path, monkeypatch, capsys):
+    """Neither the class the map gives a square nor what the first reader answered or wrote."""
+    write_sample(toy.processed / "m3_30m", SECOND)
+    labels = tmp_path / "labels.json"
+    labels.write_text(json.dumps({"labels": [{"id": i, "label_2015": "built", "label_2024": "not", "note": "my secret"}
+                                             for i in SECOND]}))
+    before = {p for p in toy.processed.rglob("*")}
+    monkeypatch.setattr(m3_recheck, "PROCESSED", toy.processed)
+    monkeypatch.setattr(m3_recheck, "INTERIM", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["m3_recheck.py", "--labels", str(labels), "--strata", "undated", "not_built", "--reader", "B"])
+    m3_recheck.main()
+    page = (tmp_path / "judge-B.html").read_text()
+    assert "judge-B.html" in capsys.readouterr().out and "secret" not in page
+    assert {p for p in toy.processed.rglob("*")} == before, "every file there counts in the published size"
+    squares = json.loads(re.search(r"window\.M3 = (.*);</script>", page)[1])
+    assert squares["reader"] == "B" and all(set(p) == {"id", "lon", "lat"} for p in squares["points"])
+    order = [p["id"] for p in squares["points"]]
+    assert order != sorted(order), "the classes come one after the other"
+    assert {p["id"] for p in squares["points"]} == {"u0", "u1", "u2", "u3", "z"}
+    # Whole: it asks for no file beside it.
+    assert 'src="label.js"' not in page and 'href="label.css"' not in page
+    for kind in ("css", "js"):
+        assert (ROOT / "viewer" / f"label.{kind}").read_text() in page
+
+
+def test_a_word_in_the_sample_cannot_end_the_script_of_the_file():
+    page = m3_recheck.one_file({"island": "</script><b>", "points": []}, "B")
+    assert "</script><b>" not in page and json.loads(re.search(r"window\.M3 = (.*);</script>", page)[1])["island"] == "</script><b>"
+
+
+def test_the_reader_is_a_short_label_and_not_a_full_name():
+    import argparse
+    assert m3_recheck.reader_label("B") == "B"
+    for name in ("Ana Perez", "", "a" * 21, "../B"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            m3_recheck.reader_label(name)
+
+
+def test_another_sample_does_not_take_the_place_of_one_that_was_answered(toy, tmp_path):
+    write_sample(toy.processed / "m3_30m", SECOND)
+    labels = write_labels(tmp_path / "labels.json", {i: ("not", "built") for i in SECOND})
+    toy.run("m3_recheck.py", "--labels", labels)
+    files = {p: p.read_bytes() for p in (toy.processed / "m3_30m_recheck").iterdir()}
+    with pytest.raises(SystemExit, match="holds another sample"):
+        toy.run("m3_recheck.py", "--labels", labels, "--strata", "not_built")
+    assert {p: p.read_bytes() for p in files} == files
+    toy.run("m3_recheck.py", "--labels", labels)                                       # the same one again is fine
+
+
 @pytest.fixture
 def compared(toy, tmp_path):
     """Compare two readings: {id: (first answer, second answer)}."""
@@ -293,7 +342,10 @@ def test_the_sheet_hides_the_answers_and_colours_them_by_the_claim(toy, tmp_path
     labels, out = write_labels(tmp_path / "labels.json", answers), tmp_path / "sheet.html"
     said = toy.run("m3_review.py", "--labels", labels, "--out", str(out)).said
     sheet = out.read_text()
-    assert "4 points" in said and ".answer { display:none; }" in sheet
+    assert "4 points" in said
+    # Each answer in a fold of its own, closed, and nothing that opens them all.
+    assert len(re.findall(r'<details class="answer \w*"><summary>Show the answer</summary>', sheet)) == 4
+    assert "<button" not in sheet and "<script" not in sheet and "<details open" not in sheet
     colours = {pid: colour for pid, colour in re.findall(
         r'class="id">(\w+) .*?class="answer (\w*)"', sheet, re.S)}
     assert colours == {"u0": "agree", "u1": "agree", "u2": "disagree", "u3": ""}

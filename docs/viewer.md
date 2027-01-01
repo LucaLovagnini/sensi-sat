@@ -1108,6 +1108,10 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
 
 `viewer/browser/failures.browser.js` tests all of this by blocking files or holding them back.
 
+`viewer/browser/label.browser.js` is not about the map. It tests `viewer/label.html`, the tool with
+which a person judges photographs for the accuracy figures, and the review sheets. Neither is
+published. How to use the tool: `docs/validation.md` §12.
+
 What the tests do not see: a real finger, a real screen reader, and the browser's own bars, which
 take part of a phone's screen.
 

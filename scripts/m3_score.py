@@ -40,11 +40,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Labelling a road or a paved yard as built would score an omission against a map
 # that never claimed them, measuring the definition rather than the accuracy.
 #
-# Partial cover is judged at the CENTRE, because that is the rule the map itself
-# was drawn by: `rasterize(..., all_touched=False)` marks a pixel built when a
-# footprint covers its centre point, not when it merely overlaps the pixel. Scoring
-# by how much of the square is filled would compare against a quantity the map
-# never claimed.
+# The question is whether a building is ANYWHERE in the 30 m square, and the map's claim
+# about a square is made in the same way. The first run, on single 10 m pixels, was judged
+# at the pixel's centre, which is how the map decides one pixel: docs/validation.md, section 9.
 def reference_class(l2015: str, l2024: str) -> str | None:
     if l2015 == "unsure" or l2024 == "unsure" or not l2015 or not l2024:
         return None                       # excluded, and reported separately

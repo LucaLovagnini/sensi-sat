@@ -264,7 +264,8 @@ a tool shed or a ruin can satisfy the first and never appear in the second, so a
 building register can be a floor on rural building presence. That remains plausible,
 and the dataset roster says so qualitatively. This sample no longer establishes it.
 **Next:** re-judge the `not_built` and `built_before_2015` strata blind, by a second
-reader, once the labelling tool's auto-advance is fixed (issue #7), and re-score.
+reader, and re-score. The labelling tool's auto-advance, which this waited for, was fixed on
+2027-01-01 (issue #7); §12 says how a second reader starts.
 
 ---
 
@@ -376,6 +377,15 @@ and 67.1 % holding a building (§7).
 The 10 m run put the empty share at 42.5 %; at 30 m it is 28.2 %. Both are large.
 The difference is the boundary problem — at 10 m an undated pixel beside a building
 often read as empty.
+
+*What the script reads, 2027-01-01 (issue #7).* `scripts/m3_diagnose.py` looked only at the
+10 m pixel in the middle of each square, also for the 30 m run, where the question is
+"anywhere in the square". No published figure rests on that. The ones below are of the 10 m run,
+where the pixel is the square, and the distances of §4, which were of the 30 m run, are
+withdrawn. With `--unit-px 3` the script now reads the whole square; without it, it still reads
+the middle, which is how to repeat the runs of September. Repeated on 2027-01-01, the run below
+gives 91 % and 0 % where it gave 91 % and 3 %: the Copernicus layer has been drawn again since
+then (issue #69).
 
 **An independent product agreed, in the 10 m run where it was tested.** Copernicus
 Imperviousness — different sensors, different method, never shown to the
@@ -805,3 +815,86 @@ which. And what §10 forbids stays forbidden.
 
 Reproduce with `python scripts/m3_rescore.py`, or the arithmetic alone, without the
 layers, with `--from-counts`.
+
+---
+
+## 12. How a second person judges squares
+<!-- figures: scripts/m3_recheck.py; docs/figures/data/m3_labels_30m.json; viewer/label.js; measured:IGN's GetFeatureInfo answer for one sampled square on each of the eight islands, 2027-01-01 (issue #7) @ 2027-01-01 -->
+
+For issue #24, and for any later reading by somebody else. The second person, the *reader*,
+gets one file, opens it in a browser and looks at photographs. They need neither this project
+nor Python, and **should not see this document, the repository or the map first**: here they
+would find what the first reader answered and which answers are in doubt.
+
+**The owner prepares the file.** It can only be made where `data/processed/m3_30m` is, the
+sample drawn in September 2026, which is not in git:
+
+```bash
+python scripts/m3_recheck.py --labels docs/figures/data/m3_labels_30m.json \
+    --strata not_built built_before_2015 --reader B
+```
+
+It writes `data/interim/judge-B.html`, which git leaves alone, with 683 squares, shuffled: the
+569 that the map called empty and the 114 that it said hold a building of before 2015. Inside are
+the places of the squares and the labelling tool. What the map says and what the first reader
+answered are not in it. `B` stands for the reader: a letter, and never a name, because it goes
+into a file that is published.
+
+**Then send the file with this text,** and nothing about results, nor how many squares hold a
+building. The second pass of §7 was spoiled by exactly that.
+
+> You will look at 683 small pieces of land in the Canary Islands. For each one you see two
+> aerial photographs, one from 2015 and a recent one, with a white square in the middle. For
+> each photograph, answer: is there a building anywhere inside the square?
+>
+> 1. Save the file on a computer, in a place where it can stay, and open it with Chrome or
+>    Firefox. You need the internet, because the photographs come from the Spanish mapping agency.
+> 2. Read the rules under the photographs once. They say what counts as a building.
+> 3. Answer with the mouse or the keyboard: 1, 2, 3 for the photograph of 2015 (building, no
+>    building, unsure) and Q, W, E for the recent one. The buttons work once both photographs
+>    are there. After both answers the next square comes by itself.
+> 4. If you really cannot tell, choose "Unsure". It is a good answer. A guess is not.
+> 5. To correct an answer, press "Back".
+> 6. Stop when you like. At the end of each sitting press "Download answers" and keep the file.
+>    To go on, open the same file in the same browser: it starts where you stopped. Do not use
+>    a private window, which forgets everything.
+> 7. When the page says that all squares have both answers, press "Download answers" and send
+>    me `m3-labels-B.json`.
+>
+> Please do not look for the places on other maps, or at sensisat.org, until you have finished.
+
+**How long it takes.** Nobody has measured it. At 5 to 10 seconds a square, which is a guess,
+683 squares take 683 × 5 = 3,415 to 683 × 10 = 6,830 seconds: 57 to 114 minutes.
+
+**When the answers come back,** keep them in a file of their own, for example
+`docs/figures/data/m3_labels_30m_B.json`, with a line in `manifest.json` there. The files of the
+first reader are evidence and do not change. Then:
+
+```bash
+# where the two readers agree
+python scripts/m3_recheck.py --compare --sample m3_30m \
+    --pass1 docs/figures/data/m3_labels_30m.json --pass2 docs/figures/data/m3_labels_30m_B.json
+# the accuracy of the two classes, from the second reader alone
+python scripts/m3_score.py --labels docs/figures/data/m3_labels_30m_B.json \
+    --claims data/processed/m3_30m/map_claims.json
+```
+
+The accuracy of the two classes can be read from the second command. **The areas and the
+producer's accuracies cannot:** they need all four classes, and this reader judged two. Which
+answers count where the two readers differ has to be decided, and written here, *before* the
+answers are opened (issue #24).
+
+**The date of each photograph.** Each answer now carries when its photograph was taken, as IGN
+gives it for the middle of the square: `imagery_2015` is a year, and `imagery_2024` a month, such
+as `2024-03`. `unknown` means that IGN gave no date, or two. `null` means that nobody
+asked, which is so for every answer of September 2026: for those, "2024" is the year IGN gives
+the flight, and was not checked square by square. Asked on 2027-01-01 for one square on each
+island, IGN gave months from March to August 2024. The recent photographs are replaced when a
+new flight arrives. If `imagery_2024` shows a later year, the question is no longer "by 2024":
+stop, and decide what to do with those squares.
+
+**What keeps an answer with its square** (issue #7). The buttons and keys do nothing until both
+photographs of a square have been on screen for half a second (0.5 s). The old photographs go
+when the next square is called. The step to the next square happens only from the square that was
+answered. A key that is held down counts once. `viewer/browser/label.browser.js` tests each of
+these in a real browser.

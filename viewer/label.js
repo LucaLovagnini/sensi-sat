@@ -1,21 +1,32 @@
 /**
- * The interpreter's tool for the accuracy assessment (M3).
+ * The interpreter's tool for the accuracy assessment (M3). The interpreter is the person who
+ * looks at the photographs. How to start it: docs/validation.md, section 12.
  *
- * The whole point of this exercise is that the judgement is INDEPENDENT of the
- * map, so nothing here reveals what the map claims. The sample file carries only
- * a location; the map's own answer sits in a separate file the scorer reads later.
- * The points arrive shuffled, so the strata are not labelled in blocks either —
- * seeing thirty "new built" points in a row would tell you what they were.
+ * The whole point of this exercise is that the judgement is INDEPENDENT of the map, so nothing
+ * here reveals what the map claims. The sample file carries only a location; the map's own
+ * answer sits in a separate file the scorer reads later. The points arrive shuffled, so the
+ * strata are not labelled in blocks either: seeing thirty "new built" points in a row would
+ * tell you what they were. Nor does it show what another reader answered: `reader` below.
  *
- * Imagery is fetched per point from the IGN PNOA historical WMS, one chip per
- * date. 100 m across, so the 10 m cell under judgement is a tenth of the frame:
- * big enough to read, small enough to keep its surroundings in view.
+ * Two rules keep an answer with the square it is about (issue #7):
+ *   - it counts only while both photographs of that square are on screen. Until then the last
+ *     square's photographs are gone and the buttons do nothing;
+ *   - whatever happens later (the step to the next square, the date of a photograph) belongs to
+ *     one visit to one square, and does nothing once another visit has begun.
+ *
+ * The photographs come from IGN, the national mapping agency: its PNOA flights, one picture per
+ * date, over WMS, a web service that draws the piece of map it is asked for.
  */
 
 const WMS_HISTORIC = 'https://www.ign.es/wms/pnoa-historico';
 const WMS_CURRENT = 'https://www.ign.es/wms-inspire/pnoa-ma';
-const CHIP_M = 150;          // metres across the chip (30 m cell = 20 % of it)
+const CHIP_M = 150;          // metres across the picture (the 30 m square is 20 % of it)
 const CHIP_PX = 640;
+/** How long both photographs must have been on screen before an answer counts. Nobody can look at
+ *  two in less: a key pressed sooner was meant for the square before. */
+const LOOK_MS = 500;
+/** From the second answer to the next square, so that the answer is seen. */
+const ADVANCE_MS = 180;
 
 /**
  * The two dates judged, and where each one's imagery comes from.
@@ -30,14 +41,24 @@ const CHIP_PX = 640;
  * shift of two whole cells would mean judging different ground in each image, so
  * the recent date is taken from the current mosaic, which agrees with all the
  * historical years.
+ *
+ * `info` is the layer that says when the picture at a place was taken. The mosaic is replaced
+ * when new flights arrive, so "2024" is the name of the answer and not a fact about the
+ * photograph: the date is asked for at each square and recorded beside the answer.
  */
 const DATES = [
-  {label: '2015', url: WMS_HISTORIC, layer: 'PNOA2015'},
-  {label: '2024', url: WMS_CURRENT, layer: 'OI.OrthoimageCoverage'},
+  {label: '2015', url: WMS_HISTORIC, layer: 'PNOA2015', info: 'PNOA2015'},
+  {label: '2024', url: WMS_CURRENT, layer: 'OI.OrthoimageCoverage', info: 'OI.MosaicElement'},
 ];
-const YEARS = DATES.map((d) => d.label);
+const UNKNOWN = 'unknown';   // asked for the date, and got none. A record without any is older than the question
 
-const state = { points: [], i: 0, labels: {}, island: '', sampleId: '' };
+const state = {points: [], i: 0, labels: {}, island: '', store: '', reader: null};
+/** The visit to the square on screen: {id, lon, lat, shown, ready, taken, judged}. */
+let visit = null;
+
+const el = (id) => document.getElementById(id);
+
+/* ------------------------------------------------------------------ the answers */
 
 /**
  * Labels are stored per sample, not globally.
@@ -48,19 +69,20 @@ const state = { points: [], i: 0, labels: {}, island: '', sampleId: '' };
  * answers that belong to points which no longer exist, which is exactly what
  * happened when the sampler was fixed mid-session: the progress bar read 5/12
  * while every point on screen was unanswered.
+ *
+ * And per reader, when the page is opened with one: a second person on the same computer
+ * starts empty and never sees what the first answered.
  */
-function sampleFingerprint(points) {
+function storeName(points, reader) {
   const joined = points.map((p) => p.id).join(',');
   let h = 0;
   for (let i = 0; i < joined.length; i++) h = (Math.imul(31, h) + joined.charCodeAt(i)) | 0;
-  return `sensisat-m3-${points.length}-${(h >>> 0).toString(36)}`;
+  return `sensisat-m3-${points.length}-${(h >>> 0).toString(36)}${reader ? `-${reader}` : ''}`;
 }
 
-/** Has this point been judged on both dates? */
-const isDone = (id) => {
-  const l = state.labels[id];
-  return Boolean(l && l['2015'] && l['2024']);
-};
+const isComplete = (label) => Boolean(label && label['2015'] && label['2024']);
+const isDone = (id) => isComplete(state.labels[id]);
+const labelOf = (id) => state.labels[id] || (state.labels[id] = {});
 
 /** The first point still needing an answer — where a returning interpreter belongs. */
 function firstUnanswered() {
@@ -68,43 +90,122 @@ function firstUnanswered() {
   return i === -1 ? state.points.length - 1 : i;
 }
 
-const el = (id) => document.getElementById(id);
-const metresToDegrees = (m, lat) => ({
-  lat: m / 111_132,
-  lon: m / (111_320 * Math.cos(lat * Math.PI / 180)),
-});
-
-function chipUrl(lon, lat, date) {
-  const d = metresToDegrees(CHIP_M / 2, lat);
-  // WMS 1.3.0 with EPSG:4326 takes the bbox as lat,lon — getting this the usual
-  // way round silently returns imagery of somewhere else entirely.
-  const bbox = [lat - d.lat, lon - d.lon, lat + d.lat, lon + d.lon].join(',');
-  return `${date.url}?service=WMS&version=1.3.0&request=GetMap&layers=${date.layer}`
-       + `&styles=&crs=EPSG:4326&bbox=${bbox}&width=${CHIP_PX}&height=${CHIP_PX}`
-       + `&format=image/jpeg`;
+function save() {
+  try {
+    localStorage.setItem(state.store, JSON.stringify(state.labels));
+    el('lost').textContent = '';
+  } catch {
+    el('lost').textContent = 'This browser does not keep your answers. Download them before you close the page.';
+  }
 }
 
-function render() {
-  const p = state.points[state.i];
-  if (!p) return;
-  el('img2015').src = chipUrl(p.lon, p.lat, DATES[0]);
-  el('img2024').src = chipUrl(p.lon, p.lat, DATES[1]);
+/* --------------------------------------------------------------- the photographs */
 
-  const label = state.labels[p.id] || {};
+function wms(place, date, request) {
+  const lat = CHIP_M / 2 / 111_132, lon = CHIP_M / 2 / (111_320 * Math.cos(place.lat * Math.PI / 180));
+  // WMS 1.3.0 with EPSG:4326 takes the bbox as lat,lon — getting this the usual
+  // way round silently returns imagery of somewhere else entirely.
+  const bbox = [place.lat - lat, place.lon - lon, place.lat + lat, place.lon + lon].join(',');
+  return `${date.url}?service=WMS&version=1.3.0&${request}&styles=&crs=EPSG:4326&bbox=${bbox}`
+       + `&width=${CHIP_PX}&height=${CHIP_PX}&format=image/jpeg`;
+}
+const photoUrl = (place, date) => wms(place, date, `request=GetMap&layers=${date.layer}`);
+const dateUrl = (place, date) => wms(place, date, `request=GetFeatureInfo&layers=${date.info}&query_layers=${date.info}`
+  + `&i=${CHIP_PX / 2}&j=${CHIP_PX / 2}&info_format=text/plain`);
+
+/** Two frames: the browser has then drawn what was put on the page. None comes in a hidden tab. */
+const drawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function showPhoto(mine, date) {
+  const place = el(`photo${date.label}`);
+  place.textContent = 'Loading…';
+  const img = new Image();
+  img.alt = `aerial photograph, ${date.label === '2015' ? '2015' : 'recent'}`;
+  img.src = photoUrl(mine, date);
+  try {
+    await img.decode();
+  } catch {
+    if (mine !== visit) return;
+    const again = document.createElement('button');
+    again.textContent = 'Try again';
+    again.onclick = () => showPhoto(mine, date);
+    place.replaceChildren('This photograph did not load.', again);
+    return;
+  }
+  if (mine !== visit) return;
+  place.replaceChildren(img);
+  await drawn();
+  mine.shown.add(date.label);
+  if (mine.shown.size < DATES.length) return;
+  await pause(LOOK_MS);
+  if (mine !== visit) return;
+  mine.ready = true;
+  refresh();
+  // The next square's photographs, so that they are there when it comes.
+  const next = state.points[state.i + 1];
+  if (next) for (const d of DATES) new Image().src = photoUrl(next, d);
+}
+
+/**
+ * When the photograph was taken, as IGN gives it for the middle of the square: a month for the
+ * recent mosaic ("2024-03") and the year for 2015. No answer, or two different ones: unknown.
+ */
+async function askDate(mine, date) {
+  let taken = UNKNOWN;
+  try {
+    const answer = await fetch(dateUrl(mine, date), {signal: AbortSignal.timeout(20_000)});
+    const found = new Set([...(await answer.text()).matchAll(/^\s*fecha = '(\d{4}(?:-\d{2})?)'/gim)].map((m) => m[1]));
+    if (answer.ok && found.size === 1) [taken] = found;
+  } catch { /* unknown */ }
+  mine.taken[date.label] = taken;
+  // An answer given while the question was open. By its id: another square may be on screen now.
+  // Only into an open place: a later visit may have answered again, and know the date.
+  const imagery = state.labels[mine.id]?.imagery;
+  if (mine.judged.has(date.label) && imagery[date.label] === UNKNOWN) {
+    imagery[date.label] = taken;
+    save();
+  }
+  if (mine === visit) refresh();
+}
+
+/* -------------------------------------------------------------- one square at a time */
+
+let advance = 0;             // the timer of the step to the next square
+
+function goTo(i) {
+  clearTimeout(advance);
+  state.i = Math.max(0, Math.min(i, state.points.length - 1));
+  const p = state.points[state.i];
+  visit = {...p, shown: new Set(), ready: false, taken: {}, judged: new Set()};
+  el('note').value = state.labels[p.id]?.note || '';
+  el('sub').textContent = `${state.island} · ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}${state.reader ? ` · reader ${state.reader}` : ''}`;
+  refresh();
+  for (const date of DATES) { showPhoto(visit, date); askDate(visit, date); }
+}
+
+/** Everything on the page but the photographs and the note. */
+function refresh() {
+  const label = state.labels[visit.id] || {};
   document.querySelectorAll('.answer').forEach((row) => {
-    const year = row.dataset.year;
     row.querySelectorAll('button').forEach((b) => {
-      b.classList.toggle('on', label[year] === b.dataset.v);
+      const on = label[row.dataset.year] === b.dataset.v;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+      b.disabled = !visit.ready;
     });
   });
-  el('note').value = label.note || '';
+  for (const {label: year} of DATES) {
+    const taken = visit.taken[year];
+    el(`taken${year}`).textContent = !taken ? '' : taken === UNKNOWN ? 'date not known' : `photographed ${taken}`;
+  }
   el('flag').innerHTML = flagFor(label);
-
-  const done = state.points.filter((q) => isDone(q.id)).length;
-  const already = isDone(p.id) ? ' · already answered' : '';
-  el('count').textContent = `${done} / ${state.points.length} complete · point ${state.i + 1}${already}`;
-  el('fill').style.width = `${100 * done / state.points.length}%`;
-  el('sub').textContent = `${state.island} · ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
+  const done = state.points.filter((p) => isDone(p.id)).length, all = state.points.length;
+  el('state').textContent = !visit.ready ? 'You can answer once both photographs are on screen.'
+    : done === all ? `All ${all} squares have both answers. Download the answers.`
+    : isComplete(label) ? 'You have answered this square. You can still change it.' : '';
+  el('count').textContent = `${done} of ${all} done · square ${state.i + 1}`;
+  el('fill').style.width = `${100 * done / all}%`;
 }
 
 /**
@@ -125,33 +226,36 @@ function render() {
  */
 function flagFor(label) {
   if (label['2015'] === 'built' && label['2024'] === 'not') {
-    return 'You have marked this as <strong>demolished between 2015 and 2024</strong>. '
-         + 'That is rare — real loss runs at about 0.02–0.05 % a year — and the map '
-         + 'being checked cannot report it at all, so a genuine one is a real finding. '
-         + 'If that is what you see, add a note and press Next. If it was a slip, just '
-         + 'answer again.';
+    return 'You have answered that a building was there in 2015 and is <strong>gone now</strong>. '
+         + 'That happens, but it is rare. If it is what you see, write a note and press Next. '
+         + 'If it was a slip, answer again.';
   }
   return '';
 }
 
 function setAnswer(year, value) {
-  const p = state.points[state.i];
-  const label = state.labels[p.id] || (state.labels[p.id] = {});
+  if (!visit?.ready) return;
+  clearTimeout(advance);
+  const label = labelOf(visit.id);
   // Whether this point was already finished BEFORE this click. Correcting a past
   // answer must not move the page: going back to fix two dates on one point, only
   // to be thrown forward after the first click, loses the second correction.
-  const wasComplete = Boolean(label['2015'] && label['2024']);
+  const wasComplete = isComplete(label);
   label[year] = value;
-  label.note = el('note').value || undefined;
+  // The date of the photograph that was judged. An answer from before this was recorded keeps none.
+  visit.judged.add(year);
+  label.imagery = {...label.imagery, [year]: visit.taken[year] ?? UNKNOWN};
   // When this point was first judged. Recorded so the published effort figure is a
   // measurement rather than the plan's estimate; the scorer ignores it entirely.
   label.t = label.t || Date.now();
   save();
-  render();
+  refresh();
   // Advance only when both dates are answered, so an accidental click does not
   // skip past a point that is still half judged — and never advance automatically
   // out of a flagged pair, so its banner is actually read.
-  if (!wasComplete && label['2015'] && label['2024'] && !flagFor(label)) setTimeout(next, 180);
+  if (wasComplete || !isComplete(label) || flagFor(label)) return;
+  const mine = visit;
+  advance = setTimeout(() => { if (mine === visit) next(); }, ADVANCE_MS);
 }
 
 /**
@@ -163,63 +267,91 @@ function setAnswer(year, value) {
  * sitting is a different intention from stepping, so it gets its own control —
  * `resume`, which is also what the tool does on load.
  */
-const next = () => { if (state.i < state.points.length - 1) { state.i++; render(); } };
-const back = () => { if (state.i > 0) { state.i--; render(); } };
-const resume = () => { state.i = firstUnanswered(); render(); };
+const next = () => { if (state.i < state.points.length - 1) goTo(state.i + 1); };
+const back = () => { if (state.i > 0) goTo(state.i - 1); };
+const resume = () => goTo(firstUnanswered());
 
-const KEY = {'1': ['2015','built'], '2': ['2015','not'], '3': ['2015','unsure'],
-             'q': ['2024','built'], 'w': ['2024','not'], 'e': ['2024','unsure']};
-
-function save() {
-  try { localStorage.setItem(state.sampleId, JSON.stringify(state.labels)); } catch {}
-}
+const KEY = {'1': ['2015', 'built'], '2': ['2015', 'not'], '3': ['2015', 'unsure'],
+             'q': ['2024', 'built'], 'w': ['2024', 'not'], 'e': ['2024', 'unsure']};
 
 function download() {
-  const rows = state.points.map((p) => ({
-    id: p.id, lon: p.lon, lat: p.lat,
-    label_2015: state.labels[p.id]?.['2015'] ?? null,
-    label_2024: state.labels[p.id]?.['2024'] ?? null,
-    note: state.labels[p.id]?.note ?? null,
-    t: state.labels[p.id]?.t ?? null,
-  }));
+  const rows = state.points.map((p) => {
+    const label = state.labels[p.id];
+    return {
+      id: p.id, lon: p.lon, lat: p.lat,
+      label_2015: label?.['2015'] ?? null,
+      label_2024: label?.['2024'] ?? null,
+      // When each photograph was taken; "unknown" when IGN did not say, null when nobody asked.
+      imagery_2015: label?.imagery?.['2015'] ?? null,
+      imagery_2024: label?.imagery?.['2024'] ?? null,
+      note: label?.note ?? null,
+      t: label?.t ?? null,
+    };
+  });
   const blob = new Blob([JSON.stringify({island: state.island, labelled: new Date().toISOString(),
+                                         interpreter: state.reader,
                                          interpreter_saw_the_map: false, labels: rows}, null, 1)],
                         {type: 'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'm3-labels.json';
+  a.download = state.reader ? `m3-labels-${state.reader}.json` : 'm3-labels.json';
   a.click();
 }
 
-(async () => {
-  // ?sample=m3_demo loads the twelve-point trial; the default is the real sample.
-  const which = new URLSearchParams(location.search).get('sample') || 'm3';
-  const sample = await (await fetch(`../data/processed/${which}/points.json`)).json();
-  state.points = sample.points;
-  state.island = sample.island;
-  state.sampleId = sampleFingerprint(sample.points);
-  try { state.labels = JSON.parse(localStorage.getItem(state.sampleId) || '{}'); } catch {}
-  state.i = firstUnanswered();   // resume where the last sitting stopped
+/* ------------------------------------------------------------------------ the start */
 
-  document.querySelectorAll('.answer button').forEach((b) => {
-    b.onclick = () => setAnswer(b.closest('.answer').dataset.year, b.dataset.v);
-  });
-  el('back').onclick = back;
-  el('skip').onclick = next;
-  el('next').onclick = next;
-  el('resume').onclick = resume;
-  el('save').onclick = download;
-  el('note').onchange = () => { const p = state.points[state.i];
-    (state.labels[p.id] || (state.labels[p.id] = {})).note = el('note').value || undefined; save(); };
+/** The sample and the reader. A page made by `m3_recheck.py --reader` holds both (window.M3);
+ *  otherwise they are in the address: ?sample=m3_demo loads the twelve-point trial. */
+async function readSample() {
+  const asked = new URLSearchParams(location.search);
+  const reader = window.M3?.reader ?? asked.get('reader');
+  if (reader !== null && !/^[\w-]{1,20}$/.test(reader)) throw new Error('the reader must be 1 to 20 letters, digits, - or _');
+  if (window.M3) return {...window.M3, reader};
+  const path = `../data/processed/${asked.get('sample') || 'm3'}/points.json`;
+  const answer = await fetch(path);
+  if (!answer.ok) throw new Error(`${path} was not found (${answer.status})`);
+  return {...await answer.json(), reader};
+}
 
-  addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
-    const k = KEY[e.key.toLowerCase()];
-    if (k) { e.preventDefault(); setAnswer(k[0], k[1]); }
-    else if (e.key === 'ArrowRight') next();
-    else if (e.key === 'ArrowLeft') back();
-    else if (e.key === 'r' || e.key === 'R') resume();
-  });
+async function begin() {
+  el('problem').hidden = true;
+  try {
+    const sample = await readSample();
+    if (!sample.points?.length) throw new Error('the file holds no squares');
+    const store = storeName(sample.points, sample.reader);
+    // Read here, inside: answers that cannot be read must stop the page, or the next one writes over them.
+    const labels = JSON.parse(localStorage.getItem(store)) ?? {};
+    Object.assign(state, {points: sample.points, island: sample.island, reader: sample.reader, store, labels});
+  } catch (error) {
+    el('sub').textContent = '';
+    el('problem-text').textContent = `The squares could not be loaded: ${error.message}. Your earlier answers are not touched.`;
+    el('problem').hidden = false;
+    return;
+  }
+  el('work').hidden = false;
+  resume();                  // where the last sitting stopped
+}
 
-  render();
-})();
+document.querySelectorAll('.answer button').forEach((b) => {
+  b.onclick = () => setAnswer(b.closest('.answer').dataset.year, b.dataset.v);
+});
+el('again').onclick = begin;
+el('back').onclick = back;
+el('next').onclick = next;
+el('resume').onclick = resume;
+el('save').onclick = download;
+// Each letter is kept as it is typed, for the square on screen, which then stays.
+el('note').oninput = () => { clearTimeout(advance); labelOf(visit.id).note = el('note').value || undefined; save(); };
+el('note').onfocus = () => clearTimeout(advance);
+
+addEventListener('keydown', (e) => {
+  // A key that is held down repeats itself, into the next square. Ctrl and Cmd are the browser's.
+  if (!visit || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
+  const k = KEY[e.key.toLowerCase()];
+  if (k) { e.preventDefault(); setAnswer(k[0], k[1]); }
+  else if (e.key === 'ArrowRight') next();
+  else if (e.key === 'ArrowLeft') back();
+  else if (e.key.toLowerCase() === 'r') resume();
+});
+
+begin();

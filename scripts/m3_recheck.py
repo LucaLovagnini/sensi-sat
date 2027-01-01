@@ -1,4 +1,4 @@
-"""A blind second pass over whole strata, to measure the interpreter against himself.
+"""A blind second pass over whole strata, by the same interpreter or by a second one.
 
 Why whole strata and not just the disagreements. Showing someone only the points a
 map disputed, while telling them these are the disputed ones, finds errors in one
@@ -23,9 +23,18 @@ The output is an ordinary sample directory, so the normal tool labels it:
 Labels are keyed by a fingerprint of the point list, so the recheck starts empty
 rather than inheriting the first pass -- which is the point.
 
-Afterwards:
+For a second person, `--reader B` writes the whole tool as one file instead, `judge-B.html`, to
+send to them: it opens with a double click, and holds the places of the squares and nothing
+else, neither what the map says nor what anybody answered. docs/validation.md, section 12:
 
-    python scripts/m3_recheck.py --compare --pass1 <first.json> --pass2 <second.json>
+    python scripts/m3_recheck.py --labels docs/figures/data/m3_labels_30m.json \\
+        --strata not_built built_before_2015 --reader B
+
+It goes to data/interim and not to data/processed, where every file counts in the published size.
+
+Afterwards (`--sample` names the sample of the first pass, which knows every square's class):
+
+    python scripts/m3_recheck.py --compare --sample m3_30m --pass1 <first.json> --pass2 <second.json>
 """
 
 from __future__ import annotations
@@ -33,6 +42,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -41,12 +51,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from m3_score import claim_holds  # noqa: E402
 
-from sensisat.config import PROCESSED  # noqa: E402
+from sensisat.config import INTERIM, PROCESSED, ROOT  # noqa: E402
 
 
 def judged(rows: dict, pid: str) -> bool:
     r = rows.get(pid)
     return bool(r and (r.get("label_2015") or r.get("label_2024")))
+
+
+def reader_label(text: str) -> str:
+    """A letter or a short word for who judges, never a name: it goes into a file that is published."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,20}", text):
+        raise argparse.ArgumentTypeError("1 to 20 letters, digits, - or _")
+    return text
+
+
+def one_file(sample: dict, reader: str) -> str:
+    """The labelling tool as a single page with its squares inside, for somebody without the project."""
+    page, style, script = ((ROOT / "viewer" / f"label.{kind}").read_text() for kind in ("html", "css", "js"))
+    # Only the places. "</" would end the script early, so it is written in another way.
+    squares = json.dumps({"reader": reader, "island": sample.get("island", ""),
+                          "points": [{k: p[k] for k in ("id", "lon", "lat")} for p in sample["points"]]}).replace("</", "<\\/")
+    for tag, inside in (('<link rel="stylesheet" href="label.css">', f"<style>\n{style}</style>"),
+                        ('<script src="label.js"></script>', f"<script>window.M3 = {squares};</script>\n<script>\n{script}</script>")):
+        if page.count(tag) != 1:
+            raise SystemExit(f"viewer/label.html does not hold {tag} once")
+        page = page.replace(tag, inside)
+    return page
 
 
 def build(args) -> None:
@@ -59,21 +90,33 @@ def build(args) -> None:
             if c["stratum"] in args.strata and judged(rows, c["id"])]
     random.Random(args.seed).shuffle(keep)
 
-    out = PROCESSED / args.out
-    out.mkdir(parents=True, exist_ok=True)
     head = json.loads((src / "points.json").read_text())
-    (out / "points.json").write_text(json.dumps(
-        {**{k: v for k, v in head.items() if k != "points"},
-         "points": [pts[c["id"]] for c in keep]}, indent=1))
-    (out / "map_claims.json").write_text(json.dumps(
-        {**{k: v for k, v in doc.items() if k != "claims"}, "claims": keep}, indent=1))
+    sample = {**{k: v for k, v in head.items() if k != "points"}, "points": [pts[c["id"]] for c in keep]}
+    out = (args.file or INTERIM / f"judge-{args.reader}.html") if args.reader else PROCESSED / args.out
+    if not args.reader:
+        write_sample(out, sample, {**{k: v for k, v in doc.items() if k != "claims"}, "claims": keep})
 
     from collections import Counter
     print(f"{len(keep)} points -> {out}")
     for s, n in Counter(c["stratum"] for c in keep).most_common():
         print(f"   {s:22s} {n:4d}")
+    if args.reader:
+        out.write_text(one_file(sample, args.reader))
+        print("\nSend this file to the reader, who opens it in a browser. It holds no class and no answer.")
+        return
     print(f"\nOpen /viewer/label.html?sample={args.out}")
     print("Shuffled, unmarked, and the store starts empty — judge them as if new.")
+
+
+def write_sample(out: Path, sample: dict, claims: dict) -> None:
+    """A folder that the labelling tool opens, and the answer key beside it."""
+    # Answers were given about the sample that is there. Another one never takes its place.
+    there = out / "points.json"
+    if there.exists() and json.loads(there.read_text())["points"] != sample["points"]:
+        raise SystemExit(f"{out} holds another sample. Nothing was written: give another --out")
+    out.mkdir(parents=True, exist_ok=True)
+    there.write_text(json.dumps(sample, indent=1))
+    (out / "map_claims.json").write_text(json.dumps(claims, indent=1))
 
 
 def compare(args) -> None:
@@ -142,6 +185,9 @@ def main() -> None:
     ap.add_argument("--labels", help="the first pass, to know which points were judged")
     ap.add_argument("--strata", nargs="+", default=["new_2015_2024", "undated"])
     ap.add_argument("--out", default="m3_30m_recheck")
+    ap.add_argument("--reader", type=reader_label,
+                    help="a letter for a second person: write the tool as one file to send to them")
+    ap.add_argument("--file", type=Path, help="with --reader: where to write it (default: data/interim/judge-<reader>.html)")
     ap.add_argument("--seed", type=int, default=31)
     ap.add_argument("--compare", action="store_true")
     ap.add_argument("--pass1")
