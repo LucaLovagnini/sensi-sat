@@ -66,7 +66,7 @@ RUNTIME_INDEX = PROCESSED / "index.json"
 
 LOCAL_BUILD = "needs the local build (data/processed rasters are not in git)"
 NOT_PUBLISHED = "needs data/processed/index.json: run scripts/publish.py after scripts/build.py"
-NO_MANIFEST = "no download manifest with cadastre files in this clone"  # tests/test_catalog.py, test_list_downloads.py
+NO_MANIFEST = "no download manifest with cadastre files in this clone"  # tests/test_catalog.py
 
 MARKERS = {
     "needs_rasters": f"reads untracked files under data/processed; skips with {LOCAL_BUILD!r}",
@@ -91,13 +91,12 @@ ALLOWED_IN_CI = {
         "rasters, their pixel size and bands, the pixel codes the page explains, the STAC items, index.json, and "
         "that the tracked sizes.json still describes them), which only changes when someone rebuilds, on a machine that "
         "holds the build, where they run.")),
-    NO_MANIFEST: Allowed(2, (
+    NO_MANIFEST: Allowed(1, (
         "data/raw/manifest.json is the local record of every file ever downloaded, and "
         "it is not committed. One half of the access-date check compares the cadastre's "
         "declared read date with it, so it can only run on a machine that fetched the "
         "cadastre. The other half, the published surfaces against that declared date, "
-        "reads tracked files and runs everywhere. The same for docs/figures/data/downloads.csv: "
-        "one test compares it with the files that are here, and another with what the code says.")),
+        "reads tracked files and runs everywhere.")),
 }
 
 #: Expected failures (xfail) a CI run accepts, in the same form. None today: an

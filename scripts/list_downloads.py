@@ -28,8 +28,10 @@ address. Added are the files that no code downloaded: the archives that come fro
 and the answers of OpenStreetMap. Their address is the page that they come from, and their date is
 the one of the file on disk, which is what `date_from` says.
 
-`tests/test_list_downloads.py` compares the listed files that are here with the list, so
-`scripts/publish.py` does too, and the list with what the code says that the build reads.
+`scripts/publish.py` makes the same comparison before it assembles the data, and refuses if a listed
+file has another content. The tests do not: OpenStreetMap and the cadastre change, so the files of
+somebody who downloads them today are others, and nothing is wrong with their copy of the code. The tests look only if
+everything that the code says the build reads is listed.
 """
 
 from __future__ import annotations
@@ -136,9 +138,27 @@ def line(name: str, address: str, entry: dict | None) -> dict:
             "address": address, "same_file_again": again}
 
 
-def changed(rows: dict[str, dict]) -> list[str]:
-    """The listed files that are here with another content."""
-    return [name for name, row in rows.items() if _path(name).exists() and download._sha256(_path(name)) != row["sha256"]]
+def compare(rows: dict[str, dict], files: dict[str, dict], replacing: tuple[str, ...] = ()) -> bool:
+    """Has every listed file that is here the listed content? Says what to do if one has not, and
+    which files are not listed. A source in `replacing` may be another one."""
+    absent = [name for name in rows if not _path(name).exists()]
+    other = [name for name, row in rows.items() if name not in absent and folder_of(name) not in replacing
+             and download._sha256(_path(name)) != row["sha256"]]
+    unknown = sorted(p.name for p in config.RAW.iterdir() if p.is_dir() and p.name not in SOURCES)
+    if unknown:
+        print("  Folders of data/raw that scripts/list_downloads.py does not know. Of them it lists only what a program "
+              f"downloaded: {', '.join(unknown)}")
+    if absent:
+        print(f"  {len(absent)} of the {len(rows)} listed files are not here. They stay in the list")
+    if new := [name for name in files if name not in rows]:
+        print("  Not in the list yet (python scripts/list_downloads.py adds them):", *(f"    {name}" for name in new), sep="\n")
+    if other:
+        print("  Listed with another content than the files here have:", *(f"    {name}" for name in other),
+              "  If a file is damaged, put the right one back. If this is another edition, and the maps are made from it:",
+              f"    python scripts/list_downloads.py --replace {' '.join(sorted({folder_of(n) for n in other}))}", sep="\n")
+        return False
+    print(f"  {len(rows) - len(absent)} listed files are here, with the listed content")
+    return True
 
 
 def main() -> int:
@@ -149,24 +169,11 @@ def main() -> int:
                       help="write the lines of this source again, from the files that are here")
     args = ap.parse_args()
     rows, files = listed(), here()
-    new = [name for name in files if name not in rows]
-    absent = [name for name in rows if not _path(name).exists()]
-    other = [name for name in changed(rows) if folder_of(name) not in args.replace]
-    unknown = sorted(p.name for p in config.RAW.iterdir() if p.is_dir() and p.name not in SOURCES)
-    if unknown:
-        print(f"  Folders of data/raw that this script does not know, so nothing of them is listed unless a program downloaded it: {', '.join(unknown)}")
-    if absent:
-        print(f"  {len(absent)} of the {len(rows)} listed files are not here. They stay in the list")
-    if other:
-        print("  Listed with another content than the files here have:", *(f"    {name}" for name in other),
-              "  If a file is damaged, put the right one back. If this is a new edition, and the maps are made from it:",
-              f"    python scripts/list_downloads.py --replace {' '.join(sorted({folder_of(n) for n in other}))}", sep="\n")
+    if not compare(rows, files, tuple(args.replace)):
         return 1
     if args.check:
-        if new:
-            print("  Not in the list yet (python scripts/list_downloads.py adds them):", *(f"    {name}" for name in new), sep="\n")
-        print(f"  the {len(rows) - len(absent)} listed files that are here have the listed content")
         return 0
+    new = [name for name in files if name not in rows]
     again = [name for name in files if name in rows and folder_of(name) in args.replace]
     rows |= {name: line(name, **files[name]) for name in new + again}
     with LIST.open("w", newline="") as fh:

@@ -1,4 +1,5 @@
-"""The list of the source files that is in git, against the files and against the code; and the
+"""The list of the source files that is in git, against the code; the script that writes it and compares
+it with the files, on invented ones, because those of another computer can rightly be others; and the
 sample of the accuracy assessment, which is in git for the same reason."""
 
 from __future__ import annotations
@@ -8,11 +9,8 @@ import hashlib
 import json
 import os
 import re
-import warnings
 
 import pytest
-from conftest import NO_MANIFEST
-from toy import more
 
 from sensisat import download
 from sensisat.config import ISLAND_BBOX, ROOT
@@ -27,17 +25,6 @@ SAMPLE = ROOT / "data" / "processed" / "m3_30m"
 def _listed(path=LIST) -> list[dict]:
     with path.open() as fh:
         return list(csv.DictReader(fh))
-
-
-def test_the_listed_files_that_are_here_are_those_files(monkeypatch, capsys):
-    if not any((ROOT / row["file"]).exists() for row in _listed()):
-        pytest.skip(NO_MANIFEST)
-    monkeypatch.setattr("sys.argv", [SCRIPT, "--check"])
-    code = more.load(SCRIPT).main()
-    said = capsys.readouterr().out
-    assert code == 0, said
-    if "Not in the list yet" in said:
-        warnings.warn(said, stacklevel=1)
 
 
 def test_everything_that_the_build_reads_is_listed():
@@ -151,7 +138,7 @@ def test_another_computer_with_the_same_files_on_other_days_and_fewer_of_them(do
     record(downloads, lambda entries: [e.update(downloaded_at="2031-05-05T00:00:00+0000") for e in entries.values()])
     (downloads.raw / "mapa_cultivos" / "lz_shp.zip").unlink()
     said = downloads.run(SCRIPT, "--check").said
-    assert "1 of the 4 listed files are not here" in said and "the 3 listed files that are here" in said
+    assert "1 of the 4 listed files are not here" in said and "3 listed files are here" in said
     downloads.run(SCRIPT)
     assert table(downloads) == before
     (downloads.raw / "manifest.json").unlink()                       # files copied by hand, without the record

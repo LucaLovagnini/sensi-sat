@@ -473,11 +473,13 @@ compare them, does no harm, listed or not.
 It adds what the code's record does not have: the Copernicus orders, CORINE, and the roads and
 outlines of OpenStreetMap. Their date is the one of the file on disk.
 
-Two tests keep the list true. One compares every listed file that is on the computer with its
-listed content, and `scripts/publish.py` runs it too. A file that is not listed gives a warning there and no
-failure. The other needs no downloads, so GitHub runs it: everything that the code says the build
-reads must be listed (each municipality of the cadastre and its reading date, the release of WSF Tracker,
-the crop maps, GHSL, the Copernicus orders, the outlines).
+Two checks keep the list true. `scripts/publish.py` compares every listed file that is on the
+computer before it assembles the data. It refuses if one has another content, and says what to run; a
+file that is not listed is only mentioned. `--pages` does not compare, because it needs no downloads. The
+tests do not either: OpenStreetMap and the cadastre change, so somebody who downloads them today gets
+other files, and that is no fault of the code. What the tests ask, also on GitHub, is that everything
+that the code says the build reads is listed: each municipality of the cadastre and its reading date, the
+release of WSF Tracker, the crop maps, GHSL, the Copernicus orders, the outlines.
 
 The sample of the accuracy assessment, `data/processed/m3_30m/`, is in git since 2027-01-01, where
 the scripts read it. A test compares its places with those of the judgements.
