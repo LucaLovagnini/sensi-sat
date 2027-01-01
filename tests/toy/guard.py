@@ -17,7 +17,7 @@ import os
 import sys
 from contextlib import contextmanager
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import parse_qsl, unquote
 
 _WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 #: For each event, which of its arguments are paths that change, and which is the open folder that a
@@ -30,14 +30,17 @@ _real_open = os.open
 _state = {"on": False, "installed": False, "mine": "", "attempts": []}
 
 
-def _from(folder: int | None) -> str:
-    """The folder that a relative path starts from: an open one, by its number, or the current one."""
-    if folder is None or folder < 0:
-        return os.getcwd()
+def _opened(number: int) -> str:
+    """Where an open file or folder is, by its number."""
     if sys.platform == "darwin":
         import fcntl
-        return os.fsdecode(fcntl.fcntl(folder, fcntl.F_GETPATH, bytes(1024)).rstrip(b"\0"))
-    return os.readlink(f"/proc/self/fd/{folder}")
+        return os.fsdecode(fcntl.fcntl(number, fcntl.F_GETPATH, bytes(1024)).rstrip(b"\0"))
+    return os.readlink(f"/proc/self/fd/{number}")
+
+
+def _from(folder: int | None) -> str:
+    """The folder that a relative path starts from: an open one, by its number, or the current one."""
+    return os.getcwd() if folder is None or folder < 0 else _opened(folder)
 
 
 def _itself(path: str) -> str:
@@ -58,6 +61,23 @@ def _allowed(path: str) -> bool:
     return path != _state["mine"] and _holds(_state["mine"], path)
 
 
+def _only_reads(address: str, path: str) -> bool:
+    """Does this address of a database, which is at `path`, ask for reading alone (`mode=ro`)? One in WAL
+    mode, which its bytes 18 and 19 say, does not count: SQLite then makes two files beside it even to read.
+    Nor does one whose bytes cannot be read here, or an address with a host, `file://localhost/…`: SQLite
+    leaves the host out, and `path` still has it."""
+    if address.startswith("file://") and not address.startswith("file:///"):
+        return False
+    options = parse_qsl(address.partition("#")[0].partition("?")[2], keep_blank_values=True)
+    if {value for name, value in options if name == "mode"} != {"ro"}:
+        return False
+    try:
+        with open(path, "rb") as file:
+            return 2 not in file.read(20)[18:]
+    except OSError:
+        return False
+
+
 def _hook(event: str, args: tuple) -> None:
     if not _state["on"]:
         return
@@ -69,8 +89,13 @@ def _hook(event: str, args: tuple) -> None:
         real = [] if isinstance(args[0], int) else [os.path.realpath(os.fsdecode(args[0]))]
     elif event in _THROUGH_A_LINK:
         path, folder = (args[i] for i in _THROUGH_A_LINK[event])
-        real = [] if isinstance(path, int) else [os.path.realpath(os.path.join(_from(folder), os.fsdecode(path)))]
+        # By the number of an open file too: one that was opened to read can still get other rights and dates.
+        path = _opened(path) if isinstance(path, int) else os.path.join(_from(folder), os.fsdecode(path))
+        # The test's own folder may get them. `shutil.copytree` onto it gives it those of the folder it copies.
+        real = [path for path in [os.path.realpath(path)] if path != _state["mine"]]
     elif event == "sqlite3.connect":                        # it makes the file, and others beside it
+        # A database in memory is written ":memory:". "file::memory:" is refused outside the test's own
+        # folder, because without `uri=True` it is the name of a file.
         name = os.fsdecode(args[0])
         names = [name]
         if name.startswith("file:"):
@@ -79,6 +104,8 @@ def _hook(event: str, args: tuple) -> None:
             # which, so both must be allowed. SQLite makes no folders, so as a name it can only be a
             # file in a folder that is there.
             names = [unquote(name.removeprefix("file:").split("?")[0].split("#")[0])]
+            if _only_reads(name, names[0]):
+                names = []                                  # as an address; the name of a file is still judged
             if os.path.isdir(os.path.dirname(name) or "."):
                 names.append(name)
         real = [os.path.realpath(name) for name in names if name not in ("", ":memory:")]

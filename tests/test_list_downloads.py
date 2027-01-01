@@ -9,12 +9,13 @@ import hashlib
 import json
 import os
 import re
+import time
 
 import pytest
 
-from sensisat import catalog, download
+from sensisat import catalog, download, grid
 from sensisat.config import ISLAND_BBOX, ROOT
-from sensisat.datasets import cadastre, copernicus, crops, ghsl, wsf_tracker
+from sensisat.datasets import cadastre, copernicus, crops, ghsl, wsf, wsf_tracker
 from sensisat.layers import LAYERS
 
 SCRIPT = "list_downloads.py"
@@ -36,9 +37,11 @@ def test_everything_that_the_build_reads_is_listed():
     needed |= {f"data/raw/mapa_cultivos/{key}_shp.zip" for key in crops.SOURCE_FOR.values()}
     needed |= {f"data/raw/ghsl/{ghsl.tile_url(epoch, *tile).split('/')[-1]}" for epoch in ghsl.EPOCHS for tile in ghsl.tiles_for_bbox()}
     needed |= {f"data/raw/hrl/{product['order']}.zip" for product in copernicus.PRODUCTS.values()}
+    # The tiles that wsf.evolution_on_grid asks for. One that is missing stops a build.
+    needed |= {f"data/raw/wsf_evolution/{wsf.tile_url('wsf_evolution', *tile).split('/')[-1]}"
+               for island in ISLAND_BBOX for tile in wsf.tiles_for_bbox(grid.bounds_of(*grid.for_island(island)))}
     needed |= {"data/raw/enp/eennpp.zip", "data/zones/islands.geojson"}
     assert len(towns) > 80 and sorted(needed - set(rows)) == [], "run python scripts/list_downloads.py"
-    assert any(name.startswith("data/raw/wsf_evolution/") for name in rows)
 
     read = max(row["date"] for name, row in rows.items() if name.startswith("data/raw/catastro/"))
     assert read == LAYERS["buildings-dated"].read, "run python scripts/list_downloads.py --replace catastro"
@@ -115,11 +118,12 @@ def test_a_newer_release_beside_the_one_in_use_is_only_mentioned(downloads):
     assert "Not in the list yet" not in downloads.run(SCRIPT, "--check").said
 
 
-def test_a_source_that_moved_to_another_address(downloads, capsys):
+@pytest.mark.parametrize("day", ["2099-01-01T00:00:00+0000", "2099-01-01"], ids=["a moment", "only a day, as WSF Tracker's"])
+def test_a_source_that_moved_to_another_address(downloads, capsys, day):
     """The record keeps the old entry, of the same file, with the content that it had then."""
     downloads.run(SCRIPT)
     (downloads.raw / "mapa_cultivos" / "gc_shp.zip").write_bytes(b"the new edition")
-    moved = {"url": "https://elsewhere.org/gc.zip", "path": CROPS, "bytes": 15, "downloaded_at": "2099-01-01T00:00:00+0000",
+    moved = {"url": "https://elsewhere.org/gc.zip", "path": CROPS, "bytes": 15, "downloaded_at": day,
              "sha256": hashlib.sha256(b"the new edition").hexdigest()}
     # Before the old one in the file, so that it is the date that decides.
     record(downloads, lambda entries: entries.update({**{moved["url"]: moved}, **{k: entries.pop(k) for k in list(entries)}}))
@@ -180,6 +184,17 @@ def arrive(toy, name: str, content: bytes, day: str) -> None:
     download._record(download.Asset(f"https://x.org/{path.name}", path, len(content), download._sha256(path), f"{day}T10:00:00+0000"))
 
 
+def test_the_newest_entry_is_found_by_the_time_and_not_by_its_text(toy):
+    """The night when the clock goes back: 02:10 in winter time is 40 minutes after 02:30 in summer time."""
+    path = toy.raw / "enp" / "a.zip"
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(b"map")
+    for where, when in (("new", "2027-10-31T02:10:00+0000"), ("old", "2027-10-31T02:30:00+0100")):
+        download._record(download.Asset(f"https://{where}.org/a.zip", path, 3, download._sha256(path), when))
+    toy.run(SCRIPT)
+    assert table(toy)["data/raw/enp/a.zip"]["address"] == "https://new.org/a.zip"
+
+
 def test_a_new_edition_writes_only_the_lines_of_what_changed(toy):
     for name in ("a", "b"):
         arrive(toy, f"enp/{name}.zip", b"first", "2026-09-19")
@@ -217,9 +232,12 @@ def test_the_advice_works_without_the_record_of_the_downloads(downloads, capsys,
     (downloads.raw / "manifest.json").unlink()
     path = downloads.raw.parent.parent / name
     path.write_bytes(b"a new edition")
-    os.utime(path, (1_800_000_000, 1_800_000_000))                         # 15 January 2027
+    noon = time.mktime((2027, 1, 15, 12, 0, 0, 0, 0, -1))                  # in the time zone of this computer
+    os.utime(path, (noon, noon))
     assert f"--replace {folder}" in refused(downloads, capsys)
-    assert "0 files added, 1 written again" in downloads.run(SCRIPT, "--replace", folder).said
+    said = downloads.run(SCRIPT, "--replace", folder).said
+    assert "0 files added, 1 written again" in said
+    assert "3 listed files are here, with the listed content" in said and f"1 more are here with another content, of what is to be replaced: {folder}" in said
     now = table(downloads)
     assert (now[name]["bytes"], now[name]["date"], now[name]["date_from"]) == ("13", "2027-01-15", "the file on disk")
     assert now[name]["address"] == before[name]["address"]

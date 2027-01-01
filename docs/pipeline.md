@@ -129,8 +129,8 @@ discontinuity rather than blending across it.
 ### Why greenhouses are removed from three layers and given one of their own
 
 Radar sees a plastic greenhouse roof much the way it sees a building roof. When we
-measured it in M0, WSF Tracker classified **72 %** of Gran Canaria's greenhouse parcels
-as built-up, and Copernicus's Imperviousness reported **43.7 % mean sealing** inside
+measured it in M0, WSF Tracker classified **72 %** of the ground of Gran Canaria's greenhouse
+parcels as built-up, and Copernicus's Imperviousness reported **43.7 % mean sealing** inside
 them. Leaving that in would put roughly 17 km² of tomatoes into one island's urban total.
 
 But simply deleting it would throw away real ground cover, and for a conservation
@@ -307,7 +307,8 @@ build of the new one, and also measures the join of 2015/2016 on it. Its tables 
 list of the source files (a test asks for it, §6), give the changed files a new name (`LayerSpec.mosaic_name`, and
 `KEPT` in `scripts/prune_r2.py`), and build everything. Last, run analysis 28 with `--seam`: it
 writes the join of the release now in use into `docs/figures/data`, where `scripts/verify_m2.py`
-looks for it.
+looks for it. Without options it then refuses, because it would write over the tables of release
+2607, which this section cites.
 
 ## 4. The checks that run on every build
 <!-- figures: sensisat/qa.py @ 2026-09-19 -->

@@ -2008,6 +2008,9 @@ map.on('postrender', ({frameState}) => {
   else if (was && was.resolution !== resolution) drift = center.map((v, i) => (v - was.center[i]) / (resolution - was.resolution));
   drawnBefore = {center, resolution};
 });
+// The zoom buttons end the zoom that is going on and begin one around the middle, which stays. Without
+// this, its first moment would still have the drift of the one before.
+map.getViewport().querySelector('.ol-zoom').addEventListener('click', () => { drift = [0, 0]; drawnBefore = null; });
 
 /**
  * End a movement of the map at once, where it would come to rest: after a flick it glides for half a

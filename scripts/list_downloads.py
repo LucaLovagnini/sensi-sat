@@ -45,6 +45,7 @@ import argparse
 import csv
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -113,12 +114,20 @@ def listed() -> dict[str, dict]:
         return {row["file"]: row for row in csv.DictReader(fh)}
 
 
+def _moment(entry: dict) -> datetime:
+    """When a file was downloaded. The text of two times cannot be compared: each is in the clock of
+    its day, and that changes in spring and autumn. WSF Tracker's files have only a day, which is taken
+    as its first moment here."""
+    moment = datetime.fromisoformat(entry["downloaded_at"])
+    return moment if moment.tzinfo else moment.astimezone()
+
+
 def here(rows: dict[str, dict]) -> dict[str, dict]:
     """The source files on this computer, those listed in `rows` and others: the address of each, and
     its entry in the record of the downloads if it has one. Nothing is read from the files."""
     newest: dict[str, dict] = {}
     for entry in download._load_manifest().values():
-        if entry["path"] not in newest or entry["downloaded_at"] > newest[entry["path"]]["downloaded_at"]:
+        if entry["path"] not in newest or _moment(entry) > _moment(newest[entry["path"]]):
             newest[entry["path"]] = entry
     found = {name: {"address": entry["url"], "entry": entry} for name, entry in newest.items() if _path(name).exists()}
     by_hand = [(path, address) for pattern, address in BY_HAND_FILES.items() for path in config.RAW.glob(pattern)]
@@ -150,8 +159,8 @@ def compare(rows: dict[str, dict], files: dict[str, dict], replacing: tuple[str,
     """Has every listed file that is here the listed content? Says what to do if one has not, and
     which files are not listed. A source in `replacing` may be another one."""
     absent = [name for name in rows if not _path(name).exists()]
-    other = [name for name, row in rows.items() if name not in absent and folder_of(name) not in replacing
-             and download._sha256(_path(name)) != row["sha256"]]
+    differ = [name for name, row in rows.items() if name not in absent and download._sha256(_path(name)) != row["sha256"]]
+    other = [name for name in differ if folder_of(name) not in replacing]
     unknown = sorted(p.name for p in config.RAW.iterdir() if p.is_dir() and p.name not in SOURCES)
     if unknown:
         print("  Folders of data/raw that scripts/list_downloads.py does not know. Of them it lists only what a program "
@@ -165,7 +174,9 @@ def compare(rows: dict[str, dict], files: dict[str, dict], replacing: tuple[str,
               "  If a file is damaged, put the right one back. If this is another edition, and the maps are made from it:",
               f"    python scripts/list_downloads.py --replace {' '.join(sorted({folder_of(n) for n in other}))}", sep="\n")
         return False
-    print(f"  {len(rows) - len(absent)} listed files are here, with the listed content")
+    print(f"  {len(rows) - len(absent) - len(differ)} listed files are here, with the listed content")
+    if differ:
+        print(f"  {len(differ)} more are here with another content, of what is to be replaced: {', '.join(replacing)}")
     return True
 
 
