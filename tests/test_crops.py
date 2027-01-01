@@ -48,7 +48,7 @@ def test_a_survey_that_lost_the_field_is_an_error_and_not_an_island_without_gree
 def test_an_archive_without_a_shapefile_is_an_error(toy):
     [url] = [u for u in toy.server.files if "_gc_shp" in u]
     toy.server.files[url] = plan._zip({"readme.txt": b"-"})
-    with pytest.raises(FileNotFoundError, match="no shapefile inside .*gc_shp.zip"):
+    with pytest.raises(ValueError, match="gc_shp.zip holds no map.* or delete it, and it is downloaded"):
         crops.fetch_island("gc")
 
 

@@ -130,3 +130,15 @@ def test_two_revisions_of_one_map_are_not_both_read(toy):
     (newer / f"{newer.name}.tif").write_bytes(tile.read_bytes())
     with pytest.raises(ValueError, match="two revisions of one map, .*E16N10_03035_V01_R01.tif and .*_R02.tif"):
         cop.tiles("imd_2024")
+
+
+def test_names_in_capitals_are_found_and_checked_like_the_others(toy):
+    """A tile that is not found leaves a hole in the map, and an archive that is not is not compared."""
+    results = toy.raw / "hrl" / "110281" / "Results"
+    for path in [*results.rglob("*E16N10*.tif"), *results.rglob("*E16N10*/*.sld")]:
+        path.rename(path.with_suffix(path.suffix.upper()))
+    assert len(cop.tiles("imd_2024")) == 2
+    tile = next(path for path in results.iterdir() if "E16N10" in path.name)
+    (results / f"{tile.name}.ZIP").write_bytes(plan._zip({"another.tif": b"-"}))
+    with pytest.raises(ValueError, match="is not what is in .*E16N10.*ZIP"):
+        cop.tiles("imd_2024")

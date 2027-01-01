@@ -76,10 +76,7 @@ def fetch_island(key: str, *, quiet: bool = True) -> Path:
     zip_path = DEST / f"{key}_shp.zip"
     # The one in the archive and not one in the folder: an older survey has another name, with its
     # year, and stays there.
-    shps = archives.maps(BASE.format(key=key), zip_path, DEST / key, quiet=quiet)
-    if not shps:
-        raise FileNotFoundError(f"no shapefile inside {zip_path}")
-    return shps[0]
+    return archives.maps(BASE.format(key=key), zip_path, DEST / key, quiet=quiet)[0]
 
 
 def parcels(island: str, *, greenhouse_only: bool = True):

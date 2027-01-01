@@ -434,7 +434,7 @@ that was interrupted is found in the same way. It takes 0.1 s for the largest cr
 **Without the archive, what is unpacked is used as it is**, and there is nothing to compare it with. For
 the crop map, the protected areas and GHSL the build says so, and does not download: the producer can
 have another map under the same address by now, and it would take the place of the only copy of ours. To
-get the map of today, move the folder away too. Only the cadastre differs: a missing archive is
+get the map of today, move what is unpacked away too; the message about a damaged archive says the same. Only the cadastre differs: a missing archive is
 downloaded again, as the next section says, and its buildings replace those on disk.
 
 The build never deletes an archive. An older survey with another name stays in its folder and is not

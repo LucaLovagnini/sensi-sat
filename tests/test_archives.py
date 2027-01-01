@@ -187,3 +187,41 @@ def test_a_download_fills_only_an_empty_place(toy, capsys):
     (folder / "older.shp").write_bytes(b"-")
     with pytest.raises(ValueError, match="map.zip is missing, and .* more than one map: map.shp, older.shp"):
         archives.maps(url, archive, folder)
+
+
+URL = "https://example.org/map.zip"
+
+
+@pytest.mark.parametrize("body, trouble", [(b"<html>", "is damaged"), (_zip({"readme.txt": b"-"}), "holds no map")],
+                         ids=["damaged", "without a map"])
+def test_what_an_unusable_archive_asks_for_is_what_helps(toy, body, trouble):
+    """It said "delete it, and it is downloaded again". With an older map unpacked that was not
+    so: without the archive, the build went on with the old map."""
+    folder = toy.raw / "x"
+    archive = folder / "map.zip"
+    toy.server.files[URL] = body
+    with pytest.raises(ValueError, match=f"map.zip {trouble}.*Put the right archive there, or delete it, and"):
+        archives.maps(URL, archive, folder)
+    archive.unlink()
+    toy.server.files[URL] = _zip(MAP)
+    archives.maps(URL, archive, folder)
+
+    archive.write_bytes(body)
+    with pytest.raises(ValueError, match=f"{trouble}.*or move it away together with .*map.shp with the files of the") as told:
+        archives.maps(URL, archive, folder)
+    assert "delete" not in str(told.value)
+    (toy.raw / "away").mkdir()
+    for path in folder.glob("map.*"):
+        path.replace(toy.raw / "away" / path.name)
+    toy.server.files[URL] = _zip({"map.shp": b"of today"})
+    assert archives.maps(URL, archive, folder)[0].read_bytes() == b"of today"
+
+
+def test_a_map_in_capitals_is_not_an_empty_place(toy):
+    """`glob("*.shp")` does not find MAP.SHP, so a download took the place of the only copy."""
+    folder = toy.raw / "x"
+    folder.mkdir()
+    (folder / "MAP.SHP").write_bytes(b"ours")
+    toy.server.files[URL] = _zip({"MAP.SHP": b"of today"})
+    assert archives.maps(URL, folder / "map.zip", folder) == [folder / "MAP.SHP"]
+    assert (folder / "MAP.SHP").read_bytes() == b"ours" and toy.server.asked == []

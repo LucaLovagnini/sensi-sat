@@ -119,7 +119,7 @@ NEW_COVER, LOSS_OF_COVER = 1, 2
 # so the entry is matched as a whole and its attributes read by name.
 _SLD_ENTRY = re.compile(r"<[^>]*ColorMapEntry\b[^>]*/?>")
 #: The end of a file's name that says which edition of the same map it is.
-_REVISION = re.compile(r"_V\d+_R\d+(?=\.tif$)")
+_REVISION = re.compile(r"_V\d+_R\d+(?=\.tif$)", re.I)
 _SLD_ATTR = re.compile(r'(\w+)="([^"]*)"')
 
 
@@ -131,10 +131,10 @@ def check_order(order: str) -> None:
     newer revision of a product has another name (R02 after R01), so the old one stays beside it.
     """
     archives.check(ROOT / f"{order}.zip", ROOT / order)
-    for tile in sorted((ROOT / order / "Results").glob("*.zip")):
+    for tile in archives.named("*.zip", (ROOT / order / "Results").glob("*")):
         archives.check(tile, tile.with_suffix(""))
     seen: dict[str, str] = {}
-    for name in sorted({path.name for path in (ROOT / order).rglob("*.tif")}):
+    for name in sorted({path.name for path in archives.named("*.tif", (ROOT / order).rglob("*"))}):
         if (first := seen.setdefault(_REVISION.sub("", name), name)) != name:
             raise ValueError(f"{ROOT / order} holds two revisions of one map, {first} and {name}: "
                              "take away the archive and the folder of the one that is not wanted")
@@ -144,7 +144,7 @@ def tiles(product: str) -> list[Path]:
     """Every GeoTIFF belonging to a product, in its download bundle."""
     spec = _spec(product)
     check_order(spec["order"])
-    found = sorted((ROOT / spec["order"]).rglob(spec["glob"]))
+    found = archives.named(spec["glob"], (ROOT / spec["order"]).rglob("*"))
     if not found:
         raise FileNotFoundError(
             f"no files matching {spec['glob']!r} under {ROOT / spec['order']}. "
@@ -170,7 +170,7 @@ def legend(product: str) -> dict[int, str]:
     """
     spec = _spec(product)
     check_order(spec["order"])
-    sld = next((p for p in sorted((ROOT / spec["order"]).rglob("*.sld"))
+    sld = next((p for p in archives.named("*.sld", (ROOT / spec["order"]).rglob("*"))
                 if _matches_product(p, product)), None)
     if sld is None:
         return {}

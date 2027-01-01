@@ -185,10 +185,7 @@ def protected_areas() -> gpd.GeoDataFrame:
     from .config import RAW
 
     archive = RAW / "enp" / "eennpp.zip"
-    found = archives.maps(ENP_URL, archive, archive.parent)
-    if not found:
-        raise FileNotFoundError(f"no shapefile inside {archive}")
-    return gpd.read_file(found[0]).to_crs("EPSG:4326")
+    return gpd.read_file(archives.maps(ENP_URL, archive, archive.parent)[0]).to_crs("EPSG:4326")
 
 
 def control_areas_for(island: str) -> tuple[str, gpd.GeoDataFrame]:

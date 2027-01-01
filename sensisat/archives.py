@@ -13,12 +13,13 @@ cut short by an interruption is found too. It costs little: 0.1 s for the larges
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import shutil
 import tempfile
 import zipfile
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from .download import fetch
@@ -26,6 +27,16 @@ from .download import fetch
 #: The parts of a shapefile, which is one map in several files of the same name, and the indexes
 #: that programs put beside them. One left from an older archive would be read with the new map.
 SHAPEFILE_PARTS = {".shp", ".shx", ".dbf", ".prj", ".cpg", ".qpj", ".qix", ".sbn", ".sbx", ".idm", ".ind"}
+
+
+class Unusable(ValueError):
+    """An archive that is damaged, or holds no map."""
+
+
+def named(pattern: str, files: Iterable[Path]) -> list[Path]:
+    """Those of these files whose name fits `pattern`, in order, without regard to capitals: a
+    map called GC.SHP is there, and `Path.glob` would not find it."""
+    return sorted(path for path in files if fnmatch.fnmatchcase(path.name.casefold(), pattern.casefold()))
 
 
 def _crc(path: Path) -> int:
@@ -77,7 +88,7 @@ def unpack(archive: Path, folder: Path, wanted: Callable[[str], bool] = lambda n
                     os.replace(Path(beside) / path.name, path)
             return list(members)
     except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
-        raise ValueError(f"{archive} is damaged ({exc}): delete it, and it is downloaded again") from exc
+        raise Unusable(f"{archive} is damaged ({exc})") from exc
 
 
 def maps(url: str, archive: Path, folder: Path, name: str = "*.shp", *, quiet: bool = True) -> list[Path]:
@@ -85,10 +96,12 @@ def maps(url: str, archive: Path, folder: Path, name: str = "*.shp", *, quiet: b
 
     Downloads only where there is nothing. If somebody deleted the archive and kept the folder,
     the folder is used as it is: the producer may have a newer map under the same address by
-    now, and unpacking that one would destroy the only copy of ours.
+    now, and unpacking that one would destroy the only copy of ours. At least one map, or an
+    error that says what helps.
     """
     suffix = Path(name).suffix
-    if not archive.exists() and (kept := sorted(folder.glob(name))):
+    kept = named(name, folder.iterdir()) if folder.is_dir() else []
+    if not archive.exists() and kept:
         if len(kept) > 1:
             raise ValueError(f"{archive} is missing, and {folder} holds more than one map: "
                              f"{', '.join(path.name for path in kept)}. Put the archive back, or keep only the right one")
@@ -96,8 +109,18 @@ def maps(url: str, archive: Path, folder: Path, name: str = "*.shp", *, quiet: b
         return kept
     fetch(url, archive, quiet=quiet)
     # Of a shapefile all the parts are needed, and of a picture only itself.
-    unpacked = unpack(archive, folder, lambda inside: suffix == ".shp" or inside.lower().endswith(suffix))
-    return sorted(path for path in unpacked if path.suffix.lower() == suffix)
+    try:
+        found = named(f"*{suffix}", unpack(archive, folder, lambda inside: suffix == ".shp" or inside.lower().endswith(suffix)))
+        if not found:
+            raise Unusable(f"{archive} holds no map, a file that ends in {suffix}")
+        return found
+    except Unusable as exc:
+        # With an older map unpacked, deleting the archive alone would bring that one back.
+        older = " and ".join(str(path) for path in kept)
+        parts = " with the files of the same name" if suffix == ".shp" else ""
+        raise Unusable(f"{exc}. Put the right archive there, or " + (
+            f"move it away together with what was unpacked before ({older}{parts}), and it is downloaded again"
+            if kept else "delete it, and it is downloaded again")) from exc
 
 
 def check(archive: Path, folder: Path) -> None:

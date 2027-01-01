@@ -114,7 +114,7 @@ def test_without_its_archive_the_register_on_disk_is_used_and_kept(toy, tmp_path
 
 def test_protected_areas_without_a_map_are_an_error(toy):
     toy.server.files[zones.ENP_URL] = plan._zip({"readme.txt": b"-"})
-    with pytest.raises(FileNotFoundError, match="no shapefile inside .*eennpp.zip"):
+    with pytest.raises(ValueError, match="eennpp.zip holds no map"):
         zones.protected_areas()
 
 
