@@ -1202,7 +1202,7 @@ cell 92 m wide with any building in it says nothing about the road that crosses 
 
 1. **WSF Tracker has almost no roads, and cuts most streets out of the towns.** Our two settlement
    layers take their places from it, so they show buildings and part of the ground around them
-   (31.4 % of the land beside a building that holds no building, road, track or path) and few streets. The page and the
+   (31.7 % of the land beside a building that holds no building, road, track or path) and few streets. The page and the
    map said "often with their streets", which is true of WSF Evolution and not of the layers.
 2. **Copernicus Imperviousness misses about half of the paved road away from buildings (it marks
    45.1 %, or 55.1 % if a square beside the road counts too), above all the narrow roads.** Where OpenStreetMap gives a width, it marks 13.8 % of the roads up to

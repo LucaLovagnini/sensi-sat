@@ -1736,8 +1736,8 @@
      "3.4 %",
      "30 m",
      "30.7 %",
-     "31.4 %",
      "31.5 %",
+     "31.7 %",
      "33.6 %",
      "4",
      "4 m",
@@ -4127,12 +4127,12 @@
    "viewer/watch.js": []
   }
  },
- "fingerprint": "b45e73ac1bc43ac0e9bb822c0d3ccbbfe6f417bdf5d3182d21ae8b5f0b7ed755",
+ "fingerprint": "7291ff1561333db8915e39e41bff4fb1a23eff56623b162a4138fa22bc06f1b4",
  "judgements": {
-  "declarations_plausible": "docs/data-evaluation.md section 13 names the script, its three result files and the producers' documents; its parts for CORINE add up to the 14.2 % of the table. docs/viewer.md sections 4, 9 and 10 are those reviewed with the chart (#139), and 641 and 950 px, the breakpoint in viewer/about.css.",
-  "generated_from_right_fact": "Two new facts in Table 3, both languages: tracker_until (July 2026, the last date of the release in use) and greenhouse_flagged_share (65 %, 65.3 for all the islands), each in the cell it belongs to. The counts in docs/design/figure-provenance.md were written again after the merge of the chart and the slider.",
-  "registry_holds_no_live_claim": "Fifteen new entries, all measured once by analysis 29 or read from a producer's document, none a claim about a layer that a rebuild would move, except the picture's 42 and 26 %, whose entries say to measure them again with the picture. Compared one by one with datasets_compared.csv and datasets_page_claims.csv; 1 % is 5,103 of 474,292."
+  "declarations_plausible": "docs/data-evaluation.md section 13: one figure measured again, 31.7 % and not 31.4, the land beside a building that WSF Tracker marks; compared with docs/figures/data/datasets_page_claims.csv. All the other results of analysis 29 came out the same.",
+  "generated_from_right_fact": "No generated figure changed since the last review.",
+  "registry_holds_no_live_claim": "Unchanged: no entry added, removed or reworded."
  },
- "reviewed": "2026-12-31",
+ "reviewed": "2027-01-01",
  "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from the last review; the owner has not read it yet)"
 }

@@ -225,7 +225,8 @@ def main() -> None:
                 share.reshape(shape[0], 2, shape[1], 2).mean(axis=(1, 3))
             on_greenhouses[name] = on_greenhouses.get(name, 0) + weighted_km2(np.where(under_plastic, here, 0), t)
 
-        violet = published("settlement-era-a", t, shape) == enc.UNDATED
+        # Of this island only: the box of Lanzarote has La Graciosa in it, and the other way round.
+        violet = (published("settlement-era-a", t, shape) == enc.UNDATED) & land
         no_year += area_km2(violet, t)
         far_from_evolution += area_km2(violet & (distance_m(wsf.evolution_on_grid(t, shape) > 0, t) > 30), t)
 
@@ -254,7 +255,7 @@ def main() -> None:
                                  if len(wide) else np.zeros(shape, bool), t)
         ways = every_way[every_way.intersects(whole)].to_crs(DEGREES).geometry
         to_way = distance_m(rasterize(((g, 1) for g in ways), shape, transform=t, dtype="uint8", all_touched=True) > 0, t)
-        drawn = resample_to(built, fine, DEGREES, t, shape, DEGREES, resampling=rasterio.warp.Resampling.max) > 0
+        drawn = (built > 0).reshape(shape[0], 2, shape[1], 2).any(axis=(1, 3))       # not GDAL's max: CLAUDE.md, the traps
         gap = land & ~drawn & (distance_m(drawn, t) < 15) & (to_way > 15)
         gaps += area_km2(gap, t)
         gaps_marked += area_km2(gap & (resample_to(*sources["WSF Tracker"], t, shape, DEGREES) > 0), t)
