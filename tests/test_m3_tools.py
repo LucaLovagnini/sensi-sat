@@ -29,9 +29,14 @@ def middle(row: int, column: int) -> dict[str, float]:
     return {"lon": (west + east) / 2, "lat": (south + north) / 2}
 
 
+def top(patch) -> int:
+    """The first row of a patch."""
+    return patch.cells[0].start
+
+
 def write_sample(folder, points: dict[str, tuple]) -> None:
     """The two files of a sample: {id: (row, column, class of the map)}."""
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)
     (folder / "points.json").write_text(json.dumps(
         {"pixel_m": 30, "points": [{"id": i, **middle(r, c)} for i, (r, c, _) in points.items()]}))
     (folder / "map_claims.json").write_text(json.dumps(
@@ -80,8 +85,8 @@ def diagnosis(toy, tmp_path):
 
     m3.build(toy)
 
-    def run(points=None, answers=None, percent=None) -> str:
-        """With more points than those above, their answers, and more ground that is sealed."""
+    def run(points=None, answers=None, percent=None, *options: str) -> str:
+        """With more points than those above, their answers, more ground that is sealed, and options."""
         points, answers = {**POINTS, **(points or {})}, {**ANSWERS, **(answers or {})}
         write_sample(tmp_path / "sample", points)
         labels = write_labels(tmp_path / "labels.json", answers, points)
@@ -94,7 +99,7 @@ def diagnosis(toy, tmp_path):
         for name, values in (("density-current", sealed), ("covered-agriculture", glass)):
             write_cog(toy.processed / name / f"{_slug(GC)}.tif", values, transform, "EPSG:4326")
         return toy.run("m3_diagnose.py", "--labels", labels,
-                       "--sample", str(tmp_path / "sample" / "map_claims.json")).said
+                       "--sample", str(tmp_path / "sample" / "map_claims.json"), *options).said
     return run
 
 
@@ -108,6 +113,33 @@ def test_a_disagreement_is_measured_from_the_nearest_building(diagnosis):
     assert re.search(r"not_built -> built_before_2015 +n=  1  median +— m  \(1 beyond 200 m, excluded\)   <-- DIS", said)
     assert re.search(r"^ +h  nothing within 200 m$", said, re.M) and re.search(r"^ +g +29\.8 m$", said, re.M)
     assert "n=  2" not in said.split("2. INDEPENDENT")[0], "the unsure point was counted"
+
+
+def test_an_undated_building_that_is_there_is_no_disagreement(diagnosis):
+    """ "Undated" says only that a building is there, and the photographs show one of some age."""
+    said = diagnosis({"e2": (44, 123, "undated")}, {"e2": ("not", "built")})
+    for seen, disagrees in (("built_before_2015", False), ("new_2015_2024", False), ("not_built", True)):
+        line = re.search(rf"^ +undated -> {seen} .*$", said, re.M)[0]
+        assert ("DISAGREES" in line) == disagrees, line
+
+
+def test_a_square_is_read_whole_when_it_is_larger_than_a_pixel(diagnosis):
+    """The question of the 30 m run is "anywhere in the square". The middle pixel of "n" and of "u" lies
+    one row above a building, which is in the square: a new one, and an undated one where the ground is
+    sealed for 70 %. "g" is three rows from the old town, and its square's edge two."""
+    points = {"n": (top(m3.NEW) - 1, 95, "new_2015_2024"), "u": (top(m3.UNDATED) - 1, 122, "undated")}
+    answers, percent = {"n": ("built", "built"), "u": ("built", "built")}, {(top(m3.UNDATED), 123): 70, (44, 122): 0}
+
+    def read(*options):
+        said = diagnosis(points, answers, percent, *options)
+        distances, rest = said.split("2. INDEPENDENT")
+        return (float(re.search(r"new_2015_2024 -> built_before_2015 +n=  2  median +([\d.]+) m", distances)[1]),
+                float(re.search(r"not_built -> new_2015_2024 +n=  1  median +([\d.]+) m", distances)[1]),
+                re.findall(r"median Copernicus sealing +: (\d+) %", rest)[0],
+                re.search(r"ALREADY BUILT in 2015 \(n=(\d)\)", rest)[1])
+
+    assert read() == (pytest.approx(9.93 / 2, abs=.1), 29.8, "0", "1")
+    assert read("--unit-px", "3") == (0, 19.9, "70", "2")
 
 
 def test_the_undated_points_are_compared_with_other_products(diagnosis):
