@@ -738,7 +738,8 @@ def sources_are_listed() -> bool:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import list_downloads
     print("The source files against docs/figures/data/downloads.csv:")
-    if list_downloads.compare(list_downloads.listed(), list_downloads.here()):
+    rows = list_downloads.listed()
+    if list_downloads.compare(rows, list_downloads.here(rows)):
         return True
     print("\n  refusing to assemble dist/ while the list names other source files than the ones here")
     return False

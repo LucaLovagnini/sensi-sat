@@ -303,7 +303,8 @@ Read the producer's README again for the encoding. Compare the two before you ch
 `python scripts/analysis_28_tracker_2607.py --releases World_WSF_2607 World_WSF_YYMM` needs no
 build of the new one, and also measures the join of 2015/2016 on it. Its tables go to
 `data/interim/`, which is not in git: copy the numbers that decide into this section. Then change
-`RELEASE` and the checksums, give the changed files a new name (`LayerSpec.mosaic_name`, and
+`RELEASE` and the checksums, run `python scripts/list_downloads.py`, which adds the release to the
+list of the source files (a test asks for it, §6), give the changed files a new name (`LayerSpec.mosaic_name`, and
 `KEPT` in `scripts/prune_r2.py`), and build everything. Last, run analysis 28 with `--seam`: it
 writes the join of the release now in use into `docs/figures/data`, where `scripts/verify_m2.py`
 looks for it.
@@ -467,7 +468,8 @@ python scripts/list_downloads.py --check               # only compares
 The list is a record: it grows, and a line changes only on purpose. A listed file that is not on
 your computer stays in it. One that is there with another content stops the script, and nothing is
 written: put the right file back, or, if the maps are now made from a new edition, name its folder after
-`--replace`. To take a line out, delete it in the file. A release that is only kept beside the one in use, to
+`--replace`. Only the lines of changed files are written again, but for the cadastre all of them, because its
+reading has one date. To take a line out, delete it in the file. A release that is only kept beside the one in use, to
 compare them, does no harm, listed or not.
 
 It adds what the code's record does not have: the Copernicus orders, CORINE, and the roads and

@@ -12,7 +12,7 @@ import re
 
 import pytest
 
-from sensisat import download
+from sensisat import catalog, download
 from sensisat.config import ISLAND_BBOX, ROOT
 from sensisat.datasets import cadastre, copernicus, crops, ghsl, wsf_tracker
 from sensisat.layers import LAYERS
@@ -168,6 +168,61 @@ def test_another_content_stops_it_until_somebody_says_which_source(downloads, ca
     else:
         downloads.run(SCRIPT, "--replace", folder)
         assert table(downloads)[name]["bytes"] == "9"
+
+
+def arrive(toy, name: str, content: bytes, day: str) -> None:
+    """A file that the package downloads on a day, or downloads again."""
+    path = toy.raw / name
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(content)
+    download._record(download.Asset(f"https://x.org/{path.name}", path, len(content), download._sha256(path), f"{day}T10:00:00+0000"))
+
+
+def test_a_new_edition_writes_only_the_lines_of_what_changed(toy):
+    for name in ("a", "b"):
+        arrive(toy, f"enp/{name}.zip", b"first", "2026-09-19")
+    toy.run(SCRIPT)
+    before = table(toy)
+    arrive(toy, "enp/a.zip", b"second", "2027-03-01")
+    arrive(toy, "enp/b.zip", b"first", "2027-03-01")
+    assert "1 written again" in toy.run(SCRIPT, "--replace", "enp").said
+    now = table(toy)
+    assert now["data/raw/enp/b.zip"] == before["data/raw/enp/b.zip"]
+    assert (now["data/raw/enp/a.zip"]["date"], now["data/raw/enp/a.zip"]["bytes"]) == ("2027-03-01", "6")
+
+
+@pytest.mark.parametrize("second", [b"second", b"first"], ids=["one town changed", "no town changed"])
+def test_the_cadastre_has_the_date_of_its_reading(toy, second):
+    """The latest day in the record, as catalog.access_dates takes it: here that of a town that did not
+    change. A town that is not on this computer keeps its line."""
+    for town in ("35001", "35002", "35003"):
+        arrive(toy, f"catastro/A.ES.SDGC.BU.{town}.zip", b"first", "2026-09-19")
+    toy.run(SCRIPT)
+    arrive(toy, "catastro/A.ES.SDGC.BU.35001.zip", second, "2027-03-01")
+    arrive(toy, "catastro/A.ES.SDGC.BU.35002.zip", b"first", "2027-03-02")
+    (toy.raw / "catastro" / "A.ES.SDGC.BU.35003.zip").unlink()
+    toy.run(SCRIPT, "--replace", "catastro")
+    dates = [row["date"] for _, row in sorted(table(toy).items())]
+    assert dates == ["2027-03-01", "2027-03-02", "2026-09-19"]
+    assert max(dates) == catalog.access_dates()["catastro_accessed"]
+
+
+@pytest.mark.parametrize("folder, name", [("mapa_cultivos", CROPS), ("hrl", ORDER), ("zones", COAST)])
+def test_the_advice_works_without_the_record_of_the_downloads(downloads, capsys, folder, name):
+    """On a computer where somebody copied the files. A new edition is then dated by the file."""
+    downloads.run(SCRIPT)
+    before = table(downloads)
+    (downloads.raw / "manifest.json").unlink()
+    path = downloads.raw.parent.parent / name
+    path.write_bytes(b"a new edition")
+    os.utime(path, (1_800_000_000, 1_800_000_000))                         # 15 January 2027
+    assert f"--replace {folder}" in refused(downloads, capsys)
+    assert "0 files added, 1 written again" in downloads.run(SCRIPT, "--replace", folder).said
+    now = table(downloads)
+    assert (now[name]["bytes"], now[name]["date"], now[name]["date_from"]) == ("13", "2027-01-15", "the file on disk")
+    assert now[name]["address"] == before[name]["address"]
+    assert {n: row for n, row in now.items() if n != name} == {n: row for n, row in before.items() if n != name}
+    assert downloads.run(SCRIPT, "--check")
 
 
 def test_a_source_that_the_script_does_not_know(downloads, capsys):

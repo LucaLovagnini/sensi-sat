@@ -17,8 +17,12 @@ says so. So it holds the same on every computer:
   the list shorter. To take a line out, delete it in the file;
 - a listed file that is here must have the listed content. If it has another one, the script stops and writes
   nothing, because only a person knows if the file is damaged or a new edition. For a new edition,
-  `--replace` with the name of its folder writes the lines of the files that are here again;
-- a file with the listed content keeps its line, whatever date this computer has for it;
+  `--replace` with the name of its folder writes the lines of the files that have changed again;
+- a file with the listed content keeps its line, whatever date this computer has for it. The
+  exception is `--replace catastro`. The cadastre's licence asks for the date of access, and
+  `catalog.access_dates` takes the latest day in the record of the downloads, also when a file came
+  again with the same content. So all its files that are here and in that record are written again,
+  with the dates of the record, and the latest date in the list is the one that the maps state;
 - a file that is not listed is added, and `--check` only mentions it. So a release that was saved to
   be compared can stand beside the one in use.
 
@@ -26,7 +30,8 @@ The package keeps its own record of each computer, data/raw/manifest.json, which
 lines are copied from there, the newest entry of each file, because a source can move to another
 address. Added are the files that no code downloaded: the archives that come from behind an account,
 and the answers of OpenStreetMap. Their address is the page that they come from, and their date is
-the one of the file on disk, which is what `date_from` says.
+the one of the file on disk, which is what `date_from` says. So is the date of a changed file that
+was copied here without its record; it keeps the listed address, the last one known.
 
 `scripts/publish.py` makes the same comparison before it assembles the data, and refuses if a listed
 file has another content. The tests do not: OpenStreetMap and the cadastre change, so the files of
@@ -45,6 +50,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensisat import config, download  # noqa: E402
+from sensisat.catalog import ACCESS_DATE_SOURCES  # noqa: E402
 from sensisat.zones import NOMINATIM, OVERPASS  # noqa: E402
 
 LIST = config.FIGURES / "data" / "downloads.csv"
@@ -107,9 +113,9 @@ def listed() -> dict[str, dict]:
         return {row["file"]: row for row in csv.DictReader(fh)}
 
 
-def here() -> dict[str, dict]:
-    """The source files on this computer: the address of each, and its entry in the record of the
-    downloads if it has one. Nothing is read from the files."""
+def here(rows: dict[str, dict]) -> dict[str, dict]:
+    """The source files on this computer, those listed in `rows` and others: the address of each, and
+    its entry in the record of the downloads if it has one. Nothing is read from the files."""
     newest: dict[str, dict] = {}
     for entry in download._load_manifest().values():
         if entry["path"] not in newest or entry["downloaded_at"] > newest[entry["path"]]["downloaded_at"]:
@@ -118,6 +124,7 @@ def here() -> dict[str, dict]:
     by_hand = [(path, address) for pattern, address in BY_HAND_FILES.items() for path in config.RAW.glob(pattern)]
     by_hand += [(path, OVERPASS if "infra" in path.name or "roads" in path.name else NOMINATIM)
                 for path in config.ZONES.glob("*.geojson")]
+    by_hand += [(_path(name), row["address"]) for name, row in rows.items() if _path(name).exists()]
     for path, address in by_hand:
         found.setdefault(_name(path), {"address": address, "entry": None})
     return found
@@ -131,7 +138,7 @@ def line(name: str, address: str, entry: dict | None) -> dict:
     source, again = (OUTLINES, OSM) if folder == "zones" else SOURCES[folder]
     content = download._sha256(path)
     if entry and entry["sha256"] != content:
-        raise SystemExit(f"{name} is not the file that the record of the downloads names")
+        raise SystemExit(f"{name} is not the file that the record of the downloads names: delete it and download it again")
     date = entry["downloaded_at"][:10] if entry else time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime))
     return {"source": source, "file": name, "bytes": str(path.stat().st_size), "sha256": content, "date": date,
             "date_from": "the record of the downloads" if entry else "the file on disk",
@@ -166,15 +173,19 @@ def main() -> int:
     what = ap.add_mutually_exclusive_group()
     what.add_argument("--check", action="store_true", help="write nothing; exit 1 if a listed file here has another content")
     what.add_argument("--replace", nargs="+", default=[], metavar="FOLDER", choices=[*SOURCES, "zones"],
-                      help="write the lines of this source again, from the files that are here")
+                      help="a new edition of this source: write the lines of its changed files again")
     args = ap.parse_args()
-    rows, files = listed(), here()
+    rows = listed()
+    files = here(rows)
     if not compare(rows, files, tuple(args.replace)):
         return 1
     if args.check:
         return 0
     new = [name for name in files if name not in rows]
-    again = [name for name in files if name in rows and folder_of(name) in args.replace]
+    dated_together = tuple(ACCESS_DATE_SOURCES.values())
+    again = [name for name in files if name in rows and folder_of(name) in args.replace
+             and (download._sha256(_path(name)) != rows[name]["sha256"]
+                  or (name.startswith(dated_together) and files[name]["entry"]))]
     rows |= {name: line(name, **files[name]) for name in new + again}
     with LIST.open("w", newline="") as fh:
         writer = csv.DictWriter(fh, COLUMNS, lineterminator="\n")
