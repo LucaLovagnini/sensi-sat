@@ -1186,8 +1186,8 @@ What a producer says it maps and what its map holds are two questions, so each w
 | GHSL 2020 | 14.7 % | – | – | – | – | – |
 | Cadastre | 0.3 % | 1.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % |
 
-The roads are the paved ones of OpenStreetMap outside tunnels: 5,508 km near buildings and 4,172
-km away from them. A main road counts as paved unless OpenStreetMap says otherwise. A small one
+The roads are the paved ones of OpenStreetMap outside tunnels, without the stretches up to 50 m
+from a surveyed greenhouse: 5,508 km near buildings and 4,172 km away from them. A main road counts as paved unless OpenStreetMap says otherwise. A small one
 (residential, service, unclassified or living street) counts only if it says that the road is
 paved. Another 1,807 km of small roads away from buildings have no surface there; the column
 "with small roads of unknown surface" counts them too. The page gives the column "away from

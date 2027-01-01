@@ -128,10 +128,10 @@ discontinuity rather than blending across it.
 
 ### Why greenhouses are removed from three layers and given one of their own
 
-Radar sees a plastic greenhouse roof much the way it sees a building roof. WSF
-Tracker classifies **72 %** of Gran Canaria's greenhouse parcels as built-up;
-Copernicus's Imperviousness reports **43.7 % mean sealing** inside them. Leaving
-that in would put roughly 17 km² of tomatoes into one island's urban total.
+Radar sees a plastic greenhouse roof much the way it sees a building roof. When we
+measured it in M0, WSF Tracker classified **72 %** of Gran Canaria's greenhouse parcels
+as built-up, and Copernicus's Imperviousness reported **43.7 % mean sealing** inside
+them. Leaving that in would put roughly 17 km² of tomatoes into one island's urban total.
 
 But simply deleting it would throw away real ground cover, and for a conservation
 reader the soil under a greenhouse is no less covered than the soil under a car

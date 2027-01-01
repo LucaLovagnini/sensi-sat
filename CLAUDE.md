@@ -112,7 +112,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | `.githooks/pre-push` | refuses to push while the review is stale; enable per clone with `git config core.hooksPath .githooks` |
 | `tests/conftest.py` | the rules every test runs under: no network for the whole session (Python sockets in the test process, proxies cleared); a test reading the untracked build carries `needs_rasters` or `needs_index`; every skip and xfail is counted by reason; `SENSISAT_CI` refuses any skip not in `ALLOWED_IN_CI` or not in its recorded count; `SENSISAT_NO_SKIPS`, set by every gate that runs pytest, refuses them all |
 | `.github/workflows/tests.yml` | CI on every pull request and merge: ruff, pytest under `SENSISAT_CI` with coverage, the viewer's coverage, the bundle build, the browser tests, and that the figure review is current; forks get no secrets. The figure gate runs there; only the tests that read the rasters, STAC items or `index.json` skip |
-| `scripts/coverage_summary.py`, `coverage-floor.json` | the share of lines the tests executed, per language, from `pytest --cov` (`[tool.coverage]` in `pyproject.toml`) and `npm run coverage` (monocart-coverage-reports, set up in `viewer/mcr.config.mjs`), which first needs a whole `npm run test:browser` in Chromium. **Required since #107**: the `tests` check fails when a language is below its floor in the json file, so a new script needs tests. `--set-floor` writes it, in a fresh clone. Any file left out is listed there with its reason |
+| `scripts/coverage_summary.py`, `coverage-floor.json` | the share of lines the tests executed, per language, from `pytest --cov` (`[tool.coverage]` in `pyproject.toml`) and `npm run coverage` (monocart-coverage-reports, set up in `viewer/mcr.config.mjs`), which first needs a whole `npm run test:browser` in Chromium. **Required since #107**: the `tests` check fails when a language is below its floor in the json file. The floor is 80 %, and we measure more than that, so it does not notice every new script without tests: write them anyway. `--set-floor` writes it, in a fresh clone. Any file left out is listed there with its reason |
 | `tests/toy/` | three invented islands in the real format of every source. A test that takes the fixture `toy` has the whole package at work on them, and may write only in its own temporary folder |
 | `sensisat/data_version.py` | the name of the published data, a day, for a paper to cite. `build.py` gives it; a test refuses data that changed and kept its name |
 | `.github/workflows/release.yml`, `.github/release/` | **merging into `main` publishes**: the pages are built, tried in a browser at a test address, put on sensisat.org, tried there, and taken back if that fails. `docs/viewer.md` §7, "The release that GitHub makes" |
@@ -161,7 +161,7 @@ pytest && ruff check .          # M0 analysis scripts have relaxed layout rules
 ```
 
 ## Things that are easy to get wrong here
-<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py; scripts/analysis_28_tracker_2607.py @ 2026-12-31 -->
+<!-- figures: docs/data-evaluation.md; docs/validation.md; docs/pipeline.md; docs/design/seam-harmonization.md; docs/viewer.md; scripts/analysis_22_extent_and_surface_one_source.py; scripts/analysis_28_tracker_2607.py; sensisat/facts.py @ 2026-12-31 -->
 
 These each cost real time to find. Read before touching the data code.
 
@@ -188,8 +188,8 @@ These each cost real time to find. Read before touching the data code.
    islands (analysis 22, on the 5 m layer). WSF Evolution's 1994 and 2000 jumps on Fuerteventura and
    Lanzarote are late detection, not building.
 4. **Every product means something different by "built".** Archipelago totals:
-   CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, WSF Tracker 296.3 (release
-   2607, with greenhouses; 305.2 in the one M0 measured), Copernicus built-up 259.3, GHSL 152.9, cadastre 100.3 km². None is wrong. State the definition.
+   CORINE 469.5, WSF Evolution 376.9, Copernicus sealed 341.5, WSF Tracker 296.3 (measured on
+   release 2607, with greenhouses; 305.2 in the one M0 measured), Copernicus built-up 259.3, GHSL 152.9, cadastre 100.3 km². None is wrong. State the definition.
 5. **Never resample a category.** Years, epochs and class codes move with
    nearest-neighbour only; averaging 1994 and 2006 gives a date nothing happened.
 6. **A COG is defined by its byte layout**, not by having overviews. Write through
@@ -200,8 +200,8 @@ These each cost real time to find. Read before touching the data code.
    30 m map on the five largest islands (26–52 % in M0, on a release that no longer exists), because
    the method changed. On the published layers it shows as
    era-a's undated class, not as a drop. See `docs/design/seam-harmonization.md`.
-8. **Greenhouses read as buildings to radar.** WSF Tracker flags 69 % of Gran
-   Canaria's greenhouse parcels as built-up (72 % in M0). They are masked out of the urban
+8. **Greenhouses read as buildings to radar.** WSF Tracker's release 2607 flags 69 % of
+   Gran Canaria's greenhouse parcels as built-up (72 % in the release M0 measured). They are masked out of the urban
    layers and published as `covered-agriculture` (decision M1.2).
 9. **`stats.zonal()` must stay the only implementation** of per-zone statistics
    (decision 7). `tests/test_api_parity.py` enforces it.
@@ -373,7 +373,9 @@ Since 2026-12-31 (#110) a merge into `main` puts its pages on sensisat.org witho
 `docs/viewer.md` has the details, the way back and the two trials. The rules:
 
 - **Merge only what may go online now**, and watch the run of `release` until it ends. If the job
-  `try-live` fails, `back` must be green and its summary say "Went back". Otherwise somebody must go back by hand.
+  `live` or `try-live` does not pass, look at the job `back`. If it ran, it must be green and its
+  summary must say "Went back" or that the version before is the one online. If it was skipped,
+  `live` stopped before it changed anything. In any other case somebody must go back by hand.
 - **New data goes up first**: `python scripts/publish.py && python scripts/upload_r2.py --allow-index`, on the computer that
   built it. Then merge. The other way round, the release refuses.
 - By hand: `python scripts/publish.py --pages` assembles the pages alone, and `npx wrangler deploy`
