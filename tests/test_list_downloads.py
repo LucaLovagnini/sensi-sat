@@ -164,7 +164,9 @@ def test_another_content_stops_it_until_somebody_says_which_source(downloads, ca
         said = refused(downloads, capsys, *arguments)
         assert name in said and f"--replace {folder}" in said
     if folder == "mapa_cultivos":                                    # the package knows what it downloaded
-        assert "is not the file that the record of the downloads names" in refused(downloads, capsys, "--replace", folder)
+        said = refused(downloads, capsys, "--replace", folder)
+        assert "is not the file that the record of the downloads names" in said and "Do not delete it" in said
+        assert "Can it be downloaded again? no" in said
     else:
         downloads.run(SCRIPT, "--replace", folder)
         assert table(downloads)[name]["bytes"] == "9"

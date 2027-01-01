@@ -138,7 +138,8 @@ def line(name: str, address: str, entry: dict | None) -> dict:
     source, again = (OUTLINES, OSM) if folder == "zones" else SOURCES[folder]
     content = download._sha256(path)
     if entry and entry["sha256"] != content:
-        raise SystemExit(f"{name} is not the file that the record of the downloads names: delete it and download it again")
+        raise SystemExit(f"{name} is not the file that the record of the downloads names. Do not delete it. Put a saved copy "
+                         f"of the right file in its place. Can it be downloaded again? {again}")
     date = entry["downloaded_at"][:10] if entry else time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime))
     return {"source": source, "file": name, "bytes": str(path.stat().st_size), "sha256": content, "date": date,
             "date_from": "the record of the downloads" if entry else "the file on disk",
