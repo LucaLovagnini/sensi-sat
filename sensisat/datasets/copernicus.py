@@ -135,7 +135,7 @@ def check_order(order: str) -> None:
         archives.check(tile, tile.with_suffix(""))
     seen: dict[str, str] = {}
     for name in sorted({path.name for path in archives.named("*.tif", (ROOT / order).rglob("*"))}):
-        if (first := seen.setdefault(_REVISION.sub("", name), name)) != name:
+        if (first := seen.setdefault(_REVISION.sub("", name).casefold(), name)).casefold() != name.casefold():
             raise ValueError(f"{ROOT / order} holds two revisions of one map, {first} and {name}: "
                              "take away the archive and the folder of the one that is not wanted")
 

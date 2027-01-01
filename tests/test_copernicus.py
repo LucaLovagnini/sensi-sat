@@ -122,13 +122,14 @@ def test_a_newer_order_that_nobody_unpacked_stops_the_build(toy, newer):
         assert tile.stem in str(stopped.value)
 
 
-def test_two_revisions_of_one_map_are_not_both_read(toy):
+@pytest.mark.parametrize("ending", [".tif", ".TIF"])
+def test_two_revisions_of_one_map_are_not_both_read(toy, ending):
     """The older one is left when a newer order is unpacked over it, under another name."""
     tile = next((toy.raw / "hrl" / "110281").rglob("*E16N10*.tif"))
     newer = tile.parents[1] / tile.parent.name.replace("_R01", "_R02")
     newer.mkdir()
-    (newer / f"{newer.name}.tif").write_bytes(tile.read_bytes())
-    with pytest.raises(ValueError, match="two revisions of one map, .*E16N10_03035_V01_R01.tif and .*_R02.tif"):
+    (newer / f"{newer.name}{ending}").write_bytes(tile.read_bytes())
+    with pytest.raises(ValueError, match=f"two revisions of one map, .*E16N10_03035_V01_R01.tif and .*_R02{ending}"):
         cop.tiles("imd_2024")
 
 
