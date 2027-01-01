@@ -9,6 +9,33 @@ The figure gate (`pytest tests/test_documented_numbers.py`) proves every number 
 reader can see is generated, declared or excepted. It cannot prove three things,
 and this skill is how a human (or you, named as the reviewer) supplies them.
 
+## Everything, or only the changes
+
+The record says which of the two it was, and the next review can rest on it only if that is true.
+
+**Only the changes is enough** when all of these hold:
+
+- the last review was current for the state before this change, so everything else has been read;
+- you know everything that moved: `--check` names the files, the sections and the map's texts, and
+  `git diff` on them shows the sentences;
+- no function in `sensisat/facts.py` behind an existing figure now computes something else. If one
+  does, read every sentence that uses it, changed or not.
+
+Then read each new or changed item of `--list` in its whole paragraph, not only its line: a figure
+can be right and no longer fit the sentence beside it.
+
+**Read everything** when one of these holds:
+
+- there is no earlier review, or it was not current before this change;
+- the data was built again from another edition of a source. Every live figure moves, and a word
+  such as "most" or "twice" beside one can stop being true;
+- `sensisat/figures.py` now finds, or lets pass, other figures than before;
+- the owner asks for it, or wants to record a reading of their own.
+
+Many reviews of changes in a row rest on the last full one, so look how old that is:
+`git log -S'"read": "full"' --format='%h %ad %s' -- docs/figures-review.json`. The reviews before
+2027-01-01 have no such field; what they say about it is in the text of their `reviewer`.
+
 ## Procedure
 
 1. Run the gate first; do not review a failing state:
@@ -29,8 +56,11 @@ and this skill is how a human (or you, named as the reviewer) supplies them.
    judgements written out in a sentence each, naming what you checked:
    ```
    python scripts/review_figures.py --attest --reviewer "Name (how)" \
+     --read full|changes --by person|automated \
      --generated "…" --registry "…" --declarations "…"
    ```
+   `--read full` means the whole of `--list`, and `--by person` means that a person read it
+   themselves. A session that attests because the owner told it to is `--by automated`.
 4. Commit `docs/figures-review.json` with the change that prompted the review.
 
 ## Not to be confused with `scripts/verify_m4c.py`
@@ -50,4 +80,6 @@ declarations, live values — so rewording prose leaves it valid and changing on
 figure expires it. `scripts/publish.py` refuses to assemble `dist/` while it is
 stale; `.githooks/pre-push` refuses to push (enable once per clone:
 `git config core.hooksPath .githooks`). It records that someone looked, and at
-what. It cannot make the looking careful; that is the reviewer's job.
+what. It cannot make the looking careful; that is the reviewer's job. How much was read
+and by whom (`read`, `by`) are in the record and not in the hash: they say nothing about the
+figures, so a record from before they existed stays valid and says "not recorded".
