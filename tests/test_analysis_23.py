@@ -71,9 +71,9 @@ def test_the_two_settlement_datasets_on_the_same_squares(page):
     30 m. It touches 36 + 24 + 20 = 80 of those, and fills more than half of 10 + 20 = 30."""
     table = page.run(SCRIPT).table("m0_seam_same_squares.csv").set_index("island")
     square = plan.km2(GC, plan.Patch(99, 102, 0, 3))
-    assert table.loc[GC].tolist() == pytest.approx(
-        [76 * square, 322 / 9 * square, 80 * square, 100 * (322 / 9 / 76 - 1), 100 * (80 / 76 - 1), 100 * (30 / 76 - 1)],
-        abs=.06)
+    assert table.loc[GC].tolist()[:3] == pytest.approx([76 * square, 322 / 9 * square, 80 * square], abs=.0051)
+    assert table.loc[GC].tolist()[3:] == pytest.approx(
+        [100 * (322 / 9 / 76 - 1), 100 * (80 / 76 - 1), 100 * (30 / 76 - 1)], abs=.06)
     # Half of the 16 squares of Lanzarote's town, all of them full; La Graciosa has no row and adds nothing.
     assert table.loc["Lanzarote"].tolist()[3:] == [-50, -50, -50] and len(table) == 2
 

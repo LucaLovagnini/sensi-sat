@@ -787,8 +787,15 @@ CODE_DIRS = ("scripts", "sensisat", "docs/figures/src", "viewer", "tests")
 def code_referring_to(basename: str) -> list[str]:
     """Code files that name the data file — the mechanical notion of 'produced by'.
     Grep cannot tell a read from a write, so a file only READ by code (the CORINE
-    band) passes here; the manifest still records it, for honesty."""
+    band) passes here; the manifest still records it, for honesty.
+
+    The second measurement of the join of 2015/2016 has the year and month of the release in use in
+    its name, which analysis 28 puts there itself, so no code holds the whole name."""
+    from .datasets.wsf_tracker import RELEASE  # deferred: the rest of this module needs no rasterio
+    producer = ROOT / "scripts" / "analysis_28_tracker_2607.py"
     out = []
+    if basename == f"seam_{RELEASE[-4:]}.csv" and 'out / f"seam_{release[-4:]}.csv"' in producer.read_text():
+        out.append(str(producer.relative_to(ROOT)))
     for d in CODE_DIRS:
         for p in (ROOT / d).rglob("*.py"):
             if basename in p.read_text():

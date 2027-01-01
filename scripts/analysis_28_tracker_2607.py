@@ -24,8 +24,17 @@ Needs our copy of the release (scripts/fetch_wsf_tracker.py) and, for 1 and 2, t
 https://data.sensisat.org/settlement-era-b/archipelago.tif, saved in
 data/processed/settlement-era-b/. It stays on the server.
 
+**The next release, before it is chosen.** With two names, the same three questions are asked of
+our copies of those two releases, with the greenhouses taken out as the layer does. No build of
+the new one is needed. The land is still described by the maps built last:
+
+    python scripts/analysis_28_tracker_2607.py --releases World_WSF_2607 World_WSF_2701
+
 Outputs: docs/figures/data/wsf_tracker_releases.csv, wsf_tracker_dropped.csv,
-wsf_tracker_checks.csv, seam_2607.csv
+wsf_tracker_checks.csv, seam_2607.csv. With two names, tables of the same kind with the names
+of the releases in theirs, in data/interim/, which is not in git: they are no evidence of what
+is published. Once the new release is in use, --seam writes its table of the join beside the
+others in docs/figures/data, where scripts/verify_m2.py looks for it.
 """
 
 from __future__ import annotations
@@ -45,7 +54,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensisat import zones  # noqa: E402
 from sensisat.catalog import mosaic_path  # noqa: E402
-from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW, pixel_area_m2  # noqa: E402
+from sensisat.config import FIGURES, INTERIM, ISLAND_BBOX, PROCESSED, RAW, pixel_area_m2  # noqa: E402
 from sensisat.datasets import copernicus, crops  # noqa: E402
 from sensisat.datasets import wsf_tracker as wt  # noqa: E402
 
@@ -91,15 +100,39 @@ def on(data: np.ndarray, at: Affine, to: Affine, shape: tuple[int, int]) -> np.n
     return out
 
 
-def compare() -> None:
-    rows, seen = [], {}
-    checks = {name: np.zeros(4) for name in ("up to January 2026", wt.RELEASE)}
-    by_2021 = wt.epochs_up_to(2021.5)                # July 2021
-    for island in ISLAND_BBOX:
+def old_and_new(island: str, releases: list[str] | None) -> tuple[np.ndarray, np.ndarray, Affine]:
+    """The settlement layer before and after, on the same squares: the two published files, or what the
+    layer would hold if it were made of our copies of these two releases."""
+    if not releases:
         old, t = part(OLD, island)
         new, at = part(mosaic_path(PROCESSED, "settlement-era-b"), island)
+        return old, on(new, at, t, old.shape), t
+    copies = []
+    for release in releases:
+        if not (path := wt.island_path(island, release)).exists():
+            raise SystemExit(f"{path} is missing: python scripts/fetch_wsf_tracker.py --release {release} saves it, "
+                             "while the producer has that release")
+        with rasterio.open(path) as src:
+            copies.append(src.read(1))
+            t = src.transform
+    under_plastic = crops.greenhouse_mask(island, transform=t, shape=copies[0].shape)[0]
+    old, new = (np.where(under_plastic, 0, values) for values in copies)
+    return old, new, t
+
+
+def compare(releases: list[str] | None = None) -> None:
+    rows, seen = [], {}
+    # The newest half-year that both have. What comes after it is one half-year, or more if we have
+    # no copy of a release in between: "newer half-years" in the tables.
+    shared = wt.epochs_in(releases[0]) if releases else OLD_LAST
+    suffix = "".join(f"_{r[-4:]}" for r in releases or [])
+    out = INTERIM if releases else OUT
+    checks = {name: np.zeros(4) for name in releases or ("up to January 2026", wt.RELEASE)}
+    by_2021 = wt.epochs_up_to(2021.5)                # July 2021
+    for island in ISLAND_BBOX:
+        old, new, t = old_and_new(island, releases)
         land = geometry_mask(outline(island), old.shape, t, invert=True)
-        old, new = np.where(land, old, 0), np.where(land, on(new, at, t, old.shape), 0)
+        old, new = np.where(land, old, 0), np.where(land, new, 0)
         sealed, at = part(mosaic_path(PROCESSED, "density-current"), island)
         sealed = on(sealed, at, t, old.shape)
         building, at = part(mosaic_path(PROCESSED, "buildings-dated"), island, parts=2)
@@ -109,17 +142,17 @@ def compare() -> None:
         for name, ours in zip(checks, (old, new), strict=True):
             then = (ours > 0) & (ours <= by_2021)
             checks[name] += [km2(then & theirs, t), km2(then | theirs, t),
-                             km2(ours == OLD_LAST - 1, t), km2(ours == OLD_LAST, t)]
+                             km2(ours == shared - 1, t), km2(ours == shared, t)]
         rows.append({
             "island": island, "old_km2": km2(old > 0, t), "new_km2": km2(new > 0, t),
             "dropped_km2": km2(dropped, t), "dropped_from_first_map_km2": km2(dropped & (old == 1), t),
-            "added_to_the_same_dates_km2": km2((old == 0) & (new > 0) & (new <= OLD_LAST), t),
-            "newest_half_year_km2": km2((old == 0) & (new > OLD_LAST), t),
+            "added_to_the_same_dates_km2": km2((old == 0) & (new > 0) & (new <= shared), t),
+            "newer_half_years_km2": km2((old == 0) & (new > shared), t),
             "another_date_km2": km2((old > 0) & (new > 0) & (old != new), t),
             "first_map_old_km2": km2(old == 1, t), "first_map_new_km2": km2(new == 1, t)})
         for name, where in (("kept", (old > 0) & (new > 0)), ("dropped", dropped),
-                            ("added", (old == 0) & (new > 0) & (new <= OLD_LAST)),
-                            ("newest half-year", (old == 0) & (new > OLD_LAST))):
+                            ("added", (old == 0) & (new > 0) & (new <= shared)),
+                            ("newer half-years", (old == 0) & (new > shared))):
             s = seen.setdefault(name, np.zeros(3))
             lats = t.f + (np.arange(old.shape[0]) + .5) * t.e
             cell = np.array([pixel_area_m2(t.a, lat) for lat in lats]) / 1e6
@@ -127,17 +160,17 @@ def compare() -> None:
                   np.where(where, sealed, 0).sum(axis=1) @ cell / 100]
     d = pd.DataFrame(rows)
     d.loc[len(d)] = ["archipelago", *d.drop(columns="island").sum()]
-    d.round(3).to_csv(OUT / "wsf_tracker_releases.csv", index=False)
+    d.round(3).to_csv(out / f"wsf_tracker_releases{suffix}.csv", index=False)
     print(d.round(2).to_string(index=False))
     kinds = pd.DataFrame([{"land": k, "km2": a, "with_a_building_pct": 100 * b / a, "mean_sealing_pct": 100 * c / a}
                           for k, (a, b, c) in seen.items()])
-    kinds.round(2).to_csv(OUT / "wsf_tracker_dropped.csv", index=False)
+    kinds.round(2).to_csv(out / f"wsf_tracker_dropped{suffix}.csv", index=False)
     print("\n" + kinds.round(1).to_string(index=False))
     c = pd.DataFrame([{"release": name, "agreement_with_copernicus_2021": both / either,
-                       f"first_seen_by_{wt.epoch_to_label(OLD_LAST - 1)}_km2": before,
-                       f"first_seen_by_{wt.epoch_to_label(OLD_LAST)}_km2": last}
+                       f"first_seen_in_{wt.epoch_to_label(shared - 1)}_km2": before,
+                       f"first_seen_in_{wt.epoch_to_label(shared)}_km2": last}
                       for name, (both, either, before, last) in checks.items()]).round(3)
-    c.to_csv(OUT / "wsf_tracker_checks.csv", index=False)
+    c.to_csv(out / f"wsf_tracker_checks{suffix}.csv", index=False)
     print("\n" + c.to_string(index=False))
 
 
@@ -171,10 +204,11 @@ def settled_in_tiles(product: str, island: str, is_built) -> float:
     return total
 
 
-def seam() -> None:
+def seam(release: str = wt.RELEASE, out: Path = OUT) -> None:
+    """`scripts/verify_m2.py` reads the file of the release that the build uses."""
     rows = []
     for island in ISLAND_BBOX:
-        with rasterio.open(wt.island_path(island)) as src:
+        with rasterio.open(wt.island_path(island, release)) as src:
             first, t = src.read(1) == 1, src.transform
         first &= geometry_mask(outline(island), first.shape, t, invert=True)
         parcels = [g for g in crops.parcels(island).geometry if g is not None and not g.is_empty]
@@ -185,13 +219,21 @@ def seam() -> None:
         rows.append({"island": island, "evo30": evo, "wsf15": settled_in_tiles("wsf2015", island, lambda d: d == 255),
                      "trk_e1": km2(first, t), "trk_e1_nogh": masked, "net_evo_to_tracker_masked": masked / evo})
     d = pd.DataFrame(rows).round(3)
-    d.to_csv(OUT / "seam_2607.csv", index=False)
+    d.to_csv(out / f"seam_{release[-4:]}.csv", index=False)
     print("\n" + d.to_string(index=False))
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seam", action="store_true", help="only the join, which needs no build")
-    if not ap.parse_args().seam:
-        compare()
-    seam()
+    ap.add_argument("--releases", nargs=2, metavar=("OLD", "NEW"), help="two releases that we have a copy of")
+    args = ap.parse_args()
+    if args.releases and wt.epochs_in(args.releases[0]) >= wt.epochs_in(args.releases[1]):
+        ap.error("--releases takes the older one first")
+    if not args.seam:
+        compare(args.releases)
+    if args.releases:
+        seam(args.releases[1], INTERIM)
+        print(f"\nThe tables are in {INTERIM}")
+    else:
+        seam()

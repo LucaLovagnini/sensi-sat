@@ -110,11 +110,11 @@ def test_another_old_map_than_the_judged_one_stops_the_scoring(assessed):
 
 
 def test_an_outline_is_drawn_when_it_covers_the_middle_of_a_pixel():
-    """Also where another outline lies over it and keeps the pixel."""
+    """Also where another outline, drawn after it, lies over it and keeps the pixel."""
     from affine import Affine
     from m3_rescore import covers_a_centre
     from shapely.geometry import box
 
-    shapes = np.array([box(0, 0, 3, 3), box(1.2, 1.2, 1.8, 1.8), box(1.6, 1.6, 1.9, 1.9), box(5.4, 0.4, 5.6, 0.6)])
+    shapes = np.array([box(1.2, 1.2, 1.8, 1.8), box(0, 0, 3, 3), box(1.6, 1.6, 1.9, 1.9), box(5.4, 0.4, 5.6, 0.6)])
     drawn = covers_a_centre(shapes, Affine(1, 0, 0, 0, -1, 4), (4, 8))
     assert drawn.tolist() == [True, True, False, True]

@@ -26,7 +26,7 @@ def corine(toy):
     gpd.GeoDataFrame({"CODE_18": list(shapes)}, geometry=list(shapes.values()), crs="EPSG:4326").to_crs(
         "EPSG:4083").to_file(folder / "CLC2018_ES.gpkg", layer="CLC18_ES_Canarias")
     recorded = toy.figures / "data" / "m0_corine_2018.csv"
-    recorded.write_text("island,artificial_km2\nGran Canaria,0.10\nLanzarote,0.08\nLa Graciosa,0.0\n")
+    recorded.write_text("island,artificial_km2\nGran Canaria,0.10\nLanzarote,0.05\nLa Graciosa,0.0\n")
     return recorded
 
 
@@ -38,8 +38,8 @@ def test_artificial_land_is_cut_to_the_coast_and_compared_with_the_record(toy, c
     lanzarote = plan.km2("Lanzarote", plan.Patch(60, 90, 60, 90))
     # The script measures on the true shape of the Earth, the toy on a simpler one: 0.2 % apart.
     assert more.row(said, GC) == pytest.approx([town + quarry, .10, town + quarry - .10], abs=.0055)
-    assert more.row(said, "Lanzarote") == pytest.approx([lanzarote, .08, lanzarote - .08], abs=.0055)
+    assert more.row(said, "Lanzarote") == pytest.approx([lanzarote, .05, lanzarote - .05], abs=.0055)
     assert more.row(said, "La Graciosa") == [0, 0, 0]
     total = town + quarry + lanzarote
-    assert more.row(said, "archipelago") == pytest.approx([total, .18, total - .18], abs=.0055)
+    assert more.row(said, "archipelago") == pytest.approx([total, .15, total - .15], abs=.0055)
     assert corine.read_text() == before                              # the record is history: only read

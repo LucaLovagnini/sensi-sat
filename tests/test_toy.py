@@ -71,7 +71,10 @@ WRITE = os.O_WRONLY | os.O_CREAT
     *((event, (folder, None)) for event in ("shutil.rmtree", "os.rmdir")
       for folder in (HERE, f"{HERE}/", f"{HERE}/viewer/..", str(config.ROOT.parent), "/", f"{HERE}/data")),
     ("os.chmod", (PICTURE, 0o600, -1)), ("os.chown", (PICTURE, 1, 1, -1)), ("os.utime", (PICTURE, None, None, -1)),
-    *(("sqlite3.connect", (name,)) for name in (f"{HERE}/new.db", f"file:{HERE}/new.db?mode=rwc", "new.db")),
+    *(("sqlite3.connect", (name,)) for name in (f"{HERE}/new.db", f"file:{HERE}/new.db?mode=rwc", "new.db",
+                                                 "file:TMP/%2e%2e/new.db", f"file:{HERE.replace('/', '%2F')}%2Fnew.db#x",
+                                                 # Without `uri=True` these can be files in the current folder.
+                                                 "file:%3Amemory%3A", "file::memory:", "file:")),
     ("os.rename", (HERE, "TMP/x", -1, -1)), ("os.rename", (str(config.ROOT.parent), "TMP/x", -1, -1)),
     *(("shutil.rmtree", (folder, None)) for folder in ("TMP", "TMP/", "TMP/..", "TMP/x/..", "TMP/x/../..")), ("open", (str(Path.home() / "zz_new"), "w", WRITE)), ("shutil.rmtree", (str(Path.home()), None)),
 ], ids=lambda value: value if isinstance(value, str) else str(value[0]).replace(HERE, "ROOT")[-40:])
@@ -131,8 +134,27 @@ def test_what_a_script_does_in_its_own_folder_is_allowed(toy, tmp_path):
     shutil.copy2(tmp_path / "x", tmp_path / "y")
     (tmp_path / "a").mkdir()
     os.rename(f"{tmp_path}/a/", f"{tmp_path}/b/")
-    for name in (str(tmp_path / "own.db"), ":memory:", f"file:{tmp_path}/own.db"):
+    (tmp_path / "with a space").mkdir()
+    # In an address "%20" is a space; in the name of a file it is itself.
+    for name in (str(tmp_path / "own.db"), ":memory:", f"file:{tmp_path}/own.db", str(tmp_path / "%2e%2e"),
+                 (tmp_path / "with a space" / "own.db").as_uri()):
         sqlite3.connect(name, uri=name.startswith("file:")).close()
+    assert not toy.refused and (tmp_path / "with a space" / "own.db").exists()
+
+
+def test_a_database_named_like_an_address_is_judged_as_a_file_too(elsewhere, toy, tmp_path, monkeypatch):
+    """Without `uri=True`, "file:%3Amemory%3A" is a database in memory for some builds of SQLite, and a
+    file of that name for the others."""
+    monkeypatch.chdir(elsewhere)
+    with pytest.raises(PermissionError, match="would have changed"):
+        sqlite3.connect("file:%3Amemory%3A")
+    assert [p.name for p in elsewhere.iterdir()] == ["x"]
+    toy.refused.clear()
+    monkeypatch.chdir(tmp_path)
+    for uri in (True, False):
+        database = sqlite3.connect("file:%3Amemory%3A", uri=uri)     # in its own folder both are allowed
+        database.execute("create table t (a)")
+        database.close()
     assert not toy.refused
 
 

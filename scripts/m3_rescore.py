@@ -169,7 +169,8 @@ def new_map(island: str, was) -> tuple[np.ndarray, object]:
     with rasterio.open(path) as src:
         if not nests((src.transform, src.shape), (was.transform, was.shape), parts=2):
             raise SystemExit(f"{path} is not the 5 m layer (its pixels are {src.transform.a:.3e} degrees wide): "
-                             "rebuild it with python scripts/build.py --layer buildings-dated --no-seam")
+                             "rebuild it with python scripts/build.py --layer buildings-dated --no-seam, or --all if that "
+                             "says that other layers are old too")
         return src.read(1), src.transform
 
 

@@ -726,7 +726,8 @@ def maps_are_right() -> bool:
         # The layers by name, not --all: the others have nothing wrong.
         wrong = " ".join(f"--layer {g.layer}" for g in gates if not g.passed)
         print("\n  refusing to assemble dist/ while a map disagrees with its statistics — "
-              f"rebuild it first: python scripts/build.py {wrong} --no-seam")
+              f"rebuild it first: python scripts/build.py {wrong} --no-seam, or --all if that says that "
+              "other layers are old too")
         return False
     return True
 

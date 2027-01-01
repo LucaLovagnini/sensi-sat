@@ -6,10 +6,13 @@ The settlement layer holds the half-year in which each square of 10 m was first 
 
 from __future__ import annotations
 
+import shutil
+
 import numpy as np
 import pandas as pd
 import pytest
 import rasterio
+import test_documented_numbers as gate  # here, before the toy moves its folders
 from affine import Affine
 from shapely.ops import unary_union
 from toy import make as plan
@@ -80,7 +83,7 @@ def test_what_the_new_release_changed(releases):
         return pytest.approx(squares * plan.km2(GC, plan.Patch(90, 91, 0, 1)), abs=6e-4, rel=1e-3)
     assert table.loc[GC].to_dict() == {
         "old_km2": km2(963), "new_km2": km2(954), "dropped_km2": km2(297), "dropped_from_first_map_km2": km2(81),
-        "added_to_the_same_dates_km2": km2(216), "newest_half_year_km2": km2(72), "another_date_km2": km2(144),
+        "added_to_the_same_dates_km2": km2(216), "newer_half_years_km2": km2(72), "another_date_km2": km2(144),
         "first_map_old_km2": km2(405), "first_map_new_km2": km2(324)}
     assert table.loc["Lanzarote", ["old_km2", "new_km2", "first_map_new_km2"]].tolist() == [km2(144)] * 3
     assert table.loc["archipelago", "old_km2"] == km2(963 + 144 + 36) and table.loc["archipelago", "dropped_km2"] == km2(297)
@@ -92,11 +95,12 @@ def test_what_stands_on_the_land_that_was_dropped(releases):
     and SUBURB with neither."""
     table = releases.run(SCRIPT).table("wsf_tracker_dropped.csv").set_index("land")
     expected = {"kept": (846, 162, 324 * 80), "dropped": (297, 27, 81 * 11), "added": (216, 0, 216 * 50),
-                "newest half-year": (72, 0, 72 * 25)}
+                "newer half-years": (72, 0, 72 * 25)}
     assert list(table.index) == list(expected)
     for land, (squares, built, sealed) in expected.items():
-        assert table.loc[land].tolist() == pytest.approx(
-            [squares * plan.km2(GC, plan.Patch(90, 91, 0, 1)), 100 * built / squares, sealed / squares], abs=.15), land
+        km2, *percent = table.loc[land].tolist()
+        assert km2 == pytest.approx(squares * plan.km2(GC, plan.Patch(90, 91, 0, 1)), abs=.0051), land
+        assert percent == pytest.approx([100 * built / squares, sealed / squares], abs=.15), land
 
 
 def test_each_release_beside_the_map_of_another_producer(releases):
@@ -113,8 +117,76 @@ def test_each_release_beside_the_map_of_another_producer(releases):
         assert table.loc[release, "agreement_with_copernicus_2021"] == pytest.approx(
             (ours & theirs).area / ((ours | theirs).area + others), abs=.006)
     square = plan.km2(GC, plan.Patch(90, 91, 0, 1))
-    assert table["first_seen_by_2025-07_km2"].tolist() == pytest.approx([18 * square] * 2, abs=6e-4)
-    assert table["first_seen_by_2026-01_km2"].tolist() == pytest.approx([36 * square, 252 * square], abs=6e-4)
+    assert table["first_seen_in_2025-07_km2"].tolist() == pytest.approx([18 * square] * 2, abs=6e-4)
+    assert table["first_seen_in_2026-01_km2"].tolist() == pytest.approx([36 * square, 252 * square], abs=6e-4)
+
+
+def test_the_next_release_is_compared_before_it_is_built(releases):
+    """From our two copies. 2701 is 2607 without HAMLET, 81 squares of July 2016, and with 72 squares of its own
+    half-year. It gives the greenhouses that date too, and they are taken out of both."""
+    folder = releases.raw / "wsf_tracker"
+    shutil.copytree(folder / "World_WSF_2607", folder / "World_WSF_2701")
+    with rasterio.open(folder / "World_WSF_2701" / "gran-canaria.tif", "r+") as file:
+        data = file.read(1)
+        data[plan.HAMLET.cells], data[NEWEST.cells] = 0, 22
+        data[plan.GREENHOUSES.cells] = 22
+        file.write(data, 1)
+    interim = releases.raw.parent / "interim"
+    assert f"The tables are in {interim}" in releases.run(SCRIPT, "--releases", "World_WSF_2607", "World_WSF_2701").said
+    square = plan.km2(GC, plan.Patch(90, 91, 0, 1))
+    row = pd.read_csv(interim / "wsf_tracker_releases_2607_2701.csv").set_index("island").loc[GC]
+    assert row["dropped_km2"] == row["dropped_from_first_map_km2"] == pytest.approx(81 * square, abs=6e-4)
+    assert row["newer_half_years_km2"] == pytest.approx(72 * square, abs=6e-4)
+    # 765 squares of the first map and NEW_TOWN's 216; then 81 fewer and 72 more. Rounded to three
+    # decimals the two areas are the same.
+    assert row[["old_km2", "new_km2"]].tolist() == pytest.approx([981 * square, 972 * square], abs=6e-4)
+    assert row[["first_map_old_km2", "first_map_new_km2"]].tolist() == pytest.approx(
+        [765 * square, 684 * square], abs=6e-4)
+    assert row["added_to_the_same_dates_km2"] == row["another_date_km2"] == 0
+    checks = pd.read_csv(interim / "wsf_tracker_checks_2607_2701.csv")
+    assert list(checks["release"]) == ["World_WSF_2607", "World_WSF_2701"]
+    assert list(checks.columns[2:]) == ["first_seen_in_2026-01_km2", "first_seen_in_2026-07_km2"]
+    # The join is that of the new one, and the evidence of an earlier choice is not touched.
+    assert len(list(interim.iterdir())) == 4 and not list((releases.figures / "data").iterdir())
+    seam = pd.read_csv(interim / ("seam_" + "2701.csv"))     # in one piece, the gate would find it here
+    seam = seam.set_index("island").loc[GC]
+    assert seam["trk_e1_nogh"] == pytest.approx((765 - 81) * square, abs=6e-4)
+
+
+def test_the_figure_gate_passes_after_a_comparison_and_after_the_release_is_chosen(releases, monkeypatch):
+    """The steps of docs/pipeline.md, then the gate that build.py and publish.py run. With a release that
+    no file names, here neither: the gate would take its name in a test for a producer."""
+    from sensisat import figures
+    from sensisat.datasets import wsf_tracker
+    evidence, tables, new = gate.DATA_DIR, releases.figures / "data", "World_WSF_" + "2907"
+    shutil.copytree(evidence, tables, dirs_exist_ok=True)
+    before = {f.name for f in tables.iterdir()}
+    folder = releases.raw / "wsf_tracker"
+    shutil.copytree(folder / "World_WSF_2607", folder / new)
+    monkeypatch.setattr(gate, "DATA_DIR", tables)
+    releases.run(SCRIPT, "--releases", "World_WSF_2607", new)
+    monkeypatch.setattr(wsf_tracker, "RELEASE", new)
+    releases.run(SCRIPT, "--seam")
+    assert {f.name for f in tables.iterdir()} - before == {"seam_" + new[-4:] + ".csv"}
+    gate.test_every_data_file_has_a_producer_or_a_manifest_entry()
+
+    assert not gate.code_referring_to("wsf_tracker_dropped_2607_" + new[-4:] + ".csv"), "it must still see an unknown file"
+    # The table of a release that is not in use, or that analysis 28 does not write any more, has no producer.
+    assert not any(gate.code_referring_to("seam_" + yymm + ".csv") for yymm in ("2701", "2707", "2807"))
+    script = tables.parent / "scripts" / SCRIPT
+    script.parent.mkdir()
+    script.write_text("d.to_csv(OUT / 'join.csv')")
+    monkeypatch.setattr(figures, "ROOT", tables.parent)
+    assert not gate.code_referring_to("seam_" + new[-4:] + ".csv")
+
+
+@pytest.mark.parametrize("names, says", [(("World_WSF_2701", "World_WSF_2607"), "older one first"),
+                                         (("World_WSF_2607", "World_WSF_2701"), "fetch_wsf_tracker.py --release World_WSF_2701")])
+def test_a_comparison_that_cannot_be_made_says_what_is_missing(releases, capsys, names, says):
+    with pytest.raises(SystemExit) as stop:
+        releases.run(SCRIPT, "--releases", *names)
+    assert says in str(stop.value) + capsys.readouterr().err
+    assert list((releases.figures / "data").iterdir()) == []
 
 
 def test_the_join_measured_from_the_tiles_themselves(sources):

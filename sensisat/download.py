@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -51,10 +52,18 @@ def _load_manifest() -> dict:
     return {}
 
 
+def write_whole(path: Path, text: str) -> None:
+    """Write a record under another name first, so that it is never there by half: the next run
+    could not read it, and a source that its producer has deleted cannot be downloaded again."""
+    part = path.with_name(path.name + ".part")
+    part.write_text(text)
+    os.replace(part, path)
+
+
 def _record(asset: Asset) -> None:
     manifest = _load_manifest()
     manifest[asset.url] = asset.as_record()
-    MANIFEST.write_text(json.dumps(manifest, indent=2, sort_keys=True))
+    write_whole(MANIFEST, json.dumps(manifest, indent=2, sort_keys=True))
 
 
 def head(url: str, timeout: int = 30) -> tuple[int, int | None]:

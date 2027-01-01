@@ -93,6 +93,7 @@ Tell us.
 ```bash
 pip install -e ".[zarr,dev]"
 (cd viewer && npm ci)              # the map's packages; needs Node
+python scripts/fetch_wsf_tracker.py   # one of the settlement maps, before the first build
 python scripts/build.py --all      # seven layers x eight islands -> data/processed/
 pytest                             # the tests, the map's own among them
 ```
@@ -104,8 +105,14 @@ run in a fresh copy, without the build: the ones that read the map files skip an
 Downloads are cached under `data/` with a manifest recording each file's size and
 SHA-256. `data/` is not tracked in git.
 
-The Copernicus layers are the one exception to "just run it": they sit behind a
-free land.copernicus.eu account and have to be placed in `data/raw/hrl/` by hand.
+Two sources need you before the first build:
+
+- The Copernicus layers sit behind a free land.copernicus.eu account and have to be placed in
+  `data/raw/hrl/` by hand.
+- WSF Tracker, one of the satellite settlement maps: `scripts/fetch_wsf_tracker.py` saves the
+  release that the build reads. Its producer deletes each release when the next one comes
+  out. After that, only a copy saved earlier will do, in `data/raw/wsf_tracker/`.
+
 Every other source downloads itself.
 
 ## Status
