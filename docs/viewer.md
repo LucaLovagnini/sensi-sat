@@ -1319,7 +1319,8 @@ without `www.` and without what other sites add after a "?". While the years are
 While the map still glides or zooms, the button ends the movement at once, where it would come to rest: the
 place on the way is one that nobody chose. With the wheel or a double click the map zooms around the pointer.
 OpenLayers does not say where such a zoom ends, and `app.js` works it out from the last two frames, to less than
-a pixel. Pressed in the very moment in which such a zoom begins, it cannot, and the map ends around its middle. A zoom on a
+a pixel. Pressed in the very moment in which such a zoom begins, it cannot, and the map ends around its middle. The zoom
+buttons always zoom around the middle, so a press of one forgets what was worked out for the zoom before. A zoom on a
 trackpad follows the fingers and has no end of its own, so the map stays where it is.
 
 For a moment after a move, or a change of the window's size, the number is still that of the ground before. The

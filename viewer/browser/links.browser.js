@@ -303,6 +303,42 @@ test('a link copied in the very moment of a zoom has nothing of the zoom before 
   assert.ok(Math.abs(now[2] - rest[2] - 1) < 0.01, `zoom ${now[2]}, from ${rest[2]}`);
 }));
 
+// The view moves on first, and the frame that shows it is drawn a moment later.
+for (const moment of ['drawn', 'moved on, and not drawn yet']) test(`a link copied right after a press of the zoom button has nothing of a zoom around the pointer that was still going on, when the map has just ${moment}`, () => openMap(DESKTOP, async (page) => {
+  await clipboard(page, 'says yes');
+  await moveTo(page, TENERIFE, 0.05, 'near');
+  const box = await page.locator('#map').boundingBox();
+  const from = await page.evaluate(() => window.sensisat.map.getView().getCenter());
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.2);
+  // Both presses on the way of the first zoom. The button zooms around the middle of that moment, which
+  // then stays.
+  await page.evaluate((drawn) => {
+    const {map} = window.sensisat, view = map.getView(), zoom = view.getZoom();
+    const [source, event] = drawn ? [map, 'postrender'] : [view, 'change:resolution'];
+    window.pressed = new Promise((done) => {
+      const look = () => {
+        if (!view.getAnimating() || view.getZoom() < zoom + 0.2) return;
+        source.un(event, look);
+        Promise.resolve().then(() => {
+          const at = {animating: view.getAnimating(), centre: [...view.getCenter()]};
+          document.querySelector('.ol-zoom-in').click();
+          document.querySelector('#copy-link').click();
+          done({...at, now: [...view.getCenter()]});
+        });
+      };
+      source.on(event, look);
+    });
+  }, moment === 'drawn');
+  await page.mouse.wheel(0, -240);
+  const {animating, centre, now} = await page.evaluate(() => window.pressed);
+  assert.ok(animating && Math.abs(centre[0] - from[0]) > 0.001, 'no zoom around the pointer was going on, so this test sees nothing');
+  const copied = new URLSearchParams(new URL(await page.evaluate(() => window.copied)).hash.slice(1));
+  for (const [i, part] of ['lon', 'lat'].entries()) {
+    assert.ok(Math.abs(now[i] - centre[i]) < 1e-9, `${part}: the map went from ${centre[i]} to ${now[i]}`);
+    assert.ok(Math.abs(copied.get(part) - centre[i]) < 3e-5, `${part}: the link is of ${copied.get(part)}, and the map was at ${centre[i]}`);
+  }
+}));
+
 test('a link copied just after a zoom on a trackpad is said to be copied, and goes on being so', () => openMap(DESKTOP, async (page) => {
   const {link} = textsOf('en');
   await clipboard(page, 'says yes');
