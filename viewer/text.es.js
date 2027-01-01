@@ -312,8 +312,8 @@ export default {
     background: 'Una parte del fondo no se ha cargado. A la capa no le afecta.',
     // en b3962f6f ef0fa902: 'This computer has no data of its own, so the map shows the published layers.'
     published: 'Este ordenador no tiene datos propios, así que el mapa muestra las capas publicadas.',
-    // en fde86d01 128c4368: 'Layers built on this computer, with numbers for whole islands. Run scripts/publish.py to count what is in view.'
-    built: 'Capas generadas en este ordenador, con números de islas enteras. Ejecute scripts/publish.py para contar lo que está a la vista.',
+    // en b8d66727 052b85b8: 'Layers of this computer: numbers for whole islands only, until scripts/publish.py has run.'
+    built: 'Capas de este ordenador: solo números de islas enteras, hasta ejecutar scripts/publish.py.',
     // en d37e1116 c9d4428e: 'Try again'
     retry: 'Reintentar',
   },

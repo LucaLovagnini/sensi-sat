@@ -16,6 +16,7 @@ const SCREENS = {
   'a small phone': {width: 360, height: 640, touch: true},
   'a small phone with wide letters': {width: 360, height: 640, touch: true, wide: true},
   'a very small phone': {width: 320, height: 568, touch: true},
+  'a very small phone with wide letters': {width: 320, height: 568, touch: true, wide: true},       // as on Linux
   'a phone on its side': {width: 844, height: 390, touch: true},
   'an enlarged page': {width: 195, height: 422, touch: true},
   'an enlarged page on its side': {width: 422, height: 195, touch: true},
