@@ -380,7 +380,11 @@ is exactly as it was, and the next build starts again from a new copy. After a f
 stays until then, to look at. The documents are updated after the move.
 
 The move takes a moment. If it is interrupted, the next `build.py` or `publish.py` says so and
-moves the rest. Two builds, or a build and `publish.py`, do not run at the same time: the second
+moves the rest. **Let the same version of the code finish it, before a `git pull` or a change of
+branch**: either can change a file that has moved already, and another version may not read the list
+of what is left. If that happened, the next run refuses and says to move the copy somewhere else.
+Do not delete it until the same build was run again and has worked: it can hold the only copy of files that were still
+to move, and one source is gone (issue #58). Two builds, or a build and `publish.py`, do not run at the same time: the second
 one refuses. If a file the build made was meanwhile changed in `data/processed/` too, by a git
 merge for example, nothing is moved, and the message names the file. The same if the code changed
 (`sensisat/`, `build.py` or `publish.py`): do not switch branch or edit them during a build.

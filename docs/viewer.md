@@ -655,10 +655,12 @@ To give a name by hand: `python scripts/build.py --catalog-only --data-version 2
 index, the catalogue and the statistics are replaced by each release, so `publish.py` puts a copy of them
 in `versions/<name>/`, with links to the map files of that version. **Once a version is online, its folder
 never changes**, not even in the wording of the catalogue: `upload_r2.py` leaves it as it was first sent. Its
-`version.json` is sent after the other files of the folder, and closes it. An upload that stopped before
-that has published no version, and the next one replaces what it left. The copy is 69 files and 0.43 MiB. A
+`version.json` is sent after the other files of the folder, and closes it. While a version is being sent, some
+of its addresses answer already: **`version.json` in the folder is the sign that the version is complete.** An
+upload that stopped before that has published no version, and the next one replaces what it left. The copy is 69 files and 0.43 MiB. A
 version in which all seven maps are new takes about 50 MB with them, and the 10 GB that R2 stores for free
-hold 200 of those (10,000 / 50). `prune_r2.py` refuses to delete any of it.
+hold 200 of those (10,000 / 50). `prune_r2.py` refuses to delete any of it: of the
+map files, whatever their names, only the old ones of a single island can go.
 
 **What a browser keeps.** `upload_r2.py` sends each file with a rule. A map file may be kept for a year. For
 everything else the browser asks at every visit whether it has changed. Without a rule each browser
@@ -698,7 +700,10 @@ Always give the version id, and read the list first: after a way back, the one b
 **Last the files at the top** (`index.json`, the catalogue, the statistics), only if the release brought new
 data. People use them directly, and pages from before 31 December 2026 read that `index.json`.
 `upload_r2.py` keeps what it has put online in `releases/`, one folder for each upload, named after the
-moment. The map files are not in it, because they are still on the server.
+moment. The map files are not in it, because they are still on the server. A folder says what the data server
+got, not that the pages with it went live: those go online by themselves, after the merge. If only the wording of the catalogue
+had changed, `versions/` in the folder has the new words, and online it keeps the first ones. Sending the folder
+again does not change those.
 
 ```bash
 ls releases                                 # the last one that holds the data that is wanted
