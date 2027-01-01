@@ -50,10 +50,7 @@ def histogram() -> tuple[collections.Counter, dict[str, collections.Counter], in
     total = 0
     for n, code in enumerate(sorted(index), 1):
         print(f"\r  reading {n:3d}/{len(index)}  {code}", end="", flush=True)
-        try:
-            g = cadastre.buildings(code)
-        except Exception:
-            continue
+        g = cadastre.buildings(code)            # one that cannot be read stops this: it would be missing below
         years = g.loc[g["year"] > 0, "year"].tolist()
         overall.update(years)
         total += len(g)
@@ -113,7 +110,8 @@ def wsf_agreement(spike_years: list[int]) -> pd.DataFrame:
                 continue
             mask = ~geometry_mask(sub.geometry, out_shape=evo.shape, transform=transform,
                                   invert=False)
-            seen = evo[mask & (evo > 0)]
+            # Signed: in the file's own unsigned numbers, 1993 - 1995 is 65534.
+            seen = evo[mask & (evo > 0)].astype("int32")
             if seen.size < 100:
                 continue
             rows.append({

@@ -1,5 +1,5 @@
 /**
- * The pages in a real browser, at the size of a phone and of a desktop (issue #84).
+ * The pages in a real browser, at the size of a phone and of a desktop (issue #84): what is in sight.
  *
  * Run with `npm run test:browser`, not with `npm test`: it needs Playwright's browser, which
  * CONTRIBUTING.md says how to download. Without it these tests fail; they never skip.
@@ -9,123 +9,15 @@
 import test, {after, before} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CANVASES, ENGINE, drawn, open, openMap, publishedTotal, start, stop} from './site.mjs';
+import {ENGINE, drawn, open, openMap, publishedTotal, start, stop} from './site.mjs';
 import {numberFormat} from '../number.js';
 import {textsOf} from '../text.js';
-
-const PHONE = {width: 390, height: 844, touch: true};
-const SMALL_PHONE = {width: 360, height: 640, touch: true};
-const ON_ITS_SIDE = {width: 844, height: 390, touch: true};
-const DESKTOP = {width: 1280, height: 800};
-const TOUCH_LAPTOP = {...DESKTOP, touch: true};
-const LAPTOP = {width: 1536, height: 730};
-const LOW_LAPTOP = {width: 1366, height: 650};          // what a browser leaves of a screen 768 px high
-const TABLET = {upright: {width: 744, height: 1133}, across: {width: 1133, height: 744, touch: true}};
-const LARGE_DESKTOP = {width: 1920, height: 1080};      // high enough for the layer's note too
-// What is left of an upright phone when the page is enlarged to twice its size, and of a very
-// small one between the bars of its browser. Upright, and lower than a phone on its side.
-const ENLARGED = {width: 195, height: 422, touch: true};
-const SHORT_PHONE = {width: 320, height: 454, touch: true};
-const WIDE_PHONE = {...PHONE, wide: true}, WIDE_SMALL_PHONE = {...SMALL_PHONE, wide: true};
-const PHONES = {'a phone': PHONE, 'a phone with wide letters': WIDE_PHONE, 'a small phone': SMALL_PHONE,
-                'a small phone with wide letters': WIDE_SMALL_PHONE, 'a phone on its side': ON_ITS_SIDE};
-const SCREENS = {...PHONES, 'a desktop': DESKTOP, 'a laptop': LAPTOP, 'a low laptop': LOW_LAPTOP,
-                 'a laptop with a touch screen': TOUCH_LAPTOP, 'a large desktop': LARGE_DESKTOP};
-/** The same screens, in every language: Spanish needs more room than English. */
-const inSpanish = (screens) => Object.fromEntries(Object.entries(screens)
-  .map(([name, screen]) => [`${name}, in Spanish`, {...screen, language: 'es'}]));
-const both = (screens) => Object.entries({...screens, ...inSpanish(screens)});
-const LAYERS = Object.keys(textsOf('en').layers);
-const UNTIMED = ['covered-agriculture', 'density-current', 'loss-events'];
-const number = numberFormat('en');
-// Safari's Tab key goes only to fields and menus, unless its settings say otherwise. Option
-// and Tab together go to every control.
-const TAB = ENGINE === 'webkit' ? 'Alt+Tab' : 'Tab';
+import {DESKTOP, ENLARGED, LAPTOP, LARGE_DESKTOP, LAYERS, ON_ITS_SIDE, PHONE, PHONES, SCREENS, SEA,
+        SHORT_PHONE, SMALL_PHONE, TAB, TABLET, TENERIFE, UNTIMED, WIDE_PHONE, blocks, both, chooseLayer,
+        dot, hidden, inSpanish, moveTo, names, number, picture, shownNumber, tooWide} from './panel.mjs';
 
 before(start);
 after(stop);
-
-// Both take the size of the screen from the test, never from the page's own innerWidth: on a
-// phone that one grows with whatever is too wide, so nothing would ever stick out of it.
-
-/** Which of these elements are not wholly on screen, as the page stands: nothing scrolls. */
-const hidden = (page, selectors) => page.evaluate(([all, screen]) => all.filter((selector) => {
-  const element = document.querySelector(selector), box = element.getBoundingClientRect();
-  const panel = document.querySelector('#panel').getBoundingClientRect();
-  const inside = box.width > 0 && box.height > 0
-    // Half a pixel, because a panel scrolls by whole ones.
-    && box.top >= Math.max(0, panel.top) - 0.5 && box.bottom <= Math.min(screen.height, panel.bottom) + 0.5
-    && box.left >= 0 && box.right <= screen.width;
-  // ...and nothing lies over it.
-  const top = inside && document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
-  return !(top && (element.contains(top) || top.contains(element)));
-}), [selectors, page.viewportSize()]);
-
-/** What is wider than the screen, or than the panel. */
-const tooWide = (page) => page.evaluate(({width}) => {
-  const out = [];
-  if (document.documentElement.scrollWidth > width) out.push(`the page is ${document.documentElement.scrollWidth} px wide`);
-  // A picture is measured whole: Firefox gives the lines inside one a box wider than it draws.
-  for (const element of document.querySelectorAll('#map, #panel, #panel *:not(svg *), article > *, section > *')) {
-    const box = element.getBoundingClientRect();
-    if (box.width && (box.right > width + 0.5 || box.left < -0.5)) out.push(element.id || element.className || element.tagName);
-  }
-  const panel = document.querySelector('#panel');
-  if (panel && panel.scrollWidth > panel.clientWidth) out.push('the panel scrolls sideways');
-  return out;
-}, page.viewportSize());
-
-/** What an element looks like: the colour of its corner, and how many pixels differ from it. */
-const picture = async (page, selector) => {
-  // Once more if the element was written again in between, as the table of the chart is when the
-  // view has been measured.
-  const take = () => page.locator(selector).screenshot();
-  const png = (await take().catch(take)).toString('base64');
-  return page.evaluate(async (data) => {
-    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-    const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
-    context.drawImage(image, 0, 0);
-    const {data: pixels} = context.getImageData(0, 0, image.width, image.height);
-    const corner = [...pixels.slice(0, 3)];
-    let others = 0;
-    for (let i = 0; i < pixels.length; i += 4) if (corner.some((v, k) => Math.abs(v - pixels[i + k]) > 40)) others += 1;
-    return {corner, others};
-  }, png);
-};
-
-/** The blocks of the panel that are on show, in the order of the page, and where each is drawn. */
-const blocks = (page) => page.evaluate(() => [...document.querySelectorAll('#panel :is(header, #layer-field, '
-  + '#notes-toggle, #period-control, #view-field, .year-row, #readout, #precision-note, #legend, #growth, #mode-note, '
-  + '#caption, #seam-note, #basemap-field, footer)')].map((e) => [e.id || e.className || e.tagName, e.getBoundingClientRect()])
-  .filter(([, box]) => box.height).map(([block, box]) => ({block, top: box.top})));
-const names = (read) => read.map(({block}) => block);
-
-const chooseLayer = async (page, id) => {
-  await page.selectOption('#layer', id);
-  await drawn(page, id);
-};
-/**
- * Move the map to a place, `width` degrees wide, and wait until the number is `regime`: 'near',
- * counted in the view, or 'far', added up. On a slow machine a view that is counted shows the
- * sum of its islands first.
- */
-const moveTo = async (page, center, width, regime) => {
-  await page.evaluate(([to, degrees]) => {
-    const {map, state} = window.sensisat;
-    state.scope = null;
-    map.getView().setCenter(to);
-    map.getView().setResolution(degrees / map.getSize()[0]);
-  }, [center, width]);
-  await page.waitForFunction((wanted) => window.sensisat.state.scope?.regime === wanted, regime);
-  await page.waitForTimeout(300);
-};
-const TENERIFE = [-16.5, 28.3], SEA = [-15.98, 27.6];
-/** The height of the chart's dot, from 0 at the bottom to 1 at the end of the curve. */
-const dot = async (page) => {
-  const [, x, y] = (await page.locator('#growth .dot').getAttribute('d')).match(/^M([\d.]+),([\d.-]+)L/).map(Number);
-  return {x: x / 100, y: 1 - y / 100};
-};
-const shownNumber = (page) => page.locator('#readout .big').innerText();
 
 for (const [name, screen] of both(SCREENS)) {
   const number = numberFormat(screen.language ?? 'en');
@@ -673,7 +565,7 @@ test('the slider changes the year in the note, and leaves the keyboard on its li
     const slider = document.querySelector('#year');
     slider.value = 1999; slider.dispatchEvent(new Event('input'));      // as Play does
   });
-  assert.match(await page.locator('#mode-note').innerText(), /after 1999\. Some of it is renovation/);
+  assert.match(await page.locator('#mode-note').innerText(), /after 1999\. Red does not mean/);
   assert.equal(await page.evaluate(() => document.activeElement.closest('#mode-note')?.id), 'mode-note');
 }));
 
@@ -723,9 +615,9 @@ for (const [name, screen] of Object.entries(SCREENS)) {
 for (const [name, screen] of Object.entries({'a phone': PHONE, 'a small phone': SMALL_PHONE, 'a desktop': DESKTOP})) {
   for (const [path, caption, source] of [['/about-the-data.html', /^Table/, 'Cadastre. 1900 to 2026.'],
                                          ['/es/about-the-data.html', /^Tabla/, 'Catastro. De 1900 a 2026.']]) test(
-    `${name}: Tables 1 and 2 of ${path} can be read, and are tables for a screen reader`, () =>
+    `${name}: Tables 1, 2 and 3 of ${path} can be read, and are tables for a screen reader`, () =>
     open(path, screen, async (page) => {
-      for (const [id, columns, rows] of [['table-1', 3, 8], ['table-2', 4, 7]]) {
+      for (const [id, columns, rows] of [['table-1', 3, 8], ['table-2', 4, 7], ['table-3', 9, 8]]) {
         const table = page.getByRole('region', {name: caption}).and(page.locator(`[aria-labelledby=${id}]`)).getByRole('table');
         assert.equal(await table.getByRole('columnheader').count(), columns, id);
         assert.equal(await table.getByRole('row').count(), rows + 1, id);
@@ -737,12 +629,23 @@ for (const [name, screen] of Object.entries({'a phone': PHONE, 'a small phone': 
         }));
         if (screen === DESKTOP) {
           assert.ok(cells.every(({top}) => top === cells[0].top), `${id}: the cells of a row are side by side`);
+          assert.equal(await table.locator('.label:visible').count(), 0, `${id}: the header is enough here`);
           continue;
         }
         for (const [i, cell] of cells.slice(0, 3).entries()) {
           assert.ok(i === 0 || cell.top >= cells[i - 1].bottom, `${id}: cell ${i + 1} is not under the one before`);
           assert.ok(cell.width >= 240, `${id}: cell ${i + 1} is ${cell.width} px wide`);
         }
+        if (id !== 'table-3') continue;
+        // `innerText` gives a hidden text too, so first: are they in sight?
+        assert.ok(await table.locator('.label').evaluateAll((all) => all.every((e) => e.offsetWidth > 0)), 'labels not in sight');
+        // Its values say nothing alone, so on a phone the name of the column stands before each one.
+        const [header, ...labels] = await table.evaluate((t) => {
+          const words = (e) => e.innerText.trim().replace(/:$/, '').toLowerCase();
+          return [[...t.querySelectorAll('th')].slice(1).map(words),
+                  ...[...t.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('.label')].map(words))];
+        });
+        assert.deepEqual(labels, Array(rows).fill(header), 'the label before each value');
       }
     }));
 }
@@ -896,356 +799,3 @@ test('the Spanish map says nothing in English, and calls each layer what its pag
     assert.equal(new URL(page.url()).pathname, '/es/about-the-data.html');
     assert.equal(await page.locator(about.slice(about.indexOf('#'))).count(), 1);
   }));
-
-/* ------------------------------------------------------------ the link to a view */
-
-/** What a visitor sees of a view: the number with its words, the controls, and the place. */
-const viewOf = (page) => page.evaluate(() => {
-  const {map} = window.sensisat, view = map.getView(), text = (id) => document.getElementById(id).innerText;
-  return {
-    layer: document.querySelector('#layer').value, year: document.querySelector('.year-row').checkVisibility() && text('year-out'), readout: text('readout'), legend: text('legend'),
-    lit: [...document.querySelectorAll('.modes button.on')].map((b) => b.innerText), photograph: text('basemap-note'),
-    // A link rounds the place, by less than a pixel of the screen.
-    centre: view.getCenter().map((v) => v.toFixed(3)), zoom: view.getZoom().toFixed(2),
-  };
-});
-/** The address, once it has caught up with the map: it is written at most twice a second. */
-const addressOf = async (page) => {
-  await page.waitForTimeout(700);
-  // A slow machine needs longer. The link to the other language has the new view at once. Of a
-  // link that is wrong the two differ, because the address is left as it was given.
-  await page.waitForFunction(() => document.querySelector('.language a').hash === location.hash, null, {timeout: 1500}).catch(() => {});
-  return page.evaluate(() => location.hash);
-};
-/** Wait until the number is that of the view, after a page is loaded or a link is opened. */
-const settled = async (page, id, regime) => {
-  await drawn(page, id);
-  await page.waitForFunction((wanted) => window.sensisat.state.scope?.regime === wanted, regime);
-  await page.waitForTimeout(400);
-};
-const slideTo = (page, value) => page.locator('#year').evaluate((slider, to) => {
-  slider.value = to; slider.dispatchEvent(new Event('input'));
-}, value);
-/** A clipboard that says yes, says no, or is not there. The real one asks the visitor, or the test. */
-const clipboard = (page, kind) => page.evaluate((how) => {
-  window.copied = null;
-  const writeText = async (text) => { if (how === 'refuses') throw new DOMException('no', 'NotAllowedError'); window.copied = text; };
-  Object.defineProperty(navigator, 'clipboard', {configurable: true, value: how === 'missing' ? undefined : {writeText}});
-}, kind);
-
-for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
-  test(`${name}: the address follows the view, and opens it again with the same number`, () => openMap(screen, async (page) => {
-    assert.equal(await addressOf(page), '', 'the map as it opens has a clean address');
-    const before = await page.evaluate(() => history.length);
-    const views = [
-      ['buildings-dated', 'near', '#viewmodes [data-mode=since]', 1987, '[data-base=pnoaYear]', /^#layer=buildings-dated&since=1987&lat=28\.\d+&lon=-16\.\d+&zoom=[\d.]+&basemap=pnoaYear$/],
-      ['settlement-era-b', 'near', '#viewmodes [data-mode=state]', 2019.5, '[data-base=pnoa]', /^#layer=settlement-era-b&year=2019-07&lat=.*&basemap=pnoa$/],
-      ['density-trend', 'far', null, 3, '[data-base=pnoa]', /^#layer=density-trend&year=1990&lat=.*&basemap=pnoa$/],
-      ['loss-events', 'far', '#periods button:first-child', null, '[data-base=light]', /^#layer=loss-events&period=2018-2021&lat=.*&basemap=light$/],
-    ];
-    await moveTo(page, [-16.51234567, 28.31234567], 0.0512345, 'near');
-    for (const [id, regime, control, year, basemap, address] of views) {
-      await chooseLayer(page, id);
-      if (control) await page.click(control);
-      if (year != null) await slideTo(page, year);
-      await page.click(`#basemaps ${basemap}`);
-      await settled(page, id, regime);
-      const seen = await viewOf(page), written = await addressOf(page);
-      if (id === 'settlement-era-b') assert.ok(parseFloat(seen.readout) > 0, `nothing was counted: ${seen.readout}`);
-      assert.match(written, address);
-      await page.reload();
-      await settled(page, id, regime);
-      assert.deepEqual(await viewOf(page), seen, id);
-      assert.equal(await page.locator('#link-warning').isVisible(), false);
-      assert.equal(await addressOf(page), written, 'the address changed by itself');
-    }
-    assert.equal(await page.evaluate(() => history.length), before, 'the Back button walks through every move');
-  }));
-
-  test(`${name}: an old link to the "Satellite" background opens "Aerial", without a warning`, () => openMap(screen, async (page) => {
-    const hash = '#layer=settlement-era-a&since=2000&basemap=satellite';
-    // Typed into the address of an open map, and loaded.
-    for (const open of [() => page.evaluate((to) => { location.hash = to; }, hash), () => page.reload()]) {
-      await open();
-      await settled(page, 'settlement-era-a', 'far');
-      assert.equal(await page.locator('#basemaps .on').getAttribute('data-base'), 'pnoa');
-      assert.equal(await page.locator('#link-warning').isVisible(), false);
-      assert.equal(await page.locator('#map-message [role=status]').textContent(), '');
-      assert.equal(await addressOf(page), hash, 'the address changed by itself');
-    }
-    await slideTo(page, 2001);
-    assert.equal(await addressOf(page), '#layer=settlement-era-a&since=2001&basemap=pnoa');
-  }));
-
-  test(`${name}: the link to the other language keeps the view, and the number`, () => openMap(screen, async (page) => {
-    await moveTo(page, TENERIFE, 0.05, 'near');
-    await slideTo(page, 1960);
-    const digits = async () => [await page.locator('#year-out').innerText(), (await shownNumber(page)).replace(/\D/g, ''),
-                                (await viewOf(page)).centre, (await viewOf(page)).zoom];
-    const seen = await digits(), written = await addressOf(page);
-    await page.click('.language a');
-    assert.equal(await page.locator('html').getAttribute('lang'), screen.language === 'es' ? 'en' : 'es');
-    await settled(page, 'buildings-dated', 'near');
-    assert.equal(new URL(page.url()).hash, written);
-    assert.deepEqual(await digits(), seen);
-  }));
-
-  test(`${name}: the button copies the whole link, and says so`, () => openMap(screen, async (page) => {
-    const {link} = textsOf(screen.language ?? 'en');
-    const button = page.locator('#copy-link'), said = page.locator('#copy-note[role=status]');
-    await clipboard(page, 'says yes');
-    await button.focus();
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => window.copied);
-    // The address is clean here, and the link is not: another year is the newest one some day.
-    const {origin, pathname} = new URL(page.url());
-    assert.equal(await page.evaluate(() => window.copied), `${origin}${pathname}#layer=buildings-dated&year=2026&basemap=light`);
-    assert.equal(await said.innerText(), link.copied);
-    assert.equal(await page.locator('#copied-link').isVisible(), false);
-    assert.deepEqual(await tooWide(page), []);
-    // Of another view it is not true.
-    await slideTo(page, 1950);
-    assert.equal(await said.innerText(), '');
-
-    for (const kind of ['refuses', 'missing']) {
-      await clipboard(page, kind);
-      await button.click();
-      const field = page.locator('#copied-link');
-      await field.waitFor({state: 'visible'});
-      assert.equal(await said.innerText(), link.refused);
-      assert.equal(await field.inputValue(), `${origin}${pathname}#layer=buildings-dated&year=1950&basemap=light`);
-      const chosen = await field.evaluate((e) => [document.activeElement === e, e.value.slice(e.selectionStart, e.selectionEnd) === e.value]);
-      assert.deepEqual(chosen, [true, true], 'the link is not selected');
-      assert.deepEqual(await hidden(page, ['#copied-link']), []);
-      assert.ok(!screen.touch || (await field.boundingBox()).height >= 44);
-      assert.deepEqual(await tooWide(page), []);
-      await slideTo(page, 1960);
-      assert.equal(await field.isVisible(), false);
-      await slideTo(page, 1950);
-    }
-    // While the years are playing, it stops them: the answer would be gone with the next one.
-    await clipboard(page, 'says yes');
-    await page.click('#play');
-    await page.waitForFunction(() => Number(document.querySelector('#year-out').innerText) > 1953);
-    await button.click();
-    await page.waitForTimeout(600);
-    const year = await page.locator('#year-out').innerText();
-    assert.match(await page.evaluate(() => window.copied), new RegExp(`&year=${year}&`));
-    assert.equal(await said.innerText(), link.copied);
-  }));
-
-  test(`${name}: a link that is wrong opens a map that works, and says that something is missing`, () => openMap(screen, async (page) => {
-    const {link} = textsOf(screen.language ?? 'en');
-    for (const [hash, layer, year] of [
-      ['#layer=gone&year=1950&lat=28.3&lon=-16.5&zoom=12&basemap=pnoa', 'buildings-dated', '2026'],
-      ['#layer=settlement-era-a&year=2040&basemap=nothing', 'settlement-era-a', '2015'],
-      ['#layer=%3Cimg%20src=x%20onerror=alert(1)%3E&year=%00&since=NaN&lat=1e999&lon=0&zoom=9&period=', 'buildings-dated', '2026'],
-    ]) {
-      // Typed into the address of an open map, and loaded.
-      for (const open of [() => page.evaluate((to) => { location.hash = to; }, hash), () => page.reload()]) {
-        await open();
-        await settled(page, layer, hash.includes('28.3') ? 'near' : 'far');
-        assert.equal(await addressOf(page), hash, 'the address was changed by the page itself');
-        assert.equal(await page.locator('#link-warning').innerText(), link.unreadable, hash);
-        assert.deepEqual(await hidden(page, ['#link-warning', '#layer', '#readout .big']), [], hash);
-        assert.deepEqual([await page.locator('#layer').inputValue(), await page.locator('#year-out').innerText()], [layer, year], hash);
-      }
-      await slideTo(page, 2000);
-      assert.equal(await page.locator('#link-warning').isVisible(), false, 'said of a view the visitor made');
-    }
-    assert.doesNotMatch(await page.locator('#panel').innerHTML(), /onerror/);
-  }));
-}
-
-test('another layer is shown where the map is, and a link without a place shows all the islands', () => openMap({...DESKTOP, expected: CANVASES}, async (page) => {
-  const opened = await viewOf(page);
-  await chooseLayer(page, 'density-current');
-  assert.equal(await addressOf(page), '#layer=density-current&basemap=light');
-  await moveTo(page, TENERIFE, 0.05, 'near');
-  const {centre, zoom} = await viewOf(page);
-  for (const id of LAYERS) {
-    await chooseLayer(page, id);
-    const now = await viewOf(page);
-    assert.deepEqual([now.centre, now.zoom], [centre, zoom], id);
-  }
-  await page.evaluate(() => { location.hash = '#layer=buildings-dated&year=2026&basemap=light'; });
-  await settled(page, 'buildings-dated', 'far');
-  assert.deepEqual(await viewOf(page), opened);
-}));
-
-test('a window that changes its size goes on showing all the islands, or the same place', () => openMap(DESKTOP, async (page) => {
-  const all = textsOf('en').where.all(8);
-  for (const size of [PHONE, {width: 700, height: 500}, LARGE_DESKTOP, DESKTOP]) {
-    await page.setViewportSize({width: size.width, height: size.height});
-    await page.waitForTimeout(600);
-    assert.ok((await page.locator('#readout').innerText()).includes(all), `${size.width} x ${size.height}`);
-    assert.equal(await addressOf(page), '');
-  }
-  await moveTo(page, TENERIFE, 0.05, 'near');
-  const {centre, zoom} = await viewOf(page);
-  await page.setViewportSize(PHONE);
-  await page.waitForTimeout(600);
-  const now = await viewOf(page);
-  assert.deepEqual([now.centre, now.zoom], [centre, zoom]);
-}));
-
-test('the address changes at most twice a second, and a browser that refuses does not stop the map', () => openMap(DESKTOP, async (page) => {
-  const first = await page.evaluate(() => {
-    const slider = document.querySelector('#year');
-    slider.value = 1900; slider.dispatchEvent(new Event('input'));
-    return location.hash;
-  });
-  assert.match(first, /year=1900&/, 'the first change waits');
-  await page.waitForTimeout(700);
-  const writes = await page.evaluate(async () => {
-    const {replaceState} = history;
-    let count = 0;
-    history.replaceState = (...asked) => { count += 1; replaceState.apply(history, asked); };
-    const slider = document.querySelector('#year'), from = performance.now();
-    for (let year = 1900; year < 2020; year += 1) {
-      slider.value = year; slider.dispatchEvent(new Event('input'));
-      await new Promise((done) => setTimeout(done, 15));
-    }
-    return {count, allowed: 1 + Math.ceil((performance.now() - from) / 500)};
-  });
-  assert.ok(writes.count >= 2 && writes.count <= writes.allowed, JSON.stringify(writes));
-  assert.match(await addressOf(page), /year=2019&/);
-  // Safari's answer to too many.
-  await page.evaluate(() => { history.replaceState = () => { throw new DOMException('too many', 'SecurityError'); }; });
-  await slideTo(page, 1950);
-  await page.waitForTimeout(700);
-  assert.equal(await shownNumber(page), `${number(publishedTotal('buildings-dated', 'extent_by_year', 1950))} km²`);
-}));
-
-test('the photograph that follows the year is that of the layer and of the view', () => openMap(DESKTOP, async (page) => {
-  await moveTo(page, TENERIFE, 0.05, 'near');
-  await page.click('#basemaps [data-base=pnoaYear]');
-  const flight = () => page.evaluate(() => window.sensisat.map.getLayers().item(0).getSource().getParams().LAYERS);
-  assert.equal(await flight(), 'fondo,OI.OrthoimageCoverage');
-  await page.selectOption('#layer', 'settlement-era-a');      // it opens on 2015
-  assert.equal(await flight(), 'PNOA2015');
-  await page.click('#viewmodes [data-mode=since]');           // and this on 2000
-  assert.equal(await flight(), 'PNOA2005');
-}));
-
-test('the slider and Play leave the map where it is, on every layer that has them', () => openMap({...DESKTOP, expected: CANVASES}, async (page) => {
-  await moveTo(page, TENERIFE, 0.05, 'near');
-  const {centre, zoom} = await viewOf(page);
-  // Each date of the GHSL layer is another part of its file, so it is opened again at every step.
-  for (const id of ['density-trend', 'buildings-dated', 'settlement-era-a', 'settlement-era-b']) {
-    await chooseLayer(page, id);
-    const [low, high] = await page.locator('#year').evaluate((slider) => [Number(slider.min), Number(slider.max)]);
-    for (const value of [low, low + 1, high]) {
-      await slideTo(page, value);
-      await drawn(page, id);
-      await page.waitForTimeout(500);      // as long as a move of the map would take
-      const now = await viewOf(page);
-      assert.deepEqual([now.centre, now.zoom], [centre, zoom], `${id}, ${value}`);
-    }
-  }
-  await chooseLayer(page, 'density-trend');
-  const year = () => page.locator('#year-out').innerText(), first = await year();
-  await page.click('#play');
-  await page.waitForFunction((from) => document.querySelector('#year-out').innerText !== from, first);
-  await page.waitForTimeout(1000);
-  await page.click('#play');
-  const now = await viewOf(page);
-  assert.deepEqual([now.centre, now.zoom], [centre, zoom], 'Play');
-}));
-
-test('a link opened while the years are playing stays on its year', () => openMap(DESKTOP, async (page) => {
-  await page.click('#play');
-  await page.waitForFunction(() => Number(document.querySelector('#year-out').innerText) < 2026);
-  const hash = '#layer=buildings-dated&year=1987&basemap=light';
-  await page.evaluate((to) => { location.hash = to; }, hash);
-  await settled(page, 'buildings-dated', 'far');
-  await page.waitForTimeout(1000);
-  assert.equal(await page.locator('#year-out').innerText(), '1987');
-  assert.equal(await page.locator('#play.on').count(), 0, 'the button still says that it plays');
-  assert.equal(await addressOf(page), hash);
-}));
-
-test('a phone turned while zoomed in: what was the whole archipelago is not called so on the new screen', () =>
-  openMap(ON_ITS_SIDE, async (page) => {
-    const all = textsOf('en').where.all(8), opened = (await viewOf(page)).zoom;
-    const press = async (control) => {
-      await page.locator(`.ol-zoom-${control}`).tap();
-      await page.waitForTimeout(500);
-      await page.waitForFunction(() => !window.sensisat.map.getView().getAnimating());
-      await page.waitForTimeout(500);
-    };
-    await press('in');
-    await page.setViewportSize({width: PHONE.width, height: PHONE.height});
-    await page.waitForTimeout(600);
-    await press('out');
-    const seen = await viewOf(page);
-    assert.equal(seen.zoom, opened, 'the place is not the one it opened on, so this test sees nothing');
-    assert.ok(!seen.readout.includes(all), 'no island is cut off, so this test sees nothing');
-    assert.match(await addressOf(page), /&lat=.*&lon=.*&zoom=/);
-    await clipboard(page, 'says yes');
-    await page.locator('#copy-link').tap();
-    await page.waitForFunction(() => window.copied);
-    assert.equal(new URL(await page.evaluate(() => window.copied)).hash, new URL(page.url()).hash);
-    await page.reload();
-    await settled(page, 'buildings-dated', 'far');
-    // Zoomed out this far, a pixel of the screen is a hundredth of a degree.
-    const {centre, ...now} = await viewOf(page), {centre: was, ...before} = seen;
-    assert.deepEqual(now, before);
-    assert.ok(centre.every((v, i) => Math.abs(v - was[i]) <= 0.0061), `${centre}, and it was ${was}`);
-    // And the place that is the whole archipelago here is known as that, without having opened on it.
-    await page.setViewportSize({width: ON_ITS_SIDE.width, height: ON_ITS_SIDE.height});
-    await page.waitForTimeout(600);
-    assert.ok((await page.locator('#readout').innerText()).includes(all));
-    assert.equal(await addressOf(page), '');
-  }));
-
-test('a link opened just after a change of the view is not written over by that change', () => openMap({...DESKTOP,
-  // A browser that is busy says late that the address has changed: here, always after the address
-  // of the view before was due.
-  prepare: (page) => page.addInitScript(() => {
-    let late = false;
-    addEventListener('hashchange', (event) => {
-      if (late) { late = false; return; }
-      event.stopImmediatePropagation();
-      setTimeout(() => { late = true; dispatchEvent(new HashChangeEvent('hashchange')); }, 700);
-    });
-  })}, async (page) => {
-  const hash = '#layer=buildings-dated&year=1950&basemap=light';
-  await slideTo(page, 2001);
-  await page.evaluate((to) => { location.hash = to; }, hash);
-  await page.waitForFunction(() => document.querySelector('#year-out').innerText !== '2001');
-  assert.equal(await page.locator('#year-out').innerText(), '1950');
-  assert.equal(await addressOf(page), hash);
-  // And the address goes on following the view.
-  await slideTo(page, 1955);
-  assert.match(await addressOf(page), /year=1955&/);
-}));
-
-for (const how of ['by a link', 'another way']) {
-  test(`the last change is not lost when the page is left at once, ${how}`, () => openMap(DESKTOP, async (page) => {
-    await page.waitForLoadState('networkidle');
-    await Promise.all([page.waitForURL('**/about-the-data.html'), page.evaluate((go) => {
-      const slider = document.querySelector('#year');
-      for (const year of [1940, 1950]) { slider.value = year; slider.dispatchEvent(new Event('input')); }
-      if (go === 'by a link') document.querySelector('footer a[href="about-the-data.html"]').click();
-      else location.href = 'about-the-data.html';
-    }, how).catch(() => {})]);
-    await page.goBack();
-    await drawn(page, 'buildings-dated');
-    assert.equal(await page.locator('#year-out').innerText(), '1950');
-    await page.waitForLoadState('networkidle');
-  }));
-}
-
-for (const [name, screen] of both({'a desktop': DESKTOP, 'a low laptop': {width: 1366, height: 650}, 'a phone': PHONE})) {
-  test(`${name}: with the warning about a wrong link, the number and its own warning stay in sight`, () => openMap(screen, async (page) => {
-    // On a round year, which has the longest warning about the number. The legend has no room beside it on a low laptop.
-    const seen = ['#link-warning', '#layer', '#year', '#readout', '#precision-note', ...(screen.height === 650 ? [] : ['#legend'])];
-    for (const chosen of ['year', 'since']) {
-      await page.evaluate((to) => { location.hash = to; }, `#layer=buildings-dated&${chosen}=1960&lat=99`);
-      await page.waitForFunction(() => document.querySelector('#link-warning').textContent && document.querySelector('#year-out').innerText === '1960');
-      await page.waitForTimeout(500);
-      assert.deepEqual(await hidden(page, seen), [], chosen);
-    }
-  }));
-}

@@ -242,7 +242,7 @@ function functionSource(name) {
 /** Elements that remember what was set on them, made when they are asked for. */
 function fakeElements() {
   const made = {};
-  return (id) => (made[id] ??= {style: {}, setAttribute(name, value) { this[name] = value; }, classList: {toggle() {}}, parentElement: {style: {}},
+  return (id) => (made[id] ??= {style: {}, dataset: {}, getBoundingClientRect() {}, setAttribute(name, value) { this[name] = value; }, classList: {add() {}, remove() {}, toggle() {}}, parentElement: {style: {}},
                                 dispatchEvent() { this.oninput?.({target: this}); }});
 }
 
@@ -280,7 +280,7 @@ test('changing the layer changes its link, and leaves no warning of the one befo
                   trend: {kind: 'trend', about: 'appendix-ghsl', epochs: [1975, 2020]}};
   const state = {layer: 'trend', year: 2020}, el = fakeElements();
   const sync = new Function('LAYERS', 'T', 'state', 'el', 'renderLegend', 'modeNote', 'precisionNote', 'sliderYear', 'lastOf',
-    `${functionSource('syncTimeControls')}; return syncTimeControls;`)(
+    `${functionSource('showPrecision')}; ${functionSource('syncTimeControls')}; return syncTimeControls;`)(
     LAYERS, {layers: {binary: {note: 'a'}, trend: {note: 'b'}}}, state, el, () => {}, () => '',
     () => (state.layer === 'trend' ? 'a warning' : ''), () => state.year, (list) => list[list.length - 1]);
   sync();
@@ -294,14 +294,18 @@ test('changing the layer changes its link, and leaves no warning of the one befo
 test('Play goes on to the end and round again, and rests on the years the register rounds to', () => {
   const start = CODE.indexOf("  el('play').onclick = () => {");
   const source = CODE.slice(start, start + CODE.slice(start).indexOf('\n  };\n') + 5);
-  const timers = [], el = fakeElements(), state = {layer: 'buildings-dated', playing: null};
-  new Function('el', 'state', 'T', 'playName', 'CADASTRE_MAJOR_BUCKETS', 'setTimeout', 'clearTimeout', 'Event',
-    `${functionSource('setPlaying')}\n${source}`)(
+  const timers = [], el = fakeElements(), state = {layer: 'buildings-dated', playing: false};
+  el('precision-note').scrollIntoView = () => {};
+  const play = new Function('el', 'state', 'T', 'playName', 'CADASTRE_MAJOR_BUCKETS', 'setTimeout', 'clearTimeout', 'Event',
+    `let playTimer = null, press = null; const showPrecision = () => {}; const document = {querySelector: () => ({scrollIntoView() {}})};
+     ${['setPlaying', 'playOn', 'slideTo'].map(functionSource).join('\n')}\n${source}
+     return {playOn, hold: (on) => { press = on; playOn(); }};`)(
     el, state, T, 'Play', new Set([1950]), (run, wait) => timers.push({run, wait}), (id) => { if (id) timers[id - 1].run = () => {}; },
     class { constructor(type) { this.type = type; } });
   const slider = Object.assign(el('year'), {value: 1948, min: 1948, max: 1951, step: 1});
   const seen = [];
-  slider.oninput = () => seen.push(+slider.value);
+  // As the slider's own handler does.
+  slider.oninput = () => { seen.push(+slider.value); if (state.playing) play.playOn(); };
   el('play').onclick();
   assert.equal(el('play').title, T.controls.stop, 'while it plays, the button is not called Stop');
   assert.equal(el('year-out')['aria-live'], 'off', 'a screen reader is given every year that goes by');
@@ -310,10 +314,16 @@ test('Play goes on to the end and round again, and rests on the years the regist
   const waits = timers.map(({wait}) => wait);
   assert.deepEqual([waits[2], waits[6]].map((w) => w >= 1000), [true, true], 'it does not rest on 1950');
   assert.ok([waits[0], waits[1], waits[3], waits[4], waits[5]].every((w) => w < 300), 'it rests on another year');
+  // Held by the chart it stands still, and goes on when it is let go, with the whole wait.
+  play.hold(true);
+  timers.at(-1).run();
+  assert.equal(seen.length, 6, 'it plays on under the finger');
+  play.hold(null);
+  assert.ok(timers.at(-1).wait >= 1000);
   const next = timers.length - 1;
   el('play').onclick();
   assert.equal(el('year-out')['aria-live'], 'polite');
-  assert.equal(state.playing, null, 'a second click stops it');
+  assert.equal(state.playing, false, 'a second click stops it');
   assert.equal(el('play').title, 'Play', 'after it stops, the button is still called Stop');
   timers[next].run();
   assert.equal(seen.length, 6, 'it went on after it was stopped');

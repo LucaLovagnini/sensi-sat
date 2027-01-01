@@ -59,6 +59,17 @@ def reference_class(l2015: str, l2024: str) -> str | None:
     return None
 
 
+#: What the photographs must show for the claim of a map class to hold. "undated" says only that a
+#: building is there, so a building of either age makes it right; every other class claims itself.
+HOLDS = {"undated": {"built_before_2015", "new_2015_2024"}}
+
+
+def claim_holds(stratum: str, l2015: str, l2024: str) -> bool | None:
+    """Do the two photographs bear out what the map says of this square? None: they cannot tell."""
+    shown = reference_class(l2015, l2024)
+    return None if shown is None else shown in HOLDS.get(stratum, {stratum})
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -264,12 +275,8 @@ def main() -> int:
     # points the interpreter could not call. They are left out of every figure above,
     # so the bound below says how far the claim's figure could move if every one of
     # them had gone against the map, or every one for it. The public page quotes a
-    # weak class with both: the interval, and this bound.
-    #
-    # "undated" claims only that a building is there, so a building of either age
-    # makes it right; every other class claims one reference class.
-    claim_holds = {"undated": {"built_before_2015", "new_2015_2024"}}
-
+    # weak class with both: the interval, and this bound. Which answers make a claim
+    # right is in HOLDS.
     def share(k: int, m: int) -> str:
         p_ = k / m
         ci = 1.96 * math.sqrt(p_ * (1 - p_) / (m - 1)) if m > 1 else float("nan")
@@ -285,7 +292,7 @@ def main() -> int:
             if counts[s].get(c):
                 print(f"    {row_word} {c:20s} {counts[s][c]:4d} of {n[s]:3d}  "
                       f"{share(counts[s][c], n[s])}")
-        right = sum(counts[s].get(c, 0) for c in claim_holds.get(s, {s}))
+        right = sum(counts[s].get(c, 0) for c in HOLDS.get(s, {s}))
         print(f"    the map's claim holds          {right:4d} of {n[s]:3d}  {share(right, n[s])}")
         if (u := by_stratum.get(s, 0)):
             lo, hi = 100 * right / (n[s] + u), 100 * (right + u) / (n[s] + u)

@@ -46,8 +46,8 @@ def count(code: str) -> tuple[pd.DataFrame, np.ndarray]:
     with rasterio.open(mosaic_path(PROCESSED, "buildings-dated")) as src:
         grid = src.transform
     outlines = cadastre.buildings(code).geometry
-    m2 = outlines.to_crs("EPSG:3035").area.to_numpy()
     outlines = outlines[~(outlines.isna() | outlines.is_empty)]
+    m2 = outlines.to_crs("EPSG:3035").area.to_numpy()       # after that line: one without an outline has no area
     if outlines.empty:
         return pd.DataFrame({"island": [], "not_drawn": []}), m2
     islands = cadastre.island_of_each(code, outlines)

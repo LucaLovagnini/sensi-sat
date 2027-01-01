@@ -52,10 +52,10 @@ export default {
       legendUndated: 'En el Catastro, sin año. Puede que algunos no sean edificios',
       // en 24a37f9f 660cd344: (year) => `Built or comprehensively rebuilt after ${year}`
       legendAfter: (year) => `Construido o rehabilitado integralmente después de ${year}`,
-      // en 78566b16 7604030c: (year) => `Showing only what was built or comprehensively rebuilt after ${year}.`
-      onlyAfter: (year) => `Solo se muestra lo que se construyó o se rehabilitó integralmente después de ${year}.`,
-      // en b59c9ab6 588671df: 'Some of it is renovation, not new ground: a comprehensively rebuilt building takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).'
-      sinceNote: 'Una parte no es terreno nuevo: un edificio rehabilitado integralmente recibe otro año (<a href="about-the-data.html#accuracy">Sobre los datos</a>).',
+      // en d994e70c 007134de: (year) => `Only what was built or comprehensively rebuilt after ${year}.`
+      onlyAfter: (year) => `Solo lo construido o rehabilitado integralmente después de ${year}.`,
+      // en 25dc4515 c8d5a983: 'Red does not mean the land was empty before: some of these buildings replaced an older one, and a rebuilt one takes a new year (<a href="about-the-data.html#accuracy">About the data</a>).'
+      sinceNote: 'El rojo no significa que antes el terreno estuviera vacío: algunos de estos edificios sustituyeron a otro más antiguo, y uno rehabilitado integralmente recibe otro año (<a href="about-the-data.html#accuracy">Sobre los datos</a>).',
       // en 37ab8746 58d9c2f7: ({year, where, undated}) => clauses( `buildings built or comprehensively rebuilt by ${year}, ${where}`, undated && `plus ${undated} km² of outlines without a year`)
       areaBy: ({year, where, undated}) => clauses(
         `edificios construidos o rehabilitados integralmente hasta ${year}, ${where}`,
@@ -71,8 +71,8 @@ export default {
       // en 6e36368b 521d8f55: 'Settlement extent to 2015'
       title: 'Zonas construidas hasta 2015',
       landShare: `${FACTS.land_share_settlement_to_2015_pct}`,
-      // en 7dfd303f 512ac63e: `Built-up places, often with their streets. The places come from WSF Tracker, and the years from WSF Evolution. ${FACTS.undated_pct} % of the area has no year and is drawn in violet. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none.`
-      note: `Lugares construidos, a menudo con sus calles. Los lugares vienen de WSF Tracker, y los años, de WSF Evolution. El ${FACTS.undated_pct} % del terreno no tiene año y se dibuja en violeta. Los saltos de Fuerteventura y Lanzarote en 1994 y 2000 no son auges de la construcción: el Catastro no muestra ninguno.`,
+      // en 7637371e 1222c059: `Built-up places: the buildings and part of the ground around them, but few streets. The places come from WSF Tracker, and the years from WSF Evolution. ${FACTS.undated_pct} % of the area has no year and is drawn in violet. The jumps on Fuerteventura and Lanzarote in 1994 and 2000 are not building booms: the register shows none.`
+      note: `Lugares construidos: los edificios y parte del terreno que los rodea, pero pocas calles. Los lugares vienen de WSF Tracker, y los años, de WSF Evolution. El ${FACTS.undated_pct} % del terreno no tiene año y se dibuja en violeta. Los saltos de Fuerteventura y Lanzarote en 1994 y 2000 no son auges de la construcción: el Catastro no muestra ninguno.`,
       // en be9ce379 c4803a0e: 'The method changes in 2016. The years here come from WSF Evolution, an older dataset with larger squares (30 m), which misses some places: those are the violet ones. The 2016 layer starts from the same places, so do not add the two together.'
       seam: 'El método cambia en 2016. Aquí los años vienen de WSF Evolution, un conjunto de datos más antiguo, con cuadrados más grandes (30 m), que no detecta algunos lugares: los violetas. La capa de 2016 parte de los mismos lugares: no sume las dos.',
       // en 35483151 fb14e831: `Two states side by side hide change: on this layer Gran Canaria's settlement extent grew ${FACTS.gc_growth_1995_2015_pct} % between 1995 and 2015, and the two maps look identical.`
@@ -116,8 +116,8 @@ export default {
     'density-current': {
       // en 4a2f1be7 35ee4a13: 'Sealed surface, 2024'
       title: 'Suelo sellado, 2024',
-      // en e66b6089 01fe30d3: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`
-      note: `Porcentaje de cada píxel que está sellado por algo impermeable: edificios, carreteras, aparcamientos o pavimento. En total, el suelo sellado es unas ${FACTS.sealed_vs_built} veces la superficie cubierta por edificios según GHSL.`,
+      // en 0d0319fb bdb3b696: `Percent of each pixel sealed by anything impermeable — buildings, roads, car parks, paving. It misses many roads outside towns, especially narrow ones, because the satellite sees squares of 10 m. So a road that is not coloured may still be paved. About ${FACTS.sealed_vs_built}× GHSL’s built surface, which counts buildings only.`
+      note: `Porcentaje de cada píxel que está sellado por algo impermeable: edificios, carreteras, aparcamientos o pavimento. Se le escapan muchas carreteras fuera de las localidades, sobre todo las estrechas, porque el satélite ve cuadrados de 10 m. Por eso, una carretera que no está coloreada puede estar pavimentada. En total, el suelo sellado es unas ${FACTS.sealed_vs_built} veces la superficie cubierta por edificios según GHSL.`,
       // en 25cfb6b0 1ef08513: areaOf('sealed surface, 2024')
       area: areaOf('suelo sellado, 2024'),
     },
