@@ -786,6 +786,7 @@ python scripts/analysis_13_hrl_change.py         # Copernicus Built-Up Change 20
 python scripts/analysis_08_cadastre.py           # WSF and Tracker vs the cadastre (HISDAC-ES)
 python scripts/analysis_03_seam_factors.py       # per-island seam factors, greenhouse-masked
 python scripts/analysis_09_sizes.py              # published-layer sizes
+python scripts/analysis_29_compare_datasets.py   # roads and greenhouses in each dataset (needs the OpenStreetMap extract)
 python docs/figures/src/m0_results.py            # the summary figure
 python docs/figures/src/undated_pixels.py        # the undated-class map, drawn again in data/interim/
 ```
@@ -1154,3 +1155,93 @@ event is smoothed out of existence.
    of evidence, and it is hard to produce by accident — a register with fabricated
    or lagging recent dates would not reproduce the timing of a documented national
    recession.
+
+## 13. What each original dataset counts: roads and greenhouses (analysis 29)
+<!-- figures: scripts/analysis_29_compare_datasets.py; docs/figures/data/datasets_compared.csv; docs/figures/data/datasets_roads_by_width.csv; docs/figures/data/datasets_page_claims.csv; external:the producers' documents linked in the section, read 2026-12-31 @ 2026-12-31 -->
+
+*Added 2026-12-31 (issue #123), for Table 3 of the public page, which compares the datasets.*
+What a producer says it maps and what its map holds are two questions, so each was asked apart.
+
+**What the producers say.**
+
+| dataset | roads | greenhouses | source |
+|---|---|---|---|
+| CORINE | "Minimum width for inclusion: 100 m"; streets are part of the town around them | farmland: "greenhouses for crop production purposes (classes 211, 212)" are excluded from the urban classes | [nomenclature guide](https://land.copernicus.eu/content/corine-land-cover-nomenclature-guidelines/docs/pdf/CLC2018_Nomenclature_illustrated_guide_20190510.pdf), classes 111 and 122 |
+| WSF Evolution | not stated | not stated | [DLR](https://geoservice.dlr.de/web/datasets/wsf_evo) |
+| Copernicus Imperviousness | included: "Sealed roads" | included: "Permanent greenhouses covered through the year (including foil tunnels)" | [user manual](https://land.copernicus.eu/en/technical-library/product-user-manual-high-resolution-layer-imperviousness-2021/@@download/file), tables 2 and 3 |
+| WSF Tracker | left out: ESA quotes its area as "urban environments (excluding roads)"; for WSF 2019, the map before it, the producer writes "a dedicated post-processing is performed to mask out roads" | not stated | [ESA](https://www.esa.int/Applications/Observing_the_Earth/Tracking_urban_expansion_in_hazard-prone_areas), [Marconcini et al. 2021](https://doi.org/10.1553/giscience2021_01_s33) |
+| Copernicus Impervious Built-Up | left out: "without the 'flat' impervious areas such as roads or parking lots" | included, the same words as above | the same manual, section 6.3 and table 10 |
+| GHSL | not a building | not named; its definition is "any roofed structure erected above ground for any use" | [GHSL Data Package 2023](https://ghsl.jrc.ec.europa.eu/documents/GHSL_Data_Package_2023.pdf), section 2.1.1 |
+| Cadastre | not in the buildings file | the law counts "invernaderos" among the constructions | [RDL 1/2004](https://www.boe.es/buscar/act.php?id=BOE-A-2004-4163), article 7.4 b |
+
+**What their maps hold, on all the islands. measured**
+
+| dataset | ground of the surveyed greenhouses counted as built | paved road marked, up to 50 m from a building | paved road marked, away from buildings | the same, a square beside it counts too | the same, with small roads of unknown surface | land 100 m beside those roads |
+|---|---:|---:|---:|---:|---:|---:|
+| CORINE 2018 | 2.0 % | 61.1 % | 14.2 % | 15.1 % | 16.1 % | 3.4 % |
+| WSF Evolution | 9.4 % | 52.5 % | 7.6 % | 13.2 % | 8.5 % | 2.0 % |
+| Copernicus Imperviousness 2024 | 33.6 % | 80.6 % | 45.1 % | 55.1 % | 42.2 % | 0.8 % |
+| WSF Tracker | 65.3 % | 6.8 % | 0.2 % | 2.1 % | 0.4 % | 0.6 % |
+| Copernicus Impervious Built-Up 2024 | 6.7 % | 30.7 % | 0.6 % | 1.9 % | 1.0 % | 0.2 % |
+| GHSL 2020 | 14.7 % | – | – | – | – | – |
+| Cadastre | 0.3 % | 1.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % |
+
+The roads are the paved ones of OpenStreetMap outside tunnels: 5,508 km near buildings and 4,172
+km away from them. A main road counts as paved unless OpenStreetMap says otherwise. A small one
+(residential, service, unclassified or living street) counts only if it says that the road is
+paved. Another 1,807 km of small roads away from buildings have no surface there; the column
+"with small roads of unknown surface" counts them too. The page gives the column "away from
+buildings".
+
+The last column is the same points moved 100 m to the side, where that leaves them away from
+every road, track and path. Near a building the figure says little about roads, because one
+square of 10 or 30 m holds the street and the house together. GHSL has no figure for roads: a
+cell 92 m wide with any building in it says nothing about the road that crosses it.
+
+**What follows from it.**
+
+1. **WSF Tracker has almost no roads, and cuts most streets out of the towns.** Our two settlement
+   layers take their places from it, so they show buildings, part of the ground around them and few
+   streets. Of the land beside a building that holds no building, road, track or path, the layer of
+   settlement since 2016 marks 30.9 %. WSF Tracker itself marks 31.7 %: the layer marks less because
+   the greenhouses are taken out of it. The page and the map said "often with their streets", which
+   is true of WSF Evolution and not of the layers.
+2. **Copernicus Imperviousness misses about half of the paved road away from buildings (it marks
+   45.1 %, or 55.1 % if a square beside the road counts too), above all the narrow roads.** Where OpenStreetMap gives a width, it marks 13.8 % of the roads up to
+   4 m wide, 20.7 % of those from 4 to 6 m and 66.2 % of the wider ones (70, 58 and 7 km of road,
+   none within 50 m of a motorway). The producer said the same of its 2018 edition, with squares of the same size: "with the
+   resolution of 10m it is still not possible to cover all sealed areas. This is especially the
+   case for smaller roads" ([user manual 2018](https://land.copernicus.eu/en/technical-library/hrl-imperviousness-2018-user-manual/@@download/file)).
+3. **By its own definition Copernicus Impervious Built-Up counts permanent greenhouses, and here it
+   marks few of them.** Section 6e reads the same fact from the other side.
+4. **Violet places in "Settlement extent to 2015"** are mostly places that WSF Evolution missed:
+   66.1 % of that land is more than one of its squares (30 m) from anything it marks, and 77.4 %
+   is within 15 m of a registered building. The picture of Vecindario on the page is not typical:
+   there 42.3 % is, and 26.2 % lies beside a greenhouse with no registered building near. The other 31.5 % is
+   near neither, and we do not know what it is. Nearly all of the land beside a greenhouse
+   touches a square of WSF Tracker's first map that we took out as a greenhouse (96.2 %). So it is
+   probably the edge of the greenhouse: WSF Tracker marks a little more than the plot in the crop
+   survey, and the rest stays in our layer as a thin violet line. That is not proven, because
+   nobody looked at the places in a photograph. On all the islands the land beside a greenhouse
+   with no registered building near is 4.4 % of the violet.
+5. **Outlines without a year in the page's picture of the building layer.** Of the 11,318 buildings
+   in it, 140 have no year. At the size of the page they make 74 spots, because outlines side by
+   side look like one. Only 2 stand out, 4,522 and 3,385 m²; the next one has 683 m². Both are
+   near the left edge, away from the coast.
+
+**The column "a square beside it counts too"** adds the squares that touch the one under the point,
+in each dataset's own size. So it reaches farther in WSF Evolution, whose squares are 30 m wide, than
+in those of 10 m, and hardly at all in CORINE and the cadastre, which were drawn on squares of 5 m
+for this.
+
+**CORINE and the roads.** Its own class for roads needs a strip 100 m wide, and few roads here have
+one: it holds 1.3 of the 14.2 points. Most of them, 9.6, are road inside an area drawn as a town (6.5)
+or as industry and commerce (3.1). The other 3.3 are in ports, airports, quarries, parks and the like.
+
+**The crop survey** is made in the field: the first basis of its
+[method](https://opendata.sitcan.es/upload/medio-rural/gobcan_mapa-cultivos_metodologia.pdf) is
+"Observación de los cultivos en campo".
+
+**Limits.** OpenStreetMap is made by volunteers: a road missing there is not counted, and few roads
+have a width. A greenhouse or a road newer than a dataset counts as one it misses, and WSF Evolution
+ends in 2015.

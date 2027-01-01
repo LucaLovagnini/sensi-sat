@@ -179,11 +179,41 @@ HISTORICAL: dict[str, str] = {
     "92 m": "GHSL's 3 arc-second cell measured at 28°N (sensisat/datasets/ghsl.py)",
     "100 m": "HISDAC-ES grid cell (Uhl et al. 2023; analysis 08 reads its 100 m rasters)",
 
+    # --- the table that compares the original datasets (issue #123) ------------
+    # What each producer says is quoted in data-evaluation §13. The percentages are analysis 29:
+    # docs/figures/data/datasets_compared.csv, for all the islands together.
+    "25 ha": "the smallest area that CORINE maps (its nomenclature guide, data-evaluation §13)",
+    "20 m": "pixel size of Copernicus' layers of change (its user manual, data-evaluation §13)",
+    "5 years": "the time between two dates of GHSL (sensisat/datasets/ghsl.py, EPOCHS)",
+    "8 %": "paved road away from buildings that WSF Evolution marks, 7.6 % (analysis 29)",
+    "45 %": "the same for Copernicus Imperviousness, 45.1 % (analysis 29)",
+    "42 %": "the same for Copernicus Imperviousness, with the small roads whose surface OpenStreetMap does not "
+            "give, 42.2 % (analysis 29) — also, separately, the violet land in the picture of the layer to 2015 "
+            "within 15 m of a registered building, 42.3 % (analysis 29, datasets_page_claims.csv). Measure that "
+            "again when the picture is drawn again",
+    "0.2 %": "the same for WSF Tracker (analysis 29)",
+    "26 %": "violet land in the picture of the layer to 2015 within 15 m of a surveyed greenhouse and of no registered "
+            "building, 26.2 % (analysis 29, datasets_page_claims.csv). Why it is there is probable, not measured: "
+            "96.2 % of it touches a square taken out as a greenhouse. "
+            "Measure it again when the picture is drawn again",
+    "2 %": "ground of the surveyed greenhouses that CORINE calls artificial, 2.0 %; it calls 93.4 % farmland "
+           "(analysis 29)",
+    "9 %": "the same ground, marked by WSF Evolution, 9.4 % (analysis 29)",
+    "34 %": "the mean share of it that Copernicus Imperviousness calls sealed, 33.6 % (analysis 29)",
+    "7 %": "marked by Copernicus Impervious Built-Up 2024, 6.7 % (analysis 29)",
+    "15 %": "the mean share of it that GHSL calls built in 2020, 14.7 % (analysis 29)",
+    "0.3 %": "covered by a building in the cadastre (analysis 29)",
+    "50 m": "how far from a registered building a road is \"outside towns\" (analysis 29, NEAR_M)",
+    # A bare number, so a test allows it in one sentence of the page and nowhere else.
+    "2": "\"Only 2 violet spots are large enough to stand out in this picture\", of the building layer: 4,522 and 3,385 m², and the "
+         "next one 683 (analysis 29, docs/figures/data/datasets_page_claims.csv)",
+
     # --- viewer/text.en.js: structural constants, not measurements ------------
     # The colour ramp for the sealed-surface layer runs over a percentage, so its
     # legend ends are the range of a percentage. Declared so the gate can see they
     # were looked at, and so nobody later "corrects" them.
-    "1 %": "lower end of the sealed-surface legend — the range of a percentage (viewer)",
+    "1 %": "lower end of the sealed-surface legend — the range of a percentage (viewer) — also, separately, the "
+           "registered buildings without a year, 5,103 of 474,292, 1.08 % (analysis 19)",
     "100 %": "upper end of the same legend (viewer)",
 }
 

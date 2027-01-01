@@ -66,7 +66,7 @@ here, deliberately, and the fact is recorded in their catalogue entry.
 | layer | what it shows | resolution | source |
 |---|---|---|---|
 | `buildings-dated` | the ground covered by registered buildings (one too small to cover a pixel centre is not drawn: 1.0 % of them, analysis 24) and the year each was built or comprehensively rebuilt (the cadastre's own definition, `data-evaluation.md` §11), 1900 to the register's newest year (below) | 5 m | Spanish cadastre |
-| `settlement-era-a` | settlement extent including roads, dated 1985–2015 | 10 m | WSF Evolution + WSF Tracker |
+| `settlement-era-a` | settlement extent, few streets and almost no roads outside towns, dated 1985–2015 | 10 m | WSF Evolution + WSF Tracker |
 | `settlement-era-b` | settlement extent twice a year, 2016 → 2026 | 10 m | WSF Tracker |
 | `covered-agriculture` | greenhouse parcels | 10 m | Mapa de Cultivos |
 | `density-current` | % of each pixel sealed by any hard surface, 2024 | 10 m | Copernicus Imperviousness |

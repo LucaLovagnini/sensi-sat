@@ -989,9 +989,13 @@ screen keeps the old order, with three changes:
   warning in sight as the map opens. At 1280 × 800 the curve is in sight too. On a phone it is
   one scroll away.
 
-On "About the data", Tables 1 and 2 become blocks, one per row, up to 640 px. Their tags carry
+On "About the data", Tables 1, 2 and 3 become blocks, one per row, up to 640 px. Their tags carry
 `role` attributes that repeat what the tags already say: a table that is drawn as something else
-stops being a table for some screen readers.
+stops being a table for some screen readers. Table 3, which compares the datasets (class
+`compare`), has nine columns, and a value such as "yes" says nothing without its column. So each
+of its cells begins with the name of the column (`.label`), which only a phone shows. Whoever
+changes a header of Table 3 changes the labels too; the browser test compares them. Between 641
+and about 950 px the table scrolls sideways in its box.
 
 **The test.** `viewer/browser/` opens the real pages in Chromium with Playwright, a library that
 drives a browser:

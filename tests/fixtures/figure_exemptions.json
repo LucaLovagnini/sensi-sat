@@ -1,8 +1,8 @@
 {
   "viewer/about-the-data.html": {
-    "generated": 43,
+    "generated": 45,
     "superscript": 3,
-    "citation": 36,
+    "citation": 41,
     "doi": 3,
     "url": 0,
     "entity": 0,
@@ -13,8 +13,8 @@
     "regulation": 1,
     "version": 1,
     "comment": 0,
-    "reference": 26,
-    "year": 175,
+    "reference": 27,
+    "year": 191,
     "list_marker": 0
   },
   "viewer/how-it-works.html": {
@@ -52,9 +52,9 @@
     "list_marker": 0
   },
   "viewer/es/about-the-data.html": {
-    "generated": 43,
+    "generated": 45,
     "superscript": 3,
-    "citation": 36,
+    "citation": 41,
     "doi": 3,
     "url": 0,
     "entity": 0,
@@ -65,8 +65,8 @@
     "regulation": 1,
     "version": 1,
     "comment": 0,
-    "reference": 26,
-    "year": 175,
+    "reference": 27,
+    "year": 191,
     "list_marker": 0
   },
   "viewer/es/index.html": {

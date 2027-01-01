@@ -75,6 +75,17 @@ td a { overflow-wrap: anywhere; }
 td.layer { width: 28%; }
 td.layer img { display: block; width: 180px; height: auto; margin-top: 8px; border-radius: 4px; }
 td.layer a { overflow-wrap: normal; }
+/* The colour that a place without a year has on the map (app.js, C.undated). */
+.violet { display: inline-block; width: .8em; height: .8em; border-radius: 2px; background: #966edc; }
+/* The table that compares the datasets has nine columns. Where the page is narrower than they
+   need, its box scrolls, and on a phone each dataset is a block. */
+.compare { min-width: 900px; font-size: 13.5px; line-height: 1.45; }
+.compare th, .compare td { padding: 8px; }
+.compare th { letter-spacing: .2px; }
+.compare td:first-child { color: #fff; font-weight: 600; }
+.compare a { overflow-wrap: normal; }
+.compare .label { display: none; }
+.whole { white-space: nowrap; }
 td p { margin: 0 0 8px; }
 td p:last-child { margin-bottom: 0; }
 
@@ -168,7 +179,7 @@ footer {
   table { font-size: 13.5px; }
   th, td { padding: 8px 9px; hyphens: auto; }
   /* The name of an island, beside its numbers, is not cut in two: "Teneri-fe". */
-  :is([aria-labelledby="table-3"], [aria-labelledby="table-4"]) td:first-child { hyphens: manual; }
+  :is([aria-labelledby="table-4"], [aria-labelledby="table-5"]) td:first-child { hyphens: manual; }
 
   /* A table whose cells hold sentences: its columns would be two or three words wide, so
      each row becomes a block, with its cells one under the other. The header does the same,
@@ -188,6 +199,15 @@ footer {
   .layers td.layer img { width: 180px; margin-bottom: 4px; }
   .layers td:nth-child(3) p { display: inline; }
   .layers td:nth-child(3) p + p::before { content: " "; }     /* on one line now, so a space between them */
+
+  /* The datasets compared: "10 m" or "yes" alone says nothing, so each value has the name of its
+     column in front (.label), which a wider screen does not show. */
+  .compare { min-width: 0; }
+  .compare thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .compare td:first-child { padding-bottom: 2px; font-size: 14.5px; }
+  .compare td:nth-child(3) { color: inherit; }
+  .compare td:not(:first-child) { display: flow-root; padding-left: 9.5em; }
+  .compare .label { display: block; float: left; width: 9em; margin-left: -9.5em; color: var(--muted); }
 }
 
 /* Section numbers are rendered, not typed. The figure gate reads every digit in the
