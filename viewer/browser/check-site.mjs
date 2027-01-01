@@ -88,8 +88,8 @@ async function visit(browser, address, screen, use) {
   const context = await browser.newContext({...SCREENS[screen]});
   context.setDefaultTimeout(40_000);
   const problems = [];
-  // On a developer's computer the map looks for the data beside itself first.
-  const sought = /^http:\/\/(localhost|127\.0\.0\.1):\d+\/(\S*\/)?data\/(processed\/)?index\.json$/;
+  // On a developer's computer the map looks for the data beside itself first, for both its lists.
+  const sought = /^http:\/\/(localhost|127\.0\.0\.1):\d+\/(\S*\/)?data\/(processed\/)?(index|catalog)\.json$/;
   const note = (what, url = '') => { if (!sought.test(url)) problems.push(what); };
   try {
     if (address.startsWith('https:')) await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -117,9 +117,12 @@ const settled = (page, layer) => page.waitForFunction((wanted) => {
   return now?.state.layer === wanted && now.layer?.get('ready') && now.state.scope && !now.map.getLoadingOrNotReady();
 }, layer);
 const readout = (page) => page.locator('#readout').innerText();
+/** Only on a developer's computer without data of its own, the map says that it shows the published layers. */
+const PUBLISHED = Object.keys(LANGUAGES).map((language) => textsOf(language).problems.published);
 const message = async (page) => {
   const said = (await page.locator('#map-message [role=status]').textContent()).trim();
-  must(!said, `the map says "${said}"`);
+  const here = /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(page.url());
+  must(!said || (here && PUBLISHED.includes(said)), `the map says "${said}"`);
 };
 
 /** Close enough, the map counts what is in view, and until then shows the number of the whole island. */

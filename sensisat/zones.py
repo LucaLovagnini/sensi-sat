@@ -181,18 +181,11 @@ def timanfaya() -> gpd.GeoDataFrame:
 
 def protected_areas() -> gpd.GeoDataFrame:
     """All 147 Canary protected areas with their official category (cached)."""
-    import zipfile
-
+    from . import archives
     from .config import RAW
-    from .download import fetch
 
-    dest = RAW / "enp"
-    shp = dest / "eennpp.shp"
-    if not shp.exists():
-        archive = fetch(ENP_URL, dest / "eennpp.zip", quiet=True).path
-        with zipfile.ZipFile(archive) as zf:
-            zf.extractall(dest)
-    return gpd.read_file(shp).to_crs("EPSG:4326")
+    archive = RAW / "enp" / "eennpp.zip"
+    return gpd.read_file(archives.maps(ENP_URL, archive, archive.parent)[0]).to_crs("EPSG:4326")
 
 
 def control_areas_for(island: str) -> tuple[str, gpd.GeoDataFrame]:

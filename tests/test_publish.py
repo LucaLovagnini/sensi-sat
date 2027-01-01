@@ -752,6 +752,11 @@ def test_every_link_between_the_published_pages_leads_to_a_published_file(tmp_pa
     for link, good in {"https://sensisat.org/es/about-the-data": True, "/about-the-data": True, "es/": True,
                        "https://sensisat.org/gone": False, "gone.png": False, "pictures/": False,
                        "../outside.txt": False, "https://example.org/gone": True,
+                       # Our own site, written in the other ways that a browser accepts.
+                       "//sensisat.org/gone": False, "http://sensisat.org/gone": False, "HTTPS://SensiSat.org/gone": False,
+                       "https://sensisat.org:443/gone": False, "//sensisat.org/es/": True, "http://SENSISAT.ORG:80/es/": True,
+                       "//example.org/gone": True, "https://sensisat.org.example.com/gone": True,
+                       "https://data.sensisat.org/gone": True, "mailto:somebody@sensisat.org": True,
                        "#here": True, "#gone": False, "about-the-data.html#accuracy": True,
                        "about-the-data.html#gone": False, "https://sensisat.org/es/about-the-data#accuracy": True,
                        # The disk of a Mac finds this one, and the site does not have it.
@@ -1205,6 +1210,40 @@ def test_publish_stops_when_any_test_fails(tmp_path, monkeypatch, capsys):
     assert _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite) == 3
     assert seen == [True]
     assert "while a test fails" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("before", [None, '{"the one": "of the release before"}'])
+@pytest.mark.parametrize("stops", ["a test", "the figure review", "a link", "the keyboard", "nothing"])
+def test_a_refused_release_does_not_stay_on_the_map_of_this_computer(tmp_path, monkeypatch, stops, before):
+    """The map reads this index.json, and it would show what was refused (issue #103)."""
+    import publish
+    index = tmp_path / "index.json"
+    if before:
+        index.write_text(before)
+    refused = '{"layers":{},"version":"refused"}'
+
+    def suite():
+        assert index.read_text() == refused                                 # what the tests have to read
+        if stops == "the keyboard":
+            raise KeyboardInterrupt
+        return int(stops == "a test")
+    monkeypatch.setattr(publish.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a, int(stops == "the figure review")))
+    for name, value in {"build_bundle": lambda: None, "copy_tree": lambda: (tmp_path / "data").mkdir(),
+                        "DATA": tmp_path / "data", "SITE": tmp_path / "site", "report": lambda: 1.0,
+                        "keep_version": lambda data: data / "versions" / "x", "broken_published_links": lambda *a: [],
+                        "broken_page_links": lambda site: ["a -> b"] if stops == "a link" else []}.items():
+        monkeypatch.setattr(publish, name, value)
+
+    def release() -> int:
+        return _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite, index={"layers": {}, "version": "refused"})
+    if stops == "the keyboard":
+        with pytest.raises(KeyboardInterrupt):
+            release()
+    else:
+        assert release() == {"a test": 3, "the figure review": 3, "a link": 4, "nothing": 0}[stops]
+    there = index.read_text() if index.exists() else None
+    assert there == (refused if stops == "nothing" else before)
 
 
 @pytest.mark.parametrize("failing", [None, "figures", "others"])

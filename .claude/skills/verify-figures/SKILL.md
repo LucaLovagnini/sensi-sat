@@ -22,11 +22,11 @@ The record says which of the two it was, and the next review can rest on it only
 - no function in `sensisat/facts.py` behind an existing figure now computes something else. If one
   does, read every sentence that uses it, changed or not.
 
-This shows the difference:
+This shows the difference. A new file is in it only after `git add`:
 
 ```bash
 git diff "$(git log -1 --format=%h -- docs/figures-review.json)" -- docs CLAUDE.md README.md \
-  'viewer/*.html' viewer/es 'viewer/text.*.js' ':!docs/figures' ':!docs/figures-review.json'
+  'viewer/*.html' viewer/es 'viewer/*.js' ':!viewer/*.test.js' ':!docs/figures' ':!docs/figures-review.json'
 ```
 
 Then read each new or changed item of `--list`, and each changed sentence that has a figure, in its

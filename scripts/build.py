@@ -697,10 +697,11 @@ def run(args: argparse.Namespace) -> int:
     # costs one request instead of a 64-file STAC walk. That index is a COPY of the
     # statistics, so a rebuild leaves it stale — and stale is worse than absent
     # here, because every gate still passes, every STAC item is correct, and the
-    # only symptom is a viewer quietly showing yesterday's numbers. Deleting it is
-    # self-healing: loadCatalog() falls back to the STAC walk, which is slower and
-    # right, until publish.py regenerates the index. The documents do count an index, but
-    # at the size publish.py will write it, which write_sizes() computes.
+    # only symptom is a viewer quietly showing yesterday's numbers. Without it the map on
+    # this computer walks the catalogue written below, which takes more requests and shows
+    # this build, until publish.py writes the index again. It looks there before it looks
+    # online (issue #100). The documents do count an index, but at the size publish.py will
+    # write it, which write_sizes() computes.
     remove_index()
 
     # Before the catalogue: every item's asset href points at the mosaic, so the

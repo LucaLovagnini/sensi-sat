@@ -187,7 +187,8 @@ def test_a_database_outside_can_be_read(databases, toy):
         assert database.execute("select * from t").fetchall() == []
     assert not toy.refused
     wal = address.replace("plain", "wal")                   # it would make wal.db-shm and wal.db-wal
-    for refused in (wal, wal.replace("file:///", "file://localhost/"), address.replace("plain", "none")):
+    locked = f"{address}&vfs=unix-dotfile"                  # it would make the folder plain.db.lock
+    for refused in (wal, wal.replace("file:///", "file://localhost/"), address.replace("plain", "none"), locked):
         with pytest.raises(PermissionError, match="would have changed"):
             sqlite3.connect(refused, uri=True).execute("select * from t")
     assert sorted(p.name for p in databases.iterdir()) == ["plain.db", "wal.db", "x"]
@@ -195,6 +196,11 @@ def test_a_database_outside_can_be_read(databases, toy):
     plain = str(databases / "plain.db")
     assert guard._only_reads(address, plain)
     assert not guard._only_reads(address.replace("file:///", "file://localhost/"), plain)
+    # "%ff" is a byte that is no letter in UTF-8. The file judged is the one whose name has that byte.
+    toy.refused.clear()
+    with pytest.raises(PermissionError, match="would have changed"):
+        sqlite3.connect(address.replace("plain", "%ff"), uri=True)
+    assert "\\udcff.db" in ascii(toy.refused)
     toy.refused.clear()
 
 

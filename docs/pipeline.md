@@ -415,6 +415,35 @@ Spanish Catastro. That is the one slow step, it is cached, and only the building
 files are unpacked — the building-part files are three times the size and nothing
 uses them.
 
+### A newer archive in the place of an old one
+<!-- figures: measured:the time to compare the largest crop map, 2027-01-01; sensisat/archives.py; tests/test_archives.py @ 2027-01-01 -->
+
+Most sources come as an archive (a zip file) that is unpacked once. Put a newer one in its place, and
+what lies unpacked is still the old one. So the build does not trust a file because it is there
+(issue #127). Every zip file holds a list of what is in it, with the length and a checksum of each
+file, and the unpacked files are compared with that list each time they are read:
+
+| source | unpacked by | when a file is not the one in the archive |
+|---|---|---|
+| crop map, protected areas, GHSL | the build | it is unpacked again, and the build says so |
+| cadastre | the build | the same; the next section has its other rules |
+| Copernicus, CORINE, HISDAC-ES | a person, because of a login or of the compression | the build or the analysis stops and names the file |
+
+There is no record of what was unpacked when, so nothing has to be done for a `data/raw/` from before
+this check: its folders are compared like any other, and nothing is downloaded again. An unpacking
+that was interrupted is found in the same way. It takes 0.1 s for the largest crop map.
+
+**Without the archive, what is unpacked is used as it is**, and there is nothing to compare it with. For
+the crop map, the protected areas and GHSL the build says so, and does not download: the producer can
+have another map under the same address by now, and it would take the place of the only copy of ours. To
+get the map of today, move what is unpacked away too; the message about a damaged archive says the same. Only the cadastre differs: a missing archive is
+downloaded again, as the next section says, and its buildings replace those on disk.
+
+The build never deletes an archive. An older survey with another name stays in its folder and is not
+read: the map is the one named in the archive. If the archive is gone and the folder holds two surveys, the
+build stops and names them. It also stops when a Copernicus order holds two revisions of one map (R01 and
+R02 in their names). Parts of a shapefile (a map in several files of one name) that the new archive does not have are deleted.
+
 ### A municipality that is missing stops the build
 <!-- figures: measured:Gran Canaria's building layer without its largest municipality, for issue #70; sensisat/datasets/cadastre.py; tests/test_cadastre.py @ 2026-12-26 -->
 

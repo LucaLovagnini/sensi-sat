@@ -24,9 +24,7 @@ Outputs
 from __future__ import annotations
 
 import argparse
-import glob
 import warnings
-import zipfile
 
 import geopandas as gpd
 import numpy as np
@@ -41,28 +39,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensisat import zones  # noqa: E402
-from sensisat.config import FIGURES, ISLAND_BBOX, RAW  # noqa: E402
-from sensisat.datasets import wsf, wsf_tracker as wt  # noqa: E402
-from sensisat.download import fetch  # noqa: E402
+from sensisat.config import FIGURES, ISLAND_BBOX  # noqa: E402
+from sensisat.datasets import crops, wsf, wsf_tracker as wt  # noqa: E402
 from sensisat.raster import area_km2, resample_to  # noqa: E402
 from sensisat.stats import zone_masks  # noqa: E402
 
 OUT_CSV = FIGURES / "data" / "m0_undated_vs_crops.csv"
-CROPS_URL = "https://opendata.sitcan.es/upload/medio-rural/gobcan_mapa-cultivos_{code}_shp.zip"
 ISLAND_CODE = {"El Hierro": "eh", "La Palma": "lp", "La Gomera": "lg", "Tenerife": "tf",
                "Gran Canaria": "gc", "Fuerteventura": "fv", "Lanzarote": "lz"}
 
 
 def crop_map(island: str) -> gpd.GeoDataFrame:
-    code = ISLAND_CODE[island]
-    d = RAW / "mapa_cultivos"
-    z = fetch(CROPS_URL.format(code=code), d / f"{code}_shp.zip", quiet=True).path
-    out = d / code
-    if not out.exists():
-        with zipfile.ZipFile(z) as zf:
-            zf.extractall(out)
-    shp = glob.glob(str(out / "**" / "*.shp"), recursive=True)[0]
-    return gpd.read_file(shp)
+    return gpd.read_file(crops.fetch_island(ISLAND_CODE[island]))
 
 
 def burn(gdf: gpd.GeoDataFrame, shape, transform, crs) -> np.ndarray:

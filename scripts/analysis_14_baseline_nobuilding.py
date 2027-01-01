@@ -11,7 +11,7 @@ Output: docs/figures/data/m0_baseline_nobuilding.csv
     python scripts/analysis_14_baseline_nobuilding.py [--island "Gran Canaria"]
 """
 from __future__ import annotations
-import argparse, glob, warnings, zipfile
+import argparse, warnings
 import geopandas as gpd, numpy as np, pandas as pd, rasterio, requests
 from rasterio.features import rasterize
 from shapely.geometry import LineString, Polygon
@@ -21,9 +21,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sensisat import zones
+from sensisat import archives, zones
 from sensisat.config import FIGURES, HTTP_HEADERS, ISLAND_BBOX, RAW, ZONES
 from sensisat.datasets import wsf
+from sensisat.datasets.crops import fetch_island
+from sensisat.evaluate import HISDAC, HISDAC_ARCHIVE
 from sensisat.raster import area_km2, resample_to
 from sensisat.stats import zone_masks
 CODE = {"Gran Canaria":"gc","Tenerife":"tf","Fuerteventura":"fv","Lanzarote":"lz","La Palma":"lp"}
@@ -50,6 +52,7 @@ def run(island):
     bbox = ISLAND_BBOX[island]; minx,miny,maxx,maxy = bbox
     isl = zones.islands(); z = isl[isl.name==island]
     evo, te, ec = wsf.load("wsf_evolution", bbox); m = zone_masks(z, te, evo.shape, ec)[island]
+    archives.check(HISDAC_ARCHIVE, HISDAC)
     with rasterio.open(RAW/"hisdac_es"/"canary"/"can_regcan_age"/"hisdac_es_age_mincoy_v1_100.tif") as s: coy = resample_to(s.read(1), s.transform, s.crs, te, evo.shape, ec, nodata=0)
     with rasterio.open(RAW/"hisdac_es"/"canary"/"can_regcan_physical"/"hisdac_es_phys_bunits_sum_v1_100.tif") as s: bun = resample_to(s.read(1), s.transform, s.crs, te, evo.shape, ec, nodata=0)
     target = (evo==1985) & m & (coy==0) & (bun<=0)          # WSF 1985 pixels in cells with no building at all
@@ -57,10 +60,7 @@ def run(island):
     bb = f"({miny},{minx},{maxy},{maxx})"
     roads = overpass(f'[out:json][timeout:300];way["highway"]{bb};out geom;', f"osm_roads_{island.replace(' ','_')}")
     infra = overpass(f'[out:json][timeout:300];(way["aeroway"]{bb};relation["aeroway"]{bb};way["landuse"~"^(industrial|commercial|retail|quarry|port|harbour|military|landfill|construction)$"]{bb};way["man_made"~"^(pier|breakwater|works|wastewater_plant|water_works)$"]{bb};way["leisure"~"^(marina|golf_course)$"]{bb};way["power"="plant"]{bb};);out geom;', f"osm_infra_{island.replace(' ','_')}")
-    code = CODE[island]; d = RAW/"mapa_cultivos"; out = d/code
-    if not out.exists():
-        with zipfile.ZipFile(d/f"{code}_shp.zip") as zf: zf.extractall(out)
-    crops = gpd.read_file(glob.glob(str(out/"**"/"*.shp"), recursive=True)[0])
+    crops = gpd.read_file(fetch_island(CODE[island]))
     layers = {
         "roads (15 m buffer)": burn(roads, evo.shape, te, ec, 15),
         "airport/port/industrial/quarry etc. (OSM)": burn(infra[infra.geometry.geom_type.isin(["Polygon","MultiPolygon"])], evo.shape, te, ec),

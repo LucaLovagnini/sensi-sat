@@ -270,6 +270,8 @@ export default {
     noWebGL: 'This browser cannot draw the layers: WebGL, which they need, is missing or switched off. The numbers and the links still work.',
     lost: 'The browser has stopped drawing the layers. The numbers are still right.',
     background: 'Part of the background did not load. The layer over it is not affected.',
+    published: 'This computer has no data of its own, so the map shows the published layers.',
+    built: 'Layers of this computer: numbers for whole islands only, until scripts/publish.py has run.',
     retry: 'Try again',
   },
 

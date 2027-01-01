@@ -93,3 +93,53 @@ def test_a_download_that_is_not_there_says_which_and_how_to_get_it(toy):
         cop.tiles("ibu_2018")
     with pytest.raises(ValueError, match="unknown product 'ibu_1999'"):
         cop.tiles("ibu_1999")
+
+
+def zip_the_order(toy, order: str) -> None:
+    """What a download leaves: an archive of the order, in it an archive per tile, all unpacked."""
+    results = toy.raw / "hrl" / order / "Results"
+    for tile in [p for p in results.iterdir() if p.is_dir()]:
+        (results / f"{tile.name}.zip").write_bytes(plan._zip({p.name: p.read_bytes() for p in tile.iterdir()}))
+    (toy.raw / "hrl" / f"{order}.zip").write_bytes(
+        plan._zip({f"Results/{p.name}": p.read_bytes() for p in results.glob("*.zip")}))
+
+
+@pytest.mark.parametrize("newer", ["the archive of a tile", "the archive of the order"])
+def test_a_newer_order_that_nobody_unpacked_stops_the_build(toy, newer):
+    zip_the_order(toy, "110281")
+    assert len(cop.tiles("imd_2024")) == 2 and len(cop.legend("imd_2024")) == 102
+    results = toy.raw / "hrl" / "110281" / "Results"
+    tile = next(results.glob("*E16N10*.zip"))
+    other = plan._zip({f"{tile.stem}.tif": b"another map"})
+    if newer == "the archive of a tile":
+        tile.write_bytes(other)
+        (toy.raw / "hrl" / "110281.zip").unlink()
+    else:
+        (toy.raw / "hrl" / "110281.zip").write_bytes(plan._zip({f"Results/{tile.name}": other}))
+    for read in (cop.tiles, cop.legend):
+        with pytest.raises(ValueError, match="is not what is in .*Unpack the archive there again") as stopped:
+            read("imd_2024")
+        assert tile.stem in str(stopped.value)
+
+
+@pytest.mark.parametrize("ending", [".tif", ".TIF"])
+def test_two_revisions_of_one_map_are_not_both_read(toy, ending):
+    """The older one is left when a newer order is unpacked over it, under another name."""
+    tile = next((toy.raw / "hrl" / "110281").rglob("*E16N10*.tif"))
+    newer = tile.parents[1] / tile.parent.name.replace("_R01", "_R02")
+    newer.mkdir()
+    (newer / f"{newer.name}{ending}").write_bytes(tile.read_bytes())
+    with pytest.raises(ValueError, match=f"two revisions of one map, .*E16N10_03035_V01_R01.tif and .*_R02{ending}"):
+        cop.tiles("imd_2024")
+
+
+def test_names_in_capitals_are_found_and_checked_like_the_others(toy):
+    """A tile that is not found leaves a hole in the map, and an archive that is not is not compared."""
+    results = toy.raw / "hrl" / "110281" / "Results"
+    for path in [*results.rglob("*E16N10*.tif"), *results.rglob("*E16N10*/*.sld")]:
+        path.rename(path.with_suffix(path.suffix.upper()))
+    assert len(cop.tiles("imd_2024")) == 2
+    tile = next(path for path in results.iterdir() if "E16N10" in path.name)
+    (results / f"{tile.name}.ZIP").write_bytes(plan._zip({"another.tif": b"-"}))
+    with pytest.raises(ValueError, match="is not what is in .*E16N10.*ZIP"):
+        cop.tiles("imd_2024")

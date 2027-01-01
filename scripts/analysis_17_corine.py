@@ -18,7 +18,7 @@ from __future__ import annotations
 import geopandas as gpd
 import pandas as pd
 
-from sensisat import zones
+from sensisat import archives, zones
 from sensisat.config import FIGURES, ISLAND_BBOX, RAW
 
 SOURCE = RAW / "corine" / "CLC2018" / "CLC2018_ES.gpkg"
@@ -26,6 +26,7 @@ EQUAL_AREA = "EPSG:3035"
 
 
 def main() -> None:
+    archives.check(SOURCE.parents[1] / "CLC2018_GPKG.zip", SOURCE.parent)
     corine = gpd.read_file(SOURCE, layer="CLC18_ES_Canarias").to_crs(EQUAL_AREA)
     artificial = corine[corine["CODE_18"].astype(str).str.startswith("1")].copy()
     artificial["geometry"] = artificial.geometry.make_valid()

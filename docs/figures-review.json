@@ -1,7 +1,7 @@
 {
  "by": "automated",
  "counts": {
-  "declarations": 107,
+  "declarations": 108,
   "generated_regions": 131,
   "registry_entries": 137,
   "sections_with_figures": 92,
@@ -303,6 +303,7 @@
     "scripts/analysis_28_tracker_2607.py; docs/figures/data/seam_2607.csv; docs/figures/data/wsf_tracker_releases.csv; docs/figures/data/wsf_tracker_dropped.csv; docs/figures/data/wsf_tracker_checks.csv; sensisat/datasets/wsf_tracker.py; measured:both releases on the same grid through our own layer code, 2026-12-26 (issue #58) @ 2026-12-26",
     "sensisat/qa.py @ 2026-09-19",
     "sensisat/datasets/cadastre.py @ 2026-09-19",
+    "measured:the time to compare the largest crop map, 2027-01-01; sensisat/archives.py; tests/test_archives.py @ 2027-01-01",
     "measured:Gran Canaria's building layer without its largest municipality, for issue #70; sensisat/datasets/cadastre.py; tests/test_cadastre.py @ 2026-12-26",
     "scripts/verify_m2.py; scripts/build.py; sensisat/mosaic.py; data/processed/statistics/layers.json; measured:archipelago mosaic sizes and the share of the archipelago bounding box the island boxes cover, 2026-09-24; measured:the building layer's file at 10 m and at 5 m, with and without its second band, 2026-12-25 (issue #86) @ 2026-12-25",
     "scripts/build.py; scripts/publish.py; sensisat/facts.py; sensisat/catalog.py; measured:size_published() with and without index.json, the two index serialisations compared byte for byte, and the index measured before and after the contract step (53,202 -> 50,920 bytes), 2026-10-06; size_published() before and after the catalogue fix, 2026-10-07 @ 2026-10-07",
@@ -378,7 +379,7 @@
     ],
     [
      "import sensisat.figures as g\nfs = g.figure_set()\ntok = fs[\"tokens\"]\nn_sections = sum(len(v) for v in fs[\"sections\"].values())\nn_decl = sum(len(v) for v in fs[\"declarations\"].values())\nn_gen = sum(len(v) for v in fs[\"generated\"].values())\n# Counted, not typed: a typed \"2\" went stale when `{last_year}` was added (issue #31).\nn_placeholders = len(g.stac_placeholders())\ncog.outl(\"| surface | unit of accounting | today |\")\ncog.outl(\"|---|---|---|\")\nfor _rel, _what in zip(g.PAGES, (\"the public page\", \"how SensiSat works, for engineers\"), strict=True):\n    cog.outl(f\"| `{_rel}` — {_what} | every token | {len(tok[_rel])} declared tokens, plus generated regions |\")\nfor _rel in g.spanish_pages():\n    cog.outl(f\"| `{_rel}` — in Spanish, against the same registry | every token | {len(tok[_rel])} declared tokens, plus {len(fs['generated'].get(_rel, []))} generated regions |\")\nfor _rel in sorted(k for k in tok if k.startswith(\"viewer/\") and k.endswith(\".js\")):\n    cog.outl(f\"| `{_rel}` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | {len(tok[_rel])} declared tokens |\")\ncog.outl(f\"| `README.md` | every token | {len(tok['README.md'])} declared tokens |\")\ncog.outl(f\"| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | {n_placeholders} placeholders |\")\ncog.outl(f\"| `docs/**/*.md` and `CLAUDE.md` | the section | {n_sections} sections carrying figures, {n_decl} declarations |\")\ncog.outl(f\"| generated regions, all prose | `cog` from `facts.py` | {n_gen} |\")\ncog.outl(f\"| `sensisat/provenance.HISTORICAL` | the registry | {len(fs['registry'])} entries |\")\nfor _rel, _own in fs[\"page_registries\"].items():\n    cog.outl(f\"| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `{_rel}` alone | {len(_own)} entries |\")\ncog.outl(f\"| `docs/figures/data/` | a script that names the file, or the manifest | {f.evidence_files()} files, 13 in the manifest |\")",
-     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 104 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 104 declared tokens, plus 45 generated regions |\n| `viewer/es/index.html` — in Spanish, against the same registry | every token | 0 declared tokens, plus 0 generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/growth.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/link.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 9 declared tokens |\n| `viewer/text.es.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 9 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/watch.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 1 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 92 sections carrying figures, 107 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 131 |\n| `sensisat/provenance.HISTORICAL` | the registry | 105 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 65 files, 13 in the manifest |"
+     "| surface | unit of accounting | today |\n|---|---|---|\n| `viewer/about-the-data.html` — the public page | every token | 104 declared tokens, plus generated regions |\n| `viewer/how-it-works.html` — how SensiSat works, for engineers | every token | 32 declared tokens, plus generated regions |\n| `viewer/es/about-the-data.html` — in Spanish, against the same registry | every token | 104 declared tokens, plus 45 generated regions |\n| `viewer/es/index.html` — in Spanish, against the same registry | every token | 0 declared tokens, plus 0 generated regions |\n| `viewer/app.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/change.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/count.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/growth.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/link.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/number.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/text.en.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 9 declared tokens |\n| `viewer/text.es.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 9 declared tokens |\n| `viewer/text.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `viewer/watch.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |\n| `README.md` | every token | 1 declared tokens |\n| `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |\n| `docs/**/*.md` and `CLAUDE.md` | the section | 92 sections carrying figures, 108 declarations |\n| generated regions, all prose | `cog` from `facts.py` | 131 |\n| `sensisat/provenance.HISTORICAL` | the registry | 105 entries |\n| `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |\n| `docs/figures/data/` | a script that names the file, or the manifest | 65 files, 13 in the manifest |"
     ]
    ],
    "docs/pipeline.md": [
@@ -3101,6 +3102,7 @@
      "95 %"
     ],
     "## 6. Running it": [
+     "0.1",
      "1",
      "28.8 %",
      "38023",
@@ -4212,13 +4214,13 @@
    "viewer/watch.js": []
   }
  },
- "fingerprint": "e17310522e1572085ce76f84bc733f5c85f4dcc072f4c9374eb2ddc6f20f8bd1",
+ "fingerprint": "650211812f90056e1d6e0f03dcbafff01940718b8c37c54843b9e2de0867d4f4",
  "judgements": {
-  "declarations_plausible": "data-evaluation.md section 14: 2.3 m and 2.6 m are the length of (1.5, 1.8) and (1.6, 2.0) in greenhouse_edges_shift.csv, 23 to 26 % of a square of 10 m; 3.5 m on La Graciosa is (2.7, 2.2), written again without the buildings that counted twice. pipeline.md section 3: 2607 is the name of the release whose tables the section cites. viewer.md section 7: 20 seconds is the pause in .github/release/release.sh.",
-  "generated_from_right_fact": "Unchanged since the last review: no generated figure moved.",
+  "declarations_plausible": "pipeline.md, A newer archive in the place of an old one: its one figure, 0.1 s for the largest crop map, is declared as measured on 2027-01-01; a second session found less than 0.2 s for every source of the build. scaling.md and viewer.md changed in words only.",
+  "generated_from_right_fact": "Only a count changed, in figure-provenance.md: 108 declarations, because pipeline.md has one more section with a figure.",
   "registry_holds_no_live_claim": "Unchanged: no entry added, removed or reworded."
  },
  "read": "changes",
  "reviewed": "2027-01-01",
- "reviewer": "Claude Opus 5.6 (session lead; it wrote two sentences of these changes, in CLAUDE.md and viewer.md, and not the figures)"
+ "reviewer": "Claude Opus 5.6 (session lead; it wrote one sentence of these changes, in CLAUDE.md, without a figure)"
 }

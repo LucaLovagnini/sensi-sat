@@ -93,6 +93,31 @@ def test_the_strictest_protection_an_island_has_is_its_check(toy):
     assert len([url for url in toy.server.downloads() if "eennpp" in url]) == 1
 
 
+def test_a_newer_register_of_protected_areas_is_used(toy, tmp_path):
+    """Its archive lies in the folder that it is unpacked into, and stays there."""
+    assert len(zones.protected_areas()) == 4
+    frame = gpd.GeoDataFrame({"categoria": ["Parque Rural"]}, geometry=[box(-15.6, 28, -15.5, 28.1)], crs="EPSG:4326")
+    archive = toy.raw / "enp" / "eennpp.zip"
+    archive.write_bytes(newer := plan._shapefile(frame, "eennpp", tmp_path / "newer"))
+    assert zones.protected_areas()["categoria"].tolist() == ["Parque Rural"]
+    assert archive.read_bytes() == newer
+
+
+def test_without_its_archive_the_register_on_disk_is_used_and_kept(toy, tmp_path):
+    """It was downloaded again, and the register of that day took the place of the only copy."""
+    zones.protected_areas()
+    (toy.raw / "enp" / "eennpp.zip").unlink()
+    frame = gpd.GeoDataFrame({"categoria": ["Parque Rural"]}, geometry=[box(-15.6, 28, -15.5, 28.1)], crs="EPSG:4326")
+    toy.server.files[zones.ENP_URL] = plan._shapefile(frame, "eennpp", tmp_path / "newer")
+    assert len(zones.protected_areas()) == 4 and not (toy.raw / "enp" / "eennpp.zip").exists()
+
+
+def test_protected_areas_without_a_map_are_an_error(toy):
+    toy.server.files[zones.ENP_URL] = plan._zip({"readme.txt": b"-"})
+    with pytest.raises(ValueError, match="eennpp.zip holds no map"):
+        zones.protected_areas()
+
+
 def test_thirty_metres_around_every_road_and_building_are_left_out(toy):
     """The road runs along the edge between two rows. A row is 9.98 m, so the middles of three
     rows on each side are within 30 m (the third is at 24.95 m): 6 rows of 72 pixels. Around

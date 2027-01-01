@@ -127,9 +127,11 @@ storage, S3 + CloudFront, GitHub Pages) provides it.
 All seven layers over the whole archipelago, each drawn from its single mosaic, and
 nothing hard-coded: the layer picker is populated by what the catalogue actually
 contains. The viewer reads `index.json` (which one: §7), a flattened copy of the catalogue that
-`publish.py` writes, in one request; when that file is missing it falls back to
-walking the STAC catalogue (SpatioTemporal Asset Catalog, the standard JSON
-description of each layer), which is slower but never stale (CLAUDE.md #20).
+`publish.py` writes, in one request. When that file is missing it walks the STAC catalogue
+instead (SpatioTemporal Asset Catalog, the standard JSON description of each layer), which takes
+more requests. On a developer's computer this is what happens after a build, which deletes
+`index.json`: the map shows what was built, with numbers for whole islands only, because both lists on
+the computer are tried before the published ones (§7, issue #100).
 
 **Two display modes, from day one** (the plan's requirement):
 
@@ -546,7 +548,12 @@ the `index.json` at the top, which each update of the data replaces (issue #110)
 - **If the folder of its version is not online, the map says that the data could not be loaded.** It does
   not take the `index.json` at the top instead: those numbers could be of another version, and would look right.
 
-On a developer's computer the map takes the data beside it first, whatever its version, as before.
+On a developer's computer (`localhost`) the map takes the data beside it first, whatever its version:
+`index.json`, and without it the catalogue, which a build writes. The catalogue has no areas of the pixels, so
+the map cannot count what is in view and gives the numbers of whole islands; a message at the top of the
+panel says so, and that `scripts/publish.py` brings the rest. Only if it finds neither list does it read the
+published version, and then it says that (issue #100). `DATA_ROUNDS` in `viewer/app.js`
+holds the order. Everywhere else it is: `index.json` of the version online, then the catalogue.
 
 **Something new in `index.json` needs a new version of the data**, also when no number changed. The copy online
 stays as it was first sent, so a new field would be missing there, while the map on your computer has
