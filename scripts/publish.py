@@ -732,6 +732,19 @@ def maps_are_right() -> bool:
     return True
 
 
+def sources_are_listed() -> bool:
+    """Are the source files here the ones that the list in git names? The maps are made from what is on
+    this computer, and the list tells everybody else what that was (issue #75)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import list_downloads
+    print("The source files against docs/figures/data/downloads.csv:")
+    rows = list_downloads.listed()
+    if list_downloads.compare(rows, list_downloads.here(rows)):
+        return True
+    print("\n  refusing to assemble dist/ while the list names other source files than the ones here")
+    return False
+
+
 def assemble(budget_mib: float, pages: bool = False) -> int:
     """`pages`: dist/site/ alone. The checks that read the map files cannot run without them,
     and need not: `not_online` asks for the very files that passed them in the release of the data."""
@@ -769,6 +782,8 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
     # numbers with every check above green (issue #32: a loss map painting 92.9 km2
     # of new cover under a readout saying 1.95). Measured on the files dist/ copies.
     if not pages and not maps_are_right():
+        return 3
+    if not pages and not sources_are_listed():
         return 3
 
     if changed := data_version.problems(PROCESSED):

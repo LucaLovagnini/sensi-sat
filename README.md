@@ -102,18 +102,32 @@ pytest                             # the tests, the map's own among them
 run in a fresh copy, without the build: the ones that read the map files skip and say so.
 `CONTRIBUTING.md` says which versions, and what a fresh copy can and cannot check.
 
-Downloads are cached under `data/` with a manifest recording each file's size and
-SHA-256. `data/` is not tracked in git.
+Downloads are kept under `data/`, which git does not track, except for the published statistics
+and the sample of the accuracy assessment. `docs/figures/data/downloads.csv` lists every source
+file behind the maps: its size, its SHA-256 (a fingerprint of the content), its date and its
+address.
+
+**Not every source can be downloaded again.** The same address gives the same file only where it
+names a version: the other World Settlement Footprint maps, GHSL, HISDAC-ES and the datasets that
+we compared and did not use. It does not for these:
+
+- the Spanish cadastre, the crop maps and the protected areas: their addresses carry no date, and
+  a new edition takes the place of the old one. Another edition gives other numbers;
+- WSF Tracker: its producer deletes each release when the next one comes out;
+- OpenStreetMap (the island outlines, and the roads used in one comparison): it gives the map of
+  the day;
+- the Copernicus layers and CORINE need an account. We do not know if a new order gives the same
+  file.
 
 Two sources need you before the first build:
 
 - The Copernicus layers sit behind a free land.copernicus.eu account and have to be placed in
   `data/raw/hrl/` by hand.
 - WSF Tracker, one of the satellite settlement maps: `scripts/fetch_wsf_tracker.py` saves the
-  release that the build reads. Its producer deletes each release when the next one comes
-  out. After that, only a copy saved earlier will do, in `data/raw/wsf_tracker/`.
+  release that the build reads, while the producer still has it. After that, only a copy saved
+  earlier will do, in `data/raw/wsf_tracker/`.
 
-Every other source downloads itself.
+The build downloads the others itself.
 
 ## Status
 

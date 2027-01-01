@@ -13,6 +13,7 @@ Three questions only a reader can answer, per `docs/design/figure-provenance.md`
 
     python scripts/review_figures.py --list         # everything to read, side by side
     python scripts/review_figures.py --attest --reviewer "…" \
+        --read full|changes --by person|automated \
         --generated "…" --registry "…" --declarations "…"
     python scripts/review_figures.py --check        # exit 5 if the review is stale
     python scripts/review_figures.py --fingerprint
@@ -22,8 +23,11 @@ The attestation, `docs/figures-review.json`, carries a hash over the SET of figu
 declarations, live values) — so
 rewording prose leaves it valid and changing one figure expires it. `publish.py`
 refuses to assemble dist/ while it is stale; `.githooks/pre-push` refuses to push.
-Neither can force the reading to have been careful: this records that a human (or
-an agent, named) looked, and at what.
+Neither can force the reading to have been careful: this records that somebody looked,
+at what, if that was everything or only what had changed since the review before, and if
+it was a person or an automated session. The last two were added on 2027-01-01 (issue #76):
+a record from before that says "not recorded" there, and stays valid. They are not part of
+the hash, which is about the figures and not about who read them.
 """
 
 from __future__ import annotations
@@ -123,12 +127,26 @@ def listing() -> str:
 JUDGEMENTS = ("generated_from_right_fact", "registry_holds_no_live_claim", "declarations_plausible")
 
 
+#: How much was read and by whom: field of the record, its values, and what `--check` says for
+#: each. `.claude/skills/verify-figures/SKILL.md` says when reading only the changes is enough.
+READ = {"full": "everything", "changes": "only the changes"}
+BY = {"person": "a person", "automated": "an automated session"}
+DETAILS = {"read": READ, "by": BY}
+
+
 def incomplete(reviewer: str | None, judgements: dict | None) -> list[str]:
     """What an attestation lacks: a named reviewer and all three judgements written
     out. Whitespace is not a judgement. Empty when the attestation is complete."""
     judgements = judgements or {}
     missing = [] if (reviewer or "").strip() else ["reviewer"]
     return missing + [k for k in JUDGEMENTS if not str(judgements.get(k) or "").strip()]
+
+
+def details(rec: dict) -> str:
+    """How much was read and by whom, in words. A record from before the two fields has neither,
+    and nobody can add them now: it says "not recorded"."""
+    return ", ".join(f"{field}: {words.get(rec[field], rec[field]) if field in rec else 'not recorded'}"
+                     for field, words in DETAILS.items())
 
 
 def counts(fs: dict) -> dict:
@@ -149,7 +167,9 @@ def check() -> int:
     # A hash that matches proves the figures have not moved since the record was
     # written, not that anyone judged them: a record without its reviewer or its
     # three judgements attests nothing, so it is as stale as a moved figure.
-    if (gaps := incomplete(rec.get("reviewer"), rec.get("judgements"))):
+    gaps = incomplete(rec.get("reviewer"), rec.get("judgements"))
+    gaps += [field for field, words in DETAILS.items() if field in rec and rec[field] not in words]
+    if gaps:
         print(f"  STALE: the figure review on record is incomplete (missing: {', '.join(gaps)})"
               " — run /verify-figures")
         return 5
@@ -167,8 +187,10 @@ def check() -> int:
     now = fingerprint()
     if rec.get("fingerprint") == now:
         print(f"  figure review current: {rec['reviewed']} by {rec['reviewer']}")
+        print(f"    {details(rec)}")
         return 0
     print(f"  STALE: the figure review of {rec['reviewed']} no longer describes the documents.")
+    print(f"    that review: {details(rec)}")
     then, fs = rec.get("figures", {}), figure_set()
     for kind in ("tokens", "generated", "declarations"):
         for rel in sorted(set(then.get(kind, {})) | set(fs[kind])):
@@ -194,16 +216,19 @@ def check() -> int:
     return 5
 
 
-def attest(reviewer: str | None, judgements: dict[str, str | None]) -> int:
-    if (gaps := incomplete(reviewer, judgements)):
-        print(f"  REFUSING to attest: missing {', '.join(gaps)}. Name the reviewer and write"
-              " out all three judgements.")
+def attest(reviewer: str | None, judgements: dict[str, str | None], how_much: str | None, who: str | None) -> int:
+    gaps = incomplete(reviewer, judgements) + [
+        f"--{field} ({' or '.join(words)})" for (field, words), said in zip(DETAILS.items(), (how_much, who), strict=True)
+        if said not in words]
+    if gaps:
+        print(f"  REFUSING to attest: missing {', '.join(gaps)}. Name the reviewer, say how much was read"
+              " and if a person read it, and write out all three judgements.")
         return 5
     fs = figure_set()
     rec = {"fingerprint": fingerprint(), "reviewed": dt.date.today().isoformat(), "reviewer": reviewer,
-           "judgements": judgements, "counts": counts(fs), "figures": fs}
+           "read": how_much, "by": who, "judgements": judgements, "counts": counts(fs), "figures": fs}
     REVIEW.write_text(json.dumps(rec, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
-    print(f"  attested {rec['fingerprint'][:12]}… on {rec['reviewed']} by {reviewer}: {counts(fs)}")
+    print(f"  attested {rec['fingerprint'][:12]}… on {rec['reviewed']} by {reviewer} ({details(rec)}): {counts(fs)}")
     return 0
 
 
@@ -215,6 +240,8 @@ def main() -> int:
     g.add_argument("--check", action="store_true")
     g.add_argument("--attest", action="store_true")
     ap.add_argument("--reviewer")
+    ap.add_argument("--read", choices=list(READ), help="everything in --list, or only what changed since the last review")
+    ap.add_argument("--by", choices=list(BY), help="who read it")
     ap.add_argument("--generated", help="judgement 1: generated figures come from the right facts")
     ap.add_argument("--registry", help="judgement 2: nothing in the registry is a live claim")
     ap.add_argument("--declarations", help="judgement 3: declared sources plausibly produce their numbers")
@@ -227,7 +254,7 @@ def main() -> int:
         return 0
     if a.check:
         return check()
-    return attest(a.reviewer, dict(zip(JUDGEMENTS, (a.generated, a.registry, a.declarations), strict=True)))
+    return attest(a.reviewer, dict(zip(JUDGEMENTS, (a.generated, a.registry, a.declarations), strict=True)), a.read, a.by)
 
 
 if __name__ == "__main__":

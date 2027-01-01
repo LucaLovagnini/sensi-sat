@@ -15,7 +15,8 @@ documentation; every number was computed locally from the downloaded files.
 
 Run date: 2026-09-19. Reproduce with `python scripts/fetch_m0.py` then the
 `scripts/analysis_*.py` files (list at the end). Downloads are recorded with size and
-SHA-256 in `data/raw/manifest.json`; the rasters actually used total ~200 MiB. Two
+SHA-256 in `data/raw/manifest.json`, which is not in git: `docs/figures/data/downloads.csv` is
+the list for everybody else (`docs/pipeline.md` §6). The rasters actually used total ~200 MiB. Two
 inputs are not auto-fetched: the Copernicus Built-Up Change package (needs a free
 CLMS account; place under `data/raw/hrl/110241/`) and the HISDAC-ES municipal tables.
 
@@ -787,6 +788,7 @@ python scripts/analysis_08_cadastre.py           # WSF and Tracker vs the cadast
 python scripts/analysis_03_seam_factors.py       # per-island seam factors, greenhouse-masked
 python scripts/analysis_09_sizes.py              # published-layer sizes
 python scripts/analysis_29_compare_datasets.py   # roads and greenhouses in each dataset (needs the OpenStreetMap extract)
+python scripts/analysis_30_greenhouse_edges.py   # the lines beside greenhouses in the settlement layers
 python docs/figures/src/m0_results.py            # the summary figure
 python docs/figures/src/undated_pixels.py        # the undated-class map, drawn again in data/interim/
 ```
@@ -1223,7 +1225,8 @@ cell 92 m wide with any building in it says nothing about the road that crosses 
    probably the edge of the greenhouse: WSF Tracker marks a little more than the plot in the crop
    survey, and the rest stays in our layer as a thin violet line. That is not proven, because
    nobody looked at the places in a photograph. On all the islands the land beside a greenhouse
-   with no registered building near is 4.4 % of the violet.
+   with no registered building near is 4.4 % of the violet. Section 14 measures these edges in
+   both settlement layers.
 5. **Outlines without a year in the page's picture of the building layer.** Of the 11,318 buildings
    in it, 140 have no year. At the size of the page they make 74 spots, because outlines side by
    side look like one. Only 2 stand out, 4,522 and 3,385 m²; the next one has 683 m². Both are
@@ -1245,3 +1248,74 @@ or as industry and commerce (3.1). The other 3.3 are in ports, airports, quarrie
 **Limits.** OpenStreetMap is made by volunteers: a road missing there is not counted, and few roads
 have a width. A greenhouse or a road newer than a dataset counts as one it misses, and WSF Evolution
 ends in 2015.
+
+## 14. The thin lines beside greenhouses (analysis 30)
+<!-- figures: scripts/analysis_30_greenhouse_edges.py; docs/figures/data/greenhouse_edges.csv; docs/figures/data/greenhouse_edges_by_distance.csv; docs/figures/data/greenhouse_edges_shift.csv; docs/figures/data/greenhouse_edges_if_moved.csv @ 2027-01-01 -->
+
+*Added 2027-01-01 (issue #129).* WSF Tracker gives the places of both settlement layers and takes
+most greenhouses for buildings, so the greenhouses of the crop survey are cut out of it. Its squares
+are 10 m wide and do not follow the plot. So a rim can stay, and the map shows a thin line beside
+the greenhouse with no building near. **This is a small part of the layers, and nothing was changed.**
+
+**How much it can be.** Counted: squares of the layer that touch a square taken out as a greenhouse,
+and have no registered building within 15 m.
+
+| layer | km² | such edges, km² | share |
+|---|---:|---:|---:|
+| Settlement extent to 2015 | 232.67 | 4.14 | 1.8 % |
+| of it, the land without a year (violet) | 82.10 | 3.48 | 4.2 % |
+| added since 2016 | 22.32 | 0.51 | 2.3 % |
+
+Nearly all of it is on Tenerife (2.02 km² of the 4.14) and Gran Canaria (1.69), where the
+greenhouses are.
+
+**How much of that is really edge.** A shed, a water tank or a yard beside a greenhouse looks the same
+in this count. So the land without a building near was also counted in rings one square wide, going
+away from the greenhouses:
+
+| ring | settled by 2015 | added since 2016 |
+|---|---:|---:|
+| first, touching a greenhouse | 18.3 % of the ground | 2.5 % |
+| second | 4.5 % | 1.9 % |
+| third | 3.3 % | 1.6 % |
+| tenth | 1.5 % | 0.8 % |
+
+In the layer to 2015 the first ring stands out, so the edges are real. It has 3.3 km² more than if it
+were like the second ring, and 4.0 more than if it were like the ones from the eleventh to the
+twentieth. So most of the 4.14 km² is edge. In what was added since 2016 it hardly stands out: 0.14
+and 0.43 km² more. So much of that 0.51 km² is probably something else that was built there, and 2.3 %
+is a ceiling and not an estimate.
+
+**A wider cut is not worth it.** One more square taken out all around the greenhouses would take
+6.77 km² from the two layers together (2.7 % of them). Of those, 0.80 km² (11.8 %) hold a registered
+building and 1.84 km² (27.2 %) are within 15 m of one. It would remove the lines, and with them real
+buildings beside greenhouses.
+
+**WSF Tracker lies 2 to 3 m to the north-west of the ground.** The edges are more often on the
+north side of a greenhouse than on the south (2.24 km² against 1.57), and more often west than east
+(2.04 km² against 1.58). To see why, the outlines were laid over the map and moved until they covered the
+most marked ground:
+
+| map | against | lies to the west | lies to the north |
+|---|---|---:|---:|
+| WSF Tracker | the greenhouses of the crop survey | 1.6 m | 2.0 m |
+| WSF Tracker | the buildings of the cadastre | 1.5 m | 1.8 m |
+| Copernicus Imperviousness 2024 | the buildings of the cadastre | −0.5 m (east) | −0.6 m (south) |
+
+Two sets of outlines from different offices give the same answer, and another satellite map does not
+have it. So it is WSF Tracker that is a little to one side, and not the crop survey. The direction
+is the same on every island, and against the buildings the distance goes from 1.2 to 2.8 m. That is
+about a quarter of one of its squares, so nobody can see it on the map.
+
+**What correcting it would change: almost nothing.** With the greenhouses moved by the same 1.6 and
+2.0 m before the cut, the sides become equal (1.84 km² north and 1.85 south, 1.70 west and 1.83 east),
+so the displacement explains the uneven sides. But the edges only go from 4.64 to 4.47 km², and the
+settled land from 254.99 to 254.76 km² (0.1 %). The edges are there because the map marks a little
+more than the plot on every side. As with WSF Evolution (`docs/pipeline.md` §3), the map is left
+where its producer puts it.
+
+**Limits.** Nobody looked at the edges in a photograph. An edge two squares wide, or one with a
+registered building near, is not in the 4.14 km². The crop survey of an island is of one year, so a
+greenhouse that was built, moved or removed since can leave more than an edge. The count of
+2026-12-31 in issue #129 gave 4.4 % of the violet for the land within 15 m of a greenhouse, touching
+a removed square or not.
