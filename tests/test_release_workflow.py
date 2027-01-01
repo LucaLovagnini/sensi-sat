@@ -109,6 +109,9 @@ fi
 echo "logged in to $ACCOUNT" >&2
 case "$*" in
   "deployments status --json")
+    looks="$(grep -c "^deployments status" "$HERE/asked")"
+    if [ "$looks" -gt "${ANSWERS:-99}" ]; then cat "$HERE/refusal" >&2; exit 1; fi
+    if [ "$looks" -le "${LATE:-0}" ]; then echo "{\\"versions\\": [{\\"version_id\\": \\"$BEFORE\\"}]}"; exit; fi
     if [ "$(grep -c "^versions deploy" "$HERE/asked")" -gt 0 ] && [ "$(wc -l < "$HERE/pauses")" -lt "${LAG:-0}" ]; then
       echo "{\\"versions\\": [{\\"version_id\\": \\"$VERSION\\"}]}"; exit
     fi
@@ -170,6 +173,7 @@ def release(tmp_path):
             assert ACCOUNT not in self.said and "somebody" not in self.said and "A name" not in self.said and "0123456789abcdef" not in self.said
             self.output, self.asked = (tmp_path / "out").read_text(), (tmp_path / "asked").read_text()
             self.live = json.loads((tmp_path / "live").read_text())["version_id"]
+            self.pauses = len((tmp_path / "pauses").read_text().splitlines())
     return run
 
 
@@ -248,6 +252,20 @@ def test_going_back_brings_the_version_before_and_no_other(release, live, code, 
     done = release("back", live=live, VERSION=NEW, BEFORE=OLD)
     assert (done.code, done.live) == (code, after), done.said
     assert ("versions deploy" in done.asked) == (live == NEW)
+
+
+def test_a_failed_version_that_arrives_a_moment_later_is_taken_back_too(release):
+    """The first look finds the version before, because Cloudflare is still putting the failed one online."""
+    done = release("back", live=NEW, VERSION=NEW, BEFORE=OLD, LATE="1")
+    assert (done.code, done.live) == (0, OLD), done.said
+    assert f"Went back: sensisat.org has version {OLD} again" in done.said and "Nothing to do" not in done.said
+
+
+@pytest.mark.parametrize("answers", ["99", "1"], ids=["the same answer", "no answer"])
+def test_the_second_look_is_one_pause_and_makes_no_failure_of_a_good_ending(release, answers):
+    done = release("back", live=OLD, VERSION=NEW, BEFORE=OLD, ANSWERS=answers)
+    assert (done.code, done.live, done.pauses) == (0, OLD, 1) and "Nothing to do" in done.said, done.said
+    assert "versions deploy" not in done.asked
 
 
 @pytest.mark.parametrize("tests, code", [("completed success", 0), ("completed failure", 1), ("completed cancelled", 1),
@@ -346,5 +364,7 @@ def test_a_repeated_job_looks_for_other_runs_by_itself(release, step, trial, att
     if not goes:
         assert not re.search("versions (upload|deploy)", done.asked) and 'start "Run workflow" on main' in done.said
         assert (f'choose the trial "{trial}"' in done.said) == bool(trial)      # the first choice there is a real release
+        # Somebody who goes back by hand during a trial would change the site under it.
+        assert ("brings the version before back by itself: do not go back by hand" in done.said) == (not trial)
     assert JOBS[step]["permissions"] == {"contents": "read", "actions": "read"}
     assert {"TRIAL", "GH_TOKEN"} <= set(JOBS[step]["steps"][-1]["env"])

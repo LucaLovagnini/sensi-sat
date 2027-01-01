@@ -593,7 +593,7 @@ version at a test address, https://test-sensisat.ensi-at.workers.dev, and tries 
 | tests-passed | waits for the `tests` workflow of the same commit | no |
 | live | `wrangler versions deploy`, if this is still the newest commit on `main` | yes |
 | try-live | `check:site` on sensisat.org | no |
-| back | the version before, if the job above did not pass; the run is red | yes |
+| back | the version before, if the job above did not pass; the run is red. If the version before is live already, it looks once more, 20 seconds later | yes |
 
 **Merging into `main` is publishing**, since `GO_LIVE` in that file is `"on"`. With `"off"` the run ends after `try`, and
 going live is by hand, with the commands above.
@@ -619,6 +619,8 @@ existed** (before the merge of `feat/go-live`, 31 December 2026): GitHub runs th
 version before must come back. Both runs end red, which alone says nothing: in the first, `try` must be the job that failed.
 In the second, the job "Bring back the version before" must be green, and its summary say "Went back". (The second ends green and does nothing if `main` gets a
 newer commit meanwhile.) After the first, the test address has the broken map until the next run.
+A repeated release that meets a trial stops and says so. A trial that changes sensisat.org brings the version before back by itself, so do not
+go back by hand meanwhile. When it has ended, start "Run workflow" on `main`.
 Start a trial again with "Run workflow", never with "Re-run": a repeated run can find the test address in use, and then it stops. "Re-run
 failed jobs" of the first trial also ends red at `try` when the test address has another build by then, which proves nothing.
 
