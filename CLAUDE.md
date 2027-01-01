@@ -260,8 +260,9 @@ These each cost real time to find. Read before touching the data code.
 20. **The viewer reads `index.json`, not the STAC items**, and `publish.py` writes it, not
     `build.py`. It is a flattened runtime index (one request instead of a 64-file STAC walk).
     `build.py` deletes it, because a stale one shows old numbers while every gate passes. Run
-    `python scripts/publish.py` after any rebuild. Without it the map on your own computer can
-    read the published one: old numbers again, until `publish.py` has run (issue #100). Online, each page
+    `python scripts/publish.py` after any rebuild. Without it the map on your own computer reads
+    the catalogue that the build wrote, with numbers for whole islands only; without both it shows the
+    published layers. It says which (issue #100). Online, each page
     reads the index of its own version, `versions/<name>/index.json`, whose folder never changes
     (`docs/viewer.md` §7). So **new data is uploaded BEFORE its pull request is merged**.
 21. **Numbers in documents are generated, not typed — but only the marked ones.**
