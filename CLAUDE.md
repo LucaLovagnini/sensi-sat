@@ -201,7 +201,7 @@ These each cost real time to find. Read before touching the data code.
    the method changed. On the published layers it shows as
    era-a's undated class, not as a drop. See `docs/design/seam-harmonization.md`.
 8. **Greenhouses read as buildings to radar.** WSF Tracker's release 2607 flags 69 % of
-   Gran Canaria's greenhouse parcels as built-up (72 % in the release M0 measured). They are masked out of the urban
+   the ground of Gran Canaria's greenhouse parcels as built-up (72 % in the release M0 measured). They are masked out of the urban
    layers and published as `covered-agriculture` (decision M1.2).
 9. **`stats.zonal()` must stay the only implementation** of per-zone statistics
    (decision 7). `tests/test_api_parity.py` enforces it.
