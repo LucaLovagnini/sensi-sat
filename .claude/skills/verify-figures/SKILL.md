@@ -16,13 +16,21 @@ The record says which of the two it was, and the next review can rest on it only
 **Only the changes is enough** when all of these hold:
 
 - the last review was current for the state before this change, so everything else has been read;
-- you know everything that moved: `--check` names the files, the sections and the map's texts, and
-  `git diff` on them shows the sentences;
+- you read the whole difference of the texts since the last attested commit, also when `--check`
+  reports nothing. `--check` compares figures, so it does not see a sentence that changed beside a
+  figure that did not: "of buildings" can become "of sealed surface" in silence;
 - no function in `sensisat/facts.py` behind an existing figure now computes something else. If one
   does, read every sentence that uses it, changed or not.
 
-Then read each new or changed item of `--list` in its whole paragraph, not only its line: a figure
-can be right and no longer fit the sentence beside it.
+This shows the difference:
+
+```bash
+git diff "$(git log -1 --format=%h -- docs/figures-review.json)" -- docs CLAUDE.md README.md \
+  'viewer/*.html' viewer/es 'viewer/text.*.js' ':!docs/figures' ':!docs/figures-review.json'
+```
+
+Then read each new or changed item of `--list`, and each changed sentence that has a figure, in its
+whole paragraph and not only its line: a figure can be right and no longer fit the sentence beside it.
 
 **Read everything** when one of these holds:
 

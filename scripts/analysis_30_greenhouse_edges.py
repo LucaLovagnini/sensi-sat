@@ -52,7 +52,7 @@ from sensisat import encoding as enc  # noqa: E402
 from sensisat.config import EARTH_EQUATORIAL_M_PER_DEG, EARTH_MERIDIONAL_M_PER_DEG, ISLAND_BBOX  # noqa: E402
 from sensisat.datasets import cadastre, copernicus, crops  # noqa: E402
 from sensisat.datasets import wsf_tracker as wt  # noqa: E402
-from sensisat.raster import area_km2, resample_to  # noqa: E402
+from sensisat.raster import area_km2, resample_to, row_areas_m2  # noqa: E402
 
 NEAR_M = 15
 RINGS = 20
@@ -99,6 +99,23 @@ def points_in(outlines: gpd.GeoDataFrame, transform, shape) -> np.ndarray:
             row, column = np.nonzero(rasterize(((g, 1) for g in here), small, transform=fine, dtype="uint8"))
             found.append(np.stack([row + top * QUARTERS, column]).astype("int32"))
     return np.concatenate(found, axis=1)
+
+
+def registered(island: str) -> gpd.GeoDataFrame:
+    """The registered buildings that stand on this island. The boxes of Lanzarote and La Graciosa overlap
+    and one town hall registers both, so without this some would count on each."""
+    found = []
+    for code in cadastre.codes_for(island):
+        houses = cadastre.buildings(code)[["geometry"]]
+        houses = houses[houses.geometry.notna() & ~houses.geometry.is_empty]
+        found.append(houses[cadastre.island_of_each(code, houses.geometry) == island])
+    return pd.concat(found).to_crs(DEGREES)
+
+
+def ground_of(points: np.ndarray, transform, shape) -> float:
+    """km2 of the quarters of a square in `points`, each with the size that it has in its own row."""
+    fine, small = grid.split(transform, shape, QUARTERS)
+    return float(row_areas_m2(small, fine)[points[0], 0].sum() / 1e6)
 
 
 def overlaps(points: np.ndarray, marked: np.ndarray) -> np.ndarray:
@@ -160,10 +177,9 @@ def main() -> None:
 
         east, north = metres_per_degree(t, shape)
         step_x, step_y = east * t.a / QUARTERS, -north * t.a / QUARTERS     # one step right, one step down
-        houses = pd.concat(cadastre.buildings(code)[["geometry"]] for code in cadastre.codes_for(island)).to_crs(DEGREES)
         imd, imd_at, imd_crs = copernicus.load("imd_2024", ISLAND_BBOX[island])
         sealed = resample_to(np.where(imd <= 100, imd, 0), imd_at, imd_crs, t, shape, DEGREES) >= SEALED_FROM
-        points = {"greenhouses": points_in(outlines, t, shape), "registered buildings": points_in(houses, t, shape)}
+        points = {"greenhouses": points_in(outlines, t, shape), "registered buildings": points_in(registered(island), t, shape)}
         for what, marked, against in (("WSF Tracker", tracker > 0, "greenhouses"),
                                       ("WSF Tracker", tracker > 0, "registered buildings"),
                                       ("Copernicus Imperviousness 2024", sealed, "registered buildings")):
@@ -173,7 +189,7 @@ def main() -> None:
             # In metres before they are added up, a step is a little wider on a southern island: by 1 %.
             scores.setdefault((what, against), []).append((s, step_x, step_y))
             down, right = best(s)
-            shifts.append({"map": what, "against": against, "island": island, "outlines_km2": points[against].shape[1] * step_x * -step_y / 1e6,
+            shifts.append({"map": what, "against": against, "island": island, "outlines_km2": ground_of(points[against], t, shape),
                            "east_m": right * step_x, "north_m": down * step_y})
         print(f"{island}: done", flush=True)
         moved.append((island, t, shape, land, tracker > 0, near, outlines))

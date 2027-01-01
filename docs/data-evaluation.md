@@ -1304,8 +1304,10 @@ most marked ground:
 
 Two sets of outlines from different offices give the same answer, and another satellite map does not
 have it. So it is WSF Tracker that is a little to one side, and not the crop survey. The direction
-is the same on every island, and against the buildings the distance goes from 1.2 to 2.8 m. That is
-about a quarter of one of its squares, so nobody can see it on the map.
+is the same on every island. Against the buildings the distance goes from 1.2 to 2.8 m on the
+larger islands; on La Graciosa it is 3.5 m, with few buildings to measure it by. All together it is
+2.3 m against the buildings and 2.6 m against the greenhouses: about a quarter (23 to 26 %) of a square
+of 10 m, so nobody can see it on the map.
 
 **What correcting it would change: almost nothing.** With the greenhouses moved by the same 1.6 and
 2.0 m before the cut, the sides become equal (1.84 km² north and 1.85 south, 1.70 west and 1.83 east),

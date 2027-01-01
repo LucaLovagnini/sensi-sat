@@ -22,6 +22,7 @@ from toy import more
 from sensisat import encoding as enc
 from sensisat.catalog import mosaic_path
 from sensisat.datasets import wsf_tracker
+from sensisat.raster import area_km2
 
 SCRIPT = "analysis_30_greenhouse_edges.py"
 GC = "Gran Canaria"
@@ -100,6 +101,25 @@ def test_the_best_place_between_two_steps(toy, down, right):
               for r0, r1, c0, c1 in ((10, 22, 10, 30), (30, 50, 35, 45))]
     points = analysis.points_in(gpd.GeoDataFrame(geometry=fields, crs="EPSG:4326"), grid, shape)
     assert analysis.best(analysis.overlaps(points, marked)) == pytest.approx((down, right), abs=.51)
+
+
+def test_a_building_where_two_boxes_overlap_counts_on_its_own_island(toy):
+    """Both are in the boxes of Lanzarote and La Graciosa, and in the register of one town hall."""
+    here = [more.building("La Graciosa", 73, 23, 20, 1985), more.building("La Graciosa", 77, 30, 20, 1990)]
+    lanzarote = more.building("Lanzarote", 66, 66, 20, 1999)
+    more.replace_register(toy, {"35001": plan.register(GC), "35024": [*here, lanzarote], "38048": plan.register(GC)})
+    analysis = more.load(SCRIPT)
+    assert [len(analysis.registered(island)) for island in ("La Graciosa", "Lanzarote")] == [2, 1]
+
+
+def test_the_ground_of_the_outlines_is_measured_row_by_row(toy):
+    """From 50 to 40 degrees north a square grows by a fifth (19 %), and nothing stands in the middle."""
+    grid, shape = Affine(.01, 0, 10, 0, -.01, 50), (1000, 20)
+    mask = np.zeros(shape, bool)
+    mask[:50] = mask[900:920] = True
+    fields = gpd.GeoDataFrame(geometry=[box(10, 49.5, 10.2, 50), box(10, 40.8, 10.2, 41)], crs="EPSG:4326")
+    analysis = more.load(SCRIPT)
+    assert analysis.ground_of(analysis.points_in(fields, grid, shape), grid, shape) == pytest.approx(area_km2(mask, grid), rel=1e-4)
 
 
 def test_a_best_place_between_two_steps_is_not_rounded_to_one(toy):
