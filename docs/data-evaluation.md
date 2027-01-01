@@ -15,7 +15,8 @@ documentation; every number was computed locally from the downloaded files.
 
 Run date: 2026-09-19. Reproduce with `python scripts/fetch_m0.py` then the
 `scripts/analysis_*.py` files (list at the end). Downloads are recorded with size and
-SHA-256 in `data/raw/manifest.json`; the rasters actually used total ~200 MiB. Two
+SHA-256 in `data/raw/manifest.json`, which is not in git: `docs/figures/data/downloads.csv` is
+the list for everybody else (`docs/pipeline.md` §6). The rasters actually used total ~200 MiB. Two
 inputs are not auto-fetched: the Copernicus Built-Up Change package (needs a free
 CLMS account; place under `data/raw/hrl/110241/`) and the HISDAC-ES municipal tables.
 

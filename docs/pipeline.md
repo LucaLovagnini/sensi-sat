@@ -451,6 +451,28 @@ buildings or of those with a year: each of those has to be named, so that accept
 reading cannot accept a missing town with it. Then set the new reading date and a new file name for the layer in
 `sensisat/layers.py` (the command says which fields), build, and commit all of it with the reason.
 
+### The list of the source files
+
+The downloads are not in git, and some of them cannot be downloaded again. So
+`docs/figures/data/downloads.csv` says which files the maps were made from: source, size, SHA-256
+(a fingerprint of the content), date, address, and whether that address still gives the same file
+later. The code does not read it: it goes on with its own record, `data/raw/manifest.json`. After
+any download, write the list again and commit it:
+
+```bash
+python scripts/list_downloads.py           # --check only compares
+```
+
+It adds what the code's record does not have: the Copernicus orders, CORINE, the roads and the
+outlines of OpenStreetMap. Their date is the one of the file on disk. It reads each file again, and
+stops if one is missing, has changed, or belongs to a source that it does not know. A forgotten list cannot
+go out: a test compares it with the downloads wherever there are any, and `scripts/publish.py` runs
+all the tests. On GitHub, where there are none, another test compares it with what the code says:
+the cadastre's reading date, the release of WSF Tracker and the fingerprint of the roads.
+
+The sample of the accuracy assessment, `data/processed/m3_30m/`, is in git since 2027-01-01, where
+the scripts read it. A test compares its places with those of the judgements.
+
 ---
 
 ## 7. What M2 actually produced
