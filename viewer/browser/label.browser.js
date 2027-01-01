@@ -272,6 +272,28 @@ test('a photograph that hangs can be asked for again after a while', async () =>
       prepare: async (page) => { await page.clock.install(); await page.clock.pauseAt(Date.now() + 1000); }});
 });
 
+test('a slow photograph that comes after "Try again" is shown, and a later failure does not take it away', async () => {
+  const first = later(), second = later();
+  let asked = 0;
+  await label(async (page) => {
+    await page.waitForSelector('#photo2015 img');
+    await page.clock.runFor(16_000);
+    await page.click('#photo2024 button');
+    assert.equal(await page.textContent('#photo2024'), 'Loading…');
+    first.give(true);                                            // the one that was only slow
+    await page.waitForSelector('#photo2024 img');
+    const cut = page.waitForEvent('requestfailed');
+    second.give(false);
+    await cut;
+    await page.clock.runFor(20_000);
+    assert.equal(await page.locator('#photo2024 img').count(), 1);
+    await page.keyboard.press('1');
+    assert.deepEqual(pairs(await answers(page)), {a: 'built/-'});
+    assert.equal(asked, 2);
+  }, {photo: ({id, year}) => id === 'a' && year === '2024' ? [first, second][asked++].given : true, expected: NOT_LOADED,
+      prepare: async (page) => { await page.clock.install(); await page.clock.pauseAt(Date.now() + 1000); }});
+});
+
 test('squares that cannot be loaded give a message and a way to try again', async () => {
   for (const [broken, words] of [[null, /was not found \(404\)/], ['{"points": []}', /holds no squares/], ['<html>', /could not be loaded/]]) {
     let body = broken;

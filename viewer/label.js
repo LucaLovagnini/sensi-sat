@@ -55,7 +55,7 @@ const DATES = [
 const UNKNOWN = 'unknown';   // asked for the date, and got none. A record without any: nobody asked, or the answer never came
 
 const state = {points: [], i: 0, labels: {}, island: '', store: '', reader: null, sample: null};
-/** The visit to the square on screen: {id, lon, lat, shown, ready, settling, taken, judged, tries}. */
+/** The visit to the square on screen: {id, lon, lat, came, shown, ready, settling, taken, judged, tries}. */
 let visit = null;
 
 const el = (id) => document.getElementById(id);
@@ -195,8 +195,10 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function showPhoto(mine, date) {
   const place = el(`photo${date.label}`), go = mine.tries[date.label] = (mine.tries[date.label] ?? 0) + 1;
-  const left = () => mine !== visit || go !== mine.tries[date.label];
+  // The first of them to come is shown: one that is only slow goes on while another is asked for.
+  const over = () => mine !== visit || mine.came.has(date.label);
   const offer = (words) => {
+    if (over() || go !== mine.tries[date.label]) return;       // the last one asked for speaks for all
     const again = document.createElement('button');
     again.textContent = 'Try again';
     again.onclick = () => showPhoto(mine, date);
@@ -206,16 +208,17 @@ async function showPhoto(mine, date) {
   const img = new Image();
   img.alt = `aerial photograph, ${date.label === '2015' ? '2015' : 'recent'}`;
   img.src = photoUrl(mine, date, go);
-  const slow = setTimeout(() => { if (!left()) offer('This photograph is slow to come.'); }, SLOW_MS);
+  const slow = setTimeout(() => offer('This photograph is slow to come.'), SLOW_MS);
   try {
     await img.decode();
   } catch {
-    if (!left()) offer('This photograph did not load.');
+    offer('This photograph did not load.');
     return;
   } finally {
     clearTimeout(slow);
   }
-  if (left()) return;
+  if (over()) return;
+  mine.came.add(date.label);
   place.replaceChildren(img);
   await drawn();
   mine.shown.add(date.label);
@@ -261,7 +264,7 @@ function goTo(i) {
   takeKept();                // so that what another tab answered is shown
   state.i = Math.max(0, Math.min(i, state.points.length - 1));
   const p = state.points[state.i];
-  visit = {...p, shown: new Set(), ready: false, settling: false, taken: {}, judged: new Map(), tries: {}};
+  visit = {...p, came: new Set(), shown: new Set(), ready: false, settling: false, taken: {}, judged: new Map(), tries: {}};
   showNote();
   el('sub').textContent = `${state.island} · ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}${state.reader ? ` · reader ${state.reader}` : ''}`;
   refresh();

@@ -112,6 +112,8 @@ def claimed_year(codes: np.ndarray | None) -> int | None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--labels", required=True, type=Path)
+    ap.add_argument("--table", type=Path, help="for a second reader's answers: the table that m3_recheck.py "
+                                               "--reader wrote (default: data/interim/judge-<reader>-table.json)")
     ap.add_argument("--sample", type=Path, default=PROCESSED / "m3" / "map_claims.json")
     ap.add_argument("--unit-px", type=int, default=1,
                     help="side of the judged square in 10 m pixels; 3 = the 30 m squares")
@@ -119,7 +121,7 @@ def main() -> None:
     if args.unit_px < 1 or args.unit_px % 2 == 0:
         ap.error("--unit-px must be odd: a point is the middle of its square's middle pixel")
 
-    rows = list(read_labels(args.labels).values())
+    rows = list(read_labels(args.labels, args.table).values())
     claims = json.loads(args.sample.read_text())["claims"]
     stratum = {c["id"]: c["stratum"] for c in claims}
     island = {c["id"]: c.get("island") for c in claims}

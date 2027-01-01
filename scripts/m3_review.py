@@ -116,6 +116,8 @@ def chip_url(lon: float, lat: float, recent: bool) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--labels", required=True, type=Path)
+    ap.add_argument("--table", type=Path, help="for a second reader's answers: the table that m3_recheck.py "
+                                               "--reader wrote (default: data/interim/judge-<reader>-table.json)")
     ap.add_argument("--sample", default="m3_30m")
     ap.add_argument("--stratum", default="undated")
     ap.add_argument("--only", choices=["all", "disputed"], default="all",
@@ -125,7 +127,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=7, help="shuffle seed, so the sheet is reproducible")
     args = ap.parse_args()
 
-    rows = read_labels(args.labels)
+    rows = read_labels(args.labels, args.table)
     claims = json.loads((PROCESSED / args.sample / "map_claims.json").read_text())["claims"]
     # map_claims.json deliberately holds no coordinates — it is the answer key, and
     # keeping the two apart is what let the labelling tool stay blind. The points

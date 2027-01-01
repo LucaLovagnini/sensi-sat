@@ -56,7 +56,7 @@ def read_labels(path: str | Path, table: str | Path | None = None) -> dict[str, 
     table = Path(table) if table else table_of(doc.get("interpreter"))
     if not table.exists():
         raise SystemExit(f"{path} has the ids of a second reader, and the table that leads back to the "
-                         f"sample is not at {table}. Give its place with --table")
+                         f"sample is not at {table}. Put it there, or give its place with --table")
     key = json.loads(table.read_text())
     squares = {p["id"]: p for p in key["points"]}
     place = {i: (p["lon"], p["lat"]) for i, p in squares.items()}

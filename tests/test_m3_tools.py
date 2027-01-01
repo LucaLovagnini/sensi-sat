@@ -7,6 +7,7 @@ import itertools
 import json
 import re
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -79,6 +80,16 @@ ANSWERS = {"a": ("built", "built"), "b": ("not", "built"), "c": ("built", "built
            "i": ("unsure", "built")}
 
 
+def other_ids(labels: str, folder) -> tuple[str, str, str]:
+    """The same answers as a second reader gives them back, and the option that names their table."""
+    rows = json.loads(Path(labels).read_text())["labels"]
+    squares = [{"id": f"s{n:04d}", "real": r["id"], "lon": r["lon"], "lat": r["lat"]} for n, r in enumerate(rows, 1)]
+    (folder / "b.json").write_text(json.dumps({"interpreter": "B", "sample": "1a2b", "labels": [
+        {**r, "id": s["id"]} for r, s in zip(rows, squares, strict=True)]}))
+    (folder / "elsewhere.json").write_text(json.dumps({"reader": "B", "sample": "1a2b", "points": squares}))
+    return str(folder / "b.json"), "--table", str(folder / "elsewhere.json")
+
+
 @pytest.fixture
 def diagnosis(toy, tmp_path):
     from sensisat import layers
@@ -87,11 +98,14 @@ def diagnosis(toy, tmp_path):
 
     m3.build(toy)
 
-    def run(points=None, answers=None, percent=None, *options: str) -> str:
+    def run(points=None, answers=None, percent=None, *options: str, second_reader=False) -> str:
         """With more points than those above, their answers, more ground that is sealed, and options."""
         points, answers = {**POINTS, **(points or {})}, {**ANSWERS, **(answers or {})}
         write_sample(tmp_path / "sample", points)
         labels = write_labels(tmp_path / "labels.json", answers, points)
+        if second_reader:
+            labels, *table = other_ids(labels, tmp_path)
+            options = (*options, *table)
         # The ground around "e" is sealed for 90 %, "f" lies in the open, inside a greenhouse parcel.
         transform, shape = layers.for_island(GC)
         sealed, glass = np.zeros(shape, "uint8"), np.zeros(shape, "uint8")
@@ -149,6 +163,21 @@ def test_the_undated_points_are_compared_with_other_products(diagnosis):
     built, nothing = said.split("undated, photos show NOTHING built")
     assert re.search(r"median Copernicus sealing +: 90 %\n +inside a mapped greenhouse +: 0 / 1", built)
     assert re.search(r"median Copernicus sealing +: 0 %\n +inside a mapped greenhouse +: 1 / 1", nothing)
+
+
+def test_the_answers_of_a_second_reader_are_diagnosed_through_their_table(diagnosis):
+    assert diagnosis(second_reader=True) == diagnosis()
+
+
+def test_a_sheet_of_a_second_readers_answers_is_made_through_their_table(toy, tmp_path):
+    points = {i: p for i, p in SECOND.items() if p[2] == "undated"}
+    write_sample(toy.processed / "m3_30m", points)
+    labels = write_labels(tmp_path / "labels.json", {i: ("not", "not") for i in points}, points)
+    sheets = []
+    for given in ([labels], other_ids(labels, tmp_path)):
+        toy.run("m3_review.py", "--labels", *given, "--out", str(tmp_path / "sheet.html"))
+        sheets.append((tmp_path / "sheet.html").read_text())
+    assert sheets[0] == sheets[1] and "you said not / not" in sheets[0]
 
 
 def test_a_median_is_the_one_in_the_middle(diagnosis):
@@ -300,7 +329,7 @@ def test_answers_without_their_table_or_with_another_one_are_refused(second, tmp
         with pytest.raises(SystemExit, match="other squares"):
             m3_score.read_labels(path, other)
     good.rename(tmp_path / "moved.json")
-    with pytest.raises(SystemExit, match="Give its place with --table"):
+    with pytest.raises(SystemExit, match="give its place with --table"):
         m3_score.read_labels(path)
     assert m3_score.read_labels(path, tmp_path / "moved.json")
     with pytest.raises(SystemExit, match="names no sample"):
