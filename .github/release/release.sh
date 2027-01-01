@@ -136,9 +136,10 @@ case "${1:-}" in
     fi
     before=$(now_live)
     if [[ $before != "$LIVE" ]]; then
-      look="Look at the site, and go back by hand if it is wrong."
+      look="look at the site, and go back by hand if it is wrong."
       # This release's own version failed its check before, so nobody must wait. Another one can be a trial's.
-      if [[ $before != "$VERSION" ]]; then look="If the trial \"a failed check of sensisat.org\" runs, wait for its end: it brings the version before back by itself. If not: ${look,}"; fi
+      if [[ $before == "$VERSION" ]]; then look="It is this release's own version, whose check did not pass before. Do not wait for a trial: $look"
+      else look="If the trial \"a failed check of sensisat.org\" runs, wait for its end: it brings the version before back by itself. If not: $look"; fi
       stop "sensisat.org has version $before, and had $LIVE when this release started. $look"
     fi
     # A repeated run, after one that could not go back: the version now live can be a wrong one of this

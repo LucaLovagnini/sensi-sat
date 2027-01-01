@@ -118,11 +118,12 @@ def test_a_newer_release_beside_the_one_in_use_is_only_mentioned(downloads):
     assert "Not in the list yet" not in downloads.run(SCRIPT, "--check").said
 
 
-def test_a_source_that_moved_to_another_address(downloads, capsys):
+@pytest.mark.parametrize("day", ["2099-01-01T00:00:00+0000", "2099-01-01"], ids=["a moment", "only a day, as WSF Tracker's"])
+def test_a_source_that_moved_to_another_address(downloads, capsys, day):
     """The record keeps the old entry, of the same file, with the content that it had then."""
     downloads.run(SCRIPT)
     (downloads.raw / "mapa_cultivos" / "gc_shp.zip").write_bytes(b"the new edition")
-    moved = {"url": "https://elsewhere.org/gc.zip", "path": CROPS, "bytes": 15, "downloaded_at": "2099-01-01T00:00:00+0000",
+    moved = {"url": "https://elsewhere.org/gc.zip", "path": CROPS, "bytes": 15, "downloaded_at": day,
              "sha256": hashlib.sha256(b"the new edition").hexdigest()}
     # Before the old one in the file, so that it is the date that decides.
     record(downloads, lambda entries: entries.update({**{moved["url"]: moved}, **{k: entries.pop(k) for k in list(entries)}}))

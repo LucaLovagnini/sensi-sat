@@ -116,8 +116,10 @@ def listed() -> dict[str, dict]:
 
 def _moment(entry: dict) -> datetime:
     """When a file was downloaded. The text of two times cannot be compared: each is in the clock of
-    its day, and that changes in spring and autumn."""
-    return datetime.strptime(entry["downloaded_at"], "%Y-%m-%dT%H:%M:%S%z")
+    its day, and that changes in spring and autumn. WSF Tracker's files have only a day, which is taken
+    as its first moment here."""
+    moment = datetime.fromisoformat(entry["downloaded_at"])
+    return moment if moment.tzinfo else moment.astimezone()
 
 
 def here(rows: dict[str, dict]) -> dict[str, dict]:

@@ -212,6 +212,7 @@ def test_a_repeated_job_says_that_the_site_is_wrong_also_while_a_trial_runs(rele
     done = release("live", VERSION=NEW, GITHUB_RUN_ATTEMPT="2", RUNS=_runs(("in_progress", "trial: a")), **settings)
     assert (done.code, done.output) == (1, "") and "go back by hand" in done.said and "versions deploy" not in done.asked
     assert "wait for its end" not in done.said
+    assert ("It is this release's own version" in done.said) == (settings["live"] == NEW)      # the words of docs/viewer.md
 
 
 def test_a_repeated_job_that_finds_a_version_it_does_not_know_speaks_of_the_trial(release):
