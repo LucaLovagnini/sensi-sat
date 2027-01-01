@@ -25,7 +25,8 @@ const textOfDate = (...dates) => `GetFeatureInfo results:\n\n${dates.map((d) => 
 
 /**
  * Open the tool on POINTS. `photo` and `date` answer for IGN: given {id, year}, a photograph is
- * sent unless `photo` returns false, and the dates `date` returns are; both may wait.
+ * sent unless `photo` returns false, and the dates `date` returns are, or the request is cut off if
+ * it returns none; both may wait.
  */
 function label(use, {screen = DESKTOP, query = '?sample=trial', photo = () => true, date = ({year}) => [year === '2015' ? '2015' : '2024-03'],
                      sample = () => SAMPLE, prepare, expected = [], path} = {}) {
@@ -41,12 +42,13 @@ function label(use, {screen = DESKTOP, query = '?sample=trial', photo = () => tr
       const asked = {id: POINTS.find((p) => Math.abs(p.lat - south) < 0.01)?.id, year: YEAR[url.pathname.split('/').pop()]};
       const headers = {'Access-Control-Allow-Origin': '*'};
       if (url.searchParams.get('request') === 'GetFeatureInfo') {
-        return route.fulfill({contentType: 'text/plain', headers, body: textOfDate(...await date(asked))});
+        const dates = await date(asked);
+        return dates ? route.fulfill({contentType: 'text/plain', headers, body: textOfDate(...dates)}) : route.abort();
       }
       return await photo(asked) ? route.fulfill({contentType: 'image/png', headers, body: GREY}) : route.abort();
     });
     await prepare?.(page);
-    if (path) await page.route('file:///**', (route) => route.continue());
+    if (path) await tabs.route('file:///**', (route) => route.continue());
   }}, async (page) => {
     if (path) await page.goto(path);
     await use(page);
@@ -235,7 +237,7 @@ test('"gone since 2015" is asked about, and stays on screen', async () => {
 
 /* ---------------------------------------------------------------------- what fails */
 
-const NOT_LOADED = [/^console: Failed to load resource/];
+const NOT_LOADED = [/^console: Failed to load resource/, /^console: \[JavaScript Error: "Cross-Origin Request Blocked: .* did not succeed/];   // the second is Firefox's
 
 test('a photograph that does not load says so, and can be asked for again', async () => {
   let there = false;
@@ -391,6 +393,82 @@ test('a downloaded file brings the answers back to a browser that lost them, and
   });
 });
 
+test('each answer and the note are as new as when they were given, and not as the last of them', async () => {
+  const date = later();
+  await label(async (page) => {
+    await ready(page, 1);
+    // The file: 2015 corrected to "not", 2024 "built", and no note.
+    await page.keyboard.press('1');
+    await page.keyboard.press('q');
+    await ready(page, 2);
+    await page.keyboard.press('ArrowLeft');
+    await ready(page, 1);
+    const early = await downloaded(page);                        // before the correction
+    await page.keyboard.press('2');
+    const late = await downloaded(page);
+    assert.deepEqual([early, late].map((f) => f.labels[0].label_2015), ['built', 'not']);
+    // In a browser with the early answers: a note, the other answer again, and a date that comes.
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await ready(page, 1);
+    await load(page, early);
+    await ready(page, 2);
+    await page.keyboard.press('ArrowLeft');
+    await ready(page, 1);
+    await page.fill('#note', 'shadow');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('e');
+    date.give();
+    await page.waitForFunction(() => JSON.parse(Object.values({...localStorage})[0]).a.imagery['2024'] === '2024-03');
+    assert.doesNotMatch(await load(page, late), /differs/);
+    const {a} = await answers(page);
+    assert.deepEqual([a['2015'], a['2024'], a.note], ['not', 'unsure', 'shadow']);
+    // The same the other way round: the older file does not bring the older answer back.
+    await load(page, early);
+    assert.deepEqual(pairs(await answers(page)), {a: 'not/unsure'});
+  }, {date: async ({id, year}) => {
+    if (id === 'a' && year === '2024') await date.given;
+    return [year === '2015' ? '2015' : '2024-03'];
+  }});
+});
+
+test('a note that was wiped does not come back from an older file', async () => {
+  await label(async (page) => {
+    await ready(page, 1);
+    await page.fill('#note', 'shadow');
+    const file = await downloaded(page);
+    await page.fill('#note', '');
+    const wiped = await downloaded(page);
+    await load(page, file);
+    assert.equal((await answers(page)).a.note, '');
+    assert.equal(wiped.labels[0].note, null);
+    // And a file in which it was wiped later wipes it.
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await ready(page, 1);
+    await load(page, file);
+    assert.equal(await page.inputValue('#note'), 'shadow');
+    await load(page, wiped);
+    assert.equal(await page.inputValue('#note'), '');
+  });
+});
+
+test('answers without a time give way to any that has one, and among themselves the browser stays', async () => {
+  const file = {labels: POINTS.map((p, i) => ({...p, label_2015: ['unsure', 'not', null, 'built'][i], label_2024: ['built', 'not', null, 'built'][i], note: null, t: 1_999_999_999_999}))};
+  await label(async (page) => {
+    await ready(page, 3);
+    const said = await load(page, file);
+    // Square 1 differs, 2 is the same, 3 is in neither, and 4 only in the file.
+    assert.match(said, /On 1 the file differs from this browser, and nothing says which is newer.*square 1\.$/);
+    assert.deepEqual(pairs(await answers(page)), {a: 'built/built', b: 'not/not', d: 'built/built'});
+    assert.deepEqual((await answers(page)).a.t, OLD.a.t);
+    // One with a time wins, also in a file.
+    file.labels[0].changed_2015 = 5;
+    assert.doesNotMatch(await load(page, file), /differs/);
+    assert.equal(pairs(await answers(page)).a, 'unsure/built');
+  }, {prepare: withOld});
+});
+
 test('a file of other squares, of another reader, or of something else is not loaded', async () => {
   const row = (p, more) => ({...p, label_2015: 'built', label_2024: 'built', t: 1, ...more});
   const good = {interpreter: 'B', sample: null, labels: POINTS.map((p) => row(p))};
@@ -431,6 +509,15 @@ test('the date of each photograph is recorded as IGN gives it, and is "unknown" 
   }, {date: ({id, year}) => year === '2015' ? ['2015'] : given[id]});
 });
 
+test('a question about the date that is cut off records nothing', async () => {
+  await label(async (page) => {
+    await ready(page, 1);
+    await keysAtOnce(page, '2', 'w');
+    await ready(page, 2);
+    assert.deepEqual((await answers(page)).a.imagery, {2015: '2015'});
+  }, {date: ({year}) => year === '2015' ? ['2015'] : null, expected: NOT_LOADED});
+});
+
 test('a date that comes late goes to the square that it is of', async () => {
   const late = later();
   await label(async (page) => {
@@ -468,7 +555,8 @@ test('answers from before the dates were recorded still load, and get no date', 
   await label(async (page) => {
     await ready(page, 3);                                        // the first without an answer
     let {labels} = await downloaded(page);
-    assert.deepEqual(labels[1], {...POINTS[1], label_2015: 'not', label_2024: 'not', imagery_2015: null, imagery_2024: null, note: 'track', t: OLD.b.t, changed: null});
+    assert.deepEqual(labels[1], {...POINTS[1], label_2015: 'not', label_2024: 'not', imagery_2015: null, imagery_2024: null, note: 'track', t: OLD.b.t,
+                                 changed_2015: null, changed_2024: null, changed_note: null});
     // Looked at again and only one answer given anew: only that one has seen today's photograph.
     await page.keyboard.press('ArrowLeft');
     await ready(page, 2);
@@ -504,7 +592,8 @@ test('a reader\'s name with a space is refused, so that no full name gets into t
   }, {query: '?sample=trial&reader=Ana%20P'});
 });
 
-test('the file for a second reader opens without a server, and holds no answer and no class', async () => {
+/** The one file that is sent to a second reader, made by the script, with the table of its ids. */
+async function withFile(use) {
   const folder = mkdtempSync(join(tmpdir(), 'reader-'));
   try {
     const first = join(folder, 'first.json'), from = join(folder, 'trial');
@@ -515,28 +604,68 @@ test('the file for a second reader opens without a server, and holds no answer a
     const script = fileURLToPath(new URL('../../scripts/m3_recheck.py', import.meta.url)), file = join(folder, 'judge-B.html'), table = join(folder, 'table.json');
     execFileSync(process.env.PYTHON || 'python', [script, '--labels', first, '--sample', 'trial', '--strata', 'not_built', '--reader', 'B', '--file', file, '--table', table],
                  {env: {...process.env, SENSISAT_PROCESSED: folder}});
-    assert.doesNotMatch(readFileSync(file, 'utf8').match(/window\.M3 = .*/)[0], /SECRET|not_built|1987|label_/);
-    const key = JSON.parse(readFileSync(table, 'utf8'));
-    await label(async (page) => {
-      await ready(page, 1);
-      await page.keyboard.press('2');
-      await page.keyboard.press('w');
-      await ready(page, 2);
-      await page.reload();
-      await ready(page, 2);                                      // kept, without a server too
-      const {interpreter, sample, labels} = await downloaded(page);
-      assert.deepEqual([interpreter, sample], ['B', key.sample]);
-      assert.deepEqual(labels.map((l) => l.label_2015), ['not', null, null, null]);
-      // Not the ids of the sample, in the answers either: their numbers tell the class.
-      assert.deepEqual(labels.map((l) => l.id), ['s0001', 's0002', 's0003', 's0004']);
-      assert.deepEqual(labels.map(({lon, lat}) => [lon, lat]), key.points.map(({lon, lat}) => [lon, lat]));
-      assert.deepEqual(Object.keys(await kept(page)), [`sensisat-m3-${key.sample}-B`]);
-      assert.equal(labels[0].imagery_2024, '2024-03');
-    }, {path: pathToFileURL(file).href});
+    await use(file, JSON.parse(readFileSync(table, 'utf8')));
   } finally {
     rmSync(folder, {recursive: true});
   }
-});
+}
+
+test('the file for a second reader opens without a server, and holds no answer and no class', () => withFile(async (file, key) => {
+  assert.doesNotMatch(readFileSync(file, 'utf8').match(/window\.M3 = .*/)[0], /SECRET|not_built|1987|label_/);
+  await label(async (page) => {
+    await ready(page, 1);
+    await page.keyboard.press('2');
+    await page.keyboard.press('w');
+    await ready(page, 2);
+    await page.reload();
+    await ready(page, 2);                                      // kept, without a server too
+    const {interpreter, sample, labels} = await downloaded(page);
+    assert.deepEqual([interpreter, sample], ['B', key.sample]);
+    assert.deepEqual(labels.map((l) => l.label_2015), ['not', null, null, null]);
+    // Not the ids of the sample, in the answers either: their numbers tell the class.
+    assert.deepEqual(labels.map((l) => l.id), ['s0001', 's0002', 's0003', 's0004']);
+    assert.deepEqual(labels.map(({lon, lat}) => [lon, lat]), key.points.map(({lon, lat}) => [lon, lat]));
+    assert.deepEqual(Object.keys(await kept(page)), [`sensisat-m3-${key.sample}-B`]);
+    assert.equal(labels[0].imagery_2024, '2024-03');
+  }, {path: pathToFileURL(file).href});
+}));
+
+test('two tabs with that file lose no correction, also if the browser does not tell one of the other', () => withFile(async (file) => {
+  for (const told of [true, false]) {
+    await label(async (one) => {
+      const two = await one.context().newPage();
+      await two.goto(one.url());
+      await Promise.all([ready(one, 1), ready(two, 1)]);
+      // Both give the first answer, and the second tab finishes the square.
+      await one.keyboard.press('1');
+      if (told) await two.waitForSelector('.on');
+      await keysAtOnce(two, 'e');
+      await ready(two, 2);
+      await two.keyboard.press('ArrowLeft');
+      await ready(two, 1);
+      // The first tab corrects it. It is finished there too, so the page stays.
+      await one.keyboard.press('2');
+      await one.waitForTimeout(400);
+      assert.equal(await square(one), 1);
+      // A note and another answer in the second tab, which may still show the old one.
+      await two.fill('#note', 'shadow');
+      await two.keyboard.press('Tab');
+      await keysAtOnce(two, 'w');
+      const [record] = Object.values(await answers(one));
+      assert.deepEqual([record['2015'], record['2024'], record.note], ['not', 'not', 'shadow'], told ? 'told' : 'not told');
+      // A square that the first tab answers is shown as answered when the second one comes to it.
+      await one.keyboard.press('ArrowRight');
+      await ready(one, 2);
+      await one.keyboard.press('3');
+      await two.keyboard.press('ArrowRight');
+      await ready(two, 2);
+      assert.equal(await two.locator('.on').count(), 1);
+      await one.evaluate(() => localStorage.clear());
+    }, {path: pathToFileURL(file).href, prepare: (page) => told || page.context().addInitScript(() => {
+      for (const kind of ['storage', 'focus']) addEventListener(kind, (e) => { if (e.target === window) e.stopImmediatePropagation(); });
+    })});
+  }
+}));
 
 /* ------------------------------------------------------------------------- the screen */
 

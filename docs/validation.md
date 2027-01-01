@@ -912,8 +912,8 @@ that combines them comes after it.
 
 **The date of each photograph.** Each answer now carries when its photograph was taken, as IGN
 gives it for the middle of the square: `imagery_2015` is a year, and `imagery_2024` a month, such
-as `2024-03`. `unknown` means that IGN gave no date, or two. `null` means that there is none: nobody
-asked, or the page was closed before IGN replied. Every answer of September 2026 is without one: for
+as `2024-03`. `unknown` means that IGN gave no date, or two, or did not reply for 20 seconds. `null`
+means that there is none: nobody asked, or the request was cut off, as when the page is closed. Every answer of September 2026 is without one: for
 those, "2024" is the year IGN gives the flight, and was not checked square by square. Asked on 2027-01-01 for one square on each
 island, IGN gave months from March to August 2024. The recent photographs are replaced when a
 new flight arrives. If `imagery_2024` shows a later year, the question is no longer "by 2024":
@@ -924,5 +924,8 @@ photographs of a square have been on screen for half a second (0.5 s). The old p
 when the next square is called. The step to the next square happens only from the square that was
 answered, and until then a late key does not change it. A key that is held down counts once. Two tabs
 with the same file add to each other's answers, and a file that is loaded adds to those that are
-there: of each answer the newer counts. `viewer/browser/label.browser.js` tests each of these in a
+there. For each answer, and for the note, the newer counts: each has its own time (`changed_2015`,
+`changed_2024` and `changed_note` in the file, which the scripts do not read). An answer without a
+time is older than any with one. Of two without, the browser's stays, and the page says which squares
+to look at again. `viewer/browser/label.browser.js` tests each of these in a
 real browser.

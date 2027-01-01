@@ -108,46 +108,71 @@ function keptAnswers(store) {
   return JSON.parse(text) ?? {};
 }
 
-const changedAt = (label) => label.changed ?? label.t ?? 0;
+/** What a record says: an answer for each photograph, and a note. Each has the time it was given. */
+const FIELDS = [...DATES.map((d) => d.label), 'note'];
+const timeOf = (label, field) => label.times?.[field] ?? 0;      // none before 2027: older than any with one
 
 /**
- * Two records of one square as one: of each answer the newer, and one that only the older has
- * stays. The date of a photograph goes with the answer that was given to it.
+ * Two records of one square as one. Each answer and the note by itself: the newer stays, and so
+ * does one that only one of the two has. When neither is newer `mine` stays; `differs` says that
+ * they were not the same. The date of a photograph goes with the answer that was given to it. It
+ * comes later than the answer, and is no change of it.
  */
-function newest(a, b) {
-  const [older, newer] = changedAt(a) <= changedAt(b) ? [a, b] : [b, a];
-  const label = {...older, ...newer}, imagery = {};
-  for (const {label: year} of DATES) {
-    const taken = (newer[year] ? newer : older).imagery?.[year];
-    if (taken) imagery[year] = taken;
+function join(mine, other) {
+  const label = {...mine, times: {...mine.times}, imagery: {...mine.imagery}};
+  let differs = false;
+  for (const field of FIELDS) {
+    if (other[field] === undefined) continue;
+    const ours = timeOf(mine, field), theirs = timeOf(other, field), taken = other.imagery?.[field];
+    if (mine[field] === undefined || theirs > ours) {
+      label[field] = other[field];
+      if (theirs) label.times[field] = theirs;
+      if (taken) label.imagery[field] = taken; else delete label.imagery[field];
+    } else if (theirs === ours && mine[field] !== other[field]) {
+      differs = true;
+    } else if (theirs === ours && ours && taken && (label.imagery[field] ?? UNKNOWN) === UNKNOWN) {
+      label.imagery[field] = taken;                            // the same answer, kept before its date came
+    }
   }
-  if (older.imagery || newer.imagery) label.imagery = imagery;
-  if (older.t && newer.t) label.t = Math.min(older.t, newer.t);
-  return label;
+  if (mine.t && other.t) label.t = Math.min(mine.t, other.t); else if (other.t) label.t = other.t;
+  return {label, differs};
 }
 
-/** Add answers to those of this tab: what another tab kept, or a file. Nothing is taken away. */
+/** Add answers to those of this tab: what another tab kept, or a file. Nothing is taken away.
+ *  Gives back the squares where the two differ and neither says which is newer. */
 function add(labels) {
-  for (const [id, label] of Object.entries(labels)) state.labels[id] = state.labels[id] ? newest(label, state.labels[id]) : label;
+  const differ = [];
+  for (const [id, other] of Object.entries(labels)) {
+    const {label, differs} = join(state.labels[id] ?? {}, other);
+    state.labels[id] = label;
+    if (differs) differ.push(id);
+  }
+  return differ;
 }
 
-/** Keep the answers of this tab, together with what another tab has kept since: each tab has a
- *  copy of its own, and writing that alone would take away what the other one added. */
-function save() {
+/** Add what is kept now: each tab has a copy of its own, and another may have kept more since.
+ *  False if it cannot be read: then it must not be written over either. */
+function takeKept() {
+  try { add(keptAnswers(state.store)); return true; } catch { return false; }
+}
+
+/** Every change goes through here: what is kept is added first, then `edit`, then all is kept. */
+function change(edit = () => {}) {
+  const readable = takeKept();
+  edit();
+  if (!readable) { notKept(); return; }
   try {
-    add(keptAnswers(state.store));
     localStorage.setItem(state.store, JSON.stringify(state.labels));
     el('lost').textContent = '';
   } catch { notKept(); }
 }
 
-/** Every change of a record, with its time, and kept at once. */
-function change(id, edit) {
-  const label = state.labels[id] ??= {};
-  edit(label);
-  label.changed = Math.max(Date.now(), changedAt(label) + 1);
-  save();
+/** Give a field of a record a value, and the time, which is later than that of the value before. */
+function set(label, field, value) {
+  label[field] = value;
+  label.times = {...label.times, [field]: Math.max(Date.now(), timeOf(label, field) + 1)};
 }
+const recordOf = (id) => state.labels[id] ??= {};
 
 /* --------------------------------------------------------------- the photographs */
 
@@ -206,7 +231,9 @@ async function showPhoto(mine, date) {
 
 /**
  * When the photograph was taken, as IGN gives it for the middle of the square: a month for the
- * recent mosaic ("2024-03") and the year for 2015. No answer, or two different ones: unknown.
+ * recent mosaic ("2024-03") and the year for 2015. No date in its reply, or two different ones,
+ * or no reply for 20 seconds: unknown. A request that is cut off says nothing, and records nothing:
+ * some browsers cut it off when the page is closed.
  */
 async function askDate(mine, date) {
   let taken = UNKNOWN;
@@ -214,12 +241,13 @@ async function askDate(mine, date) {
     const answer = await fetch(dateUrl(mine, date), {signal: AbortSignal.timeout(20_000)});
     const found = new Set([...(await answer.text()).matchAll(/^\s*fecha = '(\d{4}(?:-\d{2})?)'/gim)].map((m) => m[1]));
     if (answer.ok && found.size === 1) [taken] = found;
-  } catch { /* unknown */ }
+  } catch (error) { if (error.name !== 'TimeoutError') return; }
   mine.taken[date.label] = taken;
   // An answer given while the question was open. By its id: another square may be on screen now.
-  // Only into an open place: a later visit may have answered again, and know the date.
-  if (mine.judged.has(date.label)) change(mine.id, (label) => {
-    if ((label.imagery?.[date.label] ?? UNKNOWN) === UNKNOWN) label.imagery = {...label.imagery, [date.label]: taken};
+  // And only for the answer of this visit: another one since then has a date of its own.
+  if (mine.judged.has(date.label)) change(() => {
+    const label = recordOf(mine.id);
+    if (timeOf(label, date.label) === mine.judged.get(date.label)) label.imagery = {...label.imagery, [date.label]: taken};
   });
   if (mine === visit) refresh();
 }
@@ -230,18 +258,26 @@ let advance = 0;             // the timer of the step to the next square
 
 function goTo(i) {
   clearTimeout(advance);
+  takeKept();                // so that what another tab answered is shown
   state.i = Math.max(0, Math.min(i, state.points.length - 1));
   const p = state.points[state.i];
-  visit = {...p, shown: new Set(), ready: false, settling: false, taken: {}, judged: new Set(), tries: {}};
-  el('note').value = state.labels[p.id]?.note || '';
+  visit = {...p, shown: new Set(), ready: false, settling: false, taken: {}, judged: new Map(), tries: {}};
+  showNote();
   el('sub').textContent = `${state.island} · ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}${state.reader ? ` · reader ${state.reader}` : ''}`;
   refresh();
   for (const date of DATES) { showPhoto(visit, date); askDate(visit, date); }
 }
 
-/** Everything on the page but the photographs and the note. */
+/** The note that is kept, if the field shows another one. */
+function showNote() {
+  const note = state.labels[visit.id]?.note || '';
+  if (el('note').value !== note) el('note').value = note;
+}
+
+/** Everything on the page but the photographs, and the note while somebody writes it. */
 function refresh() {
   const label = state.labels[visit.id] || {};
+  if (document.activeElement !== el('note')) showNote();
   document.querySelectorAll('.answer').forEach((row) => {
     row.querySelectorAll('button').forEach((b) => {
       const on = label[row.dataset.year] === b.dataset.v;
@@ -292,16 +328,16 @@ function setAnswer(year, value) {
   if (!visit?.ready || visit.settling) return;
   const mine = visit;
   let wasComplete, label;
-  change(mine.id, (kept) => {
-    label = kept;
+  change(() => {
+    label = recordOf(mine.id);
     // Whether this point was already finished BEFORE this click. Correcting a past
     // answer must not move the page: going back to fix two dates on one point, only
     // to be thrown forward after the first click, loses the second correction.
     wasComplete = isComplete(label);
-    label[year] = value;
+    set(label, year, value);
     // The date of the photograph that was judged, and not that of an answer before. While IGN has
     // not said it there is none: askDate() adds it when it comes.
-    mine.judged.add(year);
+    mine.judged.set(year, timeOf(label, year));
     const {[year]: _before, ...imagery} = label.imagery ?? {};
     label.imagery = mine.taken[year] ? {...imagery, [year]: mine.taken[year]} : imagery;
     // When this point was first judged. Recorded so the published effort figure is a
@@ -353,7 +389,7 @@ function fileName() {
 }
 
 function download() {
-  save();                    // together with what another tab has kept
+  change();                  // what another tab has kept goes in too
   const rows = state.points.map((p) => {
     const label = state.labels[p.id];
     return {
@@ -365,7 +401,10 @@ function download() {
       imagery_2024: label?.imagery?.['2024'] ?? null,
       note: label?.note || null,
       t: label?.t ?? null,
-      changed: label?.changed ?? null,
+      // When each was last given: loading the file again needs it. The scorer does not.
+      changed_2015: label?.times?.['2015'] ?? null,
+      changed_2024: label?.times?.['2024'] ?? null,
+      changed_note: label?.times?.note ?? null,
     };
   });
   const blob = new Blob([JSON.stringify({island: state.island, labelled: new Date().toISOString(),
@@ -387,16 +426,18 @@ function recordsOf(doc) {
       || places(doc.labels) !== places(state.points)) throw new Error('it is not about these squares, or it is of another reader');
   const records = {};
   for (const row of doc.labels) {
-    const label = {};
+    const label = {times: {}, imagery: {}};
     for (const {label: year} of DATES) {
       const answer = row[`label_${year}`], taken = row[`imagery_${year}`];
       if (!answer) continue;
       if (!ANSWERS.includes(answer)) throw new Error(`"${answer}" is not an answer`);
       label[year] = answer;
-      if (taken) label.imagery = {...label.imagery, [year]: taken};
+      if (taken) label.imagery[year] = taken;
     }
-    for (const field of ['note', 't', 'changed']) if (row[field]) label[field] = row[field];
-    if (Object.keys(label).length) records[row.id] = label;
+    if (row.note || row.changed_note) label.note = row.note ?? '';     // a note that was wiped has a time too
+    if (row.t) label.t = row.t;
+    for (const field of FIELDS) if (row[`changed_${field}`]) label.times[field] = row[`changed_${field}`];
+    if (FIELDS.some((field) => label[field] !== undefined)) records[row.id] = label;
   }
   return records;
 }
@@ -405,10 +446,13 @@ function recordsOf(doc) {
 async function loadFile(file) {
   try {
     const records = recordsOf(JSON.parse(await file.text())), before = countDone();
-    add(records);
-    save();
+    let differ;
+    change(() => { differ = add(records); });
     resume();
-    el('loaded').textContent = `The file is loaded. Squares with both answers: ${countDone()}, before it ${before}.`;
+    const numbers = differ.map((id) => state.points.findIndex((p) => p.id === id) + 1).sort((a, b) => a - b);
+    el('loaded').textContent = `The file is loaded. Squares with both answers: ${countDone()}, before it ${before}.`
+      + (numbers.length ? ` On ${numbers.length} the file differs from this browser, and nothing says which is newer.`
+        + ` This browser's stay. Look at them again: square ${numbers.slice(0, 20).join(', ')}${numbers.length > 20 ? ' and others' : ''}.` : '');
   } catch (error) {
     el('loaded').textContent = `The file was not loaded: ${error.message}. Nothing has changed.`;
   }
@@ -460,16 +504,15 @@ el('file').onchange = async () => {
   if (file) await loadFile(file);
   el('file').value = '';     // or the same file could not be chosen twice
 };
-// Another tab with the same squares has kept something: show it here too.
-addEventListener('storage', (e) => {
-  if (!visit || e.key !== state.store) return;
-  try { add(keptAnswers(state.store)); } catch { return; }
-  if (document.activeElement !== el('note')) el('note').value = state.labels[visit.id]?.note || '';
-  refresh();
-});
+// Another tab with the same squares may have kept something: show it here too. Chromium
+// and Firefox say so, also to a page without a server. Others may not, so this tab also looks when
+// it comes to the front.
+const hear = () => { if (visit) { takeKept(); refresh(); } };
+addEventListener('storage', (e) => { if (e.key === state.store) hear(); });
+addEventListener('focus', hear);
 // Each letter is kept as it is typed, for the square on screen, which then stays.
-el('note').oninput = () => { stay(); change(visit.id, (label) => { label.note = el('note').value; }); };
-el('note').onfocus = stay;
+el('note').oninput = () => { stay(); change(() => set(recordOf(visit.id), 'note', el('note').value)); };
+el('note').onfocus = () => { takeKept(); showNote(); stay(); };
 
 addEventListener('keydown', (e) => {
   // A key that is held down repeats itself, into the next square. Ctrl and Cmd are the browser's.
