@@ -14,12 +14,14 @@ import numpy as np
 import rasterio
 from rasterio.warp import Resampling, reproject
 
-from . import zones
+from . import archives, zones
 from .config import RAW
 from .raster import area_km2
 from .stats import zone_masks
 
-MINCOY = RAW / "hisdac_es" / "canary" / "can_regcan_age" / "hisdac_es_age_mincoy_v1_100.tif"
+HISDAC = RAW / "hisdac_es" / "canary"                       # unpacked by hand from the archive below
+HISDAC_ARCHIVE = RAW / "hisdac_es" / "HISDAC-ES_CanaryIslands_REGCAN_202308.zip"
+MINCOY = HISDAC / "can_regcan_age" / "hisdac_es_age_mincoy_v1_100.tif"
 
 
 def extent_by_year(year_arr, transform, crs, island: str, years) -> dict[int, float]:
@@ -30,6 +32,7 @@ def extent_by_year(year_arr, transform, crs, island: str, years) -> dict[int, fl
 
 
 def cadastre_cell_test(year_arr, transform, crs, island: str, year: int = 1990) -> dict:
+    archives.check(HISDAC_ARCHIVE, HISDAC)
     with rasterio.open(MINCOY) as s:
         coy, ct, cc = s.read(1), s.transform, s.crs
     isl = zones.islands()

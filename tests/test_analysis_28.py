@@ -153,6 +153,21 @@ def test_the_next_release_is_compared_before_it_is_built(releases):
     assert seam["trk_e1_nogh"] == pytest.approx((765 - 81) * square, abs=6e-4)
 
 
+def test_the_tables_of_2607_are_not_written_over_when_the_build_uses_another_release(releases, monkeypatch):
+    """docs/pipeline.md cites them, and their names do not say of which release they are."""
+    from sensisat.datasets import wsf_tracker
+    tables = releases.figures / "data"
+    shutil.copytree(gate.DATA_DIR, tables, dirs_exist_ok=True)
+    before = {f.name: f.read_bytes() for f in tables.iterdir()}
+    assert {"wsf_tracker_releases.csv", "wsf_tracker_dropped.csv", "wsf_tracker_checks.csv"} <= set(before)
+    new = "World_WSF_" + "2907"
+    shutil.copytree(releases.raw / "wsf_tracker" / "World_WSF_2607", releases.raw / "wsf_tracker" / new)
+    monkeypatch.setattr(wsf_tracker, "RELEASE", new)
+    with pytest.raises(SystemExit, match=f"The build uses {new}.*nothing was written.*--releases World_WSF_2607 {new}.*--seam"):
+        releases.run(SCRIPT)
+    assert {f.name: f.read_bytes() for f in tables.iterdir()} == before
+
+
 def test_the_figure_gate_passes_after_a_comparison_and_after_the_release_is_chosen(releases, monkeypatch):
     """The steps of docs/pipeline.md, then the gate that build.py and publish.py run. With a release that
     no file names, here neither: the gate would take its name in a test for a producer."""

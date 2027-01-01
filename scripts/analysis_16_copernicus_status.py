@@ -24,10 +24,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sensisat import zones
+from sensisat import archives, zones
 from sensisat.config import FIGURES, ISLAND_BBOX, RAW
-from sensisat.datasets import wsf, wsf_tracker as wt
-from sensisat.evaluate import MINCOY
+from sensisat.datasets import copernicus, wsf, wsf_tracker as wt
+from sensisat.evaluate import HISDAC, HISDAC_ARCHIVE, MINCOY
 from sensisat.raster import area_km2, resample_to
 from sensisat.stats import zone_masks
 
@@ -43,6 +43,8 @@ def mosaic(pattern, nodata):
     return arr[0], tr, crs
 
 def main():
+    copernicus.check_order("110252")
+    archives.check(HISDAC_ARCHIVE, HISDAC)
     ibu18, t18, c18 = mosaic("IBU_2018_010m_eu_03035_v011.tif", 240)
     ibu21, t21, c21 = mosaic("*IBU_S2021_R10m*.tif", 255)
     ibu24, t24, c24 = mosaic("*IBU_S2024_R10m*.tif", 255)

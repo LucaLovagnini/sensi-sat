@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 
 import numpy as np
 import pytest
@@ -81,8 +82,10 @@ def test_the_evidence_of_a_deleted_release_cannot_be_measured_on_another(copy):
         wt.load(copy[0], release=wt.M0_RELEASE)
     from sensisat.config import ROOT
     for script in [*ROOT.glob("scripts/analysis_*.py"), *ROOT.glob("docs/figures/src/*.py")]:
-        calls = script.read_text().count("wt.load(")
-        assert calls == script.read_text().count("release=wt.M0_RELEASE)"), script.name
+        text = script.read_text()
+        if re.search(r'if wt\.RELEASE != "World_WSF_\d{4}":\n +raise SystemExit', text):
+            continue                      # a later analysis, which names its own release and stops on another
+        assert text.count("wt.load(") == text.count("release=wt.M0_RELEASE)"), script.name
 
 
 def test_the_number_of_half_years_follows_from_the_releases_name():

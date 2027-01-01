@@ -85,11 +85,25 @@ ELSEWHERE = "<p>Marconcini (2020), Olofsson (2014), Outlining where humans live,
     (ROW, ("Brown", "2021", "Current trends"), False),
     (REFERENCE, ("Olofsson", "2014", "Good practices"), True),
     (REFERENCE, ("Olofsson", "2014", "Other practices"), False),               # the same author and year
+    (REFERENCE, ("Olofsson", "2014", "practices"), False),                     # one title inside the other
+    (REFERENCE, ("Olofsson", "2014", "Good practices for more"), False),
+    (REFERENCE, ("Olofsson", "2014", " GOOD Practices"), True),                # the registry's capitals and spaces
     (f"<!-- {ROW} -->", ("Marconcini", "2021", "Current trends"), False),
 ])
 def test_the_publication_must_be_the_one_cited_beside_the_link(block, found, meant):
     """What another row or a comment says does not count."""
     assert verify_m4b.cites(block + ELSEWHERE, URL, verify_m4b.Publication(*found)) == meant
+
+
+@pytest.mark.parametrize("outside", [f'<div>Somebody (1999), <a href="{URL}">doi</a></div>', f"<a href='{URL}'>doi</a>",
+                                     f'<h2><a href="{URL}">doi</a></h2>', f'<map><area href="{URL}"></map>'])
+def test_a_link_that_no_citation_goes_with_fails_beside_a_good_one(outside):
+    """It was not looked at, because the good citation answered for it."""
+    found = verify_m4b.Publication("Marconcini", "2021", "Current trends")
+    assert verify_m4b.cites(ROW + ROW, URL, found)
+    for page in (outside, ROW + outside, outside + ROW):
+        assert not verify_m4b.cites(page, URL, found)
+    assert verify_m4b.cites(f"{ROW}<!-- {outside} -->", URL, found)
 
 
 @pytest.mark.parametrize("quoted", ['"{}"', "'{}'", "{}"])

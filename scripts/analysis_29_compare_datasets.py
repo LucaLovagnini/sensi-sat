@@ -73,7 +73,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import layer_pictures  # noqa: E402
-from sensisat import encoding as enc  # noqa: E402
+from sensisat import archives, encoding as enc  # noqa: E402
 from sensisat import grid, zones  # noqa: E402
 from sensisat.catalog import mosaic_path  # noqa: E402
 from sensisat.config import FIGURES, ISLAND_BBOX, PROCESSED, RAW, pixel_area_m2  # noqa: E402
@@ -204,6 +204,7 @@ def picture_square(transform, shape) -> np.ndarray:
 def main() -> None:
     if wt.RELEASE != "World_WSF_2607":
         raise SystemExit("the figures of this analysis are of WSF Tracker's release 2607")
+    archives.check(CORINE.parents[1] / "CLC2018_GPKG.zip", CORINE.parent)
     corine = gpd.read_file(CORINE, layer="CLC18_ES_Canarias").to_crs(DEGREES)
     corine["code"] = corine["CODE_18"].astype(int)
     (paved_roads, every_way), outlines = roads(), zones.islands()

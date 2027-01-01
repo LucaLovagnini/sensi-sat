@@ -671,7 +671,9 @@ def broken_page_links(site_dir: Path) -> list[str]:
         with_the_map = any(posixpath.basename(urlsplit(link).path) == "app.bundle.js" for link in page.links)
         for link in sorted(page.links | (in_the_map if with_the_map else set())):
             url = urlsplit(link)
-            if (url.scheme or url.netloc) and (url.scheme, url.netloc) != ("https", "sensisat.org"):
+            # The name alone, which `hostname` gives in small letters and without a port: written
+            # as //sensisat.org/ or http://SensiSat.org:80/, it is still this site.
+            if url.scheme not in ("", "http", "https") or (url.netloc and url.hostname != "sensisat.org"):
                 continue                                    # another site, or mailto:, data:
             path = unquote(url.path)
             target = name
@@ -732,6 +734,19 @@ def maps_are_right() -> bool:
     return True
 
 
+def sources_are_listed() -> bool:
+    """Are the source files here the ones that the list in git names? The maps are made from what is on
+    this computer, and the list tells everybody else what that was (issue #75)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import list_downloads
+    print("The source files against docs/figures/data/downloads.csv:")
+    rows = list_downloads.listed()
+    if list_downloads.compare(rows, list_downloads.here(rows)):
+        return True
+    print("\n  refusing to assemble dist/ while the list names other source files than the ones here")
+    return False
+
+
 def assemble(budget_mib: float, pages: bool = False) -> int:
     """`pages`: dist/site/ alone. The checks that read the map files cannot run without them,
     and need not: `not_online` asks for the very files that passed them in the release of the data."""
@@ -751,7 +766,6 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
     # to stop it. Checked before anything is copied, so a failure costs nothing.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from sync_docs import run as sync_documents
-    from sync_docs import whole_suite
     if sync_documents(check=True) != 0:
         print("\n  refusing to assemble dist/ — run `python scripts/sync_docs.py` first")
         return 3
@@ -770,6 +784,8 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
     # of new cover under a readout saying 1.95). Measured on the files dist/ copies.
     if not pages and not maps_are_right():
         return 3
+    if not pages and not sources_are_listed():
+        return 3
 
     if changed := data_version.problems(PROCESSED):
         print("\n  refusing to assemble dist/: the data is not the version it is named after "
@@ -787,20 +803,36 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
         print(f"\n  refusing to assemble dist/: {why}")
         return 3
 
-    # Beside the data, where a map on this computer looks for it. Before the
-    # tests, because some of them read it and a rebuild deletes it.
     require_node()
-    with_maps = not pages or bool(maps)
-    if with_maps:
-        index = runtime_index()
-        payload = index_json(index)
-        (PROCESSED / "index.json").write_text(payload)
+    if pages and not maps:
+        return test_and_assemble(None, budget_mib, pages)
+    # Beside the data, where a map on this computer looks for it. Before the
+    # tests, because some of them read it and a rebuild deletes it. If the release is
+    # refused, or stopped, what was there before comes back, and if nothing was, nothing
+    # stays: the map would show the refused version as if it were the good one (issue #103).
+    beside, index = PROCESSED / "index.json", runtime_index()
+    before, code = beside.read_bytes() if beside.exists() else None, None
+    try:
+        beside.write_text(index_json(index))
+        code = test_and_assemble(index, budget_mib, pages)
+        return code
+    finally:
+        if code != 0:
+            if before is None:
+                beside.unlink(missing_ok=True)
+            else:
+                beside.write_bytes(before)
+
+
+def test_and_assemble(index: dict | None, budget_mib: float, pages: bool) -> int:
+    """The second half of `assemble`. `index` is None without the map files."""
     # Then every test. The figure gate is one half: every figure accounted for, no live
     # value typed by hand, every quantity word carrying its digits. The other half is the
     # arithmetic behind the figures, the map and the files it reads. GitHub runs them on
     # every pull request, but without the rasters, and never on what was not pushed.
     print("Every test, with what this machine built (about 20 seconds):")
-    if (whole_suite() if with_maps else whole_suite(without_maps=True)) != 0:
+    from sync_docs import whole_suite
+    if (whole_suite() if index else whole_suite(without_maps=True)) != 0:
         print("\n  refusing to assemble dist/ while a test fails or cannot run")
         return 3
     # And the judgement the gate cannot make: a named reviewer has read the generated
@@ -817,7 +849,7 @@ def assemble(budget_mib: float, pages: bool = False) -> int:
         return finish(broken_page_links(SITE), budget_mib, pages)
     copy_tree()
 
-    (DATA / "index.json").write_text(payload)
+    (DATA / "index.json").write_text(index_json(index))
     n_islands = sum(len(v["islands"]) for v in index["layers"].values())
     print(f"  index.json: {len(index['layers'])} layers, {n_islands} island entries, "
           f"{(DATA / 'index.json').stat().st_size / 1024:.1f} KiB "

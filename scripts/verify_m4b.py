@@ -106,10 +106,14 @@ def page_text(html: str) -> str:
 HREF = re.compile(r"""(?<![\w-])href\s*=\s*(?:(["'])(https?://.+?)\1|(https?://[^\s"'<>`=]+))""", re.I)
 
 
-def external_links(html: str) -> set[str]:
-    """The addresses of other sites that a page links to, however the attribute is quoted.
+def _addresses(html: str) -> list[str]:
+    """The address of each link to another site, in order, however the attribute is quoted.
     One in a comment is no link."""
-    return {m.group(2) or m.group(3) for m in HREF.finditer(re.sub(r"(?s)<!--.*?-->", " ", html))}
+    return [m.group(2) or m.group(3) for m in HREF.finditer(re.sub(r"(?s)<!--.*?-->", " ", html))]
+
+
+def external_links(html: str) -> set[str]:
+    return set(_addresses(html))
 
 
 def resolves(url: str, timeout: float = 10) -> tuple[bool, str]:
@@ -216,20 +220,27 @@ def cites(html: str, url: str, found: Publication) -> bool:
     another paper by the same author.
 
     Asked of each citation of this DOI, and of nothing else on the page. One that gives a
-    title (in <cite>, the last one before the link) must give this one. The others must name
+    title (in <cite>, the last one before the link) must give this one, whole: a part of it can
+    be the title of another paper. Only capitals and line ends may differ. The others must name
     the first author and the year. What stays unseen is another paper of the same author and
     year, in a citation that gives no title.
+
+    A link outside a row, a reference or a paragraph has no citation that can be read, so with
+    one on the page the answer is no, whatever the others say.
     """
+    def plain(title: str) -> str:
+        return " ".join(title.split()).casefold()
+
     def meant(citation: str) -> bool:
         text, titles = page_text(citation), re.findall(r"(?is)<cite\b[^>]*>(.*?)</cite>", citation)
         words, title = EXPECTED.get(DOI.fullmatch(url).group(1), (None, None))
         if words:
             return _says(text, words) and found.title == title
         if titles:
-            return _says(page_text(titles[-1]), found.title, re.I)
+            return plain(page_text(titles[-1])) == plain(found.title)
         return _says(text, found.author) and _says(text, found.year)
     citations = list(_citations(html, url))
-    return bool(citations) and all(map(meant, citations))
+    return bool(citations) and len(citations) == _addresses(html).count(url) and all(map(meant, citations))
 
 
 def check_doi(url: str, pages: list[str]) -> tuple[bool, str]:
@@ -238,7 +249,7 @@ def check_doi(url: str, pages: list[str]) -> tuple[bool, str]:
         return False, note
     wrong = [p for p in pages if url in external_links(p) and not cites(p, url, found)]
     return not wrong, (f"registered as {found.author} {found.year}, {found.title[:60]} ({note})"
-                       + ("; not what the page cites there" if wrong else "; landing page not opened"))
+                       + ("; not what the page cites there, or a link outside a row, a list item or a paragraph" if wrong else "; landing page not opened"))
 
 
 def main() -> int:

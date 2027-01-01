@@ -826,8 +826,8 @@ gets one file, opens it in a browser and looks at photographs. They need neither
 nor Python, and **should not see this document, the repository or the map first**: here they
 would find what the first reader answered and which answers are in doubt.
 
-**The owner prepares the file.** It can only be made where `data/processed/m3_30m` is, the
-sample drawn in September 2026, which is not in git:
+**The owner prepares the file,** from `data/processed/m3_30m`, the sample drawn in
+September 2026:
 
 ```bash
 python scripts/m3_recheck.py --labels docs/figures/data/m3_labels_30m.json \

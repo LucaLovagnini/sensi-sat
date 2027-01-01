@@ -42,6 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sensisat import zones  # noqa: E402
 from sensisat.config import FIGURES, RAW  # noqa: E402
+from sensisat.datasets import copernicus  # noqa: E402
 
 OUT_CSV = FIGURES / "data" / "m0_hrl_change_2018_2021.csv"
 CLASSES = {0: "unchanged_non_built", 1: "new_built", 2: "loss_built",
@@ -51,6 +52,7 @@ YEARS = 3
 
 
 def load_mosaic():
+    copernicus.check_order("110241")
     tifs = sorted(glob.glob(str(RAW / "hrl" / "110241" / "Results" / "*" / "*IBUC*.tif")))
     if not tifs:
         raise FileNotFoundError("Copernicus IBUC tiles not found under data/raw/hrl/110241/")

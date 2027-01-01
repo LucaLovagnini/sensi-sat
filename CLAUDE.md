@@ -93,7 +93,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | | |
 |---|---|
 | `sensisat/` | the package — adapters, grid, encoding, derivation, QA, catalogue |
-| `scripts/analysis_01..29` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
+| `scripts/analysis_01..30` (no 04, 05, 06 or 15) | the evidence; every number in the docs is reproducible from these |
 | `scripts/build.py` | M2: produce, check and catalogue the seven layers. It works in `data/processed-staging/` and changes `data/processed` only if the layers pass their checks |
 | `scripts/verify_m2.py` | M2's acceptance criteria as an executable check |
 | `scripts/m3_*.py` | M3: `sample` (draw), `label` via viewer, `score` (Olofsson), `rescore` (the same judgements against the 5 m layer, Stehman), `diagnose`, `recheck`, `review` |
@@ -120,7 +120,7 @@ as history. Nothing in `sensisat/` touches GEE, and no new work should add it.
 | `.coderabbit.yaml` | the second reviewer's instructions — points it at the traps below, per path |
 | `.claude/skills/triage-review/` | how every review thread is answered: verify, then fixed / rejected / parked, reply, resolve |
 | `scripts/review_sweep.py` | put existing code in front of the reviewer, which only ever sees diffs |
-| `data/` | gitignored: `raw/` downloads (~13 GiB), `processed/` published layers. Except `processed/statistics/`, tracked: the statistics, the seam and the published sizes, which every live figure is computed from |
+| `data/` | gitignored: `raw/` downloads (~13 GiB), `processed/` published layers. Except `processed/statistics/`, tracked: the statistics, the seam and the published sizes, which every live figure is computed from; and `processed/m3_30m/`, the accuracy sample. The list of the downloads, with their checksums, is `docs/figures/data/downloads.csv`, written by `scripts/list_downloads.py` |
 
 ### The documentation, and which question each file answers
 
@@ -143,7 +143,8 @@ a question not indexed here is a question a fresh session will not know to look 
 | `viewer/how-it-works.html` | the page for software engineers — the whole system and what was decided against. English only (`ENGLISH_ONLY` in `sensisat/translation.py`). It sums up the documents above, so a change of design there may need a change here | **PUBLISHED** |
 
 **The repo is public since 2026-09-21** (github.com/LucaLovagnini/sensi-sat; the
-going-public checklist below was walked in full, `verify_m4b.py` 18/18). `docs/`
+going-public checklist below was walked, `verify_m4b.py` 18/18, but for its step 4: no
+full reading of the figures by a person is on record, #76). `docs/`
 is therefore readable by anyone, though written for us; the page remains the only
 thing written *for* a cold reader, and it links to the repository from "How to
 cite". Being public changes one habit — see `CONTRIBUTING.md`: the documents
@@ -201,7 +202,7 @@ These each cost real time to find. Read before touching the data code.
    the method changed. On the published layers it shows as
    era-a's undated class, not as a drop. See `docs/design/seam-harmonization.md`.
 8. **Greenhouses read as buildings to radar.** WSF Tracker's release 2607 flags 69 % of
-   Gran Canaria's greenhouse parcels as built-up (72 % in the release M0 measured). They are masked out of the urban
+   the ground of Gran Canaria's greenhouse parcels as built-up (72 % in the release M0 measured). They are masked out of the urban
    layers and published as `covered-agriculture` (decision M1.2).
 9. **`stats.zonal()` must stay the only implementation** of per-zone statistics
    (decision 7). `tests/test_api_parity.py` enforces it.
@@ -260,8 +261,9 @@ These each cost real time to find. Read before touching the data code.
 20. **The viewer reads `index.json`, not the STAC items**, and `publish.py` writes it, not
     `build.py`. It is a flattened runtime index (one request instead of a 64-file STAC walk).
     `build.py` deletes it, because a stale one shows old numbers while every gate passes. Run
-    `python scripts/publish.py` after any rebuild. Without it the map on your own computer can
-    read the published one: old numbers again, until `publish.py` has run (issue #100). Online, each page
+    `python scripts/publish.py` after any rebuild. Without it the map on your own computer reads
+    the catalogue that the build wrote, with numbers for whole islands only; without both it shows the
+    published layers. It says which (issue #100). Online, each page
     reads the index of its own version, `versions/<name>/index.json`, whose folder never changes
     (`docs/viewer.md` §7). So **new data is uploaded BEFORE its pull request is merged**.
 21. **Numbers in documents are generated, not typed — but only the marked ones.**

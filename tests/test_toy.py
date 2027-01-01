@@ -74,7 +74,10 @@ WRITE = os.O_WRONLY | os.O_CREAT
     *(("sqlite3.connect", (name,)) for name in (f"{HERE}/new.db", f"file:{HERE}/new.db?mode=rwc", "new.db",
                                                  "file:TMP/%2e%2e/new.db", f"file:{HERE.replace('/', '%2F')}%2Fnew.db#x",
                                                  # Without `uri=True` these can be files in the current folder.
-                                                 "file:%3Amemory%3A", "file::memory:", "file:")),
+                                                 "file:%3Amemory%3A", "file::memory:", "file:", "file:new.db?mode=ro",
+                                                 # To read and write, whatever else the address says.
+                                                 f"file:{HERE}/new.db?mode=rw", f"file:{HERE}/new.db?mode=ro&mode=rwc",
+                                                 f"file:{HERE}/new.db?cache=ro", f"file:{HERE}/new.db#?mode=ro")),
     ("os.rename", (HERE, "TMP/x", -1, -1)), ("os.rename", (str(config.ROOT.parent), "TMP/x", -1, -1)),
     *(("shutil.rmtree", (folder, None)) for folder in ("TMP", "TMP/", "TMP/..", "TMP/x/..", "TMP/x/../..")), ("open", (str(Path.home() / "zz_new"), "w", WRITE)), ("shutil.rmtree", (str(Path.home()), None)),
 ], ids=lambda value: value if isinstance(value, str) else str(value[0]).replace(HERE, "ROOT")[-40:])
@@ -140,6 +143,65 @@ def test_what_a_script_does_in_its_own_folder_is_allowed(toy, tmp_path):
                  (tmp_path / "with a space" / "own.db").as_uri()):
         sqlite3.connect(name, uri=name.startswith("file:")).close()
     assert not toy.refused and (tmp_path / "with a space" / "own.db").exists()
+
+
+def test_a_folder_can_be_copied_onto_the_own_one(elsewhere, toy, tmp_path):
+    """`copytree` ends by giving the folder the rights and dates of the one it copied."""
+    (tmp_path / "later").mkdir()                            # so the two have not the same date
+    shutil.copytree(elsewhere, tmp_path, dirs_exist_ok=True)
+    assert (tmp_path / "x").read_text() == "x" and tmp_path.stat().st_mtime == elsewhere.stat().st_mtime
+    assert not toy.refused
+
+
+def test_rights_and_dates_by_the_number_of_an_open_file(elsewhere, toy, tmp_path):
+    """It was opened to read, which nothing refuses."""
+    (tmp_path / "own").write_text("own")
+    for path, allowed in ((elsewhere / "x", False), (elsewhere, False), (tmp_path / "own", True), (tmp_path, True)):
+        number, before = os.open(path, os.O_RDONLY), path.stat()
+        try:
+            for change in (lambda n=number: os.fchmod(n, 0o700), lambda n=number: os.chmod(n, 0o700),
+                           lambda n=number: os.utime(n, (0, 86400)), lambda n=number: os.fchown(n, -1, -1)):
+                with contextlib.nullcontext() if allowed else pytest.raises(PermissionError, match="would have changed"):
+                    change()
+        finally:
+            os.close(number)
+        after = path.stat()
+        assert (after.st_mode & 0o777, after.st_mtime) == ((0o700, 86400) if allowed else (before.st_mode & 0o777, before.st_mtime))
+    assert len(toy.refused) == 8
+    toy.refused.clear()
+
+
+@pytest.fixture
+def databases(elsewhere):
+    """One as SQLite makes it, and one in WAL mode: it keeps what is new in a file beside the database."""
+    for name, mode in (("plain.db", "delete"), ("wal.db", "wal")):
+        with contextlib.closing(sqlite3.connect(elsewhere / name)) as database:
+            database.execute(f"pragma journal_mode={mode}")
+            database.execute("create table t (a)")
+    return elsewhere
+
+
+def test_a_database_outside_can_be_read(databases, toy):
+    address = f"{(databases / 'plain.db').as_uri()}?mode=ro"
+    with contextlib.closing(sqlite3.connect(address, uri=True)) as database:
+        assert database.execute("select * from t").fetchall() == []
+    assert not toy.refused
+    wal = address.replace("plain", "wal")                   # it would make wal.db-shm and wal.db-wal
+    locked = f"{address}&vfs=unix-dotfile"                  # it would make the folder plain.db.lock
+    for refused in (wal, wal.replace("file:///", "file://localhost/"), address.replace("plain", "none"), locked):
+        with pytest.raises(PermissionError, match="would have changed"):
+            sqlite3.connect(refused, uri=True).execute("select * from t")
+    assert sorted(p.name for p in databases.iterdir()) == ["plain.db", "wal.db", "x"]
+    # Also when there is a file at the path with the host in it, which is not the one that SQLite opens.
+    plain = str(databases / "plain.db")
+    assert guard._only_reads(address, plain)
+    assert not guard._only_reads(address.replace("file:///", "file://localhost/"), plain)
+    # "%ff" is a byte that is no letter in UTF-8. The file judged is the one whose name has that byte.
+    toy.refused.clear()
+    with pytest.raises(PermissionError, match="would have changed"):
+        sqlite3.connect(address.replace("plain", "%ff"), uri=True)
+    assert "\\udcff.db" in ascii(toy.refused)
+    toy.refused.clear()
 
 
 def test_a_database_named_like_an_address_is_judged_as_a_file_too(elsewhere, toy, tmp_path, monkeypatch):

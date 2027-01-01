@@ -752,6 +752,11 @@ def test_every_link_between_the_published_pages_leads_to_a_published_file(tmp_pa
     for link, good in {"https://sensisat.org/es/about-the-data": True, "/about-the-data": True, "es/": True,
                        "https://sensisat.org/gone": False, "gone.png": False, "pictures/": False,
                        "../outside.txt": False, "https://example.org/gone": True,
+                       # Our own site, written in the other ways that a browser accepts.
+                       "//sensisat.org/gone": False, "http://sensisat.org/gone": False, "HTTPS://SensiSat.org/gone": False,
+                       "https://sensisat.org:443/gone": False, "//sensisat.org/es/": True, "http://SENSISAT.ORG:80/es/": True,
+                       "//example.org/gone": True, "https://sensisat.org.example.com/gone": True,
+                       "https://data.sensisat.org/gone": True, "mailto:somebody@sensisat.org": True,
                        "#here": True, "#gone": False, "about-the-data.html#accuracy": True,
                        "about-the-data.html#gone": False, "https://sensisat.org/es/about-the-data#accuracy": True,
                        # The disk of a Mac finds this one, and the site does not have it.
@@ -1182,6 +1187,7 @@ def _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite, unnamed=(), index
     monkeypatch.setattr(qa, "mosaic_statistics", lambda *a: qa.Gate("m", "", "", True, 0, ""))
     monkeypatch.setattr(qa, "same_places", lambda *a: qa.Gate("m", "", "", True, 0, ""))
     monkeypatch.setattr(data_version, "problems", lambda folder: list(unnamed))
+    monkeypatch.setattr(publish, "sources_are_listed", lambda: True)          # not the files of this computer
     monkeypatch.setattr(sync_docs, "run", lambda check: 0)
     monkeypatch.setattr(translation, "check", lambda: 0)
     monkeypatch.setattr(sync_docs, "whole_suite", suite)
@@ -1204,6 +1210,40 @@ def test_publish_stops_when_any_test_fails(tmp_path, monkeypatch, capsys):
     assert _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite) == 3
     assert seen == [True]
     assert "while a test fails" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("before", [None, '{"the one": "of the release before"}'])
+@pytest.mark.parametrize("stops", ["a test", "the figure review", "a link", "the keyboard", "nothing"])
+def test_a_refused_release_does_not_stay_on_the_map_of_this_computer(tmp_path, monkeypatch, stops, before):
+    """The map reads this index.json, and it would show what was refused (issue #103)."""
+    import publish
+    index = tmp_path / "index.json"
+    if before:
+        index.write_text(before)
+    refused = '{"layers":{},"version":"refused"}'
+
+    def suite():
+        assert index.read_text() == refused                                 # what the tests have to read
+        if stops == "the keyboard":
+            raise KeyboardInterrupt
+        return int(stops == "a test")
+    monkeypatch.setattr(publish.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a, int(stops == "the figure review")))
+    for name, value in {"build_bundle": lambda: None, "copy_tree": lambda: (tmp_path / "data").mkdir(),
+                        "DATA": tmp_path / "data", "SITE": tmp_path / "site", "report": lambda: 1.0,
+                        "keep_version": lambda data: data / "versions" / "x", "broken_published_links": lambda *a: [],
+                        "broken_page_links": lambda site: ["a -> b"] if stops == "a link" else []}.items():
+        monkeypatch.setattr(publish, name, value)
+
+    def release() -> int:
+        return _publish_as_far_as_the_tests(tmp_path, monkeypatch, suite, index={"layers": {}, "version": "refused"})
+    if stops == "the keyboard":
+        with pytest.raises(KeyboardInterrupt):
+            release()
+    else:
+        assert release() == {"a test": 3, "the figure review": 3, "a link": 4, "nothing": 0}[stops]
+    there = index.read_text() if index.exists() else None
+    assert there == (refused if stops == "nothing" else before)
 
 
 @pytest.mark.parametrize("failing", [None, "figures", "others"])
@@ -1324,6 +1364,42 @@ def test_the_limit_the_page_states_is_the_one_publish_enforces():
 
 
 # ---------------------------------------------------------------------------
+# The data is published from the source files that the list in git names (issue #75)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("content, unlisted, goes_on", [
+    (b"the coast", False, True), (b"the coast, drawn again", False, False), (b"the coast", True, True), (None, False, True)],
+    ids=["the listed one", "another content", "one more, not listed", "not here"])
+def test_the_data_is_not_published_from_other_source_files(toy, monkeypatch, capsys, content, unlisted, goes_on):
+    import publish
+    import sync_docs
+    import translation
+    from toy import more
+    coast = toy.zones / "islands.geojson"
+    coast.write_bytes(b"the coast")
+    toy.run("list_downloads.py")
+    listed = (toy.figures / "data" / "downloads.csv").read_text()
+    coast.write_bytes(content) if content else coast.unlink()
+    if unlisted:
+        (toy.raw / "hrl" / "1.zip").write_bytes(b"an order")
+    toy.processed.mkdir(exist_ok=True)
+    (toy.processed / "catalog.json").write_text("{}")
+    monkeypatch.setattr(publish, "PROCESSED", toy.processed)
+    monkeypatch.setattr(sync_docs, "run", lambda check: 0)
+    monkeypatch.setattr(translation, "check", lambda: 0)
+    monkeypatch.setattr(publish, "maps_are_right", lambda: True)
+    # The next thing that it looks at, so that the test ends there.
+    monkeypatch.setattr(publish.data_version, "problems", lambda folder: ["it went on"])
+    monkeypatch.setitem(sys.modules, "list_downloads", more.load("list_downloads.py"))      # with the toy's folders
+    assert publish.assemble(150) == 3
+    said = capsys.readouterr().out
+    assert ("it went on" in said) == goes_on
+    assert ("--replace zones" in said and "refusing to assemble dist/ while the list names" in said) != goes_on
+    assert ("data/raw/hrl/1.zip" in said) == unlisted
+    assert (toy.figures / "data" / "downloads.csv").read_text() == listed
+
+
+# ---------------------------------------------------------------------------
 # The pages alone (issue #110)
 # ---------------------------------------------------------------------------
 
@@ -1355,6 +1431,7 @@ def _pages_alone(tmp_path, monkeypatch, online, suite=lambda without_maps: 0, un
     monkeypatch.setattr(publish, "viewer_files", lambda: ["index.html"])
     monkeypatch.setattr(publish, "broken_page_links", lambda folder: [])
     monkeypatch.setattr(publish, "maps_are_right", lambda: pytest.fail("there are no maps to look at"))
+    monkeypatch.setattr(publish, "sources_are_listed", lambda: pytest.fail("there are no downloads to look at"))
     monkeypatch.setattr(publish.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
     monkeypatch.setattr(publish.data_version, "problems", lambda folder: list(unnamed))
     monkeypatch.setattr(upload_r2, "online_text", online)

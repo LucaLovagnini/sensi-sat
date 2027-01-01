@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import io
+import shutil
 import zipfile
 
 import pytest
 from toy import make as plan
+from toy import more
 
 from sensisat.datasets import ghsl
 
@@ -72,6 +74,24 @@ def test_an_interrupted_unpacking_leaves_no_half_file_behind(toy, monkeypatch):
         dst.write(src.read(100))
         raise KeyboardInterrupt
     with monkeypatch.context() as during, pytest.raises(KeyboardInterrupt):
-        during.setattr(ghsl.shutil, "copyfileobj", stopped)
+        during.setattr(shutil, "copyfileobj", stopped)
         ghsl.load(1975, plan.BOXES["Gran Canaria"])
     assert ghsl.load(1975, plan.BOXES["Gran Canaria"])[0].sum() == 400
+
+
+def test_a_newer_archive_put_in_the_place_of_the_old_one_is_used(toy):
+    box = plan.BOXES["Gran Canaria"]
+    assert ghsl.load(1975, box)[0].sum() == 400
+    [old] = (toy.raw / "ghsl").glob("*E1975*R7_C17.zip")
+    [newer] = [body for url, body in toy.server.files.items() if "E1990" in url and "R7_C17" in url]
+    old.write_bytes(more.renamed(newer, "E1990", "E1975"))
+    assert ghsl.load(1975, box)[0].sum() == 4 * plan.GHSL_VALUE[1990]
+
+
+def test_without_the_archive_the_map_on_disk_is_used_and_kept(toy):
+    box = plan.BOXES["Gran Canaria"]
+    ghsl.load(1975, box)
+    for archive in (toy.raw / "ghsl").glob("*.zip"):
+        archive.unlink()
+    toy.server.down = True
+    assert ghsl.load(1975, box)[0].sum() == 400

@@ -120,11 +120,11 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 | `viewer/watch.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `README.md` | every token | 1 declared tokens |
 | `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |
-| `docs/**/*.md` and `CLAUDE.md` | the section | 92 sections carrying figures, 107 declarations |
+| `docs/**/*.md` and `CLAUDE.md` | the section | 93 sections carrying figures, 109 declarations |
 | generated regions, all prose | `cog` from `facts.py` | 131 |
 | `sensisat/provenance.HISTORICAL` | the registry | 105 entries |
 | `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |
-| `docs/figures/data/` | a script that names the file, or the manifest | 60 files, 13 in the manifest |
+| `docs/figures/data/` | a script that names the file, or the manifest | 65 files, 13 in the manifest |
 <!--[[[end]]]-->
 
 Token-level everywhere would have been about 1,400 registry entries and would have
@@ -234,7 +234,10 @@ the **set of figures**: tokens per surface, each section's figures, every genera
 region's code and output, the fact each of the map's texts uses and what it prints, the
 registry, the declarations, the live values.
 Rewording prose leaves it valid; one changed figure, declaration or registry key
-expires it (tested). `--check` says what moved. `publish.py` refuses to assemble
+expires it (tested). The record also says if everything was read or only what had changed
+since the review before, and if it was a person or an automated session (issue #76); both are
+outside the hash. `--attest` asks for them, and `--check` prints them, or "not recorded" for a
+review from before 2027-01-01. `--check` says what moved. `publish.py` refuses to assemble
 `dist/` while it is stale; `.githooks/pre-push` refuses to push. The procedure is
 `.claude/skills/verify-figures/SKILL.md`.
 
@@ -242,6 +245,12 @@ The first review, in the implementing session, found exactly the kind of error t
 gate cannot see: `facts.dated_share()` is a share of footprint **area**, and the
 page sentence read it as a share of the 474,292 **buildings** (the count-based
 figure is 98.92 %). The sentence was reworded.
+
+**No full reading by a person is on record** (checked 2027-01-01, all the versions of the file).
+The review on the day the repository became public, 2026-09-21, was attested for the owner, and on
+the owner's instruction, by the session that had done the work, and its text says that the judgements are the
+session's. The reviews in the owner's name, of 2026-10-06 to 2026-10-08, say that only the changes were
+read. The last review that says it read the whole list is of 2026-12-02, by an automated session.
 
 ## 6. What the enforcement really enforces
 <!-- figures: .githooks/pre-push; scripts/publish.py @ 2026-09-21 -->

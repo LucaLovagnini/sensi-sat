@@ -129,8 +129,8 @@ discontinuity rather than blending across it.
 ### Why greenhouses are removed from three layers and given one of their own
 
 Radar sees a plastic greenhouse roof much the way it sees a building roof. When we
-measured it in M0, WSF Tracker classified **72 %** of Gran Canaria's greenhouse parcels
-as built-up, and Copernicus's Imperviousness reported **43.7 % mean sealing** inside
+measured it in M0, WSF Tracker classified **72 %** of the ground of Gran Canaria's greenhouse
+parcels as built-up, and Copernicus's Imperviousness reported **43.7 % mean sealing** inside
 them. Leaving that in would put roughly 17 km² of tomatoes into one island's urban total.
 
 But simply deleting it would throw away real ground cover, and for a conservation
@@ -303,10 +303,12 @@ Read the producer's README again for the encoding. Compare the two before you ch
 `python scripts/analysis_28_tracker_2607.py --releases World_WSF_2607 World_WSF_YYMM` needs no
 build of the new one, and also measures the join of 2015/2016 on it. Its tables go to
 `data/interim/`, which is not in git: copy the numbers that decide into this section. Then change
-`RELEASE` and the checksums, give the changed files a new name (`LayerSpec.mosaic_name`, and
+`RELEASE` and the checksums, run `python scripts/list_downloads.py`, which adds the release to the
+list of the source files (a test asks for it, §6), give the changed files a new name (`LayerSpec.mosaic_name`, and
 `KEPT` in `scripts/prune_r2.py`), and build everything. Last, run analysis 28 with `--seam`: it
 writes the join of the release now in use into `docs/figures/data`, where `scripts/verify_m2.py`
-looks for it.
+looks for it. Without options it then refuses, because it would write over the tables of release
+2607, which this section cites.
 
 ## 4. The checks that run on every build
 <!-- figures: sensisat/qa.py @ 2026-09-19 -->
@@ -413,6 +415,35 @@ Spanish Catastro. That is the one slow step, it is cached, and only the building
 files are unpacked — the building-part files are three times the size and nothing
 uses them.
 
+### A newer archive in the place of an old one
+<!-- figures: measured:the time to compare the largest crop map, 2027-01-01; sensisat/archives.py; tests/test_archives.py @ 2027-01-01 -->
+
+Most sources come as an archive (a zip file) that is unpacked once. Put a newer one in its place, and
+what lies unpacked is still the old one. So the build does not trust a file because it is there
+(issue #127). Every zip file holds a list of what is in it, with the length and a checksum of each
+file, and the unpacked files are compared with that list each time they are read:
+
+| source | unpacked by | when a file is not the one in the archive |
+|---|---|---|
+| crop map, protected areas, GHSL | the build | it is unpacked again, and the build says so |
+| cadastre | the build | the same; the next section has its other rules |
+| Copernicus, CORINE, HISDAC-ES | a person, because of a login or of the compression | the build or the analysis stops and names the file |
+
+There is no record of what was unpacked when, so nothing has to be done for a `data/raw/` from before
+this check: its folders are compared like any other, and nothing is downloaded again. An unpacking
+that was interrupted is found in the same way. It takes 0.1 s for the largest crop map.
+
+**Without the archive, what is unpacked is used as it is**, and there is nothing to compare it with. For
+the crop map, the protected areas and GHSL the build says so, and does not download: the producer can
+have another map under the same address by now, and it would take the place of the only copy of ours. To
+get the map of today, move what is unpacked away too; the message about a damaged archive says the same. Only the cadastre differs: a missing archive is
+downloaded again, as the next section says, and its buildings replace those on disk.
+
+The build never deletes an archive. An older survey with another name stays in its folder and is not
+read: the map is the one named in the archive. If the archive is gone and the folder holds two surveys, the
+build stops and names them. It also stops when a Copernicus order holds two revisions of one map (R01 and
+R02 in their names). Parts of a shapefile (a map in several files of one name) that the new archive does not have are deleted.
+
 ### A municipality that is missing stops the build
 <!-- figures: measured:Gran Canaria's building layer without its largest municipality, for issue #70; sensisat/datasets/cadastre.py; tests/test_cadastre.py @ 2026-12-26 -->
 
@@ -450,6 +481,40 @@ The first form is refused while any municipality is gone, or has lost more than 
 buildings or of those with a year: each of those has to be named, so that accepting a new
 reading cannot accept a missing town with it. Then set the new reading date and a new file name for the layer in
 `sensisat/layers.py` (the command says which fields), build, and commit all of it with the reason.
+
+### The list of the source files
+
+The downloads are not in git, and some of them cannot be downloaded again. So
+`docs/figures/data/downloads.csv` says which files the maps were made from: source, size, SHA-256
+(a fingerprint of the content), date, address, and whether that address still gives the same file
+later. The code does not read it: it goes on with its own record, `data/raw/manifest.json`.
+
+```bash
+python scripts/list_downloads.py                       # after a download: adds the new files
+python scripts/list_downloads.py --replace catastro    # after a new edition of a source took the place of the old
+python scripts/list_downloads.py --check               # only compares
+```
+
+The list is a record: it grows, and a line changes only on purpose. A listed file that is not on
+your computer stays in it. One that is there with another content stops the script, and nothing is
+written: put the right file back, or, if the maps are now made from a new edition, name its folder after
+`--replace`. Only the lines of changed files are written again, but for the cadastre all of them, because its
+reading has one date. To take a line out, delete it in the file. A release that is only kept beside the one in use, to
+compare them, does no harm, listed or not.
+
+It adds what the code's record does not have: the Copernicus orders, CORINE, and the roads and
+outlines of OpenStreetMap. Their date is the one of the file on disk.
+
+Two checks keep the list true. `scripts/publish.py` compares every listed file that is on the
+computer before it assembles the data. It refuses if one has another content, and says what to run; a
+file that is not listed is only mentioned. `--pages` does not compare, because it needs no downloads. The
+tests do not either: OpenStreetMap and the cadastre change, so somebody who downloads them today gets
+other files, and that is no fault of the code. What the tests ask, also on GitHub, is that everything
+that the code says the build reads is listed: each municipality of the cadastre and its reading date, the
+release of WSF Tracker, the crop maps, GHSL, the Copernicus orders, the outlines.
+
+The sample of the accuracy assessment, `data/processed/m3_30m/`, is in git since 2027-01-01, where
+the scripts read it. A test compares its places with those of the judgements.
 
 ---
 

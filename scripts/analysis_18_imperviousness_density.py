@@ -19,7 +19,7 @@ Outputs: docs/figures/data/m0_imd_2024.csv
     python scripts/analysis_18_imperviousness_density.py
 """
 from __future__ import annotations
-import glob, warnings
+import warnings
 import geopandas as gpd, numpy as np, pandas as pd, rasterio
 from rasterio.features import geometry_mask, rasterize
 from rasterio.merge import merge
@@ -30,10 +30,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sensisat import zones
+from sensisat import archives, zones
 from sensisat.config import FIGURES, ISLAND_BBOX, RAW
-from sensisat.datasets import ghsl, wsf, wsf_tracker as wt
-from sensisat.evaluate import MINCOY
+from sensisat.datasets import copernicus, ghsl, wsf, wsf_tracker as wt
+from sensisat.datasets.crops import fetch_island
+from sensisat.evaluate import HISDAC, HISDAC_ARCHIVE, MINCOY
 from sensisat.raster import area_km2, resample_to
 from sensisat.stats import zone_masks
 
@@ -48,6 +49,8 @@ def mosaic(pattern):
     return arr[0], tr, crs
 
 def main():
+    for order in ("110281", "110282"): copernicus.check_order(order)
+    archives.check(HISDAC_ARCHIVE, HISDAC)
     imd, tr, crs = mosaic("*IMD_S2024_R10m*.tif")
     cl, tcl, ccl = mosaic("*IMDCL_S2024_R10m*.tif")
     valid = imd <= 100
@@ -79,7 +82,7 @@ def main():
     imd_t = np.zeros(trk.shape, "float32")
     reproject(np.where(valid, imd, 0).astype("float32"), imd_t, src_transform=tr, src_crs=crs,
               dst_transform=tt, dst_crs=tc, resampling=Resampling.average, src_nodata=None, dst_nodata=None)
-    crops = gpd.read_file(glob.glob(str(RAW / "mapa_cultivos" / "gc" / "**" / "*.shp"), recursive=True)[0])
+    crops = gpd.read_file(fetch_island("gc"))
     gh = rasterize(((g, 1) for g in crops[crops["TECNICA_NA"] == "Invernadero"].to_crs(tc).geometry),
                    out_shape=trk.shape, transform=tt, fill=0, dtype="uint8").astype(bool) & mt
     gh_area = area_km2(gh, tt)

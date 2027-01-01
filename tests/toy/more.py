@@ -241,6 +241,12 @@ def zipped(files: dict[str, str]) -> bytes:
     return out.getvalue()
 
 
+def renamed(archive: bytes, old: str, new: str) -> bytes:
+    """The same archive, with another name in the names of its files."""
+    with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+        return plan._zip({name.replace(old, new): zf.read(name) for name in zf.namelist()})
+
+
 def replace_register(toy, towns: dict[str, list[plan.Building]]) -> None:
     """Other buildings in the property register, by the number of the municipality."""
     for url in [u for u in toy.server.files if "A.ES.SDGC.BU." in u]:
