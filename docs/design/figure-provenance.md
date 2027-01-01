@@ -247,8 +247,8 @@ page sentence read it as a share of the 474,292 **buildings** (the count-based
 figure is 98.92 %). The sentence was reworded.
 
 **No full reading by a person is on record** (checked 2027-01-01, all the versions of the file).
-The review on the day the repository became public, 2026-09-21, was attested for the owner, on his
-instruction, by the session that had done the work, and its text says that the judgements are the
+The review on the day the repository became public, 2026-09-21, was attested for the owner, and on
+the owner's instruction, by the session that had done the work, and its text says that the judgements are the
 session's. The reviews in the owner's name, of 2026-10-06 to 2026-10-08, say that only the changes were
 read. The last review that says it read the whole list is of 2026-12-02, by an automated session.
 
