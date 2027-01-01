@@ -3632,6 +3632,7 @@
      "2",
      "26",
      "3",
+     "360",
      "4",
      "5",
      "6"
@@ -4128,12 +4129,12 @@
    "viewer/watch.js": []
   }
  },
- "fingerprint": "c55c8adc6f5883706317facf9551a10ac37ca213dc79712ad9375389f9af620e",
+ "fingerprint": "841d629993860d455aaeb6dfb08103f91fb2bacbf7302a8f4126c7a32107073d",
  "judgements": {
-  "declarations_plausible": "docs/data-evaluation.md section 13: one figure added, 30.9 %, the land beside a building that the published layer settlement-era-b marks, next to WSF Tracker's own 31.7 %; compared with docs/figures/data/datasets_page_claims.csv, and measured twice, by analysis 29 and by a separate short script. All the other results of analysis 29 came out the same.",
+  "declarations_plausible": "docs/viewer.md section 11, the link to a view: the new tokens are no measurements. 360 is the degrees of one round of the globe, and 38, 038 and 25 are the numbers of the signs & and % in links that another program wrote, compared with the pattern in viewer/link.js.",
   "generated_from_right_fact": "No generated figure changed since the last review.",
   "registry_holds_no_live_claim": "Unchanged: no entry added, removed or reworded."
  },
  "reviewed": "2027-01-01",
- "reviewer": "Claude Opus 5.6 (session lead, who wrote this change; a second session that did not write it checked it; the owner has not read it yet)"
+ "reviewer": "Claude Opus 5.6 (session lead; not the author of the change; read every item that differs from the last review; the owner has not read it yet)"
 }

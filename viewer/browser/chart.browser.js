@@ -481,6 +481,22 @@ test('a mouse that moves over the chart does not take it from a finger', () => o
   assert.equal(await chosen(page), 1950, 'the finger was let go');
 }));
 
+test('a mouse button that goes up does not take the chart from the finger that came after it', () => openMap(TOUCH_LAPTOP, async (page) => {
+  const [first, from, to, end] = [await onChart(page, 2010), await onChart(page, 1990), await onChart(page, 1970), await onChart(page, 1950)];
+  for (const over of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    await tellPointer(page, 'mouse', [['pointerdown', first]]);
+    assert.equal(await chosen(page), 2010);
+    await tellPointer(page, 'touch', [['pointerdown', from], ['pointermove', to]]);
+    assert.equal(await chosen(page), 1970);
+    await tellPointer(page, 'mouse', [[over, first, 0]]);
+    await tellPointer(page, 'touch', [['pointermove', end]]);
+    assert.equal(await chosen(page), 1950, `${over}: the finger was let go`);
+    // And its own end is heard.
+    await tellPointer(page, 'touch', [[over, end, 0], ['pointermove', first]]);
+    assert.equal(await chosen(page), 1950, `${over}: the finger still holds it`);
+  }
+}));
+
 test('a pen that goes up beside the chart does not leave it held', () => openMap(DESKTOP, async (page) => {
   const from = await onChart(page, 1990), to = await onChart(page, 1960), over = await onChart(page, 2010);
   if (ENGINE === 'chromium') {

@@ -38,7 +38,10 @@ export const TAB = ENGINE === 'webkit' ? 'Alt+Tab' : 'Tab';
 
 /** Which of these elements are not wholly on screen, as the page stands: nothing scrolls. */
 export const hidden = (page, selectors) => page.evaluate(([all, screen]) => all.filter((selector) => {
-  const element = document.querySelector(selector), box = element.getBoundingClientRect();
+  const element = document.querySelector(selector), words = document.createRange();
+  words.selectNodeContents(element);
+  // A link in a sentence has empty room around its words, to be touched, and that can be cut.
+  const box = (getComputedStyle(element).display === 'inline' ? words : element).getBoundingClientRect();
   const panel = document.querySelector('#panel').getBoundingClientRect();
   const inside = box.width > 0 && box.height > 0
     // Half a pixel, because a panel scrolls by whole ones.

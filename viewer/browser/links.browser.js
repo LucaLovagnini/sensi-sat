@@ -141,6 +141,217 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
   }));
 }
 
+test('an answer about the link that comes late says nothing about the view that is there by then', () => openMap(DESKTOP, async (page) => {
+  const {link} = textsOf('en'), said = page.locator('#copy-note');
+  for (const answer of ['yes', 'no']) {
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: () =>
+        new Promise((yes, no) => { window.answer = {yes, no: () => no(new DOMException('no', 'NotAllowedError'))}; })}});
+    });
+    for (const moved of [false, true]) {
+      await slideTo(page, 1950);
+      await page.click('#copy-link');
+      if (moved) await slideTo(page, 1960);
+      await page.evaluate((how) => window.answer[how](), answer);
+      await page.waitForTimeout(100);
+      assert.equal(await said.innerText(), moved ? '' : answer === 'yes' ? link.copied : link.refused, `${answer}, ${moved}`);
+      assert.equal(await page.locator('#copied-link').isVisible(), !moved && answer === 'no');
+      await slideTo(page, 1970);
+    }
+  }
+}));
+
+test('a link copied just after a move has the number of the new place beside it', () => openMap(DESKTOP, async (page) => {
+  const {where} = textsOf('en');
+  await clipboard(page, 'says yes');
+  await moveTo(page, TENERIFE, 0.05, 'near');
+  const before = await page.locator('#readout').innerText();
+  assert.ok(before.includes(where.inView));
+  // At once: the count of the new place has not even begun.
+  const beside = await page.evaluate(() => new Promise((done) => {
+    const {map} = window.sensisat;
+    map.once('moveend', () => { document.querySelector('#copy-link').click(); done(document.querySelector('#readout').innerText); });
+    map.getView().setCenter([-15.6, 28]);
+  }));
+  assert.ok(beside.includes('Gran Canaria') && !beside.includes(where.inView), `beside the link stands "${beside}"`);
+  assert.match(await page.evaluate(() => window.copied), /&lat=28\.0+&lon=-15\.60*&/);
+  // And then the count, as after any move.
+  await page.waitForFunction((words) => document.querySelector('#readout').innerText.includes(words), where.inView);
+  // The same place in a larger window is more ground.
+  await page.evaluate(() => new Promise((done) => { window.resized = new Promise((go) => {
+    window.sensisat.map.once('change:size', () => { document.querySelector('#copy-link').click(); go(document.querySelector('#readout').innerText); });
+  }); done(); }));
+  await page.setViewportSize({width: 1500, height: 900});
+  const larger = await page.evaluate(() => window.resized);
+  assert.ok(larger.includes('Gran Canaria') && !larger.includes(where.inView), `beside the link stands "${larger}"`);
+}));
+
+for (const [name, move, wanted] of [
+  // What OpenLayers does after a flick, and with its own button.
+  ['gliding', () => window.sensisat.map.getView().animate({center: [-15.6, 28], duration: 600}), {lat: 28, lon: -15.6}],
+  ['zooming in', () => document.querySelector('.ol-zoom-in').click(), {lat: 28.3, lon: -16.5}],
+]) {
+  test(`a link copied while the map is ${name} is of the place where it comes to rest, as are the map and the number`, () => openMap(DESKTOP, async (page) => {
+    const {link, where} = textsOf('en');
+    await clipboard(page, 'says yes');
+    await moveTo(page, TENERIFE, 0.05, 'near');
+    const zoom = await page.evaluate(() => window.sensisat.map.getView().getZoom());
+    await page.evaluate(move);
+    await page.waitForTimeout(100);
+    const now = () => page.evaluate(() => {
+      const view = window.sensisat.map.getView();
+      return {animating: view.getAnimating(), centre: view.getCenter().map((v) => v.toFixed(5)), zoom: view.getZoom().toFixed(2), readout: document.querySelector('#readout').innerText};
+    });
+    assert.equal((await now()).animating, true, 'it has come to rest already, so this test sees nothing');
+    const pressed = await page.evaluate(() => { document.querySelector('#copy-link').click(); return document.querySelector('#readout').innerText; });
+    assert.ok(!pressed.includes(where.inView), `beside the link stands "${pressed}"`);
+    const at = await now(), copied = new URLSearchParams(new URL(await page.evaluate(() => window.copied)).hash.slice(1));
+    assert.equal(at.animating, false);
+    for (const [part, value] of Object.entries(wanted)) assert.ok(Math.abs(copied.get(part) - value) < 1e-3, `${part} is ${copied.get(part)}, and not ${value}`);
+    assert.ok(Math.abs(copied.get('zoom') - (name === 'gliding' ? zoom : zoom + 1)) < 0.02, `zoom ${copied.get('zoom')}, from ${zoom}`);
+    // A second later the map is where it was, the answer still stands, and the address is the link.
+    await page.waitForFunction((words) => document.querySelector('#readout').innerText.includes(words), where.inView);
+    await page.waitForTimeout(1000);
+    const later = await now();
+    assert.deepEqual([later.centre, later.zoom], [at.centre, at.zoom]);
+    assert.equal(await page.locator('#copy-note').innerText(), link.copied);
+    assert.equal(await addressOf(page), new URL(await page.evaluate(() => window.copied)).hash);
+  }));
+}
+
+for (const [name, turn] of [['the wheel', (page) => page.mouse.wheel(0, -240)], ['a double click', (page, at) => page.mouse.dblclick(...at)]]) {
+  test(`a link copied while the map zooms around the pointer, with ${name}, is of the place where it would have ended`, () => openMap(DESKTOP, async (page) => {
+    const {link} = textsOf('en');
+    await clipboard(page, 'says yes');
+    const box = await page.locator('#map').boundingBox(), at = [box.x + box.width * 0.85, box.y + box.height * 0.2];
+    const place = () => page.evaluate(() => {
+      const view = window.sensisat.map.getView();
+      return [...view.getCenter(), view.getZoom()];
+    });
+    const start = async () => {
+      await moveTo(page, TENERIFE, 0.05, 'near');
+      const from = await place();
+      await page.mouse.move(...at);
+      await turn(page, at);
+      return from;
+    };
+    // Left to itself.
+    const from = await start();
+    await page.waitForFunction((zoom) => window.sensisat.map.getView().getZoom() > zoom, from[2]);
+    await page.waitForFunction(() => !window.sensisat.map.getView().getAnimating());
+    await page.waitForTimeout(400);
+    const end = await place();
+    assert.ok(Math.abs(end[0] - from[0]) > 0.002 && Math.abs(end[1] - from[1]) > 0.002, 'it zoomed around the middle, so this test sees nothing');
+    // And cut short, on the way, with nothing left of the first time.
+    await page.reload();
+    await settled(page, 'buildings-dated', 'near');
+    await clipboard(page, 'says yes');
+    const again = await start();
+    await page.waitForFunction((zoom) => {
+      const view = window.sensisat.map.getView();
+      if (!view.getAnimating() || view.getZoom() < zoom + 0.05) return false;
+      window.left = Math.abs(view.getState().nextResolution / view.getResolution() - 1);
+      document.querySelector('#copy-link').click();
+      return true;
+    }, again[2]);
+    assert.ok(await page.evaluate(() => window.left) > 0.01, 'it had ended already, so this test sees nothing');
+    const now = await place(), copied = new URLSearchParams(new URL(await page.evaluate(() => window.copied)).hash.slice(1));
+    // Less than a pixel of the screen apart, which has 0.00003 degrees.
+    for (const [i, part] of ['lon', 'lat'].entries()) {
+      assert.ok(Math.abs(now[i] - end[i]) < 3e-5, `${part}: the map is at ${now[i]}, and would have ended at ${end[i]}`);
+      assert.ok(Math.abs(copied.get(part) - end[i]) < 3e-5, `${part}: the link is of ${copied.get(part)}, and the map would have ended at ${end[i]}`);
+    }
+    assert.ok(Math.abs(now[2] - end[2]) < 0.01 && Math.abs(copied.get('zoom') - end[2]) < 0.01, `zoom ${now[2]}, and not ${end[2]}`);
+    await page.waitForTimeout(1000);
+    assert.deepEqual(await place(), now, 'the map moved on');
+    assert.equal(await page.locator('#copy-note').innerText(), link.copied);
+  }));
+}
+
+test('a link copied in the very moment of a zoom has nothing of the zoom before it', () => openMap(DESKTOP, async (page) => {
+  await clipboard(page, 'says yes');
+  await moveTo(page, TENERIFE, 0.05, 'near');
+  const box = await page.locator('#map').boundingBox();
+  const place = () => page.evaluate(() => {
+    const view = window.sensisat.map.getView();
+    return [...view.getCenter(), view.getZoom()];
+  });
+  // At a corner, where the middle of the map moves.
+  const [lon, , zoom] = await place();
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.2);
+  // The button zooms around the middle, which stays. Both presses right after the last frame of the
+  // first zoom: every frame at rest, such as that of a late square of the map, would help.
+  await page.evaluate(() => {
+    const {map} = window.sensisat, view = map.getView();
+    window.pressed = new Promise((done) => {
+      map.once('moveend', () => map.once('postrender', () => Promise.resolve().then(() => {
+        const rest = [...view.getCenter(), view.getZoom()];
+        document.querySelector('.ol-zoom-in').click();
+        document.querySelector('#copy-link').click();
+        done(rest);
+      })));
+    });
+  });
+  await page.mouse.wheel(0, -240);
+  const rest = await page.evaluate(() => window.pressed);
+  assert.ok(Math.abs(rest[0] - lon) > 0.002 && rest[2] > zoom, 'it zoomed around the middle, so this test sees nothing');
+  const now = await place(), copied = new URLSearchParams(new URL(await page.evaluate(() => window.copied)).hash.slice(1));
+  for (const [i, part] of ['lon', 'lat'].entries()) {
+    assert.ok(Math.abs(now[i] - rest[i]) < 1e-9, `${part}: the map went from ${rest[i]} to ${now[i]}`);
+    assert.ok(Math.abs(copied.get(part) - rest[i]) < 3e-5, `${part}: the link is of ${copied.get(part)}, and the map was at ${rest[i]}`);
+  }
+  assert.ok(Math.abs(now[2] - rest[2] - 1) < 0.01, `zoom ${now[2]}, from ${rest[2]}`);
+}));
+
+test('a link copied just after a zoom on a trackpad is said to be copied, and goes on being so', () => openMap(DESKTOP, async (page) => {
+  const {link} = textsOf('en');
+  await clipboard(page, 'says yes');
+  await moveTo(page, TENERIFE, 0.05, 'near');
+  const box = await page.locator('#map').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.3);
+  // Small steps are a trackpad's. OpenLayers takes the map as held until 0.4 s after the last one.
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, -3);
+  await page.waitForFunction(() => window.sensisat.map.getView().getInteracting());
+  await page.evaluate(() => document.querySelector('#copy-link').click());
+  assert.equal(await page.evaluate(() => window.sensisat.map.getView().getInteracting()), true, 'it is not held any more, so this test sees nothing');
+  await page.waitForTimeout(1200);
+  assert.equal(await page.locator('#copy-note').innerText(), link.copied);
+  assert.equal(await addressOf(page), new URL(await page.evaluate(() => window.copied)).hash);
+}));
+
+test('the slider leaves the table of the decades alone, also just after a count', () => openMap(DESKTOP, async (page) => {
+  await page.evaluate(() => {
+    window.written = 0;
+    new MutationObserver(() => { window.written += 1; }).observe(document.querySelector('#growth-decades'), {childList: true});
+  });
+  for (const place of [TENERIFE, [-15.6, 28]]) {
+    await moveTo(page, place, 0.05, 'near');
+    assert.ok(await page.evaluate(() => window.written) > 0, 'the count did not write it, so this test sees nothing');
+    await page.evaluate(() => { window.written = 0; });
+    for (const year of [1960, 1980]) await slideTo(page, year);
+    assert.equal(await page.evaluate(() => window.written), 0);
+  }
+}));
+
+test('a map dragged round the world is the same place on the first round, with its layer, its number and a link that opens', () => openMap(DESKTOP, async (page) => {
+  await moveTo(page, [-15.6, 28], 0.2, 'near');
+  const seen = await viewOf(page), written = await addressOf(page);
+  // Every address on the way too: whoever takes it from the bar can take it at any moment.
+  await page.evaluate(() => {
+    const replace = history.replaceState;
+    window.addresses = [];
+    history.replaceState = function (...what) { window.addresses.push(what[2]); return replace.apply(this, what); };
+  });
+  for (const rounds of [-5, 1]) {
+    await moveTo(page, [-15.7 + 360 * rounds, 28], 0.2, 'near');
+    await moveTo(page, [-15.6 + 360 * rounds, 28], 0.2, 'near');
+    assert.deepEqual(await viewOf(page), seen, `${rounds} times round`);
+    assert.equal(await addressOf(page), written);
+  }
+  const addresses = await page.evaluate(() => window.addresses);
+  assert.ok(addresses.length >= 2 && addresses.every((address) => /&lon=-15\.[67]/.test(address)), addresses.join('  '));
+}));
+
 test('another layer is shown where the map is, and a link without a place shows all the islands', () => openMap({...DESKTOP, expected: CANVASES}, async (page) => {
   const opened = await viewOf(page);
   await chooseLayer(page, 'density-current');

@@ -468,7 +468,12 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await paintedAgain(page);
       await lacks();
       files.now = 'fail';
-      await open('density-trend&year=1990');
+      // The same view in other words: with the same ones the browser would say nothing of it.
+      const {asked} = files;
+      await open('density-trend&year=1990&basemap=light');
+      await page.waitForFunction(() => document.querySelector('#status').textContent);
+      for (let i = 0; i < 40 && files.asked === asked; i++) await page.waitForTimeout(50);
+      assert.ok(files.asked > asked, 'the link did not read the layer again');
       await says(page, problems.part);
       await paintedAgain(page);
       await open('density-trend&year=2000');
@@ -523,7 +528,9 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       await moveTo(page, [-14.8, 29.2], 0.05);
       await page.selectOption('#layer', 'covered-agriculture');
       await drawn(page, 'covered-agriculture');
-      await follows([-15.6, 28]);
+      // Not where the map was before the sea: on a slow machine it has not drawn the sea by now, and
+      // then going back is no move.
+      await follows(TENERIFE);
       await page.evaluate(() => { window.broken = false; });
       await press(page, screen);
       await drawn(page, 'covered-agriculture');
@@ -607,6 +614,28 @@ for (const [name, screen] of both({'a phone': PHONE, 'a desktop': DESKTOP})) {
       files.now = 'pass';
       await setYear(page, 9);
       await paintedAgain(page);
+    }));
+
+  test(`${name}: a link to the layer that is still on its way does not say that it tries again`, () =>
+    visit(screen, only('covered-agriculture'), 'hold', async (page, files, {problems}) => {
+      await drawn(page, 'buildings-dated');
+      const open = (basemap) => page.evaluate((to) => { location.hash = to; }, `#layer=covered-agriculture&basemap=${basemap}`);
+      await open('light');
+      await page.waitForFunction(() => window.sensisat.state.layer === 'covered-agriculture');
+      const {asked} = files;
+      await listen(page);
+      await open('pnoa');
+      await until(page, 'the link did not read the layer again', () => files.asked > asked);
+      assert.deepEqual(await heard(page), []);
+      // Once something is said, it is a new try.
+      await page.clock.fastForward(16_000);
+      await says(page, problems.slow);
+      await open('light');
+      await says(page, problems.again);
+      files.now = 'pass';
+      await files.release();
+      await drawn(page, 'covered-agriculture');
+      await says(page, null);
     }));
 
   test(`${name}: a link to a layer that never came reads it from the start`, () =>
@@ -773,6 +802,52 @@ test('pieces that are never answered: trying again draws the map, and leaves no 
   await says(page, null);
   assert.equal(openRequests(), 0);
 }));
+
+test('trying again stops what is being read without an error, and a real one is still reported', async () => {
+  // What the page reads is stopped at the two moments in which geotiff.js does not listen yet: while an
+  // older request of the same read has not ended, and before the turn of the other reads.
+  const read = (page, moment) => page.evaluate(async (when) => {
+    const {source} = window.sensisat.layer.getSource().sourceImagery_[0][0], real = window.fetch;
+    const pause = (ms) => new Promise((go) => { setTimeout(go, ms); });
+    const blocks = (...all) => source.fetch(all.map((n) => ({offset: n * source.blockSize, length: 10}))).then(() => 'read', () => 'failed');
+    const press = () => document.querySelector('#map-message button').click();
+    source.blockCache.clear();
+    let pressed = false;
+    window.fetch = (...request) => {
+      // By its place in the file: the count of the view can read too, at any moment.
+      const block = Number(/^bytes=(\d+)/.exec(request[1]?.headers?.Range)?.[1]) / source.blockSize;
+      if (when === 'before their turn') {
+        if (block === 0 && !pressed) { pressed = true; press(); }
+        return real(...request);
+      }
+      if (block === 2 && when === 'a real error') return Promise.reject(new TypeError('made up'));
+      return block === 0 ? real(...request).catch(async (error) => { await pause(100); throw error; }) : real(...request);
+    };
+    const reads = when === 'before their turn' ? [blocks(0), blocks(2), blocks(4)] : [blocks(0)];
+    if (when !== 'before their turn') { await pause(50); reads.push(blocks(0, 2)); await pause(50); press(); }
+    const ends = await Promise.all(reads);
+    window.fetch = real;
+    await pause(200);
+    return ends;
+  }, moment);
+  const visitAt = (moment) => visit(DESKTOP, RASTER, 'pass', async (page, files, {problems}) => {
+    await drawn(page, 'buildings-dated');
+    await says(page, null);
+    await page.waitForFunction(() => !window.sensisat.map.getLoadingOrNotReady());
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.sensisat.layer.getSource().dispatchEvent({type: 'tileloaderror', tile: {getError: () => null}}));
+    await says(page, problems.part);
+    files.now = 'hold';
+    assert.ok((await read(page, moment)).every((end) => end === 'failed'), 'nothing was stopped, so this test sees nothing');
+    files.now = 'pass';
+    await press(page, DESKTOP);
+    await drawn(page, 'buildings-dated');
+    await says(page, null);
+  });
+  await visitAt('an older one goes on');
+  await visitAt('before their turn');
+  await assert.rejects(visitAt('a real error'), /uncaught: made up/);
+});
 
 test('a count that is no longer needed is stopped, even if the layer changes at that very moment', () => visitCached(async (page) => {
   await drawn(page, 'buildings-dated');
@@ -1588,7 +1663,16 @@ test('a server that is down is asked twice for each square, and once more at eac
     await settled(page);
     await page.waitForTimeout(700);                        // time for what must not come
     for (const all of bySquare(ign.asked).values()) assert.equal(all.length, 2, `asked ${all.length} times: ${all[0]}`);
-    let seen;
+    // Every square of the level on the map that the screen touches, worked out here and not asked of the map.
+    const level = Number(inGrid(ign.asked.at(-1)).split(',')[0]);
+    const onScreen = await page.evaluate(([z, wide]) => {
+      const {map} = window.sensisat, [west, south, east, north] = map.getView().calculateExtent(map.getSize()), names = [];
+      for (let row = Math.floor((90 - north) / wide); row < (90 - south) / wide; row++) {
+        for (let column = Math.floor((west + 180) / wide); column < (east + 180) / wide; column++) names.push([z, row, column].join());
+      }
+      return names.sort();
+    }, [level, 180 / 2 ** level]);
+    assert.ok(onScreen.length > 10, `only ${onScreen.length} squares on the screen`);
     await listen(page);
     for (let press = 1; press <= 3; press++) {
       const before = ign.asked.length;
@@ -1600,8 +1684,7 @@ test('a server that is down is asked twice for each square, and once more at eac
       assert.deepEqual(await heard(page), [problems.again, problems.background]);
       const now = bySquare(ign.asked.slice(before));
       assert.equal(now.size, ign.asked.length - before, 'a square is asked for more than once at one press');
-      assert.ok(now.size > 10 && now.size === (seen ?? now.size), `${now.size} squares asked for, and ${seen} before`);
-      seen = now.size;
+      assert.deepEqual([...new Set(ign.asked.slice(before).map(inGrid))].sort(), onScreen, 'not the squares that are missing on the screen');
     }
     assert.equal(new Set(ign.asked.map(String)).size, ign.asked.length, 'an address that failed is asked for again');
   }));
