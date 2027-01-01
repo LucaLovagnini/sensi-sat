@@ -31,7 +31,8 @@ after(stop);
  */
 const asTheSite = (online, use, expected = [], all = []) => open('/about-the-data.html', {...DESKTOP, expected}, async (page) => {
   const asked = [];
-  await page.route(/^https:\/\/(data\.)?sensisat\.org\//, async (route) => {
+  let ended = false;
+  const answer = async (route) => {
     const {hostname, pathname} = new URL(route.request().url());
     if (pathname.endsWith('.json')) all.push(hostname + pathname);
     const headers = {'Access-Control-Allow-Origin': 'https://sensisat.org', 'Access-Control-Expose-Headers': 'content-range'};
@@ -44,9 +45,12 @@ const asTheSite = (online, use, expected = [], all = []) => open('/about-the-dat
     if (hostname === 'sensisat.org' && pathname.startsWith('/data/')) return route.fulfill({status: 404});
     const response = await route.fetch({url: address() + (hostname === 'data.sensisat.org' ? '/data' : '') + pathname});
     return route.fulfill({response, headers: {...response.headers(), ...headers}});
-  });
+  };
+  // A test can end while a file is on its way: nobody waits for that one any more.
+  await page.route(/^https:\/\/(data\.)?sensisat\.org\//, (route) => answer(route).catch((error) => { if (!ended) throw error; }));
   await page.goto('https://sensisat.org/');
   await use(page, asked);
+  ended = true;
 });
 
 /** The index of the invented site: at the top, and as the copy of a version, with links to the same map files. */
@@ -139,12 +143,23 @@ async function onThisComputer(here, {language = 'en'} = {}, use) {
 test('after a build, which leaves no index.json, the map on this computer shows what was built', () =>
   onThisComputer((top) => catalogueOf({...top, version: '2099-01-01'}), {}, async (page, asked) => {
     assert.equal(await page.locator('#version').innerText(), '2099-01-01');
-    assert.equal(await page.locator('#map-message div').innerText(), '');
+    assert.equal(await page.locator('#map-message div').innerText(), textsOf('en').problems.built);
     assert.deepEqual(asked.filter((path) => path.startsWith('online')), []);
     await page.waitForFunction((all) => window.sensisat.state.scope?.label === all, textsOf('en').where.all(8));
     const year = await page.evaluate(() => window.sensisat.state.year);
     assert.equal(await page.locator('#readout .big').innerText(),
                  `${numberFormat('en')(publishedTotal('buildings-dated', 'extent_by_year', year))} km²`);
+    // The half-years have their names, and not the numbers that the file holds.
+    await page.selectOption('#layer', 'settlement-era-b');
+    await drawn(page, 'settlement-era-b');
+    const labels = Object.values(statistics['settlement-era-b']['Gran Canaria'].properties.epoch_labels);
+    assert.ok((await page.locator('#readout').innerText()).includes(labels.at(-1)), await page.locator('#readout').innerText());
+    assert.ok((await page.locator('#panel').innerText()).includes(`First detected by ${labels.at(-1)}`));
+  }));
+
+test('once publish.py has written index.json, the map on this computer says nothing', () =>
+  onThisComputer((top) => ({'/data/index.json': top}), {}, async (page) => {
+    assert.equal(await page.locator('#map-message div').innerText(), '');
   }));
 
 for (const language of ['en', 'es']) {
@@ -212,6 +227,35 @@ test('the check passes a site with nothing wrong, and waits for a server that st
     rmSync(folder, {recursive: true});
   }
 });
+
+/** The invented site on a computer without data of its own: the published data stands at /online/. */
+async function withoutData(use) {
+  const {copy} = await indexes();
+  const other = http.createServer(async (request, response) => {
+    const here = `http://127.0.0.1:${other.address().port}`;
+    if (request.url.startsWith('/data/')) { response.writeHead(404).end(); return; }
+    if (request.url === `/online${OURS}`) { response.writeHead(200, {'Content-Type': 'application/json'}).end(JSON.stringify(copy)); return; }
+    const {range} = request.headers;
+    const answer = await fetch(address() + request.url.replace('/online/', '/data/'), {headers: range ? {range} : {}});
+    let body = Buffer.from(await answer.arrayBuffer());
+    if (request.url === '/app.bundle.js') body = Buffer.from(String(body).replaceAll('https://data.sensisat.org/', `${here}/online/`));
+    const headers = Object.fromEntries(['content-type', 'content-range', 'accept-ranges', 'content-security-policy']
+      .filter((name) => answer.headers.has(name)).map((name) => [name, answer.headers.get(name)]));
+    response.writeHead(answer.status, headers).end(body);
+  });
+  await new Promise((done) => other.listen(0, '127.0.0.1', done));
+  try {
+    await use(`http://127.0.0.1:${other.address().port}`);
+  } finally {
+    other.closeAllConnections();
+    other.close();
+  }
+}
+
+test('the check passes a computer without data, which shows the published layers and says so', () => withoutData(async (place) => {
+  const said = [];
+  assert.ok(await checkSite(place, {minutes: 0, island: null, say: (line) => said.push(line)}), said.join('\n'));
+}));
 
 test('an address that only leads to another site is not checked in its place', async () => {
   const other = http.createServer((request, response) => response.writeHead(302, {Location: address() + request.url}).end());

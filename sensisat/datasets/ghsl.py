@@ -25,9 +25,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..archives import unpack
+from .. import archives
 from ..config import CANARIES_BBOX, RAW
-from ..download import fetch
 from ..raster import read_window
 
 BASE = "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A"
@@ -111,15 +110,14 @@ def fetch_tiles(epoch: int, bbox=CANARIES_BBOX, *, quiet: bool = False) -> list[
     dest_dir = RAW / "ghsl"
     for row, col in tiles_for_bbox(bbox):
         url = tile_url(epoch, row, col)
-        zip_path = fetch(url, dest_dir / Path(url).name, quiet=quiet).path
-        out.append(_unzip_tif(zip_path, dest_dir))
+        out.append(_tile(url, dest_dir / Path(url).name, quiet=quiet))
     return out
 
 
-def _unzip_tif(zip_path: Path, dest_dir: Path) -> Path:
+def _tile(url: str, zip_path: Path, *, quiet: bool) -> Path:
     """The map inside one archive. Every tile we ask for has land in it, so one without a map is
     an error: left out, it would read as ground where nothing was ever built."""
-    maps = unpack(zip_path, dest_dir, lambda name: name.lower().endswith(".tif"))
+    maps = archives.maps(url, zip_path, zip_path.parent, f"{zip_path.stem}.tif", quiet=quiet)
     if not maps:
         raise ValueError(f"{zip_path} holds no map: delete it, and it is downloaded again")
     return maps[0]

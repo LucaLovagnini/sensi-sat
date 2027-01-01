@@ -103,6 +103,15 @@ def test_a_newer_register_of_protected_areas_is_used(toy, tmp_path):
     assert archive.read_bytes() == newer
 
 
+def test_without_its_archive_the_register_on_disk_is_used_and_kept(toy, tmp_path):
+    """It was downloaded again, and the register of that day took the place of the only copy."""
+    zones.protected_areas()
+    (toy.raw / "enp" / "eennpp.zip").unlink()
+    frame = gpd.GeoDataFrame({"categoria": ["Parque Rural"]}, geometry=[box(-15.6, 28, -15.5, 28.1)], crs="EPSG:4326")
+    toy.server.files[zones.ENP_URL] = plan._shapefile(frame, "eennpp", tmp_path / "newer")
+    assert len(zones.protected_areas()) == 4 and not (toy.raw / "enp" / "eennpp.zip").exists()
+
+
 def test_protected_areas_without_a_map_are_an_error(toy):
     toy.server.files[zones.ENP_URL] = plan._zip({"readme.txt": b"-"})
     with pytest.raises(FileNotFoundError, match="no shapefile inside .*eennpp.zip"):

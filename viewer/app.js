@@ -297,7 +297,9 @@ async function loadCatalogFromStac(places, signal) {
         bbox: item.bbox,
       };
     }
-    out[col.id] = {title: col.title, asset, stats: {}, islands};
+    // Of the whole layer, as index.json has them. They name the half-years of settlement-era-b:
+    // without them the map said "first detected by 21" for July 2026.
+    out[col.id] = {title: col.title, asset, stats: islandSum({islands}, Object.keys(islands)), islands};
   }
   return out;
 }
@@ -2219,7 +2221,9 @@ async function start() {
     clearTimeout(slow);
     if (signal.aborted) return;
     // Somebody who has just built the layers would take these for their own (issue #100).
-    if (DEVELOPING) tell(DATA === R2_DATA ? 'published' : null, null, 'source');
+    // And the catalogue, which is all that a build leaves, has no areas of the pixels: without
+    // them the map counts nothing, and its numbers are those of whole islands.
+    if (DEVELOPING) tell(DATA === R2_DATA ? 'published' : state.areaTable ? null : 'built', null, 'source');
     init(catalog);
   } catch (err) {
     clearTimeout(slow);

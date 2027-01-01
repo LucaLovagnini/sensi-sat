@@ -130,8 +130,8 @@ contains. The viewer reads `index.json` (which one: §7), a flattened copy of th
 `publish.py` writes, in one request. When that file is missing it walks the STAC catalogue
 instead (SpatioTemporal Asset Catalog, the standard JSON description of each layer), which takes
 more requests. On a developer's computer this is what happens after a build, which deletes
-`index.json`: the map shows what was built, because both lists on the computer are tried before
-the published ones (issue #100).
+`index.json`: the map shows what was built, with numbers for whole islands only, because both lists on
+the computer are tried before the published ones (§7, issue #100).
 
 **Two display modes, from day one** (the plan's requirement):
 
@@ -549,8 +549,10 @@ the `index.json` at the top, which each update of the data replaces (issue #110)
   not take the `index.json` at the top instead: those numbers could be of another version, and would look right.
 
 On a developer's computer (`localhost`) the map takes the data beside it first, whatever its version:
-`index.json`, and without it the catalogue, which a build writes. Only if it finds neither does it read the
-published version, and then it says so at the top of the panel (issue #100). `DATA_ROUNDS` in `viewer/app.js`
+`index.json`, and without it the catalogue, which a build writes. The catalogue has no areas of the pixels, so
+the map cannot count what is in view and gives the numbers of whole islands; a message at the top of the
+panel says so, and that `scripts/publish.py` brings the rest. Only if it finds neither list does it read the
+published version, and then it says that (issue #100). `DATA_ROUNDS` in `viewer/app.js`
 holds the order. Everywhere else it is: `index.json` of the version online, then the catalogue.
 
 **Something new in `index.json` needs a new version of the data**, also when no number changed. The copy online

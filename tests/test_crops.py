@@ -71,3 +71,12 @@ def test_a_newer_survey_put_in_the_place_of_the_old_one_is_used(toy, tmp_path, c
     assert mask[plan.FIELD.cells].all() and mask.sum() == plan.FIELD.pixels
     assert crops.survey_year("Gran Canaria") == int(name[-4:])
     assert ("gc_shp.zip: unpacking it again" in capsys.readouterr().out) == name.endswith("2024")
+
+
+def test_without_the_archive_the_survey_on_disk_is_used_and_kept(toy, tmp_path):
+    """The producer has another survey under the same address by now, with the same file name."""
+    before = crops.greenhouse_mask("Gran Canaria")[0]
+    (crops.DEST / "gc_shp.zip").unlink()
+    [url] = [u for u in toy.server.files if "_gc_shp" in u]
+    toy.server.files[url] = newer_survey(tmp_path / "newer", "GC_MCultivos_2024")
+    assert (crops.greenhouse_mask("Gran Canaria")[0] == before).all() and len(toy.server.downloads()) == 1

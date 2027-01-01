@@ -15,10 +15,13 @@ from __future__ import annotations
 
 import os
 import shutil
+import tempfile
 import zipfile
 import zlib
 from collections.abc import Callable
 from pathlib import Path
+
+from .download import fetch
 
 #: The parts of a shapefile, which is one map in several files of the same name, and the indexes
 #: that programs put beside them. One left from an older archive would be read with the new map.
@@ -46,9 +49,10 @@ def _listed(zf: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
 def unpack(archive: Path, folder: Path, wanted: Callable[[str], bool] = lambda name: True) -> list[Path]:
     """The files of an archive, in `folder`, without the folders inside the archive.
 
-    A file that is missing, or is not the one in the archive, is unpacked. Each is written under
-    another name until it is whole. What other archives left in the folder stays there, so use the
-    paths that this returns and do not search the folder.
+    If one is missing, or is not the one in the archive, it is unpacked. All are unpacked in a
+    folder of this run first, and put in place only when each is whole: a damaged archive
+    changes nothing, and two programs at once do not meet. What other archives left in the
+    folder stays there, so use the paths that this returns and do not search the folder.
     """
     try:
         with zipfile.ZipFile(archive) as zf:
@@ -57,19 +61,43 @@ def unpack(archive: Path, folder: Path, wanted: Callable[[str], bool] = lambda n
             if old := [path.name for path in other if path.exists()]:
                 print(f"  {archive.name}: unpacking it again, because on disk are other files than in it ({', '.join(old)})")
             folder.mkdir(parents=True, exist_ok=True)
-            maps = {path.stem for path in members if path.suffix.lower() == ".shp"}
-            for path in folder.iterdir():
-                # Before the new files, so that an interruption cannot leave them together.
-                if path.stem in maps and path.suffix.lower() in SHAPEFILE_PARTS and path not in members:
-                    path.unlink()
-            for path in other:
-                part = path.with_name(path.name + ".part")
-                with zf.open(members[path]) as src, part.open("wb") as dst:
-                    shutil.copyfileobj(src, dst)            # checks the checksum at the end
-                os.replace(part, path)
+            # Without regard to capitals: for the disk of a Mac, gc.shp and GC.shp are one file.
+            names = {path.name.casefold() for path in members}
+            maps = {path.stem.casefold() for path in members if path.suffix.lower() == ".shp"}
+            with tempfile.TemporaryDirectory(dir=folder, prefix=".unpacking-") as beside:
+                for path in other:
+                    with zf.open(members[path]) as src, (Path(beside) / path.name).open("wb") as dst:
+                        shutil.copyfileobj(src, dst)        # checks the checksum at the end
+                for path in folder.iterdir():
+                    # Before the new files, so that an interruption cannot leave them together.
+                    if (path.stem.casefold() in maps and path.suffix.lower() in SHAPEFILE_PARTS
+                            and path.name.casefold() not in names):
+                        path.unlink(missing_ok=True)
+                for path in other:
+                    os.replace(Path(beside) / path.name, path)
             return list(members)
     except (zipfile.BadZipFile, zlib.error, EOFError) as exc:
         raise ValueError(f"{archive} is damaged ({exc}): delete it, and it is downloaded again") from exc
+
+
+def maps(url: str, archive: Path, folder: Path, name: str = "*.shp", *, quiet: bool = True) -> list[Path]:
+    """The maps called `name` of a source that we can download, unpacked in `folder`.
+
+    Downloads only where there is nothing. If somebody deleted the archive and kept the folder,
+    the folder is used as it is: the producer may have a newer map under the same address by
+    now, and unpacking that one would destroy the only copy of ours.
+    """
+    suffix = Path(name).suffix
+    if not archive.exists() and (kept := sorted(folder.glob(name))):
+        if len(kept) > 1:
+            raise ValueError(f"{archive} is missing, and {folder} holds more than one map: "
+                             f"{', '.join(path.name for path in kept)}. Put the archive back, or keep only the right one")
+        print(f"  {archive.name} is missing: using {kept[0].name}, which was unpacked before")
+        return kept
+    fetch(url, archive, quiet=quiet)
+    # Of a shapefile all the parts are needed, and of a picture only itself.
+    unpacked = unpack(archive, folder, lambda inside: suffix == ".shp" or inside.lower().endswith(suffix))
+    return sorted(path for path in unpacked if path.suffix.lower() == suffix)
 
 
 def check(archive: Path, folder: Path) -> None:

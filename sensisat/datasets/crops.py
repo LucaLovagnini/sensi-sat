@@ -40,9 +40,8 @@ import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
 
-from ..archives import unpack
+from .. import archives
 from ..config import RAW
-from ..download import fetch
 from ..grid import for_island
 
 NAME = "Mapa de Cultivos de Canarias (Gobierno de Canarias)"
@@ -74,10 +73,10 @@ _YEAR_IN_NAME = re.compile(r"(19|20)\d{2}")
 
 def fetch_island(key: str, *, quiet: bool = True) -> Path:
     """Download and unzip one island's crop map. Returns its .shp path."""
-    zip_path = fetch(BASE.format(key=key), DEST / f"{key}_shp.zip", quiet=quiet).path
+    zip_path = DEST / f"{key}_shp.zip"
     # The one in the archive and not one in the folder: an older survey has another name, with its
     # year, and stays there.
-    shps = sorted(p for p in unpack(zip_path, DEST / key) if p.suffix.lower() == ".shp")
+    shps = archives.maps(BASE.format(key=key), zip_path, DEST / key, quiet=quiet)
     if not shps:
         raise FileNotFoundError(f"no shapefile inside {zip_path}")
     return shps[0]

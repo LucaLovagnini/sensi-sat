@@ -271,6 +271,7 @@ export default {
     lost: 'The browser has stopped drawing the layers. The numbers are still right.',
     background: 'Part of the background did not load. The layer over it is not affected.',
     published: 'This computer has no data of its own, so the map shows the published layers.',
+    built: 'Layers built on this computer, with numbers for whole islands. Run scripts/publish.py to count what is in view.',
     retry: 'Try again',
   },
 
