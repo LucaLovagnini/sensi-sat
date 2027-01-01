@@ -120,11 +120,11 @@ cog.outl(f"| `docs/figures/data/` | a script that names the file, or the manifes
 | `viewer/watch.js` — strings the UI renders | every token; live values via `viewer/facts.generated.js` | 0 declared tokens |
 | `README.md` | every token | 1 declared tokens |
 | `sensisat/layers.py` → STAC descriptions | templates filled by `catalog._fill` at write time | 3 placeholders |
-| `docs/**/*.md` and `CLAUDE.md` | the section | 91 sections carrying figures, 106 declarations |
+| `docs/**/*.md` and `CLAUDE.md` | the section | 92 sections carrying figures, 107 declarations |
 | generated regions, all prose | `cog` from `facts.py` | 131 |
 | `sensisat/provenance.HISTORICAL` | the registry | 105 entries |
 | `sensisat/provenance.PAGE_REGISTRIES` | the registry of `viewer/how-it-works.html` alone | 32 entries |
-| `docs/figures/data/` | a script that names the file, or the manifest | 61 files, 13 in the manifest |
+| `docs/figures/data/` | a script that names the file, or the manifest | 65 files, 13 in the manifest |
 <!--[[[end]]]-->
 
 Token-level everywhere would have been about 1,400 registry entries and would have
