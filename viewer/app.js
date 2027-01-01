@@ -30,8 +30,7 @@ import TileWMS from 'ol/source/TileWMS.js';
 import GeoTIFF from 'ol/source/GeoTIFF.js';
 import { setLevel as setLogLevel } from 'ol/console.js';
 import { getUid } from 'ol/util.js';
-import { createEmpty, extend, getCenter, getForViewAndSize, intersects, isEmpty } from 'ol/extent.js';
-import { get, transformExtent } from 'ol/proj.js';
+import { createEmpty, extend, getCenter, getForViewAndSize, isEmpty } from 'ol/extent.js';
 import { getContext as webglContext } from 'ol/webgl.js';
 // geotiff.js directly, for COUNTING rather than drawing. It is already here as
 // OpenLayers' own dependency, so this costs no bundle weight. OL's GeoTIFF source
@@ -564,8 +563,6 @@ function basemapSource(key) {
  * them, and how often the visitor has pressed "Try again".
  */
 const squares = new WeakMap();
-/** The photographs name no projection: they are asked for in that of the view. */
-const projectionOf = (source) => source.getProjection() ?? get(VIEW);
 
 /**
  * The address to ask for in the place of one that has failed.
@@ -621,14 +618,15 @@ function answered(source) {
     [TileState.LOADED, TileState.ERROR].includes(over.get(name)?.tile.getState()));
 }
 
-/** The squares that failed and are missing from what is on the screen now. */
+/**
+ * The squares that failed and are missing from the picture, as it was last drawn. Not from where the
+ * view is now: after a jump and before the next frame, `answered` still asks about the place before.
+ * With the two about different places, nothing seemed missing, and the message went for a moment.
+ */
 function missingSquares(source) {
-  const projection = projectionOf(source), view = map.getView();
-  const grid = source.getTileGridForProjection(projection);
-  const seen = transformExtent(view.calculateExtent(map.getSize()), VIEW, projection);
-  const level = grid.getZForResolution(view.getResolution() * get(VIEW).getMetersPerUnit() / projection.getMetersPerUnit());
-  return [...squares.get(source).over.values()].filter(({tile}) => tile.getState() === TileState.ERROR
-    && tile.tileCoord[0] === level && intersects(grid.getTileCoordExtent(tile.tileCoord), seen));
+  const {over} = squares.get(source);
+  return Object.keys(wantedPieces[getUid(source)] ?? {}).map((name) => over.get(name))
+    .filter((square) => square?.tile.getState() === TileState.ERROR);
 }
 
 /**

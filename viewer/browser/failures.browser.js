@@ -1502,6 +1502,41 @@ test('moving the map while no background comes repeats nothing, and the button k
     await says(page, null);
   }));
 
+test('a square of the place before that fails after a jump, and before the map is drawn, does not take the message away', () => {
+  const here = [-15.6, 28.2], there = [-16.6, 28.2], last = squareAt(here, 14);
+  return visitWithout(DESKTOP, () => true, async (page, ign, {problems}) => {
+    const held = [];
+    await page.route(/^https:\/\/www\.ign\.es\//, (route) => {
+      const url = new URL(route.request().url());
+      if (inGrid(url) !== last || !url.searchParams.has('again')) return route.fallback();
+      held.push(route);
+      return undefined;
+    });
+    await drawn(page, 'buildings-dated');
+    await says(page, problems.background);
+    await settled(page);
+    await countAnswers(page);
+    await over(page, here, 14);
+    const number = await settled(page, 1, 2, 3);
+    await answered(page, number - 1);                      // all of this place but one
+    await until(page, 'the last square is not held, so this test sees nothing', () => held.length === 1);
+    await retry(page).focus();
+    await listen(page);
+    const unchanged = async (when) => {
+      assert.deepEqual(await heard(page), [], `the message changed ${when}`);
+      assert.ok(await retry(page).evaluate((button) => button === document.activeElement), `the focus is lost ${when}`);
+    };
+    await outOfSight(page);                                // no frame, as in the moment after a jump
+    await over(page, there, 14);
+    await held[0].abort();
+    await answered(page, number);
+    await unchanged('before the map was drawn');
+    await inSight(page);
+    await settled(page);
+    await unchanged('at the new place');
+  });
+});
+
 test('a photograph that never comes does not leave that of another year in its place', () =>
   visitWithout(DESKTOP, () => false, async (page) => {
     const hold = await holdYear(page, 'PNOA2015');
