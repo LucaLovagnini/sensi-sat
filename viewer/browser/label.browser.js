@@ -30,11 +30,13 @@ const textOfDate = (...dates) => `GetFeatureInfo results:\n\n${dates.map((d) => 
 function label(use, {screen = DESKTOP, query = '?sample=trial', photo = () => true, date = ({year}) => [year === '2015' ? '2015' : '2024-03'],
                      sample = () => SAMPLE, prepare, expected = [], path} = {}) {
   return open('/label.html' + query, {...screen, expected, prepare: async (page) => {
-    await page.route('**/data/processed/trial/points.json', async (route) => {
+    // For every tab, and not only this one.
+    const tabs = page.context();
+    await tabs.route('**/data/processed/trial/points.json', async (route) => {
       const body = await sample();
       return body ? route.fulfill({contentType: 'application/json', body}) : route.fulfill({status: 404, body: ''});
     });
-    await page.route(/^https:\/\/www\.ign\.es\//, async (route) => {
+    await tabs.route(/^https:\/\/www\.ign\.es\//, async (route) => {
       const url = new URL(route.request().url()), south = Number(url.searchParams.get('bbox').split(',')[0]);
       const asked = {id: POINTS.find((p) => Math.abs(p.lat - south) < 0.01)?.id, year: YEAR[url.pathname.split('/').pop()]};
       const headers = {'Access-Control-Allow-Origin': '*'};
@@ -63,6 +65,18 @@ async function downloaded(page) {
   const [file] = await Promise.all([page.waitForEvent('download'), page.click('#save')]);
   return {name: file.suggestedFilename(), ...JSON.parse(readFileSync(await file.path(), 'utf8'))};
 }
+/** Give the tool a file of answers, as a person does, and wait for what it says. */
+async function load(page, doc) {
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#load')]);
+  await page.evaluate(() => { document.querySelector('#loaded').textContent = ''; });
+  await chooser.setFiles({name: 'answers.json', mimeType: 'application/json', buffer: Buffer.from(typeof doc === 'string' ? doc : JSON.stringify(doc))});
+  await page.waitForFunction(() => document.querySelector('#loaded').textContent);
+  return page.textContent('#loaded');
+}
+/** Several keys at once, with no time between them. */
+const keysAtOnce = (page, ...keys) => page.evaluate((all) => {
+  for (const key of all) dispatchEvent(new KeyboardEvent('keydown', {key}));
+}, keys);
 /** Something that is given later. */
 function later() {
   let give;
@@ -125,6 +139,14 @@ test('keys pressed in a hurry do not answer the next square', async () => {
     await page.clock.runFor(500);
     await page.keyboard.press('1');
     assert.deepEqual(pairs(await answers(page)), {a: 'not/not', b: 'built/-'});
+    // The same where the page stays by itself, on a building that is gone.
+    await page.keyboard.press('w');
+    await page.clock.runFor(300);
+    await page.keyboard.press('2');
+    assert.equal(pairs(await answers(page)).b, 'built/not');
+    await page.clock.runFor(300);
+    await page.keyboard.press('q');
+    assert.equal(pairs(await answers(page)).b, 'built/built');
   }, {prepare: (page) => page.clock.install()});
 });
 
@@ -138,6 +160,7 @@ test('a key that is held down answers once, and Ctrl or Cmd with a letter is the
     assert.deepEqual(await kept(page), {});
     await page.keyboard.press('1');
     await page.keyboard.down('w');                               // "gone": the page stays on such a square
+    await ready(page, 1);
     await page.keyboard.press('q');
     await page.keyboard.down('w');                               // still down, so the browser repeats it
     assert.deepEqual(pairs(await answers(page)), {a: 'built/built'});
@@ -176,6 +199,29 @@ test('the step to the next square belongs to the square that was answered', asyn
   });
 });
 
+test('a finished square is not changed by a key that comes late, and can still be corrected', async () => {
+  await label(async (page) => {
+    await ready(page, 1);
+    await keysAtOnce(page, '2', 'w', '1', 'q');
+    assert.deepEqual(pairs(await answers(page)), {a: 'not/not'});
+    await ready(page, 2);
+    // Where the page stays by itself too: a building that is gone, and the last square.
+    await keysAtOnce(page, '1', 'w', '2');
+    assert.deepEqual(pairs(await answers(page)), {a: 'not/not', b: 'built/not'});
+    await ready(page, 2);
+    await page.keyboard.press('q');
+    assert.equal(pairs(await answers(page)).b, 'built/built');
+    for (const n of [3, 4]) { await page.keyboard.press('ArrowRight'); await ready(page, n); }
+    await keysAtOnce(page, '2', 'w', '1');
+    assert.equal(pairs(await answers(page)).d, 'not/not');
+    await ready(page, 4);
+    // Back on purpose: both answers, one after the other.
+    for (const n of [3, 2, 1]) { await page.keyboard.press('ArrowLeft'); await ready(page, n); }
+    await keysAtOnce(page, '1', 'q');
+    assert.equal(pairs(await answers(page)).a, 'built/built');
+  });
+});
+
 test('"gone since 2015" is asked about, and stays on screen', async () => {
   await label(async (page) => {
     await ready(page, 1);
@@ -203,6 +249,25 @@ test('a photograph that does not load says so, and can be asked for again', asyn
     await page.keyboard.press('1');
     assert.deepEqual(pairs(await answers(page)), {a: 'built/-'});
   }, {photo: ({id, year}) => id !== 'a' || year !== '2015' || there, expected: NOT_LOADED});
+});
+
+test('a photograph that hangs can be asked for again after a while', async () => {
+  const never = new Promise(() => {});
+  let asked = 0;
+  await label(async (page) => {
+    await page.waitForSelector('#photo2015 img');
+    await page.clock.runFor(14_000);
+    assert.equal(await page.textContent('#photo2024'), 'Loading…');
+    await page.clock.runFor(2_000);
+    assert.match(await page.textContent('#photo2024'), /slow to come/);
+    await page.click('#photo2024 button');
+    await page.waitForSelector('#photo2024 img');
+    await page.clock.runFor(1_000);
+    await page.keyboard.press('1');
+    assert.deepEqual(pairs(await answers(page)), {a: 'built/-'});
+    assert.equal(asked, 2);
+  }, {photo: ({id, year}) => id === 'a' && year === '2024' && ++asked === 1 ? never : true,
+      prepare: async (page) => { await page.clock.install(); await page.clock.pauseAt(Date.now() + 1000); }});
 });
 
 test('squares that cannot be loaded give a message and a way to try again', async () => {
@@ -255,6 +320,95 @@ test('a browser that refuses to keep anything still opens the tool, and says so'
   })});
 });
 
+/* ------------------------------------------------------- two tabs, and a file loaded again */
+
+test('two tabs with the same squares lose no answer', async () => {
+  await label(async (one) => {
+    const two = await one.context().newPage();
+    await two.goto(one.url());
+    await Promise.all([ready(one, 1), ready(two, 1)]);
+    for (const n of [1, 2]) { await ready(one, n); await keysAtOnce(one, '2', 'w'); }
+    await ready(one, 3);
+    await one.keyboard.press('1');
+    // The older tab shows what was done, and adds to it.
+    await two.waitForFunction(() => document.querySelector('#count').textContent === '2 of 4 done · square 1');
+    await two.keyboard.press('3');
+    for (const n of [2, 3]) { await two.keyboard.press('ArrowRight'); await ready(two, n); }
+    await two.keyboard.press('q');
+    const all = {a: 'unsure/not', b: 'not/not', c: 'built/built'};
+    assert.deepEqual(pairs(await answers(two)), all);
+    // And back: the first tab writes too.
+    await one.keyboard.press('ArrowRight');
+    await ready(one, 4);
+    await one.keyboard.press('2');
+    assert.deepEqual(pairs(await answers(one)), {...all, d: 'not/-'});
+    const {labels} = await downloaded(two);
+    assert.equal(labels[3].label_2015, 'not');
+  });
+});
+
+test('a tab that has heard nothing of the other still loses none of its answers', async () => {
+  await label(async (page) => {
+    await ready(page, 1);
+    // As if another tab had kept these a moment ago, and the browser had not said so yet.
+    await page.evaluate(([name, old]) => localStorage.setItem(name, old), [STORE, JSON.stringify(OLD)]);
+    await page.keyboard.press('3');
+    assert.deepEqual(pairs(await answers(page)), {a: 'unsure/built', b: 'not/not'});
+  });
+});
+
+test('the name of a download says how far it is and when it was made', async () => {
+  await label(async (page) => {
+    await ready(page, 1);
+    await page.clock.pauseAt(new Date(2027, 1, 3, 14, 5, 6));
+    assert.equal((await downloaded(page)).name, 'm3-labels-B-0of4-2027-02-03-14h05m06.json');
+    await keysAtOnce(page, '2', 'w');
+    await page.clock.runFor(61_000);
+    assert.equal((await downloaded(page)).name, 'm3-labels-B-1of4-2027-02-03-14h06m07.json');
+  }, {query: '?sample=trial&reader=B', prepare: (page) => page.clock.install({time: new Date(2027, 1, 3, 4, 5, 6)})});
+});
+
+test('a downloaded file brings the answers back to a browser that lost them, and erases nothing', async () => {
+  await label(async (page) => {
+    for (const n of [1, 2]) { await ready(page, n); await keysAtOnce(page, '2', 'w'); }
+    await ready(page, 3);
+    await page.fill('#note', 'shadow');
+    const file = await downloaded(page);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await ready(page, 1);
+    assert.match(await page.textContent('#count'), /^0 of 4/);
+    // Something new before the file: half an answer on a square that the file has whole, and one it has not.
+    await page.keyboard.press('3');
+    for (const n of [2, 3, 4]) { await page.keyboard.press('ArrowRight'); await ready(page, n); }
+    await page.keyboard.press('1');
+    assert.match(await load(page, file), /is loaded\. Squares with both answers: 2, before it 0/);
+    const now = await answers(page);
+    assert.deepEqual(pairs(now), {a: 'unsure/not', b: 'not/not', c: '-/-', d: 'built/-'});
+    assert.equal(now.c.note, 'shadow');
+    assert.deepEqual(now.b.imagery, {2015: '2015', 2024: '2024-03'});
+    assert.equal(now.a.t, file.labels[0].t, 'the time of the first judgement is kept');
+  });
+});
+
+test('a file of other squares, of another reader, or of something else is not loaded', async () => {
+  const row = (p, more) => ({...p, label_2015: 'built', label_2024: 'built', t: 1, ...more});
+  const good = {interpreter: 'B', sample: null, labels: POINTS.map((p) => row(p))};
+  await label(async (page) => {
+    await ready(page, 1);
+    await page.keyboard.press('2');
+    const before = await kept(page);
+    for (const wrong of ['<html>', 'null', '{}', {...good, interpreter: 'A'}, {...good, interpreter: null}, {...good, sample: 'ffff'},
+      {...good, labels: good.labels.slice(1)}, {...good, labels: POINTS.map((p) => row(p, {lat: p.lat + 1}))},
+      {...good, labels: POINTS.map((p) => row(p, {label_2024: 'yes'}))}]) {
+      assert.match(await load(page, wrong), /was not loaded: .*Nothing has changed/, JSON.stringify(wrong));
+      assert.deepEqual(await kept(page), before);
+    }
+    await load(page, good);                                      // and this one is, with its older answers
+    assert.deepEqual(pairs(await answers(page)), {a: 'not/built', b: 'built/built', c: 'built/built', d: 'built/built'});
+  }, {query: '?sample=trial&reader=B'});
+});
+
 /* ------------------------------------------------------------ when it was photographed */
 
 test('the date of each photograph is recorded as IGN gives it, and is "unknown" if it gives none', async () => {
@@ -272,7 +426,8 @@ test('the date of each photograph is recorded as IGN gives it, and is "unknown" 
     const {labels, interpreter, name} = await downloaded(page);
     assert.deepEqual(labels.map((l) => [l.imagery_2015, l.imagery_2024]),
                      [['2015', '2024-03'], ['2015', 'unknown'], ['2015', 'unknown'], ['2015', '2024-07']]);
-    assert.deepEqual([interpreter, name], [null, 'm3-labels.json']);
+    assert.equal(interpreter, null);
+    assert.match(name, /^m3-labels-4of4-/);
   }, {date: ({id, year}) => year === '2015' ? ['2015'] : given[id]});
 });
 
@@ -283,7 +438,9 @@ test('a date that comes late goes to the square that it is of', async () => {
     await page.keyboard.press('2');
     await page.keyboard.press('w');
     await ready(page, 2);
-    assert.equal((await answers(page)).a.imagery['2024'], 'unknown');
+    // Not "unknown": the question was asked, and is open.
+    assert.deepEqual((await answers(page)).a.imagery, {2015: '2015'});
+    assert.equal((await downloaded(page)).labels[0].imagery_2024, null);
     late.give();
     await page.waitForFunction(() => JSON.parse(Object.values({...localStorage})[0]).a.imagery['2024'] === '2021-06');
     assert.deepEqual(Object.keys(await answers(page)), ['a']);
@@ -311,7 +468,7 @@ test('answers from before the dates were recorded still load, and get no date', 
   await label(async (page) => {
     await ready(page, 3);                                        // the first without an answer
     let {labels} = await downloaded(page);
-    assert.deepEqual(labels[1], {...POINTS[1], label_2015: 'not', label_2024: 'not', imagery_2015: null, imagery_2024: null, note: 'track', t: OLD.b.t});
+    assert.deepEqual(labels[1], {...POINTS[1], label_2015: 'not', label_2024: 'not', imagery_2015: null, imagery_2024: null, note: 'track', t: OLD.b.t, changed: null});
     // Looked at again and only one answer given anew: only that one has seen today's photograph.
     await page.keyboard.press('ArrowLeft');
     await ready(page, 2);
@@ -334,7 +491,8 @@ test('a second reader sees no answer of the first, and the two are kept apart', 
     assert.deepEqual(all[STORE], OLD);
     assert.deepEqual(pairs(all[`${STORE}-B`]), {a: 'unsure/-'});
     const {interpreter, name, labels} = await downloaded(page);
-    assert.deepEqual([interpreter, name], ['B', 'm3-labels-B.json']);
+    assert.equal(interpreter, 'B');
+    assert.match(name, /^m3-labels-B-0of4-/);
     assert.equal(labels.filter((l) => l.label_2015 || l.label_2024).length, 1);
   }, {prepare: withOld, query: '?sample=trial&reader=B'});
 });

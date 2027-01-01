@@ -55,9 +55,12 @@
       <button id="back">← Back</button>
       <button id="next">Next →</button>
       <button id="resume" title="Go to the first square without both answers (R)">First unanswered</button>
+      <button id="load" title="Take the answers of a downloaded file back in">Load answers</button>
       <button id="save" class="primary">Download answers</button>
+      <input type="file" id="file" accept=".json" hidden>
     </div>
   </footer>
+  <p id="loaded" role="status"></p>
   <p id="lost" class="flag" role="alert"></p>
 
   <p class="guide"><strong>Is there a BUILDING anywhere inside the white square?</strong>
@@ -86,7 +89,8 @@
   <p class="guide alt2">After both answers the next square comes by itself. To correct one, go
     back: the page then stays on it. Stop whenever you like: your answers are kept in this
     browser, on this computer, and opening the page again goes to the first square without an
-    answer. Download the answers at the end of each sitting, as a copy.</p>
+    answer. Download the answers at the end of each sitting, as a copy. If this browser ever
+    loses them, "Load answers" takes the last file back in, and adds it to what is here.</p>
   </div>
 </main>
 <script src="label.js"></script>

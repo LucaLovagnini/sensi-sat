@@ -27,6 +27,8 @@ const CHIP_PX = 640;
 const LOOK_MS = 500;
 /** From the second answer to the next square, so that the answer is seen. */
 const ADVANCE_MS = 180;
+/** After this, a photograph that has not come can be asked for again. */
+const SLOW_MS = 15_000;
 
 /**
  * The two dates judged, and where each one's imagery comes from.
@@ -50,10 +52,10 @@ const DATES = [
   {label: '2015', url: WMS_HISTORIC, layer: 'PNOA2015', info: 'PNOA2015'},
   {label: '2024', url: WMS_CURRENT, layer: 'OI.OrthoimageCoverage', info: 'OI.MosaicElement'},
 ];
-const UNKNOWN = 'unknown';   // asked for the date, and got none. A record without any is older than the question
+const UNKNOWN = 'unknown';   // asked for the date, and got none. A record without any: nobody asked, or the answer never came
 
 const state = {points: [], i: 0, labels: {}, island: '', store: '', reader: null, sample: null};
-/** The visit to the square on screen: {id, lon, lat, shown, ready, taken, judged}. */
+/** The visit to the square on screen: {id, lon, lat, shown, ready, settling, taken, judged, tries}. */
 let visit = null;
 
 const el = (id) => document.getElementById(id);
@@ -86,7 +88,7 @@ function storeName({points, reader, sample}) {
 
 const isComplete = (label) => Boolean(label && label['2015'] && label['2024']);
 const isDone = (id) => isComplete(state.labels[id]);
-const labelOf = (id) => state.labels[id] || (state.labels[id] = {});
+const countDone = () => state.points.filter((p) => isDone(p.id)).length;
 
 /** The first point still needing an answer — where a returning interpreter belongs. */
 function firstUnanswered() {
@@ -98,19 +100,53 @@ const notKept = () => {
   el('lost').textContent = 'This browser does not keep your answers. Download them before you close the page.';
 };
 
-function save() {
-  try {
-    localStorage.setItem(state.store, JSON.stringify(state.labels));
-    el('lost').textContent = '';
-  } catch { notKept(); }
-}
-
 /** What is kept under a name. A browser can refuse to keep anything: the page then starts empty
  *  and says so. Answers that are there and cannot be read stop it, or the next one writes over them. */
 function keptAnswers(store) {
   let text = null;
   try { text = localStorage.getItem(store); } catch { notKept(); }
   return JSON.parse(text) ?? {};
+}
+
+const changedAt = (label) => label.changed ?? label.t ?? 0;
+
+/**
+ * Two records of one square as one: of each answer the newer, and one that only the older has
+ * stays. The date of a photograph goes with the answer that was given to it.
+ */
+function newest(a, b) {
+  const [older, newer] = changedAt(a) <= changedAt(b) ? [a, b] : [b, a];
+  const label = {...older, ...newer}, imagery = {};
+  for (const {label: year} of DATES) {
+    const taken = (newer[year] ? newer : older).imagery?.[year];
+    if (taken) imagery[year] = taken;
+  }
+  if (older.imagery || newer.imagery) label.imagery = imagery;
+  if (older.t && newer.t) label.t = Math.min(older.t, newer.t);
+  return label;
+}
+
+/** Add answers to those of this tab: what another tab kept, or a file. Nothing is taken away. */
+function add(labels) {
+  for (const [id, label] of Object.entries(labels)) state.labels[id] = state.labels[id] ? newest(label, state.labels[id]) : label;
+}
+
+/** Keep the answers of this tab, together with what another tab has kept since: each tab has a
+ *  copy of its own, and writing that alone would take away what the other one added. */
+function save() {
+  try {
+    add(keptAnswers(state.store));
+    localStorage.setItem(state.store, JSON.stringify(state.labels));
+    el('lost').textContent = '';
+  } catch { notKept(); }
+}
+
+/** Every change of a record, with its time, and kept at once. */
+function change(id, edit) {
+  const label = state.labels[id] ??= {};
+  edit(label);
+  label.changed = Math.max(Date.now(), changedAt(label) + 1);
+  save();
 }
 
 /* --------------------------------------------------------------- the photographs */
@@ -123,7 +159,8 @@ function wms(place, date, request) {
   return `${date.url}?service=WMS&version=1.3.0&${request}&styles=&crs=EPSG:4326&bbox=${bbox}`
        + `&width=${CHIP_PX}&height=${CHIP_PX}&format=image/jpeg`;
 }
-const photoUrl = (place, date) => wms(place, date, `request=GetMap&layers=${date.layer}`);
+/** Another `go` is another address, or the browser would wait for the request that hangs. IGN ignores it. */
+const photoUrl = (place, date, go = 1) => wms(place, date, `request=GetMap&layers=${date.layer}`) + (go > 1 ? `&go=${go}` : '');
 const dateUrl = (place, date) => wms(place, date, `request=GetFeatureInfo&layers=${date.info}&query_layers=${date.info}`
   + `&i=${CHIP_PX / 2}&j=${CHIP_PX / 2}&info_format=text/plain`);
 
@@ -132,22 +169,28 @@ const drawn = () => new Promise((done) => requestAnimationFrame(() => requestAni
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function showPhoto(mine, date) {
-  const place = el(`photo${date.label}`);
-  place.textContent = 'Loading…';
-  const img = new Image();
-  img.alt = `aerial photograph, ${date.label === '2015' ? '2015' : 'recent'}`;
-  img.src = photoUrl(mine, date);
-  try {
-    await img.decode();
-  } catch {
-    if (mine !== visit) return;
+  const place = el(`photo${date.label}`), go = mine.tries[date.label] = (mine.tries[date.label] ?? 0) + 1;
+  const left = () => mine !== visit || go !== mine.tries[date.label];
+  const offer = (words) => {
     const again = document.createElement('button');
     again.textContent = 'Try again';
     again.onclick = () => showPhoto(mine, date);
-    place.replaceChildren('This photograph did not load.', again);
+    place.replaceChildren(words, again);
+  };
+  place.textContent = 'Loading…';
+  const img = new Image();
+  img.alt = `aerial photograph, ${date.label === '2015' ? '2015' : 'recent'}`;
+  img.src = photoUrl(mine, date, go);
+  const slow = setTimeout(() => { if (!left()) offer('This photograph is slow to come.'); }, SLOW_MS);
+  try {
+    await img.decode();
+  } catch {
+    if (!left()) offer('This photograph did not load.');
     return;
+  } finally {
+    clearTimeout(slow);
   }
-  if (mine !== visit) return;
+  if (left()) return;
   place.replaceChildren(img);
   await drawn();
   mine.shown.add(date.label);
@@ -175,11 +218,9 @@ async function askDate(mine, date) {
   mine.taken[date.label] = taken;
   // An answer given while the question was open. By its id: another square may be on screen now.
   // Only into an open place: a later visit may have answered again, and know the date.
-  const imagery = state.labels[mine.id]?.imagery;
-  if (mine.judged.has(date.label) && imagery[date.label] === UNKNOWN) {
-    imagery[date.label] = taken;
-    save();
-  }
+  if (mine.judged.has(date.label)) change(mine.id, (label) => {
+    if ((label.imagery?.[date.label] ?? UNKNOWN) === UNKNOWN) label.imagery = {...label.imagery, [date.label]: taken};
+  });
   if (mine === visit) refresh();
 }
 
@@ -191,7 +232,7 @@ function goTo(i) {
   clearTimeout(advance);
   state.i = Math.max(0, Math.min(i, state.points.length - 1));
   const p = state.points[state.i];
-  visit = {...p, shown: new Set(), ready: false, taken: {}, judged: new Set()};
+  visit = {...p, shown: new Set(), ready: false, settling: false, taken: {}, judged: new Set(), tries: {}};
   el('note').value = state.labels[p.id]?.note || '';
   el('sub').textContent = `${state.island} · ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}${state.reader ? ` · reader ${state.reader}` : ''}`;
   refresh();
@@ -206,7 +247,7 @@ function refresh() {
       const on = label[row.dataset.year] === b.dataset.v;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on);
-      b.disabled = !visit.ready;
+      b.disabled = !visit.ready || visit.settling;
     });
   });
   for (const {label: year} of DATES) {
@@ -214,7 +255,7 @@ function refresh() {
     el(`taken${year}`).textContent = !taken ? '' : taken === UNKNOWN ? 'date not known' : `photographed ${taken}`;
   }
   el('flag').innerHTML = flagFor(label);
-  const done = state.points.filter((p) => isDone(p.id)).length, all = state.points.length;
+  const done = countDone(), all = state.points.length;
   el('state').textContent = !visit.ready ? 'You can answer once both photographs are on screen.'
     : done === all ? `All ${all} squares have both answers. Download the answers.`
     : isComplete(label) ? 'You have answered this square. You can still change it.' : '';
@@ -248,28 +289,43 @@ function flagFor(label) {
 }
 
 function setAnswer(year, value) {
-  if (!visit?.ready) return;
-  clearTimeout(advance);
-  const label = labelOf(visit.id);
-  // Whether this point was already finished BEFORE this click. Correcting a past
-  // answer must not move the page: going back to fix two dates on one point, only
-  // to be thrown forward after the first click, loses the second correction.
-  const wasComplete = isComplete(label);
-  label[year] = value;
-  // The date of the photograph that was judged. An answer from before this was recorded keeps none.
-  visit.judged.add(year);
-  label.imagery = {...label.imagery, [year]: visit.taken[year] ?? UNKNOWN};
-  // When this point was first judged. Recorded so the published effort figure is a
-  // measurement rather than the plan's estimate; the scorer ignores it entirely.
-  label.t = label.t || Date.now();
-  save();
-  refresh();
+  if (!visit?.ready || visit.settling) return;
+  const mine = visit;
+  let wasComplete, label;
+  change(mine.id, (kept) => {
+    label = kept;
+    // Whether this point was already finished BEFORE this click. Correcting a past
+    // answer must not move the page: going back to fix two dates on one point, only
+    // to be thrown forward after the first click, loses the second correction.
+    wasComplete = isComplete(label);
+    label[year] = value;
+    // The date of the photograph that was judged, and not that of an answer before. While IGN has
+    // not said it there is none: askDate() adds it when it comes.
+    mine.judged.add(year);
+    const {[year]: _before, ...imagery} = label.imagery ?? {};
+    label.imagery = mine.taken[year] ? {...imagery, [year]: mine.taken[year]} : imagery;
+    // When this point was first judged. Recorded so the published effort figure is a
+    // measurement rather than the plan's estimate; the scorer ignores it entirely.
+    label.t ||= Date.now();
+  });
   // Advance only when both dates are answered, so an accidental click does not
   // skip past a point that is still half judged — and never advance automatically
   // out of a flagged pair, so its banner is actually read.
-  if (wasComplete || !isComplete(label) || flagFor(label)) return;
-  const mine = visit;
-  advance = setTimeout(() => { if (mine === visit) next(); }, ADVANCE_MS);
+  if (!wasComplete && isComplete(label)) {
+    // Finished: a key that comes late must not change it. Where the page stays, it can be
+    // corrected after a moment.
+    const stays = Boolean(flagFor(label)) || state.i === state.points.length - 1;
+    mine.settling = true;
+    advance = setTimeout(() => { if (stays) stay(); else next(); }, stays ? LOOK_MS : ADVANCE_MS);
+  }
+  refresh();
+}
+
+/** Call off the step to the next square. This one can be corrected again. */
+function stay() {
+  clearTimeout(advance);
+  visit.settling = false;
+  refresh();
 }
 
 /**
@@ -288,18 +344,28 @@ const resume = () => goTo(firstUnanswered());
 const KEY = {'1': ['2015', 'built'], '2': ['2015', 'not'], '3': ['2015', 'unsure'],
              'q': ['2024', 'built'], 'w': ['2024', 'not'], 'e': ['2024', 'unsure']};
 
+/** How far and when, so that the newest of several files is easy to tell: m3-labels-B-120of683-2027-01-31-21h04m09.json */
+function fileName() {
+  const now = new Date(), two = (n) => String(n).padStart(2, '0');
+  const day = [now.getFullYear(), two(now.getMonth() + 1), two(now.getDate())].join('-');
+  return ['m3-labels', ...(state.reader ? [state.reader] : []), `${countDone()}of${state.points.length}`, day,
+          `${two(now.getHours())}h${two(now.getMinutes())}m${two(now.getSeconds())}`].join('-') + '.json';
+}
+
 function download() {
+  save();                    // together with what another tab has kept
   const rows = state.points.map((p) => {
     const label = state.labels[p.id];
     return {
       id: p.id, lon: p.lon, lat: p.lat,
       label_2015: label?.['2015'] ?? null,
       label_2024: label?.['2024'] ?? null,
-      // When each photograph was taken; "unknown" when IGN did not say, null when nobody asked.
+      // When each photograph was taken; "unknown" when IGN did not say, null when nobody asked or no reply came.
       imagery_2015: label?.imagery?.['2015'] ?? null,
       imagery_2024: label?.imagery?.['2024'] ?? null,
-      note: label?.note ?? null,
+      note: label?.note || null,
       t: label?.t ?? null,
+      changed: label?.changed ?? null,
     };
   });
   const blob = new Blob([JSON.stringify({island: state.island, labelled: new Date().toISOString(),
@@ -308,8 +374,44 @@ function download() {
                         {type: 'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = state.reader ? `m3-labels-${state.reader}.json` : 'm3-labels.json';
+  a.download = fileName();
   a.click();
+}
+
+const ANSWERS = ['built', 'not', 'unsure'];
+
+/** The records in a downloaded file, if it is about these squares and of this reader. */
+function recordsOf(doc) {
+  const places = (list) => list.map((p) => `${p.id} ${p.lon} ${p.lat}`).sort().join();
+  if (!Array.isArray(doc?.labels) || (doc.interpreter ?? null) !== state.reader || (doc.sample ?? null) !== state.sample
+      || places(doc.labels) !== places(state.points)) throw new Error('it is not about these squares, or it is of another reader');
+  const records = {};
+  for (const row of doc.labels) {
+    const label = {};
+    for (const {label: year} of DATES) {
+      const answer = row[`label_${year}`], taken = row[`imagery_${year}`];
+      if (!answer) continue;
+      if (!ANSWERS.includes(answer)) throw new Error(`"${answer}" is not an answer`);
+      label[year] = answer;
+      if (taken) label.imagery = {...label.imagery, [year]: taken};
+    }
+    for (const field of ['note', 't', 'changed']) if (row[field]) label[field] = row[field];
+    if (Object.keys(label).length) records[row.id] = label;
+  }
+  return records;
+}
+
+/** Take the answers of a downloaded file back in, for a browser that has lost them. */
+async function loadFile(file) {
+  try {
+    const records = recordsOf(JSON.parse(await file.text())), before = countDone();
+    add(records);
+    save();
+    resume();
+    el('loaded').textContent = `The file is loaded. Squares with both answers: ${countDone()}, before it ${before}.`;
+  } catch (error) {
+    el('loaded').textContent = `The file was not loaded: ${error.message}. Nothing has changed.`;
+  }
 }
 
 /* ------------------------------------------------------------------------ the start */
@@ -333,7 +435,7 @@ async function begin() {
     const sample = await readSample();
     if (!sample.points?.length) throw new Error('the file holds no squares');
     const store = storeName(sample), labels = keptAnswers(store);
-    Object.assign(state, {points: sample.points, island: sample.island, reader: sample.reader, sample: sample.sample, store, labels});
+    Object.assign(state, {points: sample.points, island: sample.island, reader: sample.reader, sample: sample.sample ?? null, store, labels});
   } catch (error) {
     el('sub').textContent = '';
     el('problem-text').textContent = `The squares could not be loaded: ${error.message}. Your earlier answers are not touched.`;
@@ -352,9 +454,22 @@ el('back').onclick = back;
 el('next').onclick = next;
 el('resume').onclick = resume;
 el('save').onclick = download;
+el('load').onclick = () => el('file').click();
+el('file').onchange = async () => {
+  const [file] = el('file').files;
+  if (file) await loadFile(file);
+  el('file').value = '';     // or the same file could not be chosen twice
+};
+// Another tab with the same squares has kept something: show it here too.
+addEventListener('storage', (e) => {
+  if (!visit || e.key !== state.store) return;
+  try { add(keptAnswers(state.store)); } catch { return; }
+  if (document.activeElement !== el('note')) el('note').value = state.labels[visit.id]?.note || '';
+  refresh();
+});
 // Each letter is kept as it is typed, for the square on screen, which then stays.
-el('note').oninput = () => { clearTimeout(advance); labelOf(visit.id).note = el('note').value || undefined; save(); };
-el('note').onfocus = () => clearTimeout(advance);
+el('note').oninput = () => { stay(); change(visit.id, (label) => { label.note = el('note').value; }); };
+el('note').onfocus = stay;
 
 addEventListener('keydown', (e) => {
   // A key that is held down repeats itself, into the next square. Ctrl and Cmd are the browser's.

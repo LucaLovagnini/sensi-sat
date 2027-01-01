@@ -35,6 +35,8 @@ figcaption { font-size:13px; font-weight:600; margin-bottom:7px; }
                  border-radius:8px; padding:9px 6px; font:inherit; font-size:13.5px; cursor:pointer; }
 .answer button:hover { border-color:#3d4b5c; }
 .answer button:disabled { opacity:.45; cursor:default; }
+#loaded { margin:10px 0 0; color:var(--muted); font-size:13px; }
+#loaded:empty { display:none; }
 #state { min-height:1.55em; margin:10px 0 0; color:var(--muted); font-size:13px; }
 .answer button.on[data-v="built"] { background:var(--ok); color:#0c1410; border-color:var(--ok); font-weight:600; }
 .answer button.on[data-v="not"] { background:var(--no); color:#1a0f0b; border-color:var(--no); font-weight:600; }

@@ -865,11 +865,16 @@ building. The second pass of §7 was spoiled by exactly that.
 >    are there. After both answers the next square comes by itself.
 > 4. If you really cannot tell, choose "Unsure". It is a good answer. A guess is not.
 > 5. To correct an answer, press "Back".
-> 6. Stop when you like. At the end of each sitting press "Download answers" and keep the file.
->    To go on, open the same file in the same browser: it starts where you stopped. Do not use
->    a private window, which forgets everything.
-> 7. When the page says that all squares have both answers, press "Download answers" and send
->    me `m3-labels-B.json`.
+> 6. Stop when you like. At the end of each sitting press "Download answers" and keep that file.
+>    To go on, open the page again in the same browser: it starts where you stopped. Do not use
+>    a private window, which forgets everything. If the page ever starts from zero, press "Load
+>    answers" and choose the last file that you downloaded.
+> 7. A photograph that does not come has a button "Try again", after 15 seconds at the latest. If
+>    that does not help, press "Next" and go on. "First unanswered" brings you back to it later.
+>    If it still does not come on another day, leave it without an answer and tell me.
+> 8. When the page says that all squares have both answers, or only such squares are left, press
+>    "Download answers" and send me the last file. Each name says how many squares are done and
+>    when it was made: `m3-labels-B-683of683-2027-01-31-21h04m09.json`.
 >
 > Until you have finished, please do not look at the site sensisat.org, at the project's pages on
 > GitHub, or for these places on any other map. They would tell you what others have answered.
@@ -894,16 +899,22 @@ python scripts/m3_score.py --labels docs/figures/data/m3_labels_30m_B.json \
 Both find the table in `data/interim` by the reader's letter; `--table` names another place. Without
 the table, or with that of another file, they stop.
 
-The accuracy of the two classes can be read from the second command. **The areas and the
-producer's accuracies cannot:** they need all four classes, and this reader judged two. Which
-answers count where the two readers differ has to be decided, and written here, *before* the
-answers are opened (issue #24).
+The accuracy of the two classes can be read from the second command, **for the old map with 10 m
+pixels**, the one the sample was drawn from: `m3_score.py` knows no other. The published map has
+5 m pixels, and `m3_rescore.py`, which scores that one (§11), does not take a second reader yet. The
+areas and the producer's accuracies cannot be read from either: they need all four classes, and this
+reader judged two.
+
+**To decide before the answers are opened** (issue #24): how the two readings are combined, above
+all which answer counts where they differ. It is the owner's decision, and it belongs here in
+writing first. Taken afterwards, it could be the choice that gives the better figure. The script
+that combines them comes after it.
 
 **The date of each photograph.** Each answer now carries when its photograph was taken, as IGN
 gives it for the middle of the square: `imagery_2015` is a year, and `imagery_2024` a month, such
-as `2024-03`. `unknown` means that IGN gave no date, or two. `null` means that nobody
-asked, which is so for every answer of September 2026: for those, "2024" is the year IGN gives
-the flight, and was not checked square by square. Asked on 2027-01-01 for one square on each
+as `2024-03`. `unknown` means that IGN gave no date, or two. `null` means that there is none: nobody
+asked, or the page was closed before IGN replied. Every answer of September 2026 is without one: for
+those, "2024" is the year IGN gives the flight, and was not checked square by square. Asked on 2027-01-01 for one square on each
 island, IGN gave months from March to August 2024. The recent photographs are replaced when a
 new flight arrives. If `imagery_2024` shows a later year, the question is no longer "by 2024":
 stop, and decide what to do with those squares.
@@ -911,5 +922,7 @@ stop, and decide what to do with those squares.
 **What keeps an answer with its square** (issue #7). The buttons and keys do nothing until both
 photographs of a square have been on screen for half a second (0.5 s). The old photographs go
 when the next square is called. The step to the next square happens only from the square that was
-answered. A key that is held down counts once. `viewer/browser/label.browser.js` tests each of
-these in a real browser.
+answered, and until then a late key does not change it. A key that is held down counts once. Two tabs
+with the same file add to each other's answers, and a file that is loaded adds to those that are
+there: of each answer the newer counts. `viewer/browser/label.browser.js` tests each of these in a
+real browser.
