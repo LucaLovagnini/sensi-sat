@@ -171,6 +171,11 @@ def test_answers_about_another_sample_are_refused(tmp_path, capsys):
     assert capsys.readouterr().out == ""
     with pytest.raises(SystemExit, match="1 of the 2 answers are about other squares"):
         m3_score.same_squares(where, tmp_path / "other" / "map_claims.json")
+    # A recheck holds only a part of the squares, under the same names.
+    (tmp_path / "part").mkdir()
+    (tmp_path / "part" / "points.json").write_text(json.dumps({"points": [{"id": "p00001", **where["p00001"]}]}))
+    m3_score.same_squares(where, tmp_path / "part" / "map_claims.json")
+    assert capsys.readouterr().out == ""
     # What could not be looked at is said, and does not read as right.
     m3_score.same_squares({**where, "p00002": {}}, tmp_path / "asked" / "map_claims.json")
     assert "NOT CHECKED" in (said := capsys.readouterr().out) and "1 answers" in said

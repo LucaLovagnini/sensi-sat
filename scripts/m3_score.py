@@ -75,7 +75,8 @@ def same_squares(labels: dict[str, dict], claims: str | Path) -> None:
     if place is None or len(placed) < len(labels):
         print("NOT CHECKED that all the answers are about this sample: "
               + (f"{points} is not here" if place is None else f"{len(labels) - len(placed)} answers do not say where their square is"))
-    other = [i for i, where in placed.items() if place is not None and place.get(i) != where]
+    # A square that the sample does not have is no mistake: a recheck holds a part of the first one's.
+    other = [i for i, where in placed.items() if place is not None and place.get(i, where) != where]
     if other:
         raise SystemExit(f"{len(other)} of the {len(labels)} answers are about other squares than those of {claims}. "
                          "Name the sample that they were given for")
