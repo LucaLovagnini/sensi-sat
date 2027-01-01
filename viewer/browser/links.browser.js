@@ -311,8 +311,14 @@ for (const moment of ['drawn', 'moved on, and not drawn yet']) test(`a link copi
   const from = await page.evaluate(() => window.sensisat.map.getView().getCenter());
   await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.2);
   // Both presses on the way of the first zoom. The button zooms around the middle of that moment, which
-  // then stays.
+  // then stays. OpenLayers reads the time of a zoom from Date.now(). Here each frame takes 50 ms of it,
+  // however long it really takes: on a busy computer one frame can be longer than the whole zoom.
   await page.evaluate((drawn) => {
+    const {now} = Date;
+    let time = now();
+    Date.now = () => time;
+    const tick = () => { if (Date.now !== now) { time += 50; requestAnimationFrame(tick); } };
+    tick();
     const {map} = window.sensisat, view = map.getView(), zoom = view.getZoom();
     const [source, event] = drawn ? [map, 'postrender'] : [view, 'change:resolution'];
     window.pressed = new Promise((done) => {
@@ -323,10 +329,12 @@ for (const moment of ['drawn', 'moved on, and not drawn yet']) test(`a link copi
           const at = {animating: view.getAnimating(), centre: [...view.getCenter()]};
           document.querySelector('.ol-zoom-in').click();
           document.querySelector('#copy-link').click();
+          Date.now = now;
           done({...at, now: [...view.getCenter()]});
         });
       };
       source.on(event, look);
+      setTimeout(() => done({animating: false, centre: [0, 0], now: [0, 0]}), 9000);       // not for ever
     });
   }, moment === 'drawn');
   await page.mouse.wheel(0, -240);
