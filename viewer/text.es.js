@@ -310,6 +310,8 @@ export default {
     lost: 'El navegador ha dejado de dibujar las capas. Los números siguen siendo correctos.',
     // en e50fd437 5dc5100b: 'Part of the background did not load. The layer over it is not affected.'
     background: 'Una parte del fondo no se ha cargado. A la capa no le afecta.',
+    // en b3962f6f ef0fa902: 'This computer has no data of its own, so the map shows the published layers.'
+    published: 'Este ordenador no tiene datos propios, así que el mapa muestra las capas publicadas.',
     // en d37e1116 c9d4428e: 'Try again'
     retry: 'Reintentar',
   },

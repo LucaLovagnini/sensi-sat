@@ -26,12 +26,14 @@ after(stop);
 
 /**
  * Open the map as sensisat.org, with `online`, {path: JSON}, on data.sensisat.org beside the map
- * files. `use` also gets the lists of the data that the page asked for.
+ * files. `use` also gets the lists of the data that the page asked for. `all` is filled with those
+ * asked for anywhere, in order.
  */
-const asTheSite = (online, use, expected = []) => open('/about-the-data.html', {...DESKTOP, expected}, async (page) => {
+const asTheSite = (online, use, expected = [], all = []) => open('/about-the-data.html', {...DESKTOP, expected}, async (page) => {
   const asked = [];
   await page.route(/^https:\/\/(data\.)?sensisat\.org\//, async (route) => {
     const {hostname, pathname} = new URL(route.request().url());
+    if (pathname.endsWith('.json')) all.push(hostname + pathname);
     const headers = {'Access-Control-Allow-Origin': 'https://sensisat.org', 'Access-Control-Expose-Headers': 'content-range'};
     if (hostname === 'data.sensisat.org' && pathname.endsWith('.json')) {
       asked.push(pathname);
@@ -82,6 +84,82 @@ test('where its version is not online, the site says so, and shows no numbers of
     assert.deepEqual(asked, [OURS, OURS.replace('index', 'catalog')]);
   }, gone);
 });
+
+test('the site asks for its data in one order, and never says that the layers are the published ones', async () => {
+  const {copy} = await indexes(), order = (list) => [`data.sensisat.org/versions/${DATA_VERSION}/${list}`,
+                                                    `sensisat.org/data/${list}`, `sensisat.org/data/processed/${list}`];
+  const gone = [/^console: Failed to load resource: [^]*404/, /^console: Error(: no catalogue found in| \()/];
+  for (const [online, wanted] of [[{[OURS]: copy}, order('index.json').slice(0, 1)], [{}, [...order('index.json'), ...order('catalog.json')]]]) {
+    const all = [];
+    await asTheSite(online, async (page) => {
+      if (online[OURS]) await drawn(page, 'buildings-dated');
+      else await page.waitForFunction((said) => document.querySelector('#map-message').textContent.includes(said), textsOf('en').problems.data);
+      assert.equal(await page.locator('#map-message div').innerText(), online[OURS] ? '' : textsOf('en').problems.data);
+    }, gone, all);
+    assert.deepEqual(all, wanted);
+  }
+});
+
+/* ------------------------------------------------------- the map on a developer's computer */
+
+/** The catalogue that a build leaves: a list of the layers, one of the islands of each, and a file for each island. */
+function catalogueOf({version, layers}) {
+  const json = {'/data/catalog.json': {version, links: Object.keys(layers).map((id) => ({rel: 'child', href: `./${id}/collection.json`}))}};
+  for (const [id, {title, asset, islands}] of Object.entries(layers)) {
+    const names = Object.keys(islands), file = (name) => `${name.replaceAll(' ', '-')}.json`;
+    json[`/data/${id}/collection.json`] = {id, title, links: names.map((name) => ({rel: 'item', href: `./${file(name)}`}))};
+    for (const name of names) {
+      json[`/data/${id}/${file(name)}`] = {bbox: islands[name].bbox, assets: {data: {href: `../${asset}`}},
+                                          properties: {island: name, 'sensisat:statistics': islands[name].stats}};
+    }
+  }
+  return json;
+}
+
+/** Open the map on this computer, with `here`, {path: JSON}, as its own data, and the published layers online. */
+async function onThisComputer(here, {language = 'en'} = {}, use) {
+  const {top, copy} = await indexes(), asked = [];
+  const expected = [/^console: Failed to load resource: [^]*404[^]*\/data\//];
+  for (const layer of Object.values(copy.layers)) layer.asset = `${address()}/data/${layer.asset.split('/').pop()}`;
+  await open(language === 'en' ? '/' : `/${language}/`, {...DESKTOP, expected, prepare: async (page) => {
+    await page.route(/\/data\/.*\.json$|^https:\/\/data\.sensisat\.org\//, (route) => {
+      const {hostname, pathname} = new URL(route.request().url());
+      const online = hostname === 'data.sensisat.org';
+      asked.push(online ? `online${pathname}` : pathname);
+      const found = online ? {[OURS]: copy}[pathname] : here(top)[pathname];
+      return route.fulfill({status: found ? 200 : 404, contentType: 'application/json',
+                            headers: {'Access-Control-Allow-Origin': '*'}, body: JSON.stringify(found ?? {})});
+    });
+  }}, async (page) => {
+    await drawn(page, 'buildings-dated');
+    await use(page, asked, textsOf(language));
+  });
+}
+
+test('after a build, which leaves no index.json, the map on this computer shows what was built', () =>
+  onThisComputer((top) => catalogueOf({...top, version: '2099-01-01'}), {}, async (page, asked) => {
+    assert.equal(await page.locator('#version').innerText(), '2099-01-01');
+    assert.equal(await page.locator('#map-message div').innerText(), '');
+    assert.deepEqual(asked.filter((path) => path.startsWith('online')), []);
+    await page.waitForFunction((all) => window.sensisat.state.scope?.label === all, textsOf('en').where.all(8));
+    const year = await page.evaluate(() => window.sensisat.state.year);
+    assert.equal(await page.locator('#readout .big').innerText(),
+                 `${numberFormat('en')(publishedTotal('buildings-dated', 'extent_by_year', year))} km²`);
+  }));
+
+for (const language of ['en', 'es']) {
+  test(`a computer without data shows the published layers, and the map says so (${language})`, () =>
+    onThisComputer(() => ({}), {language}, async (page, asked, {problems}) => {
+      assert.equal(await page.locator('#version').innerText(), DATA_VERSION);
+      assert.equal(await page.locator('#map-message div').innerText(), problems.published);
+      assert.ok(await page.locator('#map-message button').isHidden());
+      assert.deepEqual(asked, [...['index', 'catalog'].flatMap((list) => [`/data/${list}.json`, `/data/processed/${list}.json`]), `online${OURS}`]);
+      // It stays when another layer comes, whose own trouble would be said first.
+      await page.selectOption('#layer', 'covered-agriculture');
+      await drawn(page, 'covered-agriculture');
+      assert.equal(await page.locator('#map-message div').innerText(), problems.published);
+    }));
+}
 
 /* ------------------------------------------------------- the check of a published site */
 

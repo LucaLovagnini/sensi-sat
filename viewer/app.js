@@ -82,6 +82,11 @@ const periodLabel = rangeFormat(LANGUAGE);
  * failure of CLAUDE.md #20 wearing a different hat. In production neither relative
  * path exists, so putting R2 first there costs nothing and saves two 404s on the
  * critical path before the map can draw.
+ *
+ * Each place can hold two lists of the data, `index.json` and the catalogue, and a build of
+ * the layers deletes the first. So DATA_ROUNDS says which places are tried for both lists
+ * before the next ones are: on a developer's machine all that is on it comes before the
+ * published copy (issue #100). Online there is one round, each list in every place.
  */
 // Online, the copy of the version of the data that this script was made with (docs/viewer.md
 // §7), and never the index.json at the top, which each update of the data replaces. The folder
@@ -91,10 +96,9 @@ const periodLabel = rangeFormat(LANGUAGE);
 const R2_DATA = `https://data.sensisat.org/versions/${DATA_VERSION}`;
 // From the script, not from the page: the Spanish page is one folder deeper (viewer/es/).
 const LOCAL_DATA = ['data', '../data/processed'].map((path) => new URL(path, import.meta.url).href);
-const DATA_CANDIDATES = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
-  ? [...LOCAL_DATA, R2_DATA]
-  : [R2_DATA, ...LOCAL_DATA];
-let DATA = DATA_CANDIDATES[0];
+const DEVELOPING = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const DATA_ROUNDS = DEVELOPING ? [LOCAL_DATA, [R2_DATA]] : [[R2_DATA, ...LOCAL_DATA]];
+let DATA = null;                                           // the place that answered
 
 const C = {
   built:   [255, 178, 0, 1],      // amber — dated built-up
@@ -157,14 +161,15 @@ notice.id = 'map-message';
 notice.innerHTML = '<div role="status"></div><button type="button" hidden></button>';
 el('panel').prepend(notice);
 
-/** What is wrong with the layer, and with the background: [one of T.problems, what tries again]. */
-const problems = {layer: [null, null], background: [null, null]};
+/** What is wrong with the layer, with the background, and with where the data is from: [one of
+ *  T.problems, what tries again]. The last is only for a developer's computer. */
+const problems = {layer: [null, null], background: [null, null], source: [null, null]};
 
 /** Say one of T.problems, with a button if there is something to `retry`; null takes it away. */
 function tell(problem, retry, about = 'layer') {
   problems[about] = [problem, retry];
-  // One place for both. The layer comes first: the background only helps to find one's way.
-  showProblem(...(problems.layer[0] ? problems.layer : problems.background));
+  // One place for all. The layer comes first: the background only helps to find one's way.
+  showProblem(...(Object.values(problems).find(([said]) => said) ?? [null, null]));
 }
 
 function showProblem(problem, retry) {
@@ -215,11 +220,20 @@ const resolve = (base, href) => new URL(href, base).href;
  * the wrong shape for a page load, so the build also emits a flat index.
  *
  * The STAC walk stays as a fallback, so the viewer still works against a
- * `data/processed/` that predates the index.
+ * `data/processed/` without the index, as a build of the layers leaves it.
  */
 async function loadCatalog(signal) {
+  for (const places of DATA_ROUNDS) {
+    const catalog = await loadIndex(places, signal) ?? await loadCatalogFromStac(places, signal);
+    if (catalog) return catalog;
+  }
+  throw new Error(T.status.catalogueNotFound(DATA_ROUNDS.flat()));
+}
+
+/** The flat index of the first of these places that has one, or null. */
+async function loadIndex(places, signal) {
   let index = null, indexUrl = null;
-  for (const candidate of DATA_CANDIDATES) {
+  for (const candidate of places) {
     try {
       indexUrl = new URL(`${candidate}/index.json`, location.href).href;
       index = await json(indexUrl, signal);
@@ -250,13 +264,13 @@ async function loadCatalog(signal) {
     }
     return out;
   }
-  return loadCatalogFromStac(signal);
+  return null;
 }
 
-/** The original 64-request walk, kept as a fallback. */
-async function loadCatalogFromStac(signal) {
+/** The original 64-request walk, kept as a fallback. Null if none of these places has a catalogue. */
+async function loadCatalogFromStac(places, signal) {
   let rootUrl = null, root = null;
-  for (const candidate of DATA_CANDIDATES) {
+  for (const candidate of places) {
     try {
       rootUrl = new URL(`${candidate}/catalog.json`, location.href).href;
       root = await json(rootUrl, signal);
@@ -264,7 +278,7 @@ async function loadCatalogFromStac(signal) {
       break;
     } catch { /* try the next layout */ }
   }
-  if (!root) throw new Error(T.status.catalogueNotFound(DATA_CANDIDATES));
+  if (!root) return null;
   state.version = root.version;
   const out = {};
   for (const link of root.links.filter((l) => l.rel === 'child')) {
@@ -2203,7 +2217,10 @@ async function start() {
     // It was 10 KiB on the critical path for no consumer.
     const catalog = await loadCatalog(signal);
     clearTimeout(slow);
-    if (!signal.aborted) init(catalog);
+    if (signal.aborted) return;
+    // Somebody who has just built the layers would take these for their own (issue #100).
+    if (DEVELOPING) tell(DATA === R2_DATA ? 'published' : null, null, 'source');
+    init(catalog);
   } catch (err) {
     clearTimeout(slow);
     if (signal.aborted) return;
