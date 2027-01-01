@@ -19,8 +19,10 @@ The order "upload the new items, then prune" is enforced here by refusing any ke
 the live catalogue or the live index.json still references.
 
 A key is refused if any of these holds:
+  * it is not written as our file names are (`WRITTEN`): the server could read it as another file;
   * it is in KEPT: nothing links to it any more, but maps already in browsers read it;
-  * it is a layer's map of the whole archipelago, or in versions/: data somebody may have cited;
+  * it is a map file, whatever its name, that is not one of the per-island files; or it is in
+    versions/. Either can be part of a version of the data that somebody has cited;
   * it is a file in dist/data/ — it is published, so it is not an orphan;
   * a link in dist/data/ points at it;
   * a link in the LIVE catalogue or LIVE index.json points at it.
@@ -32,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -41,8 +44,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import upload_r2  # noqa: E402
 from publish import DATA  # noqa: E402
-from upload_r2 import MANIFEST  # noqa: E402
 
 from sensisat.catalog import _slug  # noqa: E402
 from sensisat.config import ISLAND_BBOX  # noqa: E402
@@ -56,8 +59,8 @@ _BEFORE_UPDATE = "a map or an index.json from before the data update of December
 
 #: Files no catalogue links to that must stay, and why. A browser keeps index.json and the
 #: start of a raster for a while, so a map opened before a release goes on asking for the
-#: files of the release before. This says why each is there; `refusals` keeps every map of the
-#: archipelago anyway, since 2026-12-26, because each belongs to a version of the data.
+#: files of the release before. This says why each is there; `refusals` keeps every map file but
+#: the per-island ones anyway, because each can belong to a version of the data.
 KEPT = {
     "buildings-dated/archipelago.tif":
         "the 10 m building layer: a map or an index.json from before the 5 m release reads it",
@@ -69,6 +72,12 @@ KEPT = {
     **{f"{layer}/archipelago.tif": _BEFORE_UPDATE for layer in (
         "settlement-era-b", "covered-agriculture", "density-current", "density-trend", "loss-events")},
 }
+
+
+#: How every file we publish is named. wrangler puts a key into the address of the request as it
+#: is, so `./versions/…`, `a/../versions/…` or `….tif?x` would pass as an unknown name here and
+#: delete the real file there.
+WRITTEN = re.compile(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*")
 
 
 def per_island_keys() -> list[str]:
@@ -156,10 +165,16 @@ def _exists(key: str) -> bool:
 
 def refusals(candidates: list[str], published: set[str], local_links: set[str],
              live_links: set[str]) -> dict[str, str]:
-    """Why each refused key must stay. Pure, so it is tested without a network."""
-    why = {}
+    """Why each refused key must stay. Pure, so it is tested without a network.
+
+    Nothing here lists the versions that are online, and the record of this clone can lack some.
+    So a map is not looked up in them: only the per-island files, which are older than the first
+    version, can be free."""
+    why, islands = {}, set(per_island_keys())
     for key in candidates:
-        if key in KEPT:
+        if not WRITTEN.fullmatch(key):
+            why[key] = "not written as our file names are: the server could take it for another file"
+        elif key in KEPT:
             why[key] = f"KEPT, {KEPT[key]}"
         elif key in published:
             why[key] = "published in dist/data"
@@ -167,7 +182,7 @@ def refusals(candidates: list[str], published: set[str], local_links: set[str],
             why[key] = "the LIVE catalogue or index still links to it — upload first"
         elif key in local_links:
             why[key] = "a link in dist/data points at it"
-        elif key.startswith("versions/") or key.rsplit("/", 1)[-1].startswith("archipelago"):
+        elif key.startswith("versions/") or (key.endswith(".tif") and key not in islands):
             why[key] = "part of a version of the data that a paper may cite"
     return why
 
@@ -206,7 +221,7 @@ def main() -> int:
         return 0
 
     # upload_r2.py skips what this record says is online, so what is deleted leaves it too.
-    record = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
+    record = json.loads(upload_r2.MANIFEST.read_text()) if upload_r2.MANIFEST.exists() else {}
     failed = 0
     for key in present:
         r = subprocess.run(["npx", "wrangler", "r2", "object", "delete",
@@ -214,7 +229,7 @@ def main() -> int:
         ok = r.returncode == 0
         failed += not ok
         if ok and record.pop(key, None):
-            MANIFEST.write_text(json.dumps(record, indent=1, sort_keys=True))
+            upload_r2.write_record(record)
         print(f"  {'deleted' if ok else 'FAILED '} {key}")
     return 1 if failed else 0
 

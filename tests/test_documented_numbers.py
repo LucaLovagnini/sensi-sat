@@ -159,6 +159,21 @@ def test_no_unaccounted_figure_on_any_published_surface() -> None:
         "if it has one there) saying what it is and which analysis produced it.")
 
 
+def test_a_bare_2_is_accepted_in_one_sentence_only() -> None:
+    """The registry knows a figure and not its sentence, so its "2", a count of violet spots,
+    would account for any 2 typed on these pages."""
+    from sensisat.figures import TOKEN, _prose, as_english, normalise, token_level_figures
+
+    for page, sentence in (("viewer/about-the-data.html", "Only 2 violet spots"),
+                           ("viewer/es/about-the-data.html", "solo destacan 2 manchas violetas")):
+        text = (ROOT / page).read_text()
+        prose = _prose(as_english(text) if "/es/" in page else text, html=True)
+        assert [m.group() for m in TOKEN.finditer(prose) if normalise(m.group()) == "2"] == ["2"], page
+        assert sentence in prose, page
+    # The other files that share the registry have no such sentence.
+    assert [f for f, figures in token_level_figures().items() if "2" in figures and "about-the-data" not in f] == []
+
+
 @pytest.mark.parametrize("figure", ["37 %", "43 %", "5 %", "22 %", "50", "64", "248", "15", "0.13 MiB"])
 def test_the_list_of_one_page_accounts_for_nothing_elsewhere(figure: str) -> None:
     """"How SensiSat works" may say "37 %", what a layer held on one day. While its figures

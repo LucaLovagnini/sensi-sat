@@ -30,6 +30,16 @@
     "why": "WSF 2019's share of the land (analysis 01); coincides with the share that the layer to 2015 covers"
   },
   {
+    "file": "docs/data-evaluation.md",
+    "figure": "3.4 %",
+    "why": "land beside the roads that CORINE calls artificial (analysis 29); coincides with the share of the land in the layer from 2016"
+  },
+  {
+    "file": "docs/data-evaluation.md",
+    "figure": "65.3 %",
+    "why": "the surveyed greenhouses that WSF Tracker's release 2607 marks, measured by analysis 29 from the original; the layer takes the same land out, so the two agree by construction"
+  },
+  {
     "file": "docs/design/figure-provenance.md",
     "figure": "2.1 ×",
     "why": "the sealed-to-built ratio our layers gave on 2026-09-21, recorded as the value the viewer's typed 2.2× was corrected to — a record of the defect, not a live claim"

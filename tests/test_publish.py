@@ -961,6 +961,16 @@ def test_the_pictures_have_the_colours_of_the_map():
     assert {code: tuple(int(v) for v in rgb) for code, rgb in zip(codes, painted, strict=True)} == colours["change"]
 
 
+def test_the_violet_square_in_the_text_is_the_violet_of_the_map():
+    """Table 1 shows the colour of a building without a year beside the word."""
+    red, green, blue = _colours_of_the_map()["own"]["undated"]
+    square = re.search(r"\.violet \{([^}]*)\}", (VIEWER / "about.css").read_text())[1]
+    assert f"background: #{red:02x}{green:02x}{blue:02x};" in square
+    for page in ("about-the-data.html", "es/about-the-data.html"):
+        shown = re.sub(r"(?s)<!--.*?-->", "", (VIEWER / page).read_text())    # a comment holds the English
+        assert re.search(r'violeta? <span class="violet" aria-hidden="true"></span>', shown), page
+
+
 def test_the_page_calls_new_and_lost_ground_by_the_colours_of_the_map():
     """Two colours are named in words. Their hue is checked, so that a new colour in change.js
     asks for a new word here and on both pages."""
