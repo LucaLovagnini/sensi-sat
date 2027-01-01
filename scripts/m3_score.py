@@ -31,6 +31,39 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from sensisat.config import INTERIM  # noqa: E402
+
+
+def table_of(reader: str) -> Path:
+    """Where the table of a second reader is kept: on the owner's computer, and not in git."""
+    return INTERIM / f"judge-{reader}-table.json"
+
+
+def read_labels(path: str | Path, table: str | Path | None = None) -> dict[str, dict]:
+    """The answers of one reader, by the square's id in the sample.
+
+    The ids of the sample were given class by class, so they tell what the map says. A second
+    reader therefore gets other ids (`m3_recheck.py --reader`), and a table leads back. Their file
+    names the sample it is about. Without its table, or with another one, nothing is read: the
+    answers would be counted for the wrong squares, or for none.
+    """
+    doc = json.loads(Path(path).read_text())
+    rows = {r["id"]: r for r in doc["labels"]}
+    if not doc.get("sample"):
+        if table:
+            raise SystemExit(f"{path} names no sample, so the table {table} is not about it")
+        return rows
+    table = Path(table) if table else table_of(doc.get("interpreter"))
+    if not table.exists():
+        raise SystemExit(f"{path} has the ids of a second reader, and the table that leads back to the "
+                         f"sample is not at {table}. Give its place with --table")
+    key = json.loads(table.read_text())
+    squares = {p["id"]: p for p in key["points"]}
+    place = {i: (p["lon"], p["lat"]) for i, p in squares.items()}
+    if key["sample"] != doc["sample"] or place != {i: (r["lon"], r["lat"]) for i, r in rows.items()}:
+        raise SystemExit(f"{table} is the table of other squares than those of {path}")
+    return {squares[i]["real"]: {**r, "id": squares[i]["real"]} for i, r in rows.items()}
+
 # What the pair of photo judgements implies about the ground.
 #
 # "Built" here means A BUILDING — a roofed structure — and deliberately not "any
@@ -73,14 +106,18 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--labels", required=True)
     ap.add_argument("--claims", default="data/processed/m3/map_claims.json")
+    ap.add_argument("--table", help="for a second reader's answers: the table that m3_recheck.py "
+                                    "--reader wrote (default: data/interim/judge-<reader>-table.json)")
     ap.add_argument("--tolerance-px", type=int, default=0,
                     help="count a point as agreeing if the map holds the reference "
                          "class within this many pixels (0 = strict)")
     args = ap.parse_args()
 
-    labels = {r["id"]: r for r in json.loads(Path(args.labels).read_text())["labels"]}
+    labels = read_labels(args.labels, args.table)
     claims_doc = json.loads(Path(args.claims).read_text())
     claims = {c["id"]: c for c in claims_doc["claims"]}
+    if labels and not labels.keys() & claims.keys():
+        raise SystemExit(f"no square of {args.labels} is in {args.claims}")
 
     strata = sorted({c["stratum"] for c in claims.values()})
     areas = {s: next(c["stratum_km2"] for c in claims.values() if c["stratum"] == s)

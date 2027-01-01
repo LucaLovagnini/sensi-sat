@@ -242,6 +242,19 @@ test('a browser that keeps no answers is said out loud', async () => {
   }, {prepare: (page) => page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('full'); }; })});
 });
 
+test('a browser that refuses to keep anything still opens the tool, and says so', async () => {
+  await label(async (page) => {
+    await ready(page, 1);
+    assert.ok(await page.isHidden('#problem'));
+    assert.match(await page.textContent('#lost'), /does not keep your answers/);      // before the first answer
+    await page.keyboard.press('1');
+    const {labels} = await downloaded(page);
+    assert.equal(labels[0].label_2015, 'built');
+  }, {prepare: (page) => page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('denied', 'SecurityError'); }});
+  })});
+});
+
 /* ------------------------------------------------------------ when it was photographed */
 
 test('the date of each photograph is recorded as IGN gives it, and is "unknown" if it gives none', async () => {
@@ -341,10 +354,11 @@ test('the file for a second reader opens without a server, and holds no answer a
     writeFileSync(join(from, 'points.json'), SAMPLE);
     writeFileSync(join(from, 'map_claims.json'), JSON.stringify({claims: POINTS.map(({id}) => ({id, stratum: 'not_built', map_year: 1987}))}));
     writeFileSync(first, JSON.stringify({labels: POINTS.map(({id}) => ({id, label_2015: 'built', label_2024: 'built', note: 'SECRET'}))}));
-    const script = fileURLToPath(new URL('../../scripts/m3_recheck.py', import.meta.url)), file = join(folder, 'judge-B.html');
-    execFileSync(process.env.PYTHON || 'python', [script, '--labels', first, '--sample', 'trial', '--strata', 'not_built', '--reader', 'B', '--file', file],
+    const script = fileURLToPath(new URL('../../scripts/m3_recheck.py', import.meta.url)), file = join(folder, 'judge-B.html'), table = join(folder, 'table.json');
+    execFileSync(process.env.PYTHON || 'python', [script, '--labels', first, '--sample', 'trial', '--strata', 'not_built', '--reader', 'B', '--file', file, '--table', table],
                  {env: {...process.env, SENSISAT_PROCESSED: folder}});
     assert.doesNotMatch(readFileSync(file, 'utf8').match(/window\.M3 = .*/)[0], /SECRET|not_built|1987|label_/);
+    const key = JSON.parse(readFileSync(table, 'utf8'));
     await label(async (page) => {
       await ready(page, 1);
       await page.keyboard.press('2');
@@ -352,9 +366,13 @@ test('the file for a second reader opens without a server, and holds no answer a
       await ready(page, 2);
       await page.reload();
       await ready(page, 2);                                      // kept, without a server too
-      const {interpreter, labels} = await downloaded(page);
-      assert.equal(interpreter, 'B');
+      const {interpreter, sample, labels} = await downloaded(page);
+      assert.deepEqual([interpreter, sample], ['B', key.sample]);
       assert.deepEqual(labels.map((l) => l.label_2015), ['not', null, null, null]);
+      // Not the ids of the sample, in the answers either: their numbers tell the class.
+      assert.deepEqual(labels.map((l) => l.id), ['s0001', 's0002', 's0003', 's0004']);
+      assert.deepEqual(labels.map(({lon, lat}) => [lon, lat]), key.points.map(({lon, lat}) => [lon, lat]));
+      assert.deepEqual(Object.keys(await kept(page)), [`sensisat-m3-${key.sample}-B`]);
       assert.equal(labels[0].imagery_2024, '2024-03');
     }, {path: pathToFileURL(file).href});
   } finally {

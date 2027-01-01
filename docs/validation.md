@@ -837,8 +837,18 @@ python scripts/m3_recheck.py --labels docs/figures/data/m3_labels_30m.json \
 It writes `data/interim/judge-B.html`, which git leaves alone, with 683 squares, shuffled: the
 569 that the map called empty and the 114 that it said hold a building of before 2015. Inside are
 the places of the squares and the labelling tool. What the map says and what the first reader
-answered are not in it. `B` stands for the reader: a letter, and never a name, because it goes
-into a file that is published.
+answered are not in it. Nor are the ids of the sample: those were given class by class, so that a
+low number means "the map says built". The reader's squares are numbered from `s0001` in an order
+drawn by chance for this file, and the answers come back with those numbers.
+`B` stands for the reader: a letter, and never a name, because it goes into a file that is published.
+
+Beside it the script writes `data/interim/judge-B-table.json`, the only way back to the ids of the
+sample. **Keep it, and do not send it.** It stays out of git until the reading is finished. Running
+the command again gives the same file as long as the table is there.
+
+**What the file cannot prevent.** The repository and the map are public. The places are in the file,
+so whoever looks them up in the repository finds the first answers, and on the map what it says.
+That the reader does not look is a thing to ask of them, and the text below asks it.
 
 **Then send the file with this text,** and nothing about results, nor how many squares hold a
 building. The second pass of §7 was spoiled by exactly that.
@@ -861,14 +871,16 @@ building. The second pass of §7 was spoiled by exactly that.
 > 7. When the page says that all squares have both answers, press "Download answers" and send
 >    me `m3-labels-B.json`.
 >
-> Please do not look for the places on other maps, or at sensisat.org, until you have finished.
+> Until you have finished, please do not look at the site sensisat.org, at the project's pages on
+> GitHub, or for these places on any other map. They would tell you what others have answered.
 
 **How long it takes.** Nobody has measured it. At 5 to 10 seconds a square, which is a guess,
 683 squares take 683 × 5 = 3,415 to 683 × 10 = 6,830 seconds: 57 to 114 minutes.
 
 **When the answers come back,** keep them in a file of their own, for example
-`docs/figures/data/m3_labels_30m_B.json`, with a line in `manifest.json` there. The files of the
-first reader are evidence and do not change. Then:
+`docs/figures/data/m3_labels_30m_B.json`, with a line in `manifest.json` there, and now the table
+too, so that others can repeat the scoring. The files of the first reader are evidence and do not
+change. Then:
 
 ```bash
 # where the two readers agree
@@ -878,6 +890,9 @@ python scripts/m3_recheck.py --compare --sample m3_30m \
 python scripts/m3_score.py --labels docs/figures/data/m3_labels_30m_B.json \
     --claims data/processed/m3_30m/map_claims.json
 ```
+
+Both find the table in `data/interim` by the reader's letter; `--table` names another place. Without
+the table, or with that of another file, they stop.
 
 The accuracy of the two classes can be read from the second command. **The areas and the
 producer's accuracies cannot:** they need all four classes, and this reader judged two. Which

@@ -52,7 +52,7 @@ const DATES = [
 ];
 const UNKNOWN = 'unknown';   // asked for the date, and got none. A record without any is older than the question
 
-const state = {points: [], i: 0, labels: {}, island: '', store: '', reader: null};
+const state = {points: [], i: 0, labels: {}, island: '', store: '', reader: null, sample: null};
 /** The visit to the square on screen: {id, lon, lat, shown, ready, taken, judged}. */
 let visit = null;
 
@@ -72,8 +72,12 @@ const el = (id) => document.getElementById(id);
  *
  * And per reader, when the page is opened with one: a second person on the same computer
  * starts empty and never sees what the first answered.
+ *
+ * A file made for a second reader has a name for its sample, because its ids are only
+ * numbers, the same ones in every such file.
  */
-function storeName(points, reader) {
+function storeName({points, reader, sample}) {
+  if (sample) return `sensisat-m3-${sample}-${reader}`;
   const joined = points.map((p) => p.id).join(',');
   let h = 0;
   for (let i = 0; i < joined.length; i++) h = (Math.imul(31, h) + joined.charCodeAt(i)) | 0;
@@ -90,13 +94,23 @@ function firstUnanswered() {
   return i === -1 ? state.points.length - 1 : i;
 }
 
+const notKept = () => {
+  el('lost').textContent = 'This browser does not keep your answers. Download them before you close the page.';
+};
+
 function save() {
   try {
     localStorage.setItem(state.store, JSON.stringify(state.labels));
     el('lost').textContent = '';
-  } catch {
-    el('lost').textContent = 'This browser does not keep your answers. Download them before you close the page.';
-  }
+  } catch { notKept(); }
+}
+
+/** What is kept under a name. A browser can refuse to keep anything: the page then starts empty
+ *  and says so. Answers that are there and cannot be read stop it, or the next one writes over them. */
+function keptAnswers(store) {
+  let text = null;
+  try { text = localStorage.getItem(store); } catch { notKept(); }
+  return JSON.parse(text) ?? {};
 }
 
 /* --------------------------------------------------------------- the photographs */
@@ -289,7 +303,7 @@ function download() {
     };
   });
   const blob = new Blob([JSON.stringify({island: state.island, labelled: new Date().toISOString(),
-                                         interpreter: state.reader,
+                                         interpreter: state.reader, sample: state.sample,
                                          interpreter_saw_the_map: false, labels: rows}, null, 1)],
                         {type: 'application/json'});
   const a = document.createElement('a');
@@ -300,7 +314,7 @@ function download() {
 
 /* ------------------------------------------------------------------------ the start */
 
-/** The sample and the reader. A page made by `m3_recheck.py --reader` holds both (window.M3);
+/** The squares and the reader. A page made by `m3_recheck.py --reader` holds both (window.M3);
  *  otherwise they are in the address: ?sample=m3_demo loads the twelve-point trial. */
 async function readSample() {
   const asked = new URLSearchParams(location.search);
@@ -310,7 +324,7 @@ async function readSample() {
   const path = `../data/processed/${asked.get('sample') || 'm3'}/points.json`;
   const answer = await fetch(path);
   if (!answer.ok) throw new Error(`${path} was not found (${answer.status})`);
-  return {...await answer.json(), reader};
+  return {...await answer.json(), reader, sample: null};
 }
 
 async function begin() {
@@ -318,10 +332,8 @@ async function begin() {
   try {
     const sample = await readSample();
     if (!sample.points?.length) throw new Error('the file holds no squares');
-    const store = storeName(sample.points, sample.reader);
-    // Read here, inside: answers that cannot be read must stop the page, or the next one writes over them.
-    const labels = JSON.parse(localStorage.getItem(store)) ?? {};
-    Object.assign(state, {points: sample.points, island: sample.island, reader: sample.reader, store, labels});
+    const store = storeName(sample), labels = keptAnswers(store);
+    Object.assign(state, {points: sample.points, island: sample.island, reader: sample.reader, sample: sample.sample, store, labels});
   } catch (error) {
     el('sub').textContent = '';
     el('problem-text').textContent = `The squares could not be loaded: ${error.message}. Your earlier answers are not touched.`;

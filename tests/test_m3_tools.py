@@ -7,6 +7,7 @@ import itertools
 import json
 import re
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -20,6 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import m3_recheck  # noqa: E402
 import m3_review  # noqa: E402
+import m3_score  # noqa: E402
 
 GC = m3.GC
 
@@ -190,33 +192,131 @@ def test_the_second_reading_gets_every_judged_point_of_its_classes_and_no_mark(t
     assert (toy.processed / "again" / "points.json").read_text() == (out / "points.json").read_text()
 
 
-def test_the_file_for_a_second_reader_holds_the_places_and_nothing_else(toy, tmp_path, monkeypatch, capsys):
-    """Neither the class the map gives a square nor what the first reader answered or wrote."""
-    write_sample(toy.processed / "m3_30m", SECOND)
-    labels = tmp_path / "labels.json"
-    labels.write_text(json.dumps({"labels": [{"id": i, "label_2015": "built", "label_2024": "not", "note": "my secret"}
-                                             for i in SECOND]}))
-    before = {p for p in toy.processed.rglob("*")}
-    monkeypatch.setattr(m3_recheck, "PROCESSED", toy.processed)
-    monkeypatch.setattr(m3_recheck, "INTERIM", tmp_path)
-    monkeypatch.setattr(sys, "argv", ["m3_recheck.py", "--labels", str(labels), "--strata", "undated", "not_built", "--reader", "B"])
+#: As m3_sample.py numbers them: class after class, so that the number alone tells the class.
+BLOCKS = [("built_before_2015", 40), ("new_2015_2024", 20), ("undated", 20), ("not_built", 160)]
+
+
+@pytest.fixture
+def second(tmp_path, monkeypatch, capsys):
+    """Make the file for reader B from a sample numbered in blocks. Returns how, and what was there."""
+    classes = [name for name, n in BLOCKS for _ in range(n)]
+    claims = [{"id": f"p{n:05d}", "stratum": c, "stratum_km2": 1.0, "island": GC} for n, c in enumerate(classes, 1)]
+    points = [{"id": c["id"], "lon": round(-15.9 + n * .0012345, 7), "lat": round(27.7 + (n * 37 % 240) * .0023456, 7)}
+              for n, c in enumerate(claims)]
+    np.random.default_rng(1).shuffle(points)
+    folder = tmp_path / "processed" / "m3_30m"
+    folder.mkdir(parents=True)
+    (folder / "points.json").write_text(json.dumps({"island": "Canary Islands", "pixel_m": 30, "points": points}))
+    (folder / "map_claims.json").write_text(json.dumps({"strata": {}, "claims": claims}))
+    first = tmp_path / "first.json"
+    first.write_text(json.dumps({"labels": [{**p, "label_2015": "built", "label_2024": "not", "note": "my secret"} for p in points]}))
+    for module in (m3_recheck, m3_score):
+        monkeypatch.setattr(module, "INTERIM", tmp_path / "interim")
+    monkeypatch.setattr(m3_recheck, "PROCESSED", tmp_path / "processed")
+
+    def run(*options: str, strata=("not_built", "built_before_2015")) -> SimpleNamespace:
+        monkeypatch.setattr(sys, "argv", ["m3_recheck.py", "--labels", str(first), "--strata", *strata, "--reader", "B", *options])
+        m3_recheck.main()
+        page = (tmp_path / "interim" / "judge-B.html").read_text()
+        return SimpleNamespace(page=page, said=capsys.readouterr().out, first=first, folder=tmp_path / "interim", claims=folder / "map_claims.json",
+                               data=json.loads(re.search(r"window\.M3 = (.*);</script>", page)[1]),
+                               table=json.loads((tmp_path / "interim" / "judge-B-table.json").read_text()),
+                               stratum={c["id"]: c["stratum"] for c in claims}, place={(p["lon"], p["lat"]): p["id"] for p in points})
+    return run
+
+
+def answers_of(made, path, answer=lambda stratum: ("not", "not"), **head) -> str:
+    """What reader B downloads: the ids of their file, and an answer for each square by its class."""
+    real = {p["id"]: p["real"] for p in made.table["points"]}
+    rows = [{**p, **dict(zip(("label_2015", "label_2024"), answer(made.stratum[real[p["id"]]]), strict=True))} for p in made.data["points"]]
+    path.write_text(json.dumps({"interpreter": "B", "sample": made.data["sample"], "labels": rows, **head}))
+    return str(path)
+
+
+def test_nothing_in_the_file_for_a_second_reader_tells_the_class(second):
+    """Neither the class nor an answer, and no id of the sample, whose number gives the class away.
+    The new ids are the places in the file, and a class is not earlier in it than the other."""
+    made = second()
+    assert set(made.data) == {"reader", "sample", "island", "points"} and made.data["reader"] == "B"
+    assert all(set(p) == {"id", "lon", "lat"} for p in made.data["points"])
+    assert not re.search(r"\bp\d{5}\b", made.page) and "secret" not in made.page
+    squares = made.data["points"]
+    assert [p["id"] for p in squares] == [f"s{n:04d}" for n in range(1, 201)]
+    is_built = np.array([made.stratum[made.place[p["lon"], p["lat"]]] == "built_before_2015" for p in squares])
+    assert is_built.sum() == 40
+    # The mean place of 40 out of 200 is 99.5, with a standard error of sqrt((200² - 1) / 12 x 160 / 199 / 40) = 8.2.
+    # In blocks it would be 19.5 or 179.5. Chance goes beyond 5 standard errors about once in two million.
+    assert abs(np.flatnonzero(is_built).mean() - 99.5) < 5 * 8.2
+    assert np.array_equal(is_built, [made.stratum[p["real"]] == "built_before_2015" for p in made.table["points"]])
+
+
+def test_the_order_for_a_second_reader_cannot_be_drawn_again_from_the_public_seed(second, tmp_path):
+    """Undone with the seed in the script, the order would give back the classes, one after the other."""
+    made = second()
+    (tmp_path / "interim" / "judge-B-table.json").unlink()
+    again = second()
+    assert [p["lon"] for p in again.data["points"]] != [p["lon"] for p in made.data["points"]]
+    assert again.data["sample"] != made.data["sample"]
+
+
+def test_the_table_stays_with_the_owner_and_is_never_replaced(second):
+    import subprocess
+    made = second()
+    assert "judge-B-table.json" in made.said and "do not send it" in made.said
+    assert made.table["sample"] not in made.page.replace(json.dumps(made.data["sample"]), "")
+    assert subprocess.run(["git", "check-ignore", "-q", "data/interim/judge-B-table.json"], cwd=ROOT).returncode == 0
+    assert second().page == made.page, "the same squares again are the same file"
+    with pytest.raises(SystemExit, match="other squares or another reader"):
+        second(strata=("undated",))
+    assert json.loads((made.folder / "judge-B-table.json").read_text()) == made.table
+    assert (made.folder / "judge-B.html").read_text() == made.page
+
+
+def test_the_answers_of_a_second_reader_are_scored_through_the_table(second, tmp_path, monkeypatch, capsys):
+    """Right about every building, and one building seen on every square that the map calls empty."""
+    made = second()
+    path = answers_of(made, tmp_path / "b.json", lambda s: ("built", "built") if s == "built_before_2015" else ("not", "built"))
+    monkeypatch.setattr(sys, "argv", ["m3_score.py", "--labels", path, "--claims", str(made.claims)])
+    m3_score.main()
+    said = capsys.readouterr().out
+    assert "200 points judged, 200 usable" in said
+    assert re.search(r"built_before_2015 +40 +40 +0$", said, re.M) and re.search(r"not_built +160 +0 +160$", said, re.M)
+    monkeypatch.setattr(sys, "argv", ["m3_recheck.py", "--compare", "--sample", "m3_30m", "--pass1", str(made.first), "--pass2", path])
     m3_recheck.main()
-    page = (tmp_path / "judge-B.html").read_text()
-    assert "judge-B.html" in capsys.readouterr().out and "secret" not in page
-    assert {p for p in toy.processed.rglob("*")} == before, "every file there counts in the published size"
-    squares = json.loads(re.search(r"window\.M3 = (.*);</script>", page)[1])
-    assert squares["reader"] == "B" and all(set(p) == {"id", "lon", "lat"} for p in squares["points"])
-    order = [p["id"] for p in squares["points"]]
-    assert order != sorted(order), "the classes come one after the other"
-    assert {p["id"] for p in squares["points"]} == {"u0", "u1", "u2", "u3", "z"}
-    # Whole: it asks for no file beside it.
-    assert 'src="label.js"' not in page and 'href="label.css"' not in page
-    for kind in ("css", "js"):
-        assert (ROOT / "viewer" / f"label.{kind}").read_text() in page
+    assert "200 points judged in both passes" in capsys.readouterr().out
+
+
+def test_answers_without_their_table_or_with_another_one_are_refused(second, tmp_path):
+    made = second()
+    good = made.folder / "judge-B-table.json"
+    path = answers_of(made, tmp_path / "b.json")
+    assert set(m3_score.read_labels(path)) == {p["real"] for p in made.table["points"]}
+
+    other = tmp_path / "other.json"
+    swapped = [{**p, "lon": q["lon"], "lat": q["lat"], "real": q["real"]}
+               for p, q in zip(made.table["points"], reversed(made.table["points"]), strict=True)]
+    for wrong in ({"sample": "00000000"}, {"points": made.table["points"][1:]}, {"points": swapped}):
+        other.write_text(json.dumps({**made.table, **wrong}))
+        with pytest.raises(SystemExit, match="other squares"):
+            m3_score.read_labels(path, other)
+    good.rename(tmp_path / "moved.json")
+    with pytest.raises(SystemExit, match="Give its place with --table"):
+        m3_score.read_labels(path)
+    assert m3_score.read_labels(path, tmp_path / "moved.json")
+    with pytest.raises(SystemExit, match="names no sample"):
+        m3_score.read_labels(made.first, tmp_path / "moved.json")
+
+
+def test_answers_whose_ids_are_not_in_the_sample_are_not_scored_as_unanswered(second, tmp_path, monkeypatch):
+    made = second()
+    path = answers_of(made, tmp_path / "b.json", sample=None)
+    monkeypatch.setattr(sys, "argv", ["m3_score.py", "--labels", path, "--claims", str(made.claims)])
+    with pytest.raises(SystemExit, match="no square of"):
+        m3_score.main()
 
 
 def test_a_word_in_the_sample_cannot_end_the_script_of_the_file():
-    page = m3_recheck.one_file({"island": "</script><b>", "points": []}, "B")
+    page = m3_recheck.one_file({"island": "</script><b>", "sample": "1", "points": []}, "B")
     assert "</script><b>" not in page and json.loads(re.search(r"window\.M3 = (.*);</script>", page)[1])["island"] == "</script><b>"
 
 

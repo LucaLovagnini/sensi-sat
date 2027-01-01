@@ -25,12 +25,14 @@ rather than inheriting the first pass -- which is the point.
 
 For a second person, `--reader B` writes the whole tool as one file instead, `judge-B.html`, to
 send to them: it opens with a double click, and holds the places of the squares and nothing
-else, neither what the map says nor what anybody answered. docs/validation.md, section 12:
+else, neither what the map says nor what anybody answered. The squares have new ids, in an order
+drawn anew, because the sample's own were given class by class. The table that leads back to them
+is `judge-B-table.json`: it stays with the owner. docs/validation.md, section 12:
 
     python scripts/m3_recheck.py --labels docs/figures/data/m3_labels_30m.json \\
         --strata not_built built_before_2015 --reader B
 
-It goes to data/interim and not to data/processed, where every file counts in the published size.
+Both go to data/interim and not to data/processed, where every file counts in the published size.
 
 Afterwards (`--sample` names the sample of the first pass, which knows every square's class):
 
@@ -43,13 +45,14 @@ import argparse
 import json
 import random
 import re
+import secrets
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from m3_score import claim_holds  # noqa: E402
+from m3_score import claim_holds, read_labels, table_of  # noqa: E402
 
 from sensisat.config import INTERIM, PROCESSED, ROOT  # noqa: E402
 
@@ -66,11 +69,35 @@ def reader_label(text: str) -> str:
     return text
 
 
+def for_reader(points: list[dict], reader: str, table: Path) -> dict:
+    """The squares under ids that tell nothing, and the table that leads back to the real ones.
+
+    The order is drawn from the computer's own chance and not from --seed, which is public and
+    would give the old order, class by class, to whoever undoes it. So it cannot be drawn again:
+    while the table is there, the same squares give the same file, and others are refused.
+    """
+    if table.exists():
+        key = json.loads(table.read_text())
+        there = {p["real"]: (p["lon"], p["lat"]) for p in key["points"]}
+        if key["reader"] != reader or there != {p["id"]: (p["lon"], p["lat"]) for p in points}:
+            raise SystemExit(f"{table} is about other squares or another reader, whose answers need it. "
+                             "Nothing was written: give another --reader or --table")
+        return key
+    order = random.SystemRandom().sample(points, len(points))
+    key = {"about": "Leads from the ids a second reader saw to those of the sample. Not for the reader.",
+           "reader": reader, "sample": secrets.token_hex(4),
+           "points": [{"id": f"s{n:04d}", "real": p["id"], "lon": p["lon"], "lat": p["lat"]}
+                      for n, p in enumerate(order, 1)]}
+    table.parent.mkdir(parents=True, exist_ok=True)
+    table.write_text(json.dumps(key, indent=1))
+    return key
+
+
 def one_file(sample: dict, reader: str) -> str:
     """The labelling tool as a single page with its squares inside, for somebody without the project."""
     page, style, script = ((ROOT / "viewer" / f"label.{kind}").read_text() for kind in ("html", "css", "js"))
     # Only the places. "</" would end the script early, so it is written in another way.
-    squares = json.dumps({"reader": reader, "island": sample.get("island", ""),
+    squares = json.dumps({"reader": reader, "sample": sample["sample"], "island": sample.get("island", ""),
                           "points": [{k: p[k] for k in ("id", "lon", "lat")} for p in sample["points"]]}).replace("</", "<\\/")
     for tag, inside in (('<link rel="stylesheet" href="label.css">', f"<style>\n{style}</style>"),
                         ('<script src="label.js"></script>', f"<script>window.M3 = {squares};</script>\n<script>\n{script}</script>")):
@@ -84,7 +111,7 @@ def build(args) -> None:
     src = PROCESSED / args.sample
     pts = {p["id"]: p for p in json.loads((src / "points.json").read_text())["points"]}
     doc = json.loads((src / "map_claims.json").read_text())
-    rows = {r["id"]: r for r in json.loads(Path(args.labels).read_text())["labels"]}
+    rows = read_labels(args.labels)
 
     keep = [c for c in doc["claims"]
             if c["stratum"] in args.strata and judged(rows, c["id"])]
@@ -101,8 +128,10 @@ def build(args) -> None:
     for s, n in Counter(c["stratum"] for c in keep).most_common():
         print(f"   {s:22s} {n:4d}")
     if args.reader:
-        out.write_text(one_file(sample, args.reader))
+        table = args.table or table_of(args.reader)
+        out.write_text(one_file({"island": head.get("island", ""), **for_reader(sample["points"], args.reader, table)}, args.reader))
         print("\nSend this file to the reader, who opens it in a browser. It holds no class and no answer.")
+        print(f"Keep this one, and do not send it: without it the answers cannot be read. {table}")
         return
     print(f"\nOpen /viewer/label.html?sample={args.out}")
     print("Shuffled, unmarked, and the store starts empty — judge them as if new.")
@@ -120,8 +149,7 @@ def write_sample(out: Path, sample: dict, claims: dict) -> None:
 
 
 def compare(args) -> None:
-    a = {r["id"]: r for r in json.loads(Path(args.pass1).read_text())["labels"]}
-    b = {r["id"]: r for r in json.loads(Path(args.pass2).read_text())["labels"]}
+    a, b = read_labels(args.pass1), read_labels(args.pass2, args.table)
     doc = json.loads((PROCESSED / args.sample / "map_claims.json").read_text())
     stratum = {c["id"]: c["stratum"] for c in doc["claims"]}
 
@@ -188,7 +216,9 @@ def main() -> None:
     ap.add_argument("--reader", type=reader_label,
                     help="a letter for a second person: write the tool as one file to send to them")
     ap.add_argument("--file", type=Path, help="with --reader: where to write it (default: data/interim/judge-<reader>.html)")
-    ap.add_argument("--seed", type=int, default=31)
+    ap.add_argument("--table", type=Path, help="with --reader, and with --compare for the answers of --pass2: the table "
+                                               "of the reader's ids (default: data/interim/judge-<reader>-table.json)")
+    ap.add_argument("--seed", type=int, default=31, help="of the order; a second reader's is not drawn from it")
     ap.add_argument("--compare", action="store_true")
     ap.add_argument("--pass1")
     ap.add_argument("--pass2")
