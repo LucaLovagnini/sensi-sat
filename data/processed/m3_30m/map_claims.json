@@ -1,0 +1,6403 @@
+{
+ "strata": {
+  "built_before_2015": "the map says a building stood here by 2015",
+  "new_2015_2024": "the map says a building appeared here between 2015 and 2024",
+  "undated": "the map says something is built here but cannot say when",
+  "not_built": "the map says nothing is built here"
+ },
+ "design": {
+  "n_formula": 114,
+  "usable": {
+   "built_before_2015": 100,
+   "new_2015_2024": 100,
+   "undated": 100,
+   "not_built": 500
+  },
+  "draw": {
+   "built_before_2015": 114,
+   "new_2015_2024": 114,
+   "undated": 114,
+   "not_built": 569
+  },
+  "sigma": 0.10866707189938013
+ },
+ "claims": [
+  {
+   "id": "p00001",
+   "island": "El Hierro",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00002",
+   "island": "El Hierro",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00003",
+   "island": "Fuerteventura",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00004",
+   "island": "Fuerteventura",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00005",
+   "island": "Fuerteventura",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00006",
+   "island": "Fuerteventura",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00007",
+   "island": "Fuerteventura",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00008",
+   "island": "Fuerteventura",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00009",
+   "island": "Fuerteventura",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00010",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00011",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00012",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00013",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00014",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00015",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00016",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00017",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00018",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00019",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00020",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00021",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00022",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00023",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00024",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00025",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00026",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00027",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00028",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00029",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00030",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00031",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00032",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00033",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00034",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00035",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00036",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00037",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00038",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00039",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00040",
+   "island": "Gran Canaria",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00041",
+   "island": "La Gomera",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00042",
+   "island": "La Gomera",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00043",
+   "island": "La Gomera",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00044",
+   "island": "La Graciosa",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00045",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00046",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00047",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00048",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00049",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00050",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00051",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00052",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00053",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00054",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00055",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00056",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00057",
+   "island": "La Palma",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00058",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00059",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00060",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00061",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00062",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00063",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00064",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00065",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00066",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00067",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00068",
+   "island": "Lanzarote",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00069",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00070",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00071",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00072",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00073",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00074",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00075",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00076",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00077",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00078",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00079",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00080",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00081",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00082",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00083",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00084",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00085",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00086",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00087",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00088",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00089",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00090",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00091",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00092",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00093",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00094",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00095",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00096",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00097",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00098",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00099",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00100",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00101",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00102",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00103",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00104",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00105",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00106",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00107",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00108",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00109",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00110",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00111",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00112",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00113",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00114",
+   "island": "Tenerife",
+   "stratum": "built_before_2015",
+   "stratum_km2": 324.408,
+   "map_year": 0
+  },
+  {
+   "id": "p00115",
+   "island": "El Hierro",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00116",
+   "island": "El Hierro",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00117",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00118",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00119",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00120",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00121",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00122",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00123",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00124",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00125",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00126",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00127",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00128",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00129",
+   "island": "Fuerteventura",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00130",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00131",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00132",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00133",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00134",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00135",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00136",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00137",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00138",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00139",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00140",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00141",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00142",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00143",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00144",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00145",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00146",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00147",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00148",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00149",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00150",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00151",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00152",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00153",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00154",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00155",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00156",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00157",
+   "island": "Gran Canaria",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00158",
+   "island": "La Gomera",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00159",
+   "island": "La Palma",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00160",
+   "island": "La Palma",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00161",
+   "island": "La Palma",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00162",
+   "island": "La Palma",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00163",
+   "island": "La Palma",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00164",
+   "island": "La Palma",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00165",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00166",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00167",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00168",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00169",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00170",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00171",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00172",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00173",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00174",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00175",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00176",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00177",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00178",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00179",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00180",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00181",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00182",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00183",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00184",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00185",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00186",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00187",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00188",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00189",
+   "island": "Lanzarote",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00190",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00191",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00192",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00193",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00194",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00195",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00196",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00197",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00198",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00199",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00200",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00201",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00202",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00203",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00204",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00205",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00206",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00207",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00208",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00209",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00210",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00211",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00212",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00213",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00214",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00215",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00216",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00217",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00218",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00219",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00220",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00221",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00222",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00223",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00224",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00225",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00226",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00227",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00228",
+   "island": "Tenerife",
+   "stratum": "new_2015_2024",
+   "stratum_km2": 5.898,
+   "map_year": 0
+  },
+  {
+   "id": "p00229",
+   "island": "El Hierro",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00230",
+   "island": "El Hierro",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00231",
+   "island": "Fuerteventura",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00232",
+   "island": "Fuerteventura",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00233",
+   "island": "Fuerteventura",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00234",
+   "island": "Fuerteventura",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00235",
+   "island": "Fuerteventura",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00236",
+   "island": "Fuerteventura",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00237",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00238",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00239",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00240",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00241",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00242",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00243",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00244",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00245",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00246",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00247",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00248",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00249",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00250",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00251",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00252",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00253",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00254",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00255",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00256",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00257",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00258",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00259",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00260",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00261",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00262",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00263",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00264",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00265",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00266",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00267",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00268",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00269",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00270",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00271",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00272",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00273",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00274",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00275",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00276",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00277",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00278",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00279",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00280",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00281",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00282",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00283",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00284",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00285",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00286",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00287",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00288",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00289",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00290",
+   "island": "Gran Canaria",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00291",
+   "island": "La Gomera",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00292",
+   "island": "La Gomera",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00293",
+   "island": "La Gomera",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00294",
+   "island": "La Gomera",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00295",
+   "island": "La Palma",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00296",
+   "island": "La Palma",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00297",
+   "island": "La Palma",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00298",
+   "island": "La Palma",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00299",
+   "island": "La Palma",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00300",
+   "island": "La Palma",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00301",
+   "island": "La Palma",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00302",
+   "island": "Lanzarote",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00303",
+   "island": "Lanzarote",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00304",
+   "island": "Lanzarote",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00305",
+   "island": "Lanzarote",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00306",
+   "island": "Lanzarote",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00307",
+   "island": "Lanzarote",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00308",
+   "island": "Lanzarote",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00309",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00310",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00311",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00312",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00313",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00314",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00315",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00316",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00317",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00318",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00319",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00320",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00321",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00322",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00323",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00324",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00325",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00326",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00327",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00328",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00329",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00330",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00331",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00332",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00333",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00334",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00335",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00336",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00337",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00338",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00339",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00340",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00341",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00342",
+   "island": "Tenerife",
+   "stratum": "undated",
+   "stratum_km2": 2.892,
+   "map_year": 0
+  },
+  {
+   "id": "p00343",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00344",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00345",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00346",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00347",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00348",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00349",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00350",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00351",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00352",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00353",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00354",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00355",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00356",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00357",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00358",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00359",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00360",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00361",
+   "island": "El Hierro",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00362",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00363",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00364",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00365",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00366",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00367",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00368",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00369",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00370",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00371",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00372",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00373",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00374",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00375",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00376",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00377",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00378",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00379",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00380",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00381",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00382",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00383",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00384",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00385",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00386",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00387",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00388",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00389",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00390",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00391",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00392",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00393",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00394",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00395",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00396",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00397",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00398",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00399",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00400",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00401",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00402",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00403",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00404",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00405",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00406",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00407",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00408",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00409",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00410",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00411",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00412",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00413",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00414",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00415",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00416",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00417",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00418",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00419",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00420",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00421",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00422",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00423",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00424",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00425",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00426",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00427",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00428",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00429",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00430",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00431",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00432",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00433",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00434",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00435",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00436",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00437",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00438",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00439",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00440",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00441",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00442",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00443",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00444",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00445",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00446",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00447",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00448",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00449",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00450",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00451",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00452",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00453",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00454",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00455",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00456",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00457",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00458",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00459",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00460",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00461",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00462",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00463",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00464",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00465",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00466",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00467",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00468",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00469",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00470",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00471",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00472",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00473",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00474",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00475",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00476",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00477",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00478",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00479",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00480",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00481",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00482",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00483",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00484",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00485",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00486",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00487",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00488",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00489",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00490",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00491",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00492",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00493",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00494",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00495",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00496",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00497",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00498",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00499",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00500",
+   "island": "Fuerteventura",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00501",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00502",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00503",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00504",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00505",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00506",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00507",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00508",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00509",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00510",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00511",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00512",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00513",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00514",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00515",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00516",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00517",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00518",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00519",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00520",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00521",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00522",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00523",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00524",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00525",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00526",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00527",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00528",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00529",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00530",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00531",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00532",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00533",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00534",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00535",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00536",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00537",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00538",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00539",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00540",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00541",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00542",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00543",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00544",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00545",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00546",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00547",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00548",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00549",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00550",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00551",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00552",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00553",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00554",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00555",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00556",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00557",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00558",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00559",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00560",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00561",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00562",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00563",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00564",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00565",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00566",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00567",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00568",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00569",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00570",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00571",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00572",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00573",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00574",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00575",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00576",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00577",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00578",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00579",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00580",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00581",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00582",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00583",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00584",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00585",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00586",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00587",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00588",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00589",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00590",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00591",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00592",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00593",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00594",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00595",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00596",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00597",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00598",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00599",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00600",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00601",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00602",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00603",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00604",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00605",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00606",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00607",
+   "island": "Gran Canaria",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00608",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00609",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00610",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00611",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00612",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00613",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00614",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00615",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00616",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00617",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00618",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00619",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00620",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00621",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00622",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00623",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00624",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00625",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00626",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00627",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00628",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00629",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00630",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00631",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00632",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00633",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00634",
+   "island": "La Gomera",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00635",
+   "island": "La Graciosa",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00636",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00637",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00638",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00639",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00640",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00641",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00642",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00643",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00644",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00645",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00646",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00647",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00648",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00649",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00650",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00651",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00652",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00653",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00654",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00655",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00656",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00657",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00658",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00659",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00660",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00661",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00662",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00663",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00664",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00665",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00666",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00667",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00668",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00669",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00670",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00671",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00672",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00673",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00674",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00675",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00676",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00677",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00678",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00679",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00680",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00681",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00682",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00683",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00684",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00685",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00686",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00687",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00688",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00689",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00690",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00691",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00692",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00693",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00694",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00695",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00696",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00697",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00698",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00699",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00700",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00701",
+   "island": "La Palma",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00702",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00703",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00704",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00705",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00706",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00707",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00708",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00709",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00710",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00711",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00712",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00713",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00714",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00715",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00716",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00717",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00718",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00719",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00720",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00721",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00722",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00723",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00724",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00725",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00726",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00727",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00728",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00729",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00730",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00731",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00732",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00733",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00734",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00735",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00736",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00737",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00738",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00739",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00740",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00741",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00742",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00743",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00744",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00745",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00746",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00747",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00748",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00749",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00750",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00751",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00752",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00753",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00754",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00755",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00756",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00757",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00758",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00759",
+   "island": "Lanzarote",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00760",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00761",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00762",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00763",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00764",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00765",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00766",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00767",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00768",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00769",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00770",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00771",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00772",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00773",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00774",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00775",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00776",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00777",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00778",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00779",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00780",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00781",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00782",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00783",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00784",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00785",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00786",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00787",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00788",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00789",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00790",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00791",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00792",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00793",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00794",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00795",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00796",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00797",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00798",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00799",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00800",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00801",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00802",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00803",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00804",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00805",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00806",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00807",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00808",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00809",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00810",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00811",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00812",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00813",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00814",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00815",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00816",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00817",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00818",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00819",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00820",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00821",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00822",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00823",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00824",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00825",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00826",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00827",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00828",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00829",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00830",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00831",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00832",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00833",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00834",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00835",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00836",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00837",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00838",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00839",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00840",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00841",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00842",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00843",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00844",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00845",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00846",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00847",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00848",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00849",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00850",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00851",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00852",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00853",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00854",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00855",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00856",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00857",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00858",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00859",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00860",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00861",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00862",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00863",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00864",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00865",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00866",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00867",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00868",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00869",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00870",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00871",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00872",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00873",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00874",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00875",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00876",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00877",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00878",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00879",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00880",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00881",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00882",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00883",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00884",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00885",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00886",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00887",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00888",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00889",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00890",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00891",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00892",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00893",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00894",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00895",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00896",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00897",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00898",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00899",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00900",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00901",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00902",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00903",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00904",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00905",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00906",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00907",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00908",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00909",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00910",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  },
+  {
+   "id": "p00911",
+   "island": "Tenerife",
+   "stratum": "not_built",
+   "stratum_km2": 7115.195,
+   "map_year": 0
+  }
+ ]
+}

@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import review_figures  # noqa: E402
 from sync_docs import DOCUMENTS, PRELUDE, render_facts_js  # noqa: E402
 
 from sensisat import figures as g  # noqa: E402
@@ -216,7 +217,7 @@ def main() -> int:
     if review.exists():
         rec = json.loads(review.read_text())
         current = rec.get("fingerprint") == base
-        report("21", None, f"/verify-figures attested {rec['reviewed']} by {rec['reviewer'][:60]}… — "
+        report("21", None, f"/verify-figures attested {rec['reviewed']} by {rec['reviewer'][:60]}… ({review_figures.details(rec)}) — "
                            f"{'current' if current else 'STALE'}; three judgements on file")
     else:
         report("21", None, "no /verify-figures attestation on file")

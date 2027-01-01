@@ -453,11 +453,11 @@ built-in.
 municipality or protected area (M5).
 Views up to about most of an island are counted exactly; above that the answer is
 whole islands, and a reader looking at two islands at once has no way to ask about
-the ground between them. The options
-were measured and are recorded in the plan: a coverage grid (retired — it cannot
-carry per-year at acceptable size) and a sparse per-cell table, which does not need
-a database to be useful because what makes it small is sparsity, not query
-execution.
+the ground between them. Two options were measured for the first plan: a coverage grid
+(retired — it cannot carry per-year at acceptable size) and a sparse per-cell table
+(viable), which does not need a database to be useful because what makes it small is
+sparsity, not query execution. That plan is lost. Since 2027-01-01 the panel is planned
+again in [issue #20](https://github.com/LucaLovagnini/sensi-sat/issues/20).
 
 ---
 

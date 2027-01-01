@@ -17,9 +17,16 @@ service-account*.json
 # macOS
 .DS_Store
 
-# Downloaded source rasters and derived data.
-# Regenerable: `python -m sensisat.datasets...` re-fetches from the public URLs
-# recorded in data/raw/manifest.json. Zone polygons are cached here too.
+# Downloaded source files and derived data. Not all of it can be had again, so do not
+# delete data/raw or data/zones because git ignores them:
+# - gone for good once replaced: the cadastre, the crop maps and the protected areas (their
+#   addresses carry no date), WSF Tracker (its producer deletes each release), and everything
+#   from OpenStreetMap in data/zones and data/raw/osm (it gives the map of the day);
+# - by hand, from behind an account: Copernicus (data/raw/hrl) and CORINE;
+# - again from the same address, which names the version: the other WSF maps, GHSL, HISDAC-ES,
+#   GISA, GISD30 and Global-PCG-10.
+# docs/figures/data/downloads.csv says it file by file, with size and SHA-256. The layers in
+# data/processed can be built again, from the files above.
 /data/*
 !/data/processed/
 /data/processed/*
@@ -30,6 +37,11 @@ service-account*.json
 # checks the documents against them, and a reader of a public repo can verify any
 # claim we make without rebuilding 13 GB of rasters.
 !/data/processed/statistics/
+
+# ...and the sample of the accuracy assessment: the places that were drawn, and what the map
+# said at each. Every accuracy figure is counted from them, and they can be drawn again only
+# from the same edition of the cadastre, which nobody can download any more once it is replaced.
+!/data/processed/m3_30m/
 *.tif
 *.tiff
 *.zarr
