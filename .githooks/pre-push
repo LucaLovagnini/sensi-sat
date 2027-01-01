@@ -21,7 +21,10 @@ head=$(git rev-parse HEAD)
 zero=0000000000000000000000000000000000000000
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue          # a branch deletion publishes nothing
-  if [ "$local_sha" != "$head" ]; then
+  # A tag with a message is an object of its own, with its own number: judge the commit under it.
+  # Without a commit under it (a tag of a single file) this is empty, and refused.
+  commit=$(git rev-parse --verify --quiet "$local_sha^{commit}")
+  if [ "$commit" != "$head" ]; then
     echo "pre-push: $local_ref is not the checked-out commit, so the figure checks" >&2
     echo "  below would judge the wrong files. Check it out and push from there." >&2
     exit 1

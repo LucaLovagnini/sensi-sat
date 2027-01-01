@@ -3645,6 +3645,7 @@
      "2",
      "26",
      "3",
+     "360",
      "4",
      "5",
      "6"
@@ -4141,7 +4142,7 @@
    "viewer/watch.js": []
   }
  },
- "fingerprint": "2b565164873508fc5c5ac0fcfb160f4886c49d73e2cf11be21d740c32b3ac045",
+ "fingerprint": "34625903e71a0cfbfef40353557580cbb4a3d1c196f539d1a20f66ce7b100b69",
  "judgements": {
   "declarations_plausible": "CLAUDE.md, the traps: 296.3 km² and 69 % are WSF Tracker's release 2607 (facts.tracker_with_greenhouses and facts.greenhouse_flagged_share; 69.0 % counted again from the sources), 28-52 % follows from docs/figures/data/seam_2607.csv on the five largest islands (0.722 to 0.479), and the older values are named as M0's. Layout: the analysis scripts now end at 29. data-evaluation.md section 13 and pipeline.md: conditions added, no figure changed.",
   "generated_from_right_fact": "No generated figure changed since the last review.",

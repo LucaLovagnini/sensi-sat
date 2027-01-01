@@ -455,6 +455,38 @@ def test_the_hook_sees_a_deleted_file_of_the_map(tmp_path):
     assert hook.returncode == 1 and "viewer/text.es.js" in hook.stderr
 
 
+@pytest.mark.parametrize("pushed, judged", [
+    ("HEAD", True), ("plain", True), ("message", True), ("message-on-message", True),
+    ("HEAD~1", False), ("old-message", False), ("one-file", False)])
+def test_the_hook_judges_the_commit_under_a_tag(tmp_path, pushed, judged):
+    """A tag with a message has a number of its own, and was refused on the checked-out commit too.
+    The hook stops here at a file that is not committed: the check after the one of the commit."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+    def git(*cmd, given=None):
+        who = ("-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false")
+        done = subprocess.run(["git", *who, *cmd], cwd=tmp_path, env=env, capture_output=True, text=True, input=given)
+        assert done.returncode == 0, done.stderr
+        return done.stdout.strip()
+    git("init", "-q")
+    for text in ("1;\n", "2;\n"):
+        (tmp_path / "README.md").write_text(text)
+        git("add", ".")
+        git("commit", "-qm", "t")
+    git("tag", "plain")
+    git("tag", "-a", "message", "-m", "t")
+    git("tag", "-a", "message-on-message", "-m", "t", "message")
+    git("tag", "-a", "old-message", "-m", "t", "HEAD~1")
+    git("tag", "-a", "one-file", "-m", "t", "HEAD:README.md")
+    (tmp_path / "README.md").write_text("3;\n")
+    line = f"refs/tags/x {git('rev-parse', pushed)} refs/tags/x {'0' * 40}\n"
+    hook = subprocess.run(["sh", str(ROOT / ".githooks" / "pre-push")], cwd=tmp_path, env=env,
+                          capture_output=True, text=True, input=line)
+    assert hook.returncode == 1
+    assert ("not the checked-out commit" in hook.stderr) != judged
+    assert ("differ from the commit being pushed" in hook.stderr) == judged
+
+
 def test_english_quoted_in_spanish_goes_in_a_span(site):
     """What the message asks for must be accepted, on a page and in the map's texts."""
     edit(site, PAGE, "Lea la nota.", "Lea la nota (“The size of cities”).")

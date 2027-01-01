@@ -774,6 +774,8 @@ const here = () => {
   const view = map.getView(), [lon, lat] = view.getCenter();
   return placeText({lat, lon, zoom: view.getZoom()});
 };
+/** The ground on screen, by its place and the size of the map: what a number was counted over. */
+const ground = () => `${here()} ${map.getSize()}`;
 const placeNow = () => Object.fromEntries([...new URLSearchParams(here())].map(([name, text]) => [name, Number(text)]));
 
 /** Where the whole archipelago is, in the same words, on a screen of this size. */
@@ -912,9 +914,17 @@ let wantedPieces = {};
 // Before `postrender` comes `moveend`, and what is done then has to know the new place.
 map.on(['moveend', 'postrender'], ({frameState}) => { if (frameState) wantedPieces = frameState.wantedTiles; });
 
+/**
+ * Why a request ends that we stop. Of some of its requests geotiff.js listens to the end only a
+ * moment later (`fetch` in its blockedsource.js), and one that is stopped in that moment is reported
+ * as an error that nobody caught. It is none: only this very object is left out, and no real error is.
+ */
+const STOPPED = new DOMException('', 'AbortError');
+window.addEventListener('unhandledrejection', (event) => { if (event.reason === STOPPED) event.preventDefault(); });
+
 function beginReading() {
   reading?.watch.end();                // first, so that stopping it is not taken for a failure
-  reading?.stop.abort();
+  reading?.stop.abort(STOPPED);
   scopeToken++;                        // nor a count that was reading the file
   lost = false;
   const say = (problem) => {
@@ -951,7 +961,11 @@ async function showLayer(again = false) {
   const drawn = again && !lost && picture() !== 'lost' && canDraw ? kept ?? (dataLayer?.get('ready') ? dataLayer : null) : null;
   if (fresh || !canDraw) beginReading();
   if (!canDraw) tell(couldDraw ? 'lost' : 'noWebGL', couldDraw && retryLayer);
-  else if (fresh) tell(again ? 'again' : null, again && retryLayer);
+  else if (fresh) {
+    // A link can ask for a layer that is still on its way: nothing has failed then.
+    const failed = again && problems.layer[0];
+    tell(failed ? 'again' : null, failed && retryLayer);
+  }
   if (!drawn) for (const canvas of canvases()) givenUp.add(canvas);
   for (const old of [dataLayer, kept]) if (old && old !== drawn) map.removeLayer(old);
   kept = drawn;
@@ -1268,8 +1282,8 @@ function seriesKeys(entry, def) {
 let scopeToken = 0;
 let moveTimer = null;
 
-async function updateScope() {
-  const token = ++scopeToken;
+async function updateScope(atOnce = false) {
+  const token = ++scopeToken, over = ground();
   const entry = state.catalog?.[state.layer];
   if (!entry) return;
   const def = LAYERS[state.layer];
@@ -1279,8 +1293,8 @@ async function updateScope() {
 
   const settle = (scope) => {
     if (token !== scopeToken) return;      // a later view has already superseded this
-    state.scope = scope;
-    renderReadout(scope);
+    state.scope = {...scope, over};
+    renderReadout(state.scope);      // the very same: the table of the decades is written once for each
   };
   const zero = () => emptyStats(def.kind, seriesKeys(entry, def));
   const far = () => ({
@@ -1297,6 +1311,7 @@ async function updateScope() {
   // intermediate state. If it is not, the island figure goes up rather than leaving
   // the PREVIOUS view's number sitting there — it is correct, merely coarser, and
   // its caption says which islands it covers. The counted answer then replaces it.
+  if (atOnce) settle(far());
   const slow = setTimeout(() => settle(far()), 250);
   const opened = fullResImage(entry.asset, reading.stop.signal);
   try {
@@ -1806,7 +1821,10 @@ function listenToChart() {
     else if (event.pointerType === 'mouse') { Object.assign(pointed, {year: yearUnder(event), mouse: true}); drawPointed(); }
   });
   plot.addEventListener('click', (event) => { if (tap) choose(event); });
-  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) plot.addEventListener(end, letGo);
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    // Of the one that holds it: a finger can have taken over from a mouse whose button goes up only now.
+    plot.addEventListener(end, (event) => { if (event.pointerId === press?.id) letGo(); });
+  }
   plot.addEventListener('pointerleave', () => {
     if (!pointed.mouse) return;
     Object.assign(pointed, {year: null, mouse: false});
@@ -1974,25 +1992,69 @@ function openView(hash) {
   if (!link.readable && el('link-warning')) el('link-warning').textContent = T.link.unreadable;
 }
 
+/**
+ * How far the middle of the map moves for each step of the resolution, in the zoom that is going on.
+ *
+ * With the wheel or a double click the map zooms around the pointer, and OpenLayers does not say
+ * where that is, nor where the middle will end. But the middle then moves in a straight line with
+ * the resolution, so the last two frames tell.
+ */
+let drift = [0, 0], drawnBefore = null;
+map.on('postrender', ({frameState}) => {
+  if (!frameState) return;
+  const {center, resolution} = frameState.viewState, was = drawnBefore;
+  // First, because the last frame of a zoom can be the last one of all until the next zoom begins.
+  if (!map.getView().getAnimating()) drift = [0, 0];
+  else if (was && was.resolution !== resolution) drift = center.map((v, i) => (v - was.center[i]) / (resolution - was.resolution));
+  drawnBefore = {center, resolution};
+});
+
+/**
+ * End a movement of the map at once, where it would come to rest: after a flick it glides for half a
+ * second, and it takes a moment to zoom. The place on the way is one that nobody chose. Not by
+ * waiting: Safari lets a page copy only at the very moment of the press.
+ */
+function comeToRest() {
+  const view = map.getView();
+  const draw = () => { try { map.renderSync(); } catch { /* a browser that cannot draw: showLayer() says it */ } };
+  if (view.getAnimating()) {
+    draw();      // the view can be ahead of the last frame, and `drift` comes from the frames
+    const {center, resolution, nextCenter, nextResolution} = view.getState();
+    view.cancelAnimations();
+    if (nextResolution) view.setResolution(nextResolution);
+    view.setCenter(nextCenter ?? center.map((v, i) => v + drift[i] * (nextResolution - resolution)));
+  }
+  // Now, and not with the next frame, which would find another view and take away what is said of this one.
+  draw();
+}
+
 async function copyLink() {
   const field = el('copied-link'), note = el('copy-note');
   // The next year would take the answer away at once, and it is this year that is wanted.
   if (state.playing) el('play').click();
+  comeToRest();
+  // After a zoom on a trackpad OpenLayers says only later that the map has moved. What is said now
+  // would go away then.
+  noteView();
   // Always the whole link, also where the address is clean: the map opens on another year after
   // the next update of the data.
-  const link = `${pageAddress(location, document.querySelector('link[rel=canonical]')?.href)}#${viewLink()}`;
+  const view = viewLink();
+  const link = `${pageAddress(location, document.querySelector('link[rel=canonical]')?.href)}#${view}`;
+  // For a moment after a move, or a change of the window's size, the number is still that of the ground
+  // before. Whoever takes the link may take the number too: that of the whole islands on screen is
+  // there at once.
+  if (state.scope?.over !== ground()) { clearTimeout(moveTimer); updateScope(true); }
   note.textContent = '';
   field.hidden = true;
-  try {
-    await copyText(link);
-    note.textContent = T.link.copied;
-  } catch {
-    field.value = link;
-    field.hidden = false;
-    field.focus();
-    field.setSelectionRange(0, link.length);
-    note.textContent = T.link.refused;
-  }
+  const copied = await copyText(link).then(() => true, () => false);
+  // A browser that asks the visitor first can answer late, about a view that is gone.
+  if (viewLink() !== view) return;
+  note.textContent = copied ? T.link.copied : T.link.refused;
+  if (copied) return;
+  field.value = link;
+  field.hidden = false;
+  field.focus();
+  field.setSelectionRange(0, link.length);
 }
 
 function init(catalog) {
@@ -2005,6 +2067,13 @@ function init(catalog) {
     el('version').parentElement.hidden = false;
   }
   const layerSel = el('layer');
+
+  // Dragged round the world, the background comes again and the layers do not. The same place on the
+  // first round has both, and a longitude that a link can hold. Before all that is done with a new place.
+  map.on('moveend', () => {
+    const view = map.getView(), [lon, lat] = view.getCenter();
+    if (Math.abs(lon) > 180) view.setCenter([lon - 360 * Math.round(lon / 360), lat]);
+  });
 
   // The readout follows the map. `moveend` rather than `change:center` because a
   // pan fires hundreds of the latter, and the only view worth measuring is the one

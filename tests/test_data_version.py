@@ -67,6 +67,15 @@ def test_every_published_map_and_statistic_has_a_part_in_the_name(processed, cha
     assert data_version.problems(processed) == [f"catalog.json says version 2000-01-02, not {TODAY}"]
 
 
+@pytest.mark.parametrize("gone", data_version.STATISTICS)
+def test_statistics_that_are_missing_are_seen(processed, gone):
+    """A map file can be missing, in a clone. The statistics are in git."""
+    (processed / "density-trend" / f"{layers.LAYERS['density-trend'].mosaic_name}.tif").unlink()
+    assert data_version.problems(processed) == []
+    (processed / gone).unlink()
+    assert data_version.problems(processed) == [f"{gone} is missing"]
+
+
 def test_a_catalogue_with_another_name_is_seen(processed):
     """It is not in git, so a merge brings a new name and leaves the old catalogue."""
     assert data_version.problems(processed) == []
@@ -91,7 +100,7 @@ def test_a_second_version_of_one_day_is_named_by_hand(processed):
             data_version.renew(processed, wrong)
 
 
-@pytest.mark.parametrize("nth", [2, 10])
+@pytest.mark.parametrize("nth", [2, 10, 100])
 def test_the_checks_on_both_languages_accept_a_second_version_of_one_day(tmp_path, nth):
     """`upload_r2.py` proposes this name, so it must be a way out: `2000-01-02.2` was refused as a
     decimal point on the Spanish page, and a letter as another sentence."""
@@ -401,7 +410,8 @@ def test_other_numbers_under_a_name_that_is_online_are_refused(server, capsys):
     assert "--data-version 2000-01-01-2," in capsys.readouterr().out
     server.release("2000-01-01-2", raster="a")
     assert server.upload() == 0
-    for name, following in (("2000-01-01-2", "2000-01-01-3"), ("2000-01-01-9", "2000-01-01-10")):
+    for name, following in (("2000-01-01-2", "2000-01-01-3"), ("2000-01-01-9", "2000-01-01-10"),
+                            ("2000-01-01-99", "2000-01-01-100")):
         server.release(name, raster="a")
         assert server.upload() == 0
         server.release(name, raster="a", data="others")
@@ -741,23 +751,65 @@ def test_browsers_ask_for_the_index_every_time_and_keep_the_maps(monkeypatch):
 
 def test_nothing_a_paper_may_cite_is_ever_pruned():
     from prune_r2 import refusals
-    keys = ["versions/2000-01-01/index.json", "density-trend/archipelago-2000-01.tif"]
+    keys = ["versions/2000-01-01/index.json", "density-trend/archipelago-2000-01.tif",
+            "density-trend/all-islands.tif"]                    # an older version can have used any name
     assert set(refusals(keys, set(), set(), set())) == set(keys)
 
 
-def test_a_deleted_file_leaves_the_record_of_what_is_online(tmp_path, monkeypatch):
-    """Or upload_r2.py would take it for online and never send it again."""
+@pytest.mark.parametrize("key", [
+    "./versions/2000-01-01/index.json", "/versions/2000-01-01/index.json", "versions//2000-01-01/index.json",
+    "density-trend/../versions/2000-01-01/index.json", "density-trend/archipelago-2000-01.tif?x",
+    "density-trend/archipelago-2000-01.tif#x", "density-trend/archipelago-2000-01%2Etif",
+    "density-trend\\archipelago-2000-01.tif", "density-trend/archipelago-2000-01.tif ",
+    "density-trend/archipelago-2000-01.tif\n", "./density-trend/tenerife.tif", "statistics/", ""])
+def test_a_name_that_the_server_could_read_as_another_file_is_refused(key):
+    """wrangler puts it into the address as it is, and there it becomes the real file."""
+    from prune_r2 import refusals
+    assert "not written as" in refusals([key], set(), set(), set()).get(key, "")
+
+
+def test_no_map_of_a_version_has_the_name_of_an_island_file():
+    """Those are the only map files that prune_r2.py may delete."""
+    from prune_r2 import per_island_keys, refusals
+    assert not set(per_island_keys()) & set(data_version.contents())
+    assert refusals(per_island_keys(), set(), set(), set()) == {}
+
+
+@pytest.fixture
+def pruning(tmp_path, monkeypatch):
+    """Ready to delete the file of one island, on a server that is not there. Gives the record."""
     import prune_r2
     record = tmp_path / "manifest.json"
     record.write_text(json.dumps({"density-trend/tenerife.tif": "1", "index.json": "2"}))
-    monkeypatch.setattr(prune_r2, "MANIFEST", record)
+    monkeypatch.setattr(upload_r2, "MANIFEST", record)
+    monkeypatch.setattr(prune_r2, "_get", lambda url: pytest.fail("it asked the network"))
     monkeypatch.setattr(prune_r2, "DATA", tmp_path)
     monkeypatch.setattr(prune_r2, "link_targets", lambda read, root: set())
     monkeypatch.setattr(prune_r2, "_exists", lambda key: True)
     monkeypatch.setattr(prune_r2.subprocess, "run", lambda *a, **k: type("Done", (), {"returncode": 0}))
     monkeypatch.setattr(sys, "argv", ["prune_r2.py", "density-trend/tenerife.tif", "--yes"])
+    return record
+
+
+def test_a_deleted_file_leaves_the_record_of_what_is_online(pruning):
+    """Or upload_r2.py would take it for online and never send it again."""
+    import prune_r2
     assert prune_r2.main() == 0
-    assert json.loads(record.read_text()) == {"index.json": "2"}
+    assert json.loads(pruning.read_text()) == {"index.json": "2"}
+
+
+def test_an_interrupted_deletion_does_not_break_the_record(pruning, monkeypatch):
+    import prune_r2
+    write = Path.write_text
+
+    def half(path, text, *rest, **options):
+        write(path, text[:len(text) // 2])
+        raise KeyboardInterrupt
+    before = pruning.read_text()
+    monkeypatch.setattr(Path, "write_text", half)
+    with pytest.raises(KeyboardInterrupt):
+        prune_r2.main()
+    assert pruning.read_text() == before
 
 
 def test_the_name_in_the_index_is_the_one_of_the_folder(processed, monkeypatch):

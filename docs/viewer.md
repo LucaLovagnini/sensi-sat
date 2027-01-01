@@ -655,10 +655,12 @@ To give a name by hand: `python scripts/build.py --catalog-only --data-version 2
 index, the catalogue and the statistics are replaced by each release, so `publish.py` puts a copy of them
 in `versions/<name>/`, with links to the map files of that version. **Once a version is online, its folder
 never changes**, not even in the wording of the catalogue: `upload_r2.py` leaves it as it was first sent. Its
-`version.json` is sent after the other files of the folder, and closes it. An upload that stopped before
-that has published no version, and the next one replaces what it left. The copy is 69 files and 0.43 MiB. A
+`version.json` is sent after the other files of the folder, and closes it. While a version is being sent, some
+of its addresses answer already: **`version.json` in the folder is the sign that the version is complete.** An
+upload that stopped before that has published no version, and the next one replaces what it left. The copy is 69 files and 0.43 MiB. A
 version in which all seven maps are new takes about 50 MB with them, and the 10 GB that R2 stores for free
-hold 200 of those (10,000 / 50). `prune_r2.py` refuses to delete any of it.
+hold 200 of those (10,000 / 50). `prune_r2.py` refuses to delete any of it: of the
+map files, whatever their names, only the old ones of a single island can go.
 
 **What a browser keeps.** `upload_r2.py` sends each file with a rule. A map file may be kept for a year. For
 everything else the browser asks at every visit whether it has changed. Without a rule each browser
@@ -698,7 +700,10 @@ Always give the version id, and read the list first: after a way back, the one b
 **Last the files at the top** (`index.json`, the catalogue, the statistics), only if the release brought new
 data. People use them directly, and pages from before 31 December 2026 read that `index.json`.
 `upload_r2.py` keeps what it has put online in `releases/`, one folder for each upload, named after the
-moment. The map files are not in it, because they are still on the server.
+moment. The map files are not in it, because they are still on the server. A folder says what the data server
+got, not that the pages with it went live: those go online by themselves, after the merge. If only the wording of the catalogue
+had changed, `versions/` in the folder has the new words, and online it keeps the first ones. Sending the folder
+again does not change those.
 
 ```bash
 ls releases                                 # the last one that holds the data that is wanted
@@ -1081,6 +1086,9 @@ settles. `viewer/watch.js` watches the state, and every piece of the picture too
   cannot take the place of the year on the map: 1024 pieces can be on their way at once here, and not
   OpenLayers' own 16 (§12). If it ever could not ask for its pieces, that is said as slow too, and trying
   again stops them all.
+- **A request that we stop ends without a word** (`STOPPED` in `viewer/app.js`). geotiff.js listens to some of its
+  requests a moment after it has sent them, and one that is stopped in between was reported as an error that nobody caught.
+  Every stop carries one object of ours, and only what ends with that very object is left out. A real error is still reported.
 - **Trying again does not move the map.** A view opened from a link (§11) is there before any file is,
   and is still there when the file comes at last. What was drawn stays until the new picture is
   complete, so trying without a connection takes nothing away.
@@ -1256,7 +1264,7 @@ does see which squares it is asked for, also when it is a link that chooses the 
 address and the `hreflang` links (which tell a search engine that the page exists in another language) are right as they are. The price is
 that another link opened in the same tab does not load the page again, so the map listens for it, and stops the years if they are playing. A
 link to another year or place of the layer on the map keeps its picture and reads the file only for ground
-that was not on screen before. If anything is wrong with that picture, the link does what "Try again" does. And a
+that was not on screen before. The GHSL layer does read it for another year, because each of its years is a part of the file. If anything is wrong with that picture, the link does what "Try again" does. And a
 program that keeps the canonical address of a page, instead of the one in the bar, keeps the map without
 the view. The button gives the right one.
 
@@ -1275,6 +1283,9 @@ place as the link gives it (`extentOnScreen`), before anybody copies one. On a s
 link then gives the same number, by construction and not by luck. Ten views of the published
 layer agreed in every year.
 
+**A map dragged round the world goes back to the first round.** The background repeats and the layers do not, so
+the same place one round further has the islands and no buildings, and its longitude, 360 degrees away, cannot be read from a link.
+
 **What a link does not carry.** The size of the screen, because it cannot be given to another one. The
 other mode's year, which is not on screen. Whether the note or the decades are open. How far the
 squares are faded (§4).
@@ -1283,8 +1294,8 @@ squares are faded (§4).
 Anything else that cannot be read is left out: a place that is not on the Earth, or a layer that does not
 exist, and then its year too, because on another layer it would give a number nobody asked for. A line at
 the top of the panel says that a part of the link could not be read, until the visitor changes something.
-It is one line long, because it pushes down the number and the warning about it. A link in which another program wrote `&amp;` or
-`%26` for "&", or `%3D` for "=", is read as it was. Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
+It is one line long, because it pushes down the number and the warning about it. A link in which another program wrote `&amp;`, `&#38;`, `&#038;` or
+`%26` for "&", or `%3D` for "=", is read as it was, also when a second one did the same with the "&" or the "%" of those. Names we do not know are ignored without a word: a later version may add some. Every value must be one of ours or
 a number, so nothing from an address is written into the page.
 
 **The address is replaced, not added to.** The Back button leaves the map, as before, and coming back
@@ -1303,6 +1314,16 @@ archipelago.
 **The button** is under the chart and says in words what happened, to a screen reader too. Where the browser
 does not let a page copy, the link appears in a field, selected. On the site it gives the canonical address,
 without `www.` and without what other sites add after a "?". While the years are playing, it stops them.
+While the map still glides or zooms, the button ends the movement at once, where it would come to rest: the
+place on the way is one that nobody chose. With the wheel or a double click the map zooms around the pointer.
+OpenLayers does not say where such a zoom ends, and `app.js` works it out from the last two frames, to less than
+a pixel. Pressed in the very moment in which such a zoom begins, it cannot, and the map ends around its middle. A zoom on a
+trackpad follows the fingers and has no end of its own, so the map stays where it is.
+
+For a moment after a move, or a change of the window's size, the number is still that of the ground before. The
+button then puts the number of the whole islands of the new place there at once, with their names, so that nobody
+takes a link and the number of another place. A browser can answer late whether it copied; if the view has changed
+by then, nothing is said, because it would be about the view before.
 
 ### What to cite
 

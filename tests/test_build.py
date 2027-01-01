@@ -490,16 +490,23 @@ def test_a_file_changed_after_an_interrupted_move_is_not_overwritten(earlier, mo
     with monkeypatch.context() as during, pytest.raises(KeyboardInterrupt):
         during.setattr(staging, "complete", lambda folder: staging.to_move(folder).exists() and _stops())
         earlier()
-    (earlier.folder / "statistics" / "layers.json").write_text("from a pull")
+    (earlier.folder / "statistics" / "layers.json").write_text('{"from a pull": {}}')
+    listed = json.loads(staging.to_move(earlier.folder).read_text())
+    listed["moved"]["loss-events/collection.json"] = [None, None]           # the name of the data is in it
+    staging.to_move(earlier.folder).write_text(json.dumps(listed))
     before = _files(earlier.folder)
     monkeypatch.setattr(publish, "PROCESSED", earlier.folder)
     monkeypatch.setattr(publish, "assemble", _forbidden)
     assert earlier() == 1
     monkeypatch.setattr(sys, "argv", ["publish.py"])
     assert publish.main() == 3
-    said = f"statistics/layers.json changed there since. Delete {staging.folder(earlier.folder)} and build"
-    assert capsys.readouterr().out.count(said) == 2
+    out = capsys.readouterr().out
+    assert out.count(f"statistics/layers.json changed there since. Move {staging.folder(earlier.folder)} "
+                     "somewhere else and run the same build again (its maps are of density-trend). ") == 2
+    assert out.count("Keep it until that has worked") == 2 and "Delete" not in out
     assert _files(earlier.folder) == before
+    staging.folder(earlier.folder).rename(earlier.folder.with_name("kept"))
+    assert earlier() == 0, "what it says has to work"
 
 
 def test_a_file_changed_after_it_was_moved_stops_the_rest_of_the_move(earlier, monkeypatch):
@@ -532,7 +539,9 @@ def test_a_list_of_an_older_version_says_what_to_do(earlier, capsys):
     before = _files(earlier.folder)
     assert earlier() == 1
     out = capsys.readouterr().out
-    assert "its files moved: density-trend, settlement-era-b. Move that folder somewhere else" in out
+    assert ("its files moved: move that folder somewhere else and run the same build again "
+            "(its maps are of density-trend, settlement-era-b)") in out
+    assert "(no map was in it)" in staging._same_build({"moved": {"statistics/layers.json": []}})
     assert "Keep it until that has worked" in out
     staging.folder(earlier.folder).rename(earlier.folder.with_name("kept"))
     assert _files(earlier.folder) == before
