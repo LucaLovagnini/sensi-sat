@@ -122,7 +122,9 @@ def old_and_new(island: str, releases: list[str] | None) -> tuple[np.ndarray, np
 
 def compare(releases: list[str] | None = None) -> None:
     rows, seen = [], {}
-    shared = wt.epochs_in(releases[0]) if releases else OLD_LAST      # the newest half-year that both have
+    # The newest half-year that both have. What comes after it is one half-year, or more if we have
+    # no copy of a release in between: "newer half-years" in the tables.
+    shared = wt.epochs_in(releases[0]) if releases else OLD_LAST
     suffix = "".join(f"_{r[-4:]}" for r in releases or [])
     out = INTERIM if releases else OUT
     checks = {name: np.zeros(4) for name in releases or ("up to January 2026", wt.RELEASE)}
@@ -145,12 +147,12 @@ def compare(releases: list[str] | None = None) -> None:
             "island": island, "old_km2": km2(old > 0, t), "new_km2": km2(new > 0, t),
             "dropped_km2": km2(dropped, t), "dropped_from_first_map_km2": km2(dropped & (old == 1), t),
             "added_to_the_same_dates_km2": km2((old == 0) & (new > 0) & (new <= shared), t),
-            "newest_half_year_km2": km2((old == 0) & (new > shared), t),
+            "newer_half_years_km2": km2((old == 0) & (new > shared), t),
             "another_date_km2": km2((old > 0) & (new > 0) & (old != new), t),
             "first_map_old_km2": km2(old == 1, t), "first_map_new_km2": km2(new == 1, t)})
         for name, where in (("kept", (old > 0) & (new > 0)), ("dropped", dropped),
                             ("added", (old == 0) & (new > 0) & (new <= shared)),
-                            ("newest half-year", (old == 0) & (new > shared))):
+                            ("newer half-years", (old == 0) & (new > shared))):
             s = seen.setdefault(name, np.zeros(3))
             lats = t.f + (np.arange(old.shape[0]) + .5) * t.e
             cell = np.array([pixel_area_m2(t.a, lat) for lat in lats]) / 1e6

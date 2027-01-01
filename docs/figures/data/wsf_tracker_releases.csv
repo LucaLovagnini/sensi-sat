@@ -1,4 +1,4 @@
-island,old_km2,new_km2,dropped_km2,dropped_from_first_map_km2,added_to_the_same_dates_km2,newest_half_year_km2,another_date_km2,first_map_old_km2,first_map_new_km2
+island,old_km2,new_km2,dropped_km2,dropped_from_first_map_km2,added_to_the_same_dates_km2,newer_half_years_km2,another_date_km2,first_map_old_km2,first_map_new_km2
 El Hierro,2.713,2.491,0.248,0.216,0.025,0.002,0.011,2.482,2.285
 La Palma,12.582,12.56,0.502,0.42,0.449,0.03,0.05,11.397,11.35
 La Gomera,3.642,3.413,0.272,0.202,0.041,0.003,0.027,3.217,3.044

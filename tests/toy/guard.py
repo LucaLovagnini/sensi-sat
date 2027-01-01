@@ -72,9 +72,16 @@ def _hook(event: str, args: tuple) -> None:
         real = [] if isinstance(path, int) else [os.path.realpath(os.path.join(_from(folder), os.fsdecode(path)))]
     elif event == "sqlite3.connect":                        # it makes the file, and others beside it
         name = os.fsdecode(args[0])
-        if name.startswith("file:"):                        # an address: "%2e" is a point, "%20" a space
-            name = unquote(name.removeprefix("file:").split("?")[0].split("#")[0])
-        real = [] if name in ("", ":memory:") else [os.path.realpath(name)]
+        names = [name]
+        if name.startswith("file:"):
+            # An address, where "%2e" is a point and "%20" a space. Or the name of a file as it stands:
+            # without `uri=True`, unless SQLite was built to read addresses always. Python does not say
+            # which, so both must be allowed. SQLite makes no folders, so as a name it can only be a
+            # file in a folder that is there.
+            names = [unquote(name.removeprefix("file:").split("?")[0].split("#")[0])]
+            if os.path.isdir(os.path.dirname(name) or "."):
+                names.append(name)
+        real = [os.path.realpath(name) for name in names if name not in ("", ":memory:")]
     else:
         real = [_itself(os.path.join(_from(args[folder]), os.fsdecode(args[path])))
                 for path, folder in _CHANGES.get(event, ())]
