@@ -1829,18 +1829,23 @@
      "2.04 km²",
      "2.24 km²",
      "2.3 %",
+     "2.3 m",
      "2.5 %",
+     "2.6 m",
      "2.7 %",
      "2.8 m",
      "22.32",
+     "23",
      "232.67",
      "254.76 km²",
      "254.99",
+     "26 %",
      "27.2 %",
      "3 m",
      "3.3 %",
      "3.3 km²",
      "3.48",
+     "3.5 m",
      "4.0",
      "4.14",
      "4.14 km²",
@@ -3041,6 +3046,7 @@
      "24 m",
      "254.99",
      "255",
+     "2607,",
      "262.48",
      "28 %",
      "28.01",
@@ -3862,6 +3868,7 @@
      "100311",
      "19.89 km²",
      "2",
+     "20",
      "200",
      "292",
      "31",
@@ -4205,13 +4212,13 @@
    "viewer/watch.js": []
   }
  },
- "fingerprint": "7a075037568481f0480c368b80c9a0390a04aff724d42250157e2912c7ce1dd0",
+ "fingerprint": "e17310522e1572085ce76f84bc733f5c85f4dcc072f4c9374eb2ddc6f20f8bd1",
  "judgements": {
-  "declarations_plausible": "data-evaluation.md section 14 names analysis 30 and its four tables. Every figure of the section was compared with them, and the shares and differences worked out again: 4.14 of 232.67 km² is 1.8 %, the first ring has 3.3 and 4.0 km² more than the others, 0.80 km² of 6.77 is 11.8 %, 254.99 to 254.76 km² is 0.1 %. A second session measured the displacement with its own code on two islands. CLAUDE.md, Layout: the analysis scripts now end at 30.",
-  "generated_from_right_fact": "Only counts changed, in figure-provenance.md: 92 sections with figures and 107 declarations (section 14 is new), 65 files in docs/figures/data (the list of downloads and four tables of analysis 30). No figure of a layer changed.",
+  "declarations_plausible": "data-evaluation.md section 14: 2.3 m and 2.6 m are the length of (1.5, 1.8) and (1.6, 2.0) in greenhouse_edges_shift.csv, 23 to 26 % of a square of 10 m; 3.5 m on La Graciosa is (2.7, 2.2), written again without the buildings that counted twice. pipeline.md section 3: 2607 is the name of the release whose tables the section cites. viewer.md section 7: 20 seconds is the pause in .github/release/release.sh.",
+  "generated_from_right_fact": "Unchanged since the last review: no generated figure moved.",
   "registry_holds_no_live_claim": "Unchanged: no entry added, removed or reworded."
  },
  "read": "changes",
  "reviewed": "2027-01-01",
- "reviewer": "Claude Opus 5.6 (session lead; it did not write section 14 or analysis 30, and wrote two lines of CLAUDE.md)"
+ "reviewer": "Claude Opus 5.6 (session lead; it wrote two sentences of these changes, in CLAUDE.md and viewer.md, and not the figures)"
 }
