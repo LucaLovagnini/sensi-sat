@@ -840,8 +840,11 @@ test('trying again stops what is being read without an error, and a real one is 
     await says(page, problems.part);
     files.now = 'hold';
     assert.ok((await read(page, moment)).every((end) => end === 'failed'), 'nothing was stopped, so this test sees nothing');
-    files.now = 'pass';
+    // Pressed while all is still held: on a slow computer the file that the page has asked for again can
+    // arrive here only now. Let through, it takes the message away, with its button.
     await press(page, DESKTOP);
+    files.now = 'pass';
+    await files.release();
     await drawn(page, 'buildings-dated');
     await says(page, null);
   });
